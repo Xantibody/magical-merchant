@@ -224,8 +224,7 @@ async fn main() -> anyhow::Result<()> {
         } => {
             let server = server::McpServer::new(data_dir, locale, allow_write);
             let transport = rmcp::transport::io::stdio();
-            let running = server.serve(transport).await?;
-            running.waiting().await?;
+            server.serve(transport).await?.waiting().await?;
         }
     }
     Ok(())
