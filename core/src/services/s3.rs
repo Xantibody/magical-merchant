@@ -1,0 +1,264 @@
+//! An S3-compatible bucket, reached with a key of its own. It reads and writes objects,
+//! nothing else; what they mean is the caller's.
+//!
+//! The `reqwest::Client` is received, not built here: Android alone has to build it with a
+//! TLS setup of its own, and that decision can only live on the app side.
+
+use std::time::Duration;
+
+use reqwest::StatusCode;
+use rusty_s3::{Credentials, S3Action, UrlStyle};
+
+use crate::utils::error::{SyncError, describe};
+
+/// How long a signature holds. It carries the device's clock, and a clock that runs slow
+/// has used up some of this before the request is even sent.
+const SIGNATURE_LIFE: Duration = Duration::from_hours(1);
+
+/// For one request as a whole. Long enough for the first upload of every note over a slow
+/// line, short enough that a dead one is not a sync that never ends.
+const REQUEST_TIMEOUT: Duration = Duration::from_mins(2);
+
+/// Where a bucket is. The key is passed beside it: this one may be printed.
+#[derive(Debug, Clone, Copy)]
+pub struct Address<'a> {
+    pub endpoint: &'a str,
+    pub region: &'a str,
+    pub bucket: &'a str,
+}
+
+#[derive(Debug, Clone)]
+pub struct Bucket {
+    http: reqwest::Client,
+    address: rusty_s3::Bucket,
+    key: Credentials,
+}
+
+impl Bucket {
+    pub fn new(
+        http: reqwest::Client,
+        address: Address<'_>,
+        key_id: &str,
+        secret: &str,
+    ) -> Result<Self, SyncError> {
+        let unusable =
+            |e: &dyn std::fmt::Display| SyncError::other(format!("Not a bucket's address: {e}"));
+        let endpoint = address.endpoint.parse().map_err(|e| unusable(&e))?;
+        let address = rusty_s3::Bucket::new(
+            endpoint,
+            UrlStyle::Path,
+            address.bucket.to_string(),
+            address.region.to_string(),
+        )
+        .map_err(|e| unusable(&e))?;
+        Ok(Self {
+            http,
+            address,
+            key: Credentials::new(key_id, secret),
+        })
+    }
+
+    /// The bucket's own URL: the same for every device, whichever key it holds.
+    #[must_use]
+    pub fn url(&self) -> &str {
+        self.address.base_url().as_str()
+    }
+
+    /// The object, or `None` when there is none under that name.
+    pub async fn get(&self, name: &str) -> Result<Option<Vec<u8>>, SyncError> {
+        let url = self
+            .address
+            .get_object(Some(&self.key), name)
+            .sign(SIGNATURE_LIFE);
+        let answer = self.send(self.http.get(url)).await?;
+        if answer.status().is_success() {
+            let content = answer.bytes().await.map_err(network_error)?;
+            return Ok(Some(content.into()));
+        }
+        let status = answer.status();
+        let body = answer.text().await.unwrap_or_default();
+        if status == StatusCode::NOT_FOUND && error_code(&body) == Some("NoSuchKey") {
+            return Ok(None);
+        }
+        Err(refusal(status, &body))
+    }
+
+    /// Writes an object that does not exist yet. `false`, with nothing written, when the name
+    /// is taken.
+    pub async fn create(&self, name: &str, content: Vec<u8>) -> Result<bool, SyncError> {
+        // The header is signed as well as sent, so it cannot get lost on the way
+        let mut action = self.address.put_object(Some(&self.key), name);
+        action.headers_mut().insert("if-none-match", "*");
+        let request = self
+            .http
+            .put(action.sign(SIGNATURE_LIFE))
+            .header("if-none-match", "*")
+            .body(content);
+        let answer = self.send(request).await?;
+        match answer.status() {
+            status if status.is_success() => Ok(true),
+            // 409: AWS while another write of the name is under way, R2 for a name under a
+            // bucket lock
+            StatusCode::PRECONDITION_FAILED | StatusCode::CONFLICT => Ok(false),
+            status => Err(refusal(status, &answer.text().await.unwrap_or_default())),
+        }
+    }
+
+    async fn send(&self, request: reqwest::RequestBuilder) -> Result<reqwest::Response, SyncError> {
+        request
+            .timeout(REQUEST_TIMEOUT)
+            .send()
+            .await
+            .map_err(network_error)
+    }
+}
+
+/// The URL is taken out: it carries the signature, and this message is shown and logged.
+fn network_error(e: reqwest::Error) -> SyncError {
+    SyncError::new(
+        "network",
+        format!("Network error: {}", describe(&e.without_url())),
+    )
+}
+
+fn refusal(status: StatusCode, body: &str) -> SyncError {
+    let code = error_code(body).unwrap_or("no reason given");
+    if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
+        return SyncError::new(
+            "notAuthenticated",
+            format!("The bucket refused the access key ({code})."),
+        );
+    }
+    SyncError::other(format!("The bucket answered {status} ({code})."))
+}
+
+/// `<Code>` of an S3 error document.
+fn error_code(body: &str) -> Option<&str> {
+    let (_, rest) = body.split_once("<Code>")?;
+    Some(rest.split_once("</Code>")?.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Address, Bucket, error_code};
+    use crate::utils::error::SyncError;
+    use magical_merchant_test_bucket::{KEY_ID, NAME, REGION, SECRET, TestBucket};
+
+    fn open(endpoint: &str, secret: &str) -> Result<Bucket, SyncError> {
+        let address = Address {
+            endpoint,
+            region: REGION,
+            bucket: NAME,
+        };
+        Bucket::new(reqwest::Client::new(), address, KEY_ID, secret)
+    }
+
+    #[tokio::test]
+    async fn an_object_comes_back_as_it_was_written() {
+        let server = TestBucket::start().await;
+        let bucket = open(&server.endpoint, SECRET).unwrap();
+
+        assert!(
+            bucket
+                .create("log/0000000001", b"one\0\xff".to_vec())
+                .await
+                .unwrap()
+        );
+
+        assert_eq!(
+            bucket.get("log/0000000001").await.unwrap(),
+            Some(b"one\0\xff".to_vec())
+        );
+    }
+
+    #[tokio::test]
+    async fn an_object_that_is_not_there_is_none() {
+        let server = TestBucket::start().await;
+
+        let missing = open(&server.endpoint, SECRET)
+            .unwrap()
+            .get("log/0000000001")
+            .await;
+
+        assert_eq!(missing.unwrap(), None);
+    }
+
+    /// What the whole log rests on: a name is written once, by one device.
+    #[tokio::test]
+    async fn a_name_that_is_taken_is_not_written_again() {
+        let server = TestBucket::start().await;
+        let bucket = open(&server.endpoint, SECRET).unwrap();
+        bucket
+            .create("log/0000000001", b"one".to_vec())
+            .await
+            .unwrap();
+
+        assert!(
+            !bucket
+                .create("log/0000000001", b"two".to_vec())
+                .await
+                .unwrap()
+        );
+        assert_eq!(
+            bucket.get("log/0000000001").await.unwrap(),
+            Some(b"one".to_vec())
+        );
+    }
+
+    #[tokio::test]
+    async fn a_wrong_key_is_told_apart_from_other_failures() {
+        let server = TestBucket::start().await;
+        let bucket = open(&server.endpoint, "not the secret").unwrap();
+
+        let read = bucket.get("log/0000000001").await.unwrap_err();
+        let written = bucket
+            .create("log/0000000001", Vec::new())
+            .await
+            .unwrap_err();
+
+        for refused in [read, written] {
+            assert_eq!(refused.kind, "notAuthenticated");
+            assert!(
+                refused.message.contains("SignatureDoesNotMatch"),
+                "{refused}"
+            );
+        }
+    }
+
+    /// Nobody listens there. The error is shown to the user and written to logs.
+    #[tokio::test]
+    async fn a_bucket_out_of_reach_is_a_network_error_without_the_signature() {
+        let bucket = open("http://127.0.0.1:1", SECRET).unwrap();
+
+        let error = bucket.get("log/0000000001").await.unwrap_err();
+
+        assert_eq!(error.kind, "network");
+        assert!(!error.message.contains("X-Amz"), "{error}");
+    }
+
+    #[test]
+    fn an_endpoint_that_is_no_url_is_refused_before_any_request() {
+        for endpoint in ["", "r2.example.com", "ftp://r2.example.com"] {
+            let refused = open(endpoint, SECRET).unwrap_err();
+            assert_eq!(refused.kind, "other", "endpoint: {endpoint}");
+        }
+    }
+
+    #[test]
+    fn a_printed_bucket_does_not_give_the_secret_away() {
+        let printed = format!("{:?}", open("https://r2.example.com", SECRET).unwrap());
+
+        assert!(!printed.contains(SECRET), "{printed}");
+    }
+
+    /// A 404 says two things: no such object, which is the end of the log, and no such
+    /// bucket, which is a setting to correct.
+    #[test]
+    fn the_reason_is_read_out_of_the_error_document() {
+        let document = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\
+            <Error><Code>NoSuchBucket</Code><Message>gone</Message></Error>";
+
+        assert_eq!(error_code(document), Some("NoSuchBucket"));
+        assert_eq!(error_code("<html>Bad Gateway</html>"), None);
+    }
+}

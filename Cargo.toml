@@ -1,7 +1,14 @@
 [workspace]
 resolver = "2"
 # xtask と tests/ の下は配るものではない。誰の依存でもなく、nix は `-p` で名指しして建てる
-members = ["core", "cli", "backend", "xtask", "tests/bucket", "tests/screens/app"]
+members = [
+  "core",
+  "cli",
+  "backend",
+  "xtask",
+  "tests/bucket",
+  "tests/screens/app",
+]
 
 [workspace.package]
 license = "MIT"
