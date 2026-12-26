@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { briefMeta, entryMeta } from "./scrawl-meta";
+import { briefMeta, entryMeta, openedMeta } from "./scrawl-meta";
 import type { DeviceContext } from "./parse-scrawl";
 
 function context(overrides: Partial<DeviceContext> = {}): DeviceContext {
@@ -121,6 +121,28 @@ describe("entryMeta", () => {
       icon: "pencil",
       label: "future",
     });
+  });
+});
+
+describe("openedMeta", () => {
+  // A phone's row says nothing but the words written, so everything kept with them is said here
+  it("says the time, the place and the way in first, then the phone's own state", () => {
+    const full = context({
+      os: "android",
+      os_version: "15",
+      network_type: "Mobile",
+      battery: 49,
+      location: { latitude: 35.6812, longitude: 139.7671 },
+      s: "widget",
+    });
+
+    expect(openedMeta("12:34:56", full, () => "丸の内")).toBe(
+      "12:34 · 丸の内 · ウィジェット · android 15 · モバイル回線 · 49%",
+    );
+  });
+
+  it("still says the time of a record that kept nothing else", () => {
+    expect(openedMeta("08:00:00", null)).toBe("08:00");
   });
 });
 

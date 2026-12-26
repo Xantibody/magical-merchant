@@ -6,7 +6,7 @@ import TagText from "./TagText";
 import { closeSwipedRows, createArmed } from "../lib/palm-gestures";
 import type { NoteItem, ScrawlItem } from "../lib/items";
 import { createLongPress } from "../lib/long-press";
-import { briefMeta, entryMeta } from "../lib/scrawl-meta";
+import { briefMeta, entryMeta, openedMeta } from "../lib/scrawl-meta";
 import type { MetaSegment } from "../lib/scrawl-meta";
 import { places } from "../lib/places";
 import { t } from "../lib/i18n";
@@ -66,6 +66,11 @@ interface ScrawlEntryProps {
   item: ScrawlItem;
   /** Notes grown from this entry. They appear as chips directly under the body. */
   notes: NoteItem[];
+  /**
+   * A phone's row: the words alone. What was kept with them (the time, the place, the way in,
+   * the phone's state, the Notes grown from them) is said once the record is pressed.
+   */
+  quiet?: boolean;
   /** Just left from the input line. Its dot shows green for a moment. */
   fresh?: boolean;
   selecting: boolean;
@@ -74,6 +79,8 @@ interface ScrawlEntryProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onToggle: () => void;
+  /** Starts choosing several, this one first. A quiet row's alone: a wide day heading says it. */
+  onSelect?: () => void;
   onPromote: () => void;
   onCopy: () => void;
   /** Deletes this record once a press has been held (96); resolves once the list has been reread. */
@@ -187,6 +194,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
         class={[
           "entry swipe-face",
           {
+            "entry--quiet": props.quiet === true,
             "entry--fresh": props.fresh === true,
             "entry--selected": props.selected,
             "entry--promoted": props.notes.length > 0,
@@ -194,11 +202,13 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
         ]}
         data-entry={props.item.id}
       >
-        <span class="entry-time">{props.item.time.slice(0, 5)}</span>
-        <span class="entry-rail" aria-hidden="true">
-          <span class="entry-rail-line" />
-          <span class="entry-rail-dot" />
-        </span>
+        <Show when={!props.quiet}>
+          <span class="entry-time">{props.item.time.slice(0, 5)}</span>
+          <span class="entry-rail" aria-hidden="true">
+            <span class="entry-rail-line" />
+            <span class="entry-rail-dot" />
+          </span>
+        </Show>
 
         <div class="entry-body">
           <Show when={props.selecting}>
@@ -234,8 +244,13 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
               <TagText text={props.item.text} />
             </p>
             {/* One quiet line that never wraps; the whole of it waits for the record to open */}
-            <Show when={!props.open && (brief().length > 0 || props.onTakeBack)}>
-              <div class="entry-meta" title={metaTitle()}>
+            <Show
+              when={
+                !props.open &&
+                ((!props.quiet && brief().length > 0) || props.onTakeBack !== undefined)
+              }
+            >
+              <div class="entry-meta" title={props.quiet ? undefined : metaTitle()}>
                 {/* The line just sent says how to take it back, on itself, for a few seconds */}
                 <Show when={props.onTakeBack}>
                   <button
@@ -250,10 +265,17 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
                     {t().palm.takeBack}
                   </button>
                 </Show>
-                <MetaParts segments={brief()} />
+                <Show when={!props.quiet}>
+                  <MetaParts segments={brief()} />
+                </Show>
               </div>
             </Show>
-            <Show when={props.open && meta().length > 0}>
+            <Show when={props.quiet && props.open}>
+              <p class="entry-kept">
+                {openedMeta(props.item.time, props.item.context, places.nameOf)}
+              </p>
+            </Show>
+            <Show when={!props.quiet && props.open && meta().length > 0}>
               <div class="entry-meta entry-meta--full">
                 <MetaParts segments={meta()} />
               </div>
@@ -261,7 +283,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
 
             {/* Notes grown from this entry. They are looked up by the origin timestamp, so
               they attach directly under the original record rather than per day */}
-            <Show when={props.notes.length}>
+            <Show when={props.notes.length > 0 && (!props.quiet || props.open)}>
               <div class="entry-notes">
                 <For each={props.notes}>
                   {(note) => (
@@ -279,19 +301,32 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
             <Show when={props.open}>
               <div class="entry-open" role="toolbar" aria-label={t().scrawl.actions}>
                 <button type="button" class="entry-open-action" onClick={() => props.onCopy()}>
-                  <Icon name="copy" size={15} />
+                  <Show when={!props.quiet}>
+                    <Icon name="copy" size={15} />
+                  </Show>
                   {t().scrawl.copy}
                 </button>
                 <button type="button" class="entry-open-action" onClick={() => props.onPromote()}>
-                  <Icon name="note-pencil" size={15} />
+                  <Show when={!props.quiet}>
+                    <Icon name="note-pencil" size={15} />
+                  </Show>
                   {t().scrawl.promote}
                 </button>
+                <Show when={props.quiet}>
+                  <button
+                    type="button"
+                    class="entry-open-action"
+                    onClick={() => props.onSelect?.()}
+                  >
+                    {t().scrawl.select}
+                  </button>
+                </Show>
                 {/* Held, not asked: the question and its answer are the same press (96) */}
                 <HoldButton
                   class="entry-open-action"
                   label={t().common.delete}
                   hint={t().palm.holdDelete}
-                  icon="trash"
+                  icon={props.quiet ? undefined : "trash"}
                   danger
                   onConfirm={() => {
                     void props.onDelete();
@@ -302,7 +337,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
 
             {/* The same actions on a wide window, shown on hover and on keyboard focus, so a
               mouse does not have to open the record first. A phone has the tap instead */}
-            <Show when={!props.open}>
+            <Show when={!props.quiet && !props.open}>
               <div class="entry-actions">
                 <button
                   type="button"

@@ -288,6 +288,68 @@
   color: var(--app-text-faint);
 }
 
+/* ---------------- a phone's record: the words alone ---------------- */
+
+/* Everything kept with a line (the time, the place, the way in, the phone) stays in the file
+   and out of the list. Its height is a finger's, so the row itself is what is pressed */
+.entry--quiet {
+  display: block;
+}
+
+.entry--quiet .entry-body {
+  padding-bottom: 0;
+}
+
+.entry--quiet .entry-text,
+.entry--quiet .entry-select,
+.entry--quiet .entry-note {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+/* What the pressed record had kept, said once */
+.entry-kept {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--app-text-muted);
+}
+
+/* Words, not buttons: under one line of writing a row of outlines was the loudest thing */
+.entry--quiet .entry-open {
+  gap: 22px;
+  margin: 0 0 12px;
+}
+
+.entry--quiet .entry-open-action {
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--app-text-muted);
+  font-size: 14px;
+}
+
+.entry--quiet .entry-take-back {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.day-heading--quiet .day-heading-label,
+.day-group--current .day-heading--quiet .day-heading-label {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0;
+  color: var(--app-text-muted);
+}
+
 /* Hidden actions for one entry. They appear on hover only (a long press on touch) */
 .entry-actions {
   position: absolute;
@@ -694,71 +756,19 @@
 /* ---------------- mobile ---------------- */
 
 @media (max-width: 767px) {
-  /* Reading down, the band steps away and the pencil floats over the foot (16px + 56px), so
-     the last record scrolls clear of it.
+  /* The last record scrolls clear of the line at the foot (92px, layout.css).
      The right gutter is the scrubber tab's reach (28px, .scrubber-thumb::before), so a line's
      last letters never lie under the box that opens the calendar */
   .scrawl-scroll {
-    --scroll-pad-top: 10px;
+    --scroll-pad-top: 28px;
 
-    padding: var(--scroll-pad-top) 28px 88px 16px;
+    padding: var(--scroll-pad-top) 28px 96px 20px;
   }
 
-  /* S8: a 390×844 phone shows clearly more records; the body text keeps its size */
   .scrawl-column {
-    gap: 12px;
+    gap: 18px;
   }
 
-  .entry,
-  .scrawl-empty {
-    grid-template-columns: 44px 24px 1fr;
-  }
-
-  .entry-rail-line,
-  .scrawl-empty-rail {
-    left: 11px;
-    margin-left: 11px;
-  }
-
-  .entry-rail-dot {
-    left: 8px;
-  }
-
-  .entry-time {
-    font-size: 13px;
-  }
-
-  .entry-body {
-    padding-bottom: 12px;
-  }
-
-  .entry-text {
-    line-height: 1.65;
-  }
-
-  /* A finger's size: the row is the phone's only way to these actions. Packed so the three
-     stay on one line beside the time rail */
-  .entry-open {
-    gap: 4px;
-  }
-
-  .entry-open-action {
-    gap: 4px;
-    min-height: 44px;
-    padding: 0 11px;
-  }
-
-  .day-group--current .day-heading-label {
-    font-size: 20px;
-  }
-
-  .day-heading-label {
-    font-size: 16px;
-  }
-
-  .entry-text,
-  .entry-select,
-  .entry-meta,
   .entry-notes {
     max-width: none;
   }
@@ -987,6 +997,22 @@
 
 .scrubber--awake .scrubber-thumb::before {
   left: -4px;
+}
+
+/* A phone at rest shows no tab, and an unseen one must not take the tap meant for a line: it
+   comes out with the list's first movement. The days are also asked for by name, at the foot */
+@media (max-width: 767px) {
+  .scrubber-thumb {
+    transition: opacity 200ms var(--app-ease);
+  }
+
+  .scrubber:not(.scrubber--awake) .scrubber-thumb {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 200ms var(--app-ease),
+      visibility 0s 200ms;
+  }
 }
 
 /* Only under the finger that holds it does it grow, where nothing else can be pressed anyway */

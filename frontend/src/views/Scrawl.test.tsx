@@ -9,6 +9,7 @@ import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import PlaceSwitch from "../components/PlaceSwitch";
 import { TestRouter } from "../test-router";
+import { formatDayLine } from "../lib/day-labels";
 import Scrawl from "./Scrawl";
 
 /**
@@ -129,8 +130,7 @@ function PhonePill(props: { children?: JSX.Element }): JSX.Element {
   );
 }
 
-/** Wait until the list arrives. The time column shows exactly one per entry. */
-async function openScrawl(phone = false): Promise<void> {
+function mountScrawl(phone: boolean): void {
   render(() => (
     <ShellProvider>
       <ShellHandle />
@@ -144,8 +144,16 @@ async function openScrawl(phone = false): Promise<void> {
       />
     </ShellProvider>
   ));
-  await screen.findByText("21:34");
 }
+
+/** Wait until the list arrives. */
+async function openScrawl(phone = false): Promise<void> {
+  mountScrawl(phone);
+  await screen.findByText("ベガのラッシュ止まらん");
+}
+
+const dayHeadings = (): (string | null)[] =>
+  [...document.querySelectorAll(".day-heading")].map((heading) => heading.textContent);
 
 async function setupScrawl(): Promise<void> {
   await page.viewport(1280, 800);
@@ -297,6 +305,7 @@ describe("Scrawl › 入力行", () => {
     await page.viewport(390, 844);
     await openScrawl(true);
 
+    fireEvent.click(screen.getByText("ベガのラッシュ止まらん"));
     fireEvent.click(screen.getByRole("button", { name: "選択" }));
 
     expect(shell.placesAway()).toBe(true);
@@ -364,6 +373,74 @@ const entryOf = (text: string): Element | null => screen.getByText(text).closest
  * Every row carries icons parsed from SVG text, so a reread that rebuilt the whole page
  * would pay for 14 days of them to show one new line.
  */
+describe("Scrawl › スマホの一覧", () => {
+  beforeEach(async () => {
+    await setupScrawl();
+    await page.viewport(390, 844);
+  });
+
+  afterEach(async () => {
+    teardownScrawl();
+    await page.viewport(1280, 800);
+  });
+
+  // The words written are what is read; the day is the one thing said besides them
+  it("draws the days and the words, and nothing else", async () => {
+    await openScrawl(true);
+
+    expect(dayHeadings()).toStrictEqual(["今日", formatDayLine(TAG_DAY, NOW)]);
+    expect(document.querySelector(".scrawl h1")).toBeNull();
+    expect(document.querySelector(".entry-time")).toBeNull();
+    expect(document.querySelector(".scrawl-head")).toBeNull();
+  });
+
+  it("leaves today's name out until something is written today", async () => {
+    days[TODAY] = [];
+    days[TAG_DAY]?.push("- [13:00:00] ベガのラッシュ止まらん");
+    await openScrawl(true);
+
+    expect(dayHeadings()).toStrictEqual([formatDayLine(TAG_DAY, NOW)]);
+  });
+
+  // Where to write is under the thumb already; only the emptiness is said
+  it("says one line when nothing was ever written", async () => {
+    days[TODAY] = [];
+    days[TAG_DAY] = [];
+    mountScrawl(true);
+    await screen.findByText("今日はまだ何も記録していません。");
+
+    expect(document.querySelector(".scrawl-empty-hint")).toBeNull();
+    expect(document.querySelector(".scrawl-empty-rail")).toBeNull();
+  });
+
+  it("draws a Note among the days by its title alone", async () => {
+    notes = [
+      {
+        kind: "note",
+        filename: "20260101_090000.md",
+        path: "",
+        time: `${TODAY}T09:30:00+09:00`,
+        preview: "# 混ざる Note",
+        tags: [],
+      },
+    ];
+    await openScrawl(true);
+
+    const title = await screen.findByText("混ざる Note");
+    expect(title.closest(".entry--note")?.textContent).toBe("混ざる Note");
+  });
+
+  it("starts choosing several with the pressed record already chosen", async () => {
+    await openScrawl(true);
+
+    fireEvent.click(screen.getByText("ベガのラッシュ止まらん"));
+    fireEvent.click(screen.getByRole("button", { name: "選択" }));
+
+    expect(screen.getByText("1件選択中")).not.toBeNull();
+    expect(shell.placesAway()).toBe(true);
+  });
+});
+
 describe("Scrawl › rows across a reread", () => {
   beforeEach(setupScrawl);
   afterEach(teardownScrawl);

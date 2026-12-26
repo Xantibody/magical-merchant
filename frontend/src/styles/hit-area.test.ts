@@ -226,18 +226,27 @@ describe("the small controls on a phone", () => {
     expect(controls.flatMap((control) => missedTaps(control))).toStrictEqual([]);
   });
 
-  // The scrubber's tab sits on the right edge and reaches in only a little, at rest and while
-  // the list moves alike;
-  // a tap on the lines' last letters beside it stays the line's
-  it.each([
-    ["at rest", "scrubber"],
-    ["while the list moves", "scrubber scrubber--awake"],
-  ])("takes a tap within 28px in from the edge on the scrubber's tab %s", (_state, track) => {
+  function mountScrubber(track: string): Element {
     document.body.innerHTML = `
       <div style="position: relative; width: 390px; height: 844px">
         <div class="${track}"><button class="scrubber-thumb" style="top: 50%"></button></div>
       </div>`;
-    const thumb = element(".scrubber-thumb");
+    return element(".scrubber-thumb");
+  }
+
+  // Unseen at rest, so the whole edge is the lines' there: a tap must never open a calendar
+  // nobody saw a way to
+  it("takes no tap on the scrubber's tab at rest", () => {
+    const thumb = mountScrubber("scrubber");
+    const box = thumb.getBoundingClientRect();
+
+    expect(thumb.contains(document.elementFromPoint(389, box.top + box.height / 2))).toBe(false);
+  });
+
+  // The tab sits on the right edge and reaches in only a little: a tap on the lines' last
+  // letters beside it stays the line's
+  it("takes a tap within 28px in from the edge on the scrubber's tab while the list moves", () => {
+    const thumb = mountScrubber("scrubber scrubber--awake");
     const box = thumb.getBoundingClientRect();
     const y = box.top + box.height / 2;
 

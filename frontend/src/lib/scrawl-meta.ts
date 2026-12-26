@@ -83,6 +83,33 @@ export function entryMeta(context: DeviceContext | null, nameOf?: PlaceLookup): 
   ].filter((segment): segment is MetaSegment => segment !== null);
 }
 
+/** `12:34:56` is how it is kept; a person reads the minutes. */
+const CLOCK_LENGTH = 5;
+
+/**
+ * Everything a record kept besides its words, in one line for a phone that shows none of it
+ * until the record is pressed. What tells records apart when reading back comes first (when,
+ * where, how it came in); the state the phone was in follows.
+ */
+export function openedMeta(
+  time: string,
+  context: DeviceContext | null,
+  nameOf?: PlaceLookup,
+): string {
+  const kept = context
+    ? [
+        locationSegment(context, nameOf),
+        sourceSegment(context),
+        deviceSegment(context),
+        networkSegment(context),
+        batterySegment(context),
+      ]
+    : [];
+  return [time.slice(0, CLOCK_LENGTH), ...kept.map((segment) => segment?.label)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
 /**
  * The one quiet line under a record in the list: where it was written, and how it came in when
  * that was not the app itself. Those two tell records apart when reading back ("on the train",

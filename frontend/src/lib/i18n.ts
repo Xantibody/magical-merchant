@@ -654,6 +654,11 @@ const ja = {
     monthDay: (month: number, day: number) => `${month}月${day}日`,
     /** A Note's creation date. This is the only place that says the year as well. */
     fullDate: (year: number, month: number, day: number) => `${year}年${month}月${day}日`,
+    /** A phone's day heading, `weekday` counted from Sunday. The year only when it is not this one. */
+    shortDate: (month: number, day: number, weekday: number, year?: number): string =>
+      `${year === undefined ? "" : `${year}/`}${month}/${day} ${"日月火水木金土"[weekday] ?? ""}`,
+    /** A phone's heading over the notes of one month of this year, counted from 0. */
+    month: (month: number) => `${month + 1}月`,
   },
   palm: {
     /** The way into search: the shelf's row, the foot of a list, the button on Scrawl's field. */
@@ -766,6 +771,8 @@ const MONTHS = [
 ];
 
 const SHORT_MONTHS = MONTHS.map((month) => month.slice(0, 3));
+
+const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const en: Messages = {
   common: {
@@ -1322,6 +1329,11 @@ const en: Messages = {
     monthDay: (month: number, day: number) => `${SHORT_MONTHS[month - 1] ?? month} ${day}`,
     fullDate: (year: number, month: number, day: number) =>
       `${SHORT_MONTHS[month - 1] ?? month} ${day}, ${year}`,
+    shortDate: (month: number, day: number, weekday: number, year?: number): string => {
+      const line = `${SHORT_MONTHS[month - 1] ?? month} ${day} ${SHORT_WEEKDAYS[weekday] ?? ""}`;
+      return year === undefined ? line : `${line}, ${year}`;
+    },
+    month: (month: number) => MONTHS[month] ?? String(month + 1),
   },
   palm: {
     search: "Search",

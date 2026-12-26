@@ -4,6 +4,7 @@ import { createSignal } from "solid-js";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import ScrawlEntry from "./ScrawlEntry";
 import { toScrawlItems } from "../lib/items";
+import type { NoteItem } from "../lib/items";
 import { placeKey, places } from "../lib/places";
 import type { DeviceContext } from "../lib/parse-scrawl";
 
@@ -112,6 +113,101 @@ function renderOpenable(onDelete = vi.fn<() => Promise<void>>().mockResolvedValu
   ));
   return container;
 }
+
+/** The same record as a phone draws it, with a Note grown from it, beside what the tap says. */
+function renderQuiet(taking?: () => void): {
+  container: HTMLElement;
+  onSelect: ReturnType<typeof vi.fn<() => void>>;
+} {
+  const context: DeviceContext = { os: "android", arch: "aarch64", battery: 49, s: "widget" };
+  const [item] = toScrawlItems("2026-11-08", [`- [09:00:00] walk ${JSON.stringify(context)}`]);
+  const note: NoteItem = {
+    kind: "note",
+    id: "20261108_100000.md",
+    filename: "20261108_100000.md",
+    path: "",
+    date: "2026-11-08",
+    time: "10:00",
+    title: "育った Note",
+    tags: [],
+    preview: "育った Note",
+    origin: "2026-11-08T09:00:00",
+  };
+  const [open, setOpen] = createSignal(false);
+  const onSelect = vi.fn<() => void>();
+  const { container } = render(() => (
+    <ScrawlEntry
+      quiet
+      item={item}
+      notes={[note]}
+      selecting={false}
+      selected={false}
+      open={open()}
+      onOpenChange={setOpen}
+      onToggle={vi.fn<() => void>()}
+      onSelect={onSelect}
+      onPromote={vi.fn<() => void>()}
+      onCopy={vi.fn<() => void>()}
+      onDelete={vi.fn<() => Promise<void>>().mockResolvedValue()}
+      onTakeBack={taking}
+      onOpenNote={vi.fn<() => void>()}
+      onUnlinkNote={vi.fn<() => void>()}
+    />
+  ));
+  return { container, onSelect };
+}
+
+describe("ScrawlEntry › on a phone", () => {
+  afterEach(() => {
+    cleanup();
+    clearMocks();
+  });
+
+  // What is kept with a record is kept to be asked for: at rest the page is the words alone
+  it("draws nothing but the words until the record is pressed", () => {
+    const { container } = renderQuiet();
+
+    expect(container.textContent).toBe("walk");
+    expect(container.querySelector(".entry-rail")).toBeNull();
+    expect(container.querySelector(".icon")).toBeNull();
+  });
+
+  it("says all that was kept, and the Note it grew into, once pressed", () => {
+    const { container } = renderQuiet();
+
+    fireEvent.click(screen.getByText("walk"));
+
+    expect(container.querySelector(".entry-kept")?.textContent).toBe(
+      "09:00 · ウィジェット · android · 49%",
+    );
+    expect(screen.queryByText("育った Note")).not.toBeNull();
+  });
+
+  // No word for it stands on the day's heading here, so the pressed record is the way in
+  it("starts choosing several from the pressed record", () => {
+    const { onSelect } = renderQuiet();
+    fireEvent.click(screen.getByText("walk"));
+
+    const actions = screen.getByRole("toolbar", { name: "この記録の操作" });
+    expect([...actions.querySelectorAll("button")].map((b) => b.textContent)).toStrictEqual([
+      "コピー",
+      "Note にする",
+      "選択",
+      "削除",
+    ]);
+    expect(actions.querySelector(".icon")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "選択" }));
+
+    expect(onSelect).toHaveBeenCalledTimes(1);
+  });
+
+  // It lasts five seconds and there is no other place to say it
+  it("still offers to take back the line just sent", () => {
+    const { container } = renderQuiet(vi.fn<() => void>());
+
+    expect(container.textContent).toBe("walk取り消す");
+  });
+});
 
 describe("ScrawlEntry › opened by a tap", () => {
   afterEach(() => {
