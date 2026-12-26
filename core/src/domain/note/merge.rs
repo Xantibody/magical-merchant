@@ -12,9 +12,9 @@ use crate::utils::merge::merge_lines;
 
 /// The note with both sides' changes in it, or `None` when they do not fit together.
 pub(crate) fn merge(base: &str, ours: &str, theirs: &str) -> Option<String> {
-    let (base_head, base_body) = frontmatter::parse::<Mapping>(base).ok()?;
-    let (our_head, our_body) = frontmatter::parse::<Mapping>(ours).ok()?;
-    let (their_head, their_body) = frontmatter::parse::<Mapping>(theirs).ok()?;
+    let (base_head, base_body) = split(base)?;
+    let (our_head, our_body) = split(ours)?;
+    let (their_head, their_body) = split(theirs)?;
 
     let head = merge_heads(&base_head, our_head, &their_head)?;
     let body = merge_lines(base_body, our_body, their_body)?;
@@ -22,6 +22,15 @@ pub(crate) fn merge(base: &str, ours: &str, theirs: &str) -> Option<String> {
         return Some(body);
     }
     frontmatter::render(&head, &body).ok()
+}
+
+/// `frontmatter::parse` drops the blanks a file without a head starts with. Here they are
+/// part of what was written: an indented code block may be all that is up there.
+fn split(content: &str) -> Option<(Mapping, &str)> {
+    if frontmatter::is_plain_markdown(content) {
+        return Some((Mapping::new(), content));
+    }
+    frontmatter::parse(content).ok()
 }
 
 /// Key by key, in the order ours has them.
@@ -281,6 +290,23 @@ mod tests {
         assert_eq!(
             merge("a\n\nb\n", "A\n\nb\n", "a\n\nB\n"),
             Some("A\n\nB\n".to_string())
+        );
+    }
+
+    /// Four spaces at the top make a code block. Without them it is a paragraph.
+    #[test]
+    fn a_plain_markdown_file_keeps_how_it_starts() {
+        assert_eq!(
+            merge(
+                "    code\n\na\n\nb\n",
+                "    code\n\nA\n\nb\n",
+                "    code\n\na\n\nB\n"
+            ),
+            Some("    code\n\nA\n\nB\n".to_string())
+        );
+        assert_eq!(
+            merge("\n\na\n\nb\n", "\n\nA\n\nb\n", "\n\na\n\nB\n"),
+            Some("\n\nA\n\nB\n".to_string())
         );
     }
 
