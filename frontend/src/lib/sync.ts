@@ -67,6 +67,33 @@ export function formatRelativeTime(from: Date, now: Date): string {
   return t().sync.daysAgo(Math.floor(hours / 24));
 }
 
+/**
+ * Kept on this device while it holds something no round has sent. The mark in memory dies with
+ * the process, and Android ends one it has put away, so the next launch reads it from here.
+ */
+const UNSENT_KEY = "sync-unsent";
+
+function wasUnsent(): boolean {
+  try {
+    return localStorage.getItem(UNSENT_KEY) !== null;
+  } catch {
+    // A device where localStorage is unavailable starts as it would without the mark
+    return false;
+  }
+}
+
+function rememberUnsent(unsent: boolean): void {
+  try {
+    if (unsent) {
+      localStorage.setItem(UNSENT_KEY, "1");
+    } else {
+      localStorage.removeItem(UNSENT_KEY);
+    }
+  } catch {
+    // Quota exceeded, or unavailable. The mark in memory still serves this launch
+  }
+}
+
 export function createSyncState(onSynced: () => void): SyncState {
   const [status, setStatus] = createSignal<SyncStatus>("idle");
   const [message, setMessage] = createSignal("");
@@ -129,8 +156,9 @@ export function createSyncState(onSynced: () => void): SyncState {
 
   // When the last round started, whatever started it. `resume` counts its interval from here
   let lastStartedAt = Number.NEGATIVE_INFINITY;
-  // When something was last written on this device
-  let dirtiedAt = Number.NEGATIVE_INFINITY;
+  // When something was last written on this device. What an earlier launch left unsent counts
+  // as written now
+  let dirtiedAt = wasUnsent() ? Date.now() : Number.NEGATIVE_INFINITY;
   // The start of the round that has what was written before it: the one running, or the last
   // that succeeded. A round that fails gives the place back to the one before it
   let carriedAt = Number.NEGATIVE_INFINITY;
@@ -289,6 +317,7 @@ export function createSyncState(onSynced: () => void): SyncState {
     unlisteners.push(
       onLocalMutation(() => {
         dirtiedAt = Date.now();
+        rememberUnsent(true);
         scheduleAutoSync();
       }),
       await listen<SyncResultPayload>(EVENTS.SYNC_COMPLETE, (e) => {
@@ -299,6 +328,8 @@ export function createSyncState(onSynced: () => void): SyncState {
           // A round finished, so hitting busy again may retry once more
           busyRetried = false;
           setLastSyncedAt(new Date());
+          // A save that landed during the round is newer than its start and stays unsent
+          rememberUnsent(unsent());
         } else {
           // Some file did not make it, so the save may be the one left behind
           carriedAt = carriedBefore;

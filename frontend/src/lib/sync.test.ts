@@ -605,6 +605,7 @@ describe("createSyncState leaving the app", () => {
 
   afterEach(() => {
     clearMocks();
+    localStorage.clear();
     vi.useRealTimers();
   });
 
@@ -761,6 +762,43 @@ describe("createSyncState leaving the app", () => {
 
     expect(syncStarts()).toBe(1);
     dispose();
+  });
+
+  // Android ends a process it has put away. What was written out of reach is then known to
+  // nobody: the next launch has no save of its own to bring a round
+  it("sends at the next launch what the last one could not", async () => {
+    const { dispose } = await mountSettled();
+    config.sync_on_start = false;
+    await save();
+    await failRound();
+    dispose();
+    calls = [];
+
+    const next = mount();
+
+    await vi.waitFor(() => {
+      expect(syncStarts()).toBe(1);
+    });
+    next.dispose();
+  });
+
+  it("starts clean once everything was sent", async () => {
+    const { state, dispose } = await mountSettled();
+    config.sync_on_start = false;
+    await save();
+    state.leave();
+    await finishRound();
+    dispose();
+    calls = [];
+
+    vi.useFakeTimers();
+    const next = mount();
+    // The first round starts after the last listener is in place
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(calls).toContain("auth_status");
+    expect(syncStarts()).toBe(0);
+    next.dispose();
   });
 
   // Every switch of window on desktop is a leave and a return. Trying on each would ask a
