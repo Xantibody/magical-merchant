@@ -100,12 +100,19 @@ local scan → diff → `POST /sync/bulk`, repeated until nothing is left over.
   (`rename_without_clobber` in `core/src/services/files.rs`)
 - Auto sync runs a few seconds after any successful write, and at once when the
   user leaves the app with something unsent (`sync.leave()`; the mark is
-  `dirtiedAt > lastStartedAt`). A `syncNow` during a round is kept as one
-  rerun, not dropped
+  `dirtiedAt > carriedAt`, and only a round that succeeds moves `carriedAt`).
+  A save a round failed to send is tried again on a leave or a return, no
+  sooner than a minute after the failure (`sendDue`), or at once on the
+  `online` event. The mark is mirrored in `localStorage` (`sync-unsent`) and
+  read back at launch. A `syncNow` during a round is kept as one rerun, not
+  dropped
 - Sync on start (`sync_on_start`) runs one round at start-up, after the event
   listeners are in place, and on each return to the foreground at most once
   a minute (`resume` in `lib/sync.ts`, called from `AppLayout`'s return hook).
   The minute is waived while something is unsent
+- A request that got no answer is `kind: "network"`, and the app shows it as
+  `offline`: a grey dot, no toast, the reason in the details. It covers a wrong
+  address and a TLS failure as well, which is why the reason is always shown
 - Every return also re-reads the login first (two local calls, no interval).
   `needs-setup` is a device never set up (quiet, "local only"); `signed-out`
   is one that was set up and lost its login: the status dot turns red and a

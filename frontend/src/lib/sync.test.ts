@@ -540,6 +540,22 @@ describe("createSyncState a round that fails", () => {
     dispose();
   });
 
+  // On a train every save would raise a toast about something nobody can act on
+  it("raises no alert when the server is out of reach", async () => {
+    const { state, dispose } = mount();
+    await vi.waitFor(() => {
+      expect(syncStarts()).toBe(1);
+    });
+
+    await emit(EVENTS.SYNC_ERROR, { kind: "network", message: "Network error: dns" });
+
+    await vi.waitFor(() => {
+      expect(state.status()).toBe("offline");
+    });
+    expect(state.alertVersion()).toBe(0);
+    dispose();
+  });
+
   // A second telling that landed after the rerun had started marked the rerun as failed, and the
   // next ask then went to Rust while the rerun still held its guard
   it("leaves the rerun asked for meanwhile running", async () => {
@@ -589,6 +605,7 @@ describe("createSyncState leaving the app", () => {
 
   afterEach(() => {
     clearMocks();
+    localStorage.clear();
     vi.useRealTimers();
   });
 
@@ -666,6 +683,140 @@ describe("createSyncState leaving the app", () => {
     await vi.waitFor(() => {
       expect(syncStarts()).toBe(2);
     });
+    dispose();
+  });
+
+  // A round that failed sent nothing. Counting its start as the save's round left the save on
+  // this device until the next one, for a user who asked for no sync on start
+  it("sends on a later return what a failed round could not", async () => {
+    const { state, dispose } = await mountSettled();
+    config.sync_on_start = false;
+    vi.useFakeTimers();
+    await save();
+    state.leave();
+    await failRound();
+    expect(syncStarts()).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(RESUME_SYNC_INTERVAL_MS);
+    state.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(syncStarts()).toBe(3);
+    dispose();
+  });
+
+  // The round ran, but the file it left behind may be the one that was saved
+  it("does not take a round that left a file behind as having sent the save", async () => {
+    const { state, dispose } = await mountSettled();
+    config.sync_on_start = false;
+    vi.useFakeTimers();
+    await save();
+    state.leave();
+    await emit(EVENTS.SYNC_COMPLETE, {
+      uploaded: 0,
+      downloaded: 0,
+      deleted_remote: 0,
+      deleted_local: 0,
+      conflicts: 0,
+      errors: [{ kind: "missing_local_file", key: "notes/20260101_000000.md" }],
+    });
+
+    await vi.advanceTimersByTimeAsync(RESUME_SYNC_INTERVAL_MS);
+    state.leave();
+
+    expect(syncStarts()).toBe(3);
+    dispose();
+  });
+
+  it("sends at once when the network is back", async () => {
+    const { state, dispose } = await mountSettled();
+    await save();
+    state.leave();
+    await failRound();
+    expect(syncStarts()).toBe(2);
+
+    globalThis.dispatchEvent(new Event("online"));
+
+    expect(syncStarts()).toBe(3);
+    dispose();
+  });
+
+  // The details promise it, and a device that only reads has no save to bring the round
+  it("runs again the round that found no network, with nothing unsent", async () => {
+    config.auto_sync = false;
+    const { state, dispose } = await mountSettled();
+    await state.syncNow();
+    await emit(EVENTS.SYNC_ERROR, { kind: "network", message: "Network error: dns" });
+    expect(state.status()).toBe("offline");
+
+    globalThis.dispatchEvent(new Event("online"));
+
+    expect(syncStarts()).toBe(3);
+    dispose();
+  });
+
+  it("does nothing on a network that comes back with nothing to do", async () => {
+    const { dispose } = await mountSettled();
+
+    globalThis.dispatchEvent(new Event("online"));
+
+    expect(syncStarts()).toBe(1);
+    dispose();
+  });
+
+  // Android ends a process it has put away. What was written out of reach is then known to
+  // nobody: the next launch has no save of its own to bring a round
+  it("sends at the next launch what the last one could not", async () => {
+    const { dispose } = await mountSettled();
+    config.sync_on_start = false;
+    await save();
+    await failRound();
+    dispose();
+    calls = [];
+
+    const next = mount();
+
+    await vi.waitFor(() => {
+      expect(syncStarts()).toBe(1);
+    });
+    next.dispose();
+  });
+
+  it("starts clean once everything was sent", async () => {
+    const { state, dispose } = await mountSettled();
+    config.sync_on_start = false;
+    await save();
+    state.leave();
+    await finishRound();
+    dispose();
+    calls = [];
+
+    vi.useFakeTimers();
+    const next = mount();
+    // The first round starts after the last listener is in place
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(calls).toContain("auth_status");
+    expect(syncStarts()).toBe(0);
+    next.dispose();
+  });
+
+  // Every switch of window on desktop is a leave and a return. Trying on each would ask a
+  // server that is down every few seconds, with a toast every time
+  it("does not hurry a save that a round has just failed to send", async () => {
+    const { state, dispose } = await mountSettled();
+    config.sync_on_start = false;
+    await save();
+    state.leave();
+    await failRound();
+
+    state.leave();
+    state.resume();
+    await vi.waitFor(() => {
+      expect(calls.filter((c) => c === "auth_status")).toHaveLength(2);
+    });
+
+    expect(syncStarts()).toBe(2);
     dispose();
   });
 });

@@ -416,6 +416,8 @@ const ja = {
     syncing: "同期中…",
     notSyncing: "同期していません",
     failed: "同期に失敗しました",
+    offline: "オフライン",
+    offlineBody: "書いたものはこの端末にあります。つながったら同期します。",
     signedOut: "ログインが切れています",
     localOnly:
       "書いたものはこの端末の中だけに残ります。他の端末と揃えたいときだけ設定してください。",
@@ -1098,6 +1100,8 @@ const en: Messages = {
     syncing: "Syncing…",
     notSyncing: "Not syncing",
     failed: "Sync failed",
+    offline: "Offline",
+    offlineBody: "What you wrote is on this device. It syncs once the server can be reached.",
     signedOut: "Signed out",
     localOnly:
       "Everything you write stays on this device. Set this up only when you want other devices to match.",

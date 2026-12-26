@@ -32,7 +32,7 @@ interface SyncErrorInfo {
 }
 
 export interface SyncUiState {
-  status: "idle" | "success" | "error" | "needs-setup" | "signed-out";
+  status: "idle" | "success" | "error" | "offline" | "needs-setup" | "signed-out";
   message: string;
 }
 
@@ -108,6 +108,11 @@ export function describeSyncError(err: unknown): SyncUiState {
   // "local only" of a device that was never set up: the user asked for sync and is not getting it
   if (info.kind === "notAuthenticated") {
     return { status: "signed-out", message: info.message };
+  }
+  // Core says this of every request that never got an answer. Mostly there is no network, and
+  // nothing for the user to do; what was written goes out once there is one
+  if (info.kind === "network") {
+    return { status: "offline", message: info.message };
   }
   return { status: "error", message: info.message };
 }
