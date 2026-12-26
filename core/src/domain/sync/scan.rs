@@ -40,8 +40,8 @@ struct CachedHash {
 }
 
 impl ScanCache {
-    fn load(base_dir: &Path) -> Self {
-        files::read_text(&base_dir.join(CACHE_FILENAME))
+    fn load(path: &Path) -> Self {
+        files::read_text(path)
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
             .unwrap_or_default()
@@ -53,20 +53,25 @@ impl ScanCache {
     /// leaves half a JSON, and a sync that starts from it ends up re-reading every file.
     /// There are two writers, the app and the CLI, so it also matters that no one sees
     /// the in-between state.
-    fn save(&self, base_dir: &Path) {
+    fn save(&self, path: &Path) {
         if let Ok(content) = serde_json::to_string(self) {
-            let _ = files::write_atomic(&base_dir.join(CACHE_FILENAME), content);
+            let _ = files::write_atomic(path, content);
         }
     }
 }
 
 pub fn scan_local_files(base_dir: &Path) -> Result<Vec<LocalFile>, CoreError> {
-    let data_dir = data::data_dir(base_dir);
-    if !files::exists(&data_dir) {
+    scan_tree(&data::data_dir(base_dir), &base_dir.join(CACHE_FILENAME))
+}
+
+/// Every file under `root`, its path there as the key. `cache` is where the hashes are kept
+/// for the next scan of the same tree; it lies outside `root`.
+pub(crate) fn scan_tree(root: &Path, cache: &Path) -> Result<Vec<LocalFile>, CoreError> {
+    if !files::exists(root) {
         return Ok(Vec::new());
     }
 
-    let cached = ScanCache::load(base_dir);
+    let cached = ScanCache::load(cache);
     let mut fresh = ScanCache::default();
     let now = SystemTime::now();
     let mut found = Vec::new();
@@ -74,7 +79,7 @@ pub fn scan_local_files(base_dir: &Path) -> Result<Vec<LocalFile>, CoreError> {
     let mut content = Vec::new();
 
     // A link is followed to what it points at; a broken one is left out of the scan.
-    for walked in files::walk_regular_files(&data_dir)? {
+    for walked in files::walk_regular_files(root)? {
         let path = &walked.path;
         let file_name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
         if is_excluded(file_name) {
@@ -82,7 +87,7 @@ pub fn scan_local_files(base_dir: &Path) -> Result<Vec<LocalFile>, CoreError> {
         }
 
         let relative = path
-            .strip_prefix(&data_dir)
+            .strip_prefix(root)
             .map_err(|e| CoreError::Sync(e.to_string()))?;
         let key = relative
             .to_str()
@@ -123,7 +128,7 @@ pub fn scan_local_files(base_dir: &Path) -> Result<Vec<LocalFile>, CoreError> {
 
     // No write when nothing changed. Sync runs often, so needless writes add up.
     if fresh.files != cached.files {
-        fresh.save(base_dir);
+        fresh.save(cache);
     }
     Ok(found)
 }
@@ -402,7 +407,7 @@ mod tests {
                 hash: "hash-a".to_string(),
             },
         );
-        cache.save(dir.path());
+        cache.save(&path);
 
         assert_eq!(std::io::read_to_string(reader).unwrap(), "previous cache");
         assert!(
@@ -430,7 +435,7 @@ mod tests {
         );
 
         let files = scan_local_files(dir.path()).unwrap();
-        let cache = ScanCache::load(dir.path());
+        let cache = ScanCache::load(&dir.path().join(CACHE_FILENAME));
 
         let mut seen: Vec<String> = files
             .iter()
