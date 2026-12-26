@@ -49,8 +49,8 @@ utils  <-  services  <-  domain  <-  backend, cli
   another project as it is: `clock/` (every time the app prints, parses or
   takes), `diff.rs` (line diff), `error.rs` (`CoreError`, `SyncError`,
   `describe`), `frontmatter.rs` (the generic `---` split, parse and render),
-  `text.rs` (snippets, highlight spans, fast lowercase). Nothing else goes
-  here.
+  `merge.rs` (two edits of one text, line by line), `text.rs` (snippets,
+  highlight spans, fast lowercase). Nothing else goes here.
 - **`domain/`** is this app's rules and the operations that apply them. The
   app, the CLI, the MCP server and the widget all share it, which is what
   earns a domain layer here.
@@ -63,7 +63,7 @@ core/src/
   lib.rs           the three layers, then the re-exported names (utils, then domain)
   domain/
     data.rs        where data/ is; each kind's directory hangs off it
-    note/          file, id, kind, revision, row
+    note/          file, id, kind, merge (two copies of a note), revision, row
                    + create, open, list, edit, details, delete, history, conflicts, repair
     codex/         version
                    + draft, commit, compare, restore, promote
@@ -83,7 +83,7 @@ core/src/
     sync/          diff, merge, rounds, conflict_copy, token, result
                    + run, login, settings, scan, state
   services/        files.rs  worker.rs  keyring.rs  os.rs
-  utils/           clock/  diff.rs  error.rs  frontmatter.rs  text.rs
+  utils/           clock/  diff.rs  error.rs  frontmatter.rs  merge.rs  text.rs
 ```
 
 Inside `domain/`:

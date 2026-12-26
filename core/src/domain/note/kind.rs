@@ -6,7 +6,7 @@ use crate::domain::data::data_dir;
 use crate::utils::clock::Stamp;
 
 pub(crate) const NOTES_DIR: &str = "notes";
-const CODEX_DIR: &str = "codex";
+pub(crate) const CODEX_DIR: &str = "codex";
 
 #[must_use]
 pub(crate) fn notes_dir(base_dir: &Path) -> PathBuf {

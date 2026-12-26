@@ -3,8 +3,10 @@
 //! Three versions decide it: the one both sides last agreed on, ours and theirs. The
 //! agreed one is what tells "they added a line" from "we deleted it".
 
-use crate::domain::scrawl;
+use crate::domain::note::kind::{CODEX_DIR, NOTES_DIR};
 use crate::domain::scrawl::day::{SCRAWL_DIR, day_of_filename};
+use crate::domain::templates::file::TEMPLATES_DIR;
+use crate::domain::{note, scrawl};
 
 /// One file as each side holds it. `None` where the file does not exist.
 #[derive(Debug, Clone, Copy)]
@@ -66,6 +68,11 @@ fn bring_together(key: &str, versions: Versions<'_>) -> Option<String> {
             text(ours.unwrap_or_default())?,
             text(theirs.unwrap_or_default())?,
         ),
+        // One file straight under its directory: below `codex/<stem>/` are the versions,
+        // which nobody edits
+        NOTES_DIR | CODEX_DIR | TEMPLATES_DIR if !name.contains('/') => {
+            note::merge::merge(text(base?)?, text(ours?)?, text(theirs?)?)
+        }
         _ => None,
     }
 }
@@ -151,6 +158,38 @@ mod tests {
         assert_eq!(settled(day, a, ab, None), write("- [09:00:00] b\n"));
         assert_eq!(settled(day, ab, a, b), Outcome::Delete);
         assert_eq!(settled(day, ab, None, a), Outcome::Keep);
+    }
+
+    #[test]
+    fn a_page_edited_in_two_places_holds_both_edits() {
+        let (base, ours, theirs) = (Some("a\n\nb\n"), Some("A\n\nb\n"), Some("a\n\nB\n"));
+
+        for key in [
+            "notes/20260430_080000.md",
+            "codex/20260430_080000.md",
+            "templates/daily.md",
+        ] {
+            assert_eq!(settled(key, base, ours, theirs), write("A\n\nB\n"), "{key}");
+            // Without the version both started from there is no telling an edit from an
+            // old line, so the first sync of two devices keeps both files
+            assert_eq!(settled(key, None, ours, theirs), Outcome::Conflict, "{key}");
+            assert_eq!(settled(key, base, ours, None), Outcome::Keep, "{key}");
+            assert_eq!(settled(key, base, None, theirs), write("a\n\nB\n"), "{key}");
+        }
+    }
+
+    /// A committed version is what someone chose to keep, word for word.
+    #[test]
+    fn a_committed_version_is_never_merged() {
+        assert_eq!(
+            settled(
+                "codex/20260430_080000/20260501_090000-0123abcd.md",
+                Some("a\n\nb\n"),
+                Some("A\n\nb\n"),
+                Some("a\n\nB\n"),
+            ),
+            Outcome::Conflict
+        );
     }
 
     #[test]
