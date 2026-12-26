@@ -19,15 +19,15 @@ interface SyncPopoverProps {
 
 /**
  * The five states that decide the look and wording. The detailed sync breakdown stays out.
- * `offline` is a device never set up (quiet, local only); `signed-out` is one that was set
+ * `local` is a device never set up (quiet, local only); `signed-out` is one that was set
  * up and lost its login, which is a stop the user asked not to have.
  */
-type Face = "synced" | "syncing" | "offline" | "signed-out" | "failed";
+type Face = "synced" | "syncing" | "local" | "signed-out" | "failed";
 
 const FACE_ICONS: Record<Face, IconName> = {
   synced: "cloud-check",
   syncing: "cloud-arrow-up",
-  offline: "cloud-slash",
+  local: "cloud-slash",
   "signed-out": "cloud-warning",
   failed: "cloud-warning",
 };
@@ -37,7 +37,7 @@ function faceTitle(face: Face): string {
   return {
     synced: labels.synced,
     syncing: labels.syncing,
-    offline: labels.notSyncing,
+    local: labels.notSyncing,
     "signed-out": labels.signedOut,
     failed: labels.failed,
   }[face];
@@ -55,7 +55,7 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
         return "failed";
       }
       case "needs-setup": {
-        return "offline";
+        return "local";
       }
       case "signed-out": {
         return "signed-out";
@@ -80,7 +80,7 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
         <span class="sync-popover-title">{faceTitle(face())}</span>
       </div>
 
-      <Show when={face() === "offline"}>
+      <Show when={face() === "local"}>
         <p class="sync-popover-body">{t().sync.localOnly}</p>
       </Show>
       <Show when={face() === "signed-out"}>
@@ -100,7 +100,7 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
         )}
       </Show>
 
-      <Show when={face() !== "offline"}>
+      <Show when={face() !== "local"}>
         <label class="sync-popover-toggle">
           <span>{t().sync.autoSync}</span>
           <input
@@ -140,7 +140,7 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
             </button>
           }
         >
-          <Match when={face() === "offline"}>
+          <Match when={face() === "local"}>
             <button type="button" class="link-button" onClick={openSyncSettings}>
               {t().sync.openSettings}
             </button>
