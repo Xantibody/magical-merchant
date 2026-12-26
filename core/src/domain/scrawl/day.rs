@@ -83,6 +83,19 @@ impl DayLog {
         }
     }
 
+    /// The day, or `None` when it is not certain which device each line names: a head that
+    /// does not read, or a number that is not in it. For moving lines into another day,
+    /// where a wrong number would turn into another device's.
+    pub(crate) fn parse_exact(content: &str) -> Option<Self> {
+        let (head, body) = frontmatter::parse::<DayFrontmatter>(content).ok()?;
+        let day = Self {
+            devices: head.devices,
+            entries: split_entries(body),
+        };
+        let listed = |entry: &String| device_named(entry) <= day.devices.len();
+        day.entries.iter().all(listed).then_some(day)
+    }
+
     pub(crate) fn render(&self) -> Result<String, CoreError> {
         let mut body = self.entries.join("\n");
         body.push('\n');
@@ -118,6 +131,23 @@ impl DayLog {
             .push(format_scrawl_line(text, timestamp, &stored));
     }
 
+    /// Adds a line of another day as it is written there, its device counted in this day's
+    /// list instead. `None`, with nothing added, when the number is not where this build
+    /// writes it.
+    // AIDEV-NOTE: the number is replaced in the text, not by printing the JSON again: serde_json reads some coordinates back one digit off
+    pub(crate) fn adopt(&mut self, entry: &str, from: &Self) -> Option<()> {
+        let there = device_named(entry);
+        let entry = match from.devices.get(there.wrapping_sub(1)) {
+            None => entry.to_string(),
+            Some(identity) => {
+                let (before, after) = entry.rsplit_once(&format!("\"d\":{there}"))?;
+                format!("{before}\"d\":{}{after}", self.device_number(identity))
+            }
+        };
+        self.entries.push(entry);
+        Some(())
+    }
+
     /// Restores lines to their pre-split form. Callers never see how the disk is laid out.
     pub(crate) fn expanded(&self) -> Vec<String> {
         self.entries.iter().map(|e| self.expand(e)).collect()
@@ -127,6 +157,11 @@ impl DayLog {
     /// rebuilding the whole day.
     pub(crate) fn expanded_at(&self, index: usize) -> Option<String> {
         self.entries.get(index).map(|e| self.expand(e))
+    }
+
+    /// The entries as they are on disk, device information folded.
+    pub(crate) fn entries(&self) -> &[String] {
+        &self.entries
     }
 
     pub(crate) const fn entries_mut(&mut self) -> &mut Vec<String> {
@@ -182,6 +217,11 @@ fn split_stored_context(entry: &str) -> Option<(&str, StoredContext)> {
     let json = split_context_json(rest)?;
     let stored = serde_json::from_str(json).ok()?;
     Some((&entry[..entry.len() - json.len()], stored))
+}
+
+/// The number of the device a line names in its day's list; 0 when it names none.
+fn device_named(entry: &str) -> usize {
+    split_stored_context(entry).map_or(0, |(_, stored)| stored.device)
 }
 
 /// An entry runs from a line starting with "- [" to the next "- [" (the body may contain newlines)

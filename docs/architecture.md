@@ -67,7 +67,7 @@ core/src/
                    + create, open, list, edit, details, delete, history, conflicts, repair
     codex/         version
                    + draft, commit, compare, restore, promote
-    scrawl/        entry (one line), day (the day file)
+    scrawl/        entry (one line), day (the day file), merge (two copies of a day)
                    + capture (add a line), journal (read days back, or between two), delete, migrate (data/timeline/)
     templates/     file, variables, today
                    + folder, edit, draft, new_note

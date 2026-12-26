@@ -3,6 +3,9 @@
 //! Three versions decide it: the one both sides last agreed on, ours and theirs. The
 //! agreed one is what tells "they added a line" from "we deleted it".
 
+use crate::domain::scrawl;
+use crate::domain::scrawl::day::{SCRAWL_DIR, day_of_filename};
+
 /// One file as each side holds it. `None` where the file does not exist.
 #[derive(Debug, Clone, Copy)]
 pub struct Versions<'a> {
@@ -26,13 +29,21 @@ pub enum Outcome {
 }
 
 #[must_use]
-pub fn settle(versions: Versions<'_>) -> Outcome {
+pub fn settle(key: &str, versions: Versions<'_>) -> Outcome {
     let Versions { base, ours, theirs } = versions;
     if theirs == base || theirs == ours {
         return Outcome::Keep;
     }
     if ours == base {
         return theirs.map_or(Outcome::Delete, |text| Outcome::Write(text.to_vec()));
+    }
+    if let Some(text) = bring_together(key, versions) {
+        let merged = (!text.is_empty()).then(|| text.into_bytes());
+        return if merged.as_deref() == ours {
+            Outcome::Keep
+        } else {
+            merged.map_or(Outcome::Delete, Outcome::Write)
+        };
     }
     match (ours, theirs) {
         (Some(_), Some(_)) => Outcome::Conflict,
@@ -42,23 +53,47 @@ pub fn settle(versions: Versions<'_>) -> Outcome {
     }
 }
 
+/// What both sides did, in one text; empty when nothing is left of the file. `None` for a
+/// kind that has no way to hold both, and for changes that do not fit together.
+fn bring_together(key: &str, versions: Versions<'_>) -> Option<String> {
+    let Versions { base, ours, theirs } = versions;
+    let (dir, name) = key.split_once('/')?;
+    match dir {
+        // A day whose file is gone is a day with no records: the records deleted with it
+        // stay deleted, and one added on the other side meanwhile still arrives
+        SCRAWL_DIR if day_of_filename(name).is_some() => scrawl::merge::merge(
+            text(base.unwrap_or_default())?,
+            text(ours.unwrap_or_default())?,
+            text(theirs.unwrap_or_default())?,
+        ),
+        _ => None,
+    }
+}
+
+fn text(content: &[u8]) -> Option<&str> {
+    std::str::from_utf8(content).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Outcome, Versions, settle};
 
-    fn settled(base: Option<&str>, ours: Option<&str>, theirs: Option<&str>) -> Outcome {
-        settle(Versions {
-            base: base.map(str::as_bytes),
-            ours: ours.map(str::as_bytes),
-            theirs: theirs.map(str::as_bytes),
-        })
+    fn settled(key: &str, base: Option<&str>, ours: Option<&str>, theirs: Option<&str>) -> Outcome {
+        settle(
+            key,
+            Versions {
+                base: base.map(str::as_bytes),
+                ours: ours.map(str::as_bytes),
+                theirs: theirs.map(str::as_bytes),
+            },
+        )
     }
 
     fn write(text: &str) -> Outcome {
         Outcome::Write(text.as_bytes().to_vec())
     }
 
-    /// Every way a file can stand on the two sides.
+    /// Every way a file can stand on the two sides, for a kind that is never opened.
     #[test]
     fn a_file_follows_the_side_that_moved() {
         let (a, b, c) = (Some("a"), Some("b"), Some("c"));
@@ -80,7 +115,61 @@ mod tests {
         ];
 
         for (name, base, ours, theirs, expected) in rows {
-            assert_eq!(settled(base, ours, theirs), expected, "{name}");
+            assert_eq!(
+                settled("glyphs/party.svg", base, ours, theirs),
+                expected,
+                "{name}"
+            );
         }
+    }
+
+    #[test]
+    fn a_day_written_on_both_sides_holds_both() {
+        assert_eq!(
+            settled(
+                "scrawl/2026-04-30.md",
+                Some("- [08:00:00] a\n"),
+                Some("- [08:00:00] a\n- [10:00:00] c\n"),
+                Some("- [08:00:00] a\n- [09:00:00] b\n"),
+            ),
+            write("- [08:00:00] a\n- [09:00:00] b\n- [10:00:00] c\n")
+        );
+    }
+
+    /// Deleting a day's last record deletes its file, so "gone" is a set of deletions here
+    /// and not the edit-against-deletion of the other kinds.
+    #[test]
+    fn records_deleted_with_their_day_stay_deleted() {
+        let day = "scrawl/2026-04-30.md";
+        let (a, b, ab) = (
+            Some("- [08:00:00] a\n"),
+            Some("- [09:00:00] b\n"),
+            Some("- [08:00:00] a\n- [09:00:00] b\n"),
+        );
+
+        assert_eq!(settled(day, a, None, ab), write("- [09:00:00] b\n"));
+        assert_eq!(settled(day, a, ab, None), write("- [09:00:00] b\n"));
+        assert_eq!(settled(day, ab, a, b), Outcome::Delete);
+        assert_eq!(settled(day, ab, None, a), Outcome::Keep);
+    }
+
+    #[test]
+    fn a_day_that_cannot_be_read_goes_by_the_table() {
+        let day = "scrawl/2026-04-30.md";
+        let damaged = Some("- [08:00:00] a {\"d\":9}\n");
+        let whole = Some("- [08:00:00] a\n");
+
+        assert_eq!(settled(day, None, whole, damaged), Outcome::Conflict);
+        assert_eq!(
+            settle(
+                day,
+                Versions {
+                    base: None,
+                    ours: Some(b"- [08:00:00] a\n"),
+                    theirs: Some(&[0xff, 0xfe]),
+                }
+            ),
+            Outcome::Conflict
+        );
     }
 }
