@@ -73,7 +73,8 @@ jobs:
               - 'flake.lock'
               - 'justfile'
               - 'rust/justfile'
-              # A workspace member: the app tests/screens drives
+              # Workspace members: the bucket core's tests sync with, and the app tests/screens drives
+              - 'tests/bucket/**'
               - 'tests/screens/app/**'
             # frontend/ は丸ごと 1 行で見る。中のファイルを並べていた頃は、
             # knip.jsonc のような 1 つを漏らすとジョブが飛び、落ちるのは merge 後の
@@ -112,6 +113,7 @@ jobs:
               - 'core/**'
               - 'cli/**'
               - 'xtask/**'
+              - 'tests/bucket/**'
               - 'tests/screens/app/**'
               - 'frontend/src/**'
               - 'backend/**'
