@@ -137,7 +137,9 @@ While the panel is closed the **status** wears the save and the sync — green,
 grey, red — as one dot: at the top of the rail on a wide window, where it
 says itself in words on hover and focus, and in the top right corner on a
 phone. Pressing it says what the panel would: the save time, and every state
-that is on — press one to open the panel on its switch.
+that is on — press one to open the panel on its switch. Out of reach of the
+sync server it is grey, not red: what you wrote is on the device, and it syncs
+once the server can be reached.
 
 Tags are edited in the panel: chips, with the tags you have used before
 offered as you type. The meta line in the viewer only shows them. A `#tag`

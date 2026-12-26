@@ -8,7 +8,14 @@ import { t } from "./i18n";
 import { describeSyncError, describeSyncResult, syncErrorKind, wroteHere } from "./sync-status";
 import type { SyncResultPayload } from "./sync-status";
 
-export type SyncStatus = "idle" | "syncing" | "success" | "error" | "needs-setup" | "signed-out";
+export type SyncStatus =
+  | "idle"
+  | "syncing"
+  | "success"
+  | "error"
+  | "offline"
+  | "needs-setup"
+  | "signed-out";
 
 /** Gather up a burst of autosaves (1s debounce) before syncing. */
 export const AUTO_SYNC_DEBOUNCE_MS = 5000;

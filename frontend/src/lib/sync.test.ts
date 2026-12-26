@@ -540,6 +540,22 @@ describe("createSyncState a round that fails", () => {
     dispose();
   });
 
+  // On a train every save would raise a toast about something nobody can act on
+  it("raises no alert when the server is out of reach", async () => {
+    const { state, dispose } = mount();
+    await vi.waitFor(() => {
+      expect(syncStarts()).toBe(1);
+    });
+
+    await emit(EVENTS.SYNC_ERROR, { kind: "network", message: "Network error: dns" });
+
+    await vi.waitFor(() => {
+      expect(state.status()).toBe("offline");
+    });
+    expect(state.alertVersion()).toBe(0);
+    dispose();
+  });
+
   // A second telling that landed after the rerun had started marked the rerun as failed, and the
   // next ask then went to Rust while the rerun still held its guard
   it("leaves the rerun asked for meanwhile running", async () => {

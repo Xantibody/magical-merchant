@@ -18,16 +18,18 @@ interface SyncPopoverProps {
 }
 
 /**
- * The five states that decide the look and wording. The detailed sync breakdown stays out.
+ * The six states that decide the look and wording. The detailed sync breakdown stays out.
  * `local` is a device never set up (quiet, local only); `signed-out` is one that was set
- * up and lost its login, which is a stop the user asked not to have.
+ * up and lost its login, which is a stop the user asked not to have; `offline` is one that
+ * cannot reach the server for now.
  */
-type Face = "synced" | "syncing" | "local" | "signed-out" | "failed";
+type Face = "synced" | "syncing" | "local" | "offline" | "signed-out" | "failed";
 
 const FACE_ICONS: Record<Face, IconName> = {
   synced: "cloud-check",
   syncing: "cloud-arrow-up",
   local: "cloud-slash",
+  offline: "cloud-slash",
   "signed-out": "cloud-warning",
   failed: "cloud-warning",
 };
@@ -38,6 +40,7 @@ function faceTitle(face: Face): string {
     synced: labels.synced,
     syncing: labels.syncing,
     local: labels.notSyncing,
+    offline: labels.offline,
     "signed-out": labels.signedOut,
     failed: labels.failed,
   }[face];
@@ -57,6 +60,9 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
       case "needs-setup": {
         return "local";
       }
+      case "offline": {
+        return "offline";
+      }
       case "signed-out": {
         return "signed-out";
       }
@@ -65,6 +71,9 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
       }
     }
   });
+
+  /** The last round did not get through, so there is a reason to show and a retry to offer. */
+  const stopped = (): boolean => face() === "failed" || face() === "offline";
 
   const openSyncSettings = (): void => {
     props.onClose();
@@ -87,8 +96,12 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
         <p class="sync-popover-body">{t().sync.signedOutBody}</p>
       </Show>
 
+      <Show when={face() === "offline"}>
+        <p class="sync-popover-body">{t().sync.offlineBody}</p>
+      </Show>
+
       {/* The reason for the failure is not reworded: the returned text is shown as it is */}
-      <Show when={face() === "failed" && props.sync.message()}>
+      <Show when={stopped() && props.sync.message()}>
         {(message) => <pre class="sync-popover-error">{message()}</pre>}
       </Show>
 
@@ -130,13 +143,13 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
           fallback={
             <button
               type="button"
-              class={face() === "failed" ? "button-secondary" : "link-button"}
+              class={stopped() ? "button-secondary" : "link-button"}
               onClick={() => {
                 props.onClose();
                 void props.sync.syncNow();
               }}
             >
-              {face() === "failed" ? t().sync.retry : t().sync.now}
+              {stopped() ? t().sync.retry : t().sync.now}
             </button>
           }
         >

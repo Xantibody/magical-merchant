@@ -108,6 +108,9 @@ local scan → diff → `POST /sync/bulk`, repeated until nothing is left over.
   listeners are in place, and on each return to the foreground at most once
   a minute (`resume` in `lib/sync.ts`, called from `AppLayout`'s return hook).
   The minute is waived while something is unsent
+- A request that got no answer is `kind: "network"`, and the app shows it as
+  `offline`: a grey dot, no toast, the reason in the details. It covers a wrong
+  address and a TLS failure as well, which is why the reason is always shown
 - Every return also re-reads the login first (two local calls, no interval).
   `needs-setup` is a device never set up (quiet, "local only"); `signed-out`
   is one that was set up and lost its login: the status dot turns red and a

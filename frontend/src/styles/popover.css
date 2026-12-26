@@ -24,7 +24,8 @@
 }
 
 .sync-popover[data-face="syncing"] .icon,
-.sync-popover[data-face="local"] .icon {
+.sync-popover[data-face="local"] .icon,
+.sync-popover[data-face="offline"] .icon {
   color: var(--app-text-faint);
 }
 
