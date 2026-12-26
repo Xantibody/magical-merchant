@@ -5,8 +5,8 @@ use std::collections::{HashMap, HashSet};
 use super::day::DayLog;
 use super::entry::scrawl_entry_time;
 
-/// One record as its reader sees it, device spelled out, and how many records alike in
-/// every character came before it that day.
+/// One record with its device spelled out, and how many records alike in every character
+/// came before it that day.
 type Record = (String, usize);
 
 /// The day that holds what both sides did to it. Empty when nothing is left of it, `None`
@@ -39,12 +39,12 @@ pub(crate) fn merge(base: &str, ours: &str, theirs: &str) -> Option<String> {
     for (entry, _) in kept {
         let time = scrawl_entry_time(&entry);
         while let Some(earlier) = arriving.next_if(|other| scrawl_entry_time(other) < time) {
-            day.adopt(earlier, &their_day)?;
+            day.adopt(earlier, &their_day);
         }
         day.entries_mut().push(entry);
     }
     for entry in arriving {
-        day.adopt(entry, &their_day)?;
+        day.adopt(entry, &their_day);
     }
 
     if day.is_empty() {
@@ -55,7 +55,7 @@ pub(crate) fn merge(base: &str, ours: &str, theirs: &str) -> Option<String> {
 
 fn records(day: &DayLog) -> Vec<Record> {
     let mut seen: HashMap<String, usize> = HashMap::new();
-    day.expanded()
+    day.signed()
         .into_iter()
         .map(|line| {
             let count = seen.entry(line.clone()).or_default();
@@ -173,6 +173,40 @@ mod tests {
             merged.contains(&line.replace("\"d\":1", "\"d\":2")),
             "{merged}"
         );
+    }
+
+    /// What someone writes can look like the end of a line. The number is the one in the
+    /// JSON, however that JSON is spaced and whatever else it holds.
+    #[test]
+    fn a_body_that_reads_like_a_device_number_is_not_touched() {
+        let ours = day(&[(9, "desk", &mac())]);
+        let theirs = "---\ndevices:\n- os: android\n---\n\n\
+            - [08:00:00] remember \"d\":1 {\"in\":{\"d\":1}, \"d\": 1, \"on\":{\"d\":1}}\n";
+
+        let merged = merge("", &ours, theirs).unwrap();
+
+        assert!(
+            merged.contains(
+                "- [08:00:00] remember \"d\":1 {\"in\":{\"d\":1}, \"d\": 2, \"on\":{\"d\":1}}\n"
+            ),
+            "{merged}"
+        );
+        assert!(merged.contains("- os: android\n"), "{merged}");
+    }
+
+    /// A newer build may write a key this one does not know. Two lines that differ only
+    /// there are two records, though they read the same here.
+    #[test]
+    fn records_that_differ_in_an_unknown_key_are_both_kept() {
+        let line = |mood: &str| format!("- [08:00:00] same {{\"mood\":\"{mood}\",\"d\":1}}\n");
+        let day = |lines: &str| format!("---\ndevices:\n- os: macos\n---\n\n{lines}");
+        let (calm, tired) = (day(&line("calm")), day(&line("tired")));
+
+        assert_eq!(
+            merge("", &calm, &tired).unwrap(),
+            day(&(line("calm") + &line("tired")))
+        );
+        assert_eq!(merge(&calm, &calm, &tired).unwrap(), tired);
     }
 
     #[test]
