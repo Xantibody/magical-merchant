@@ -7,7 +7,7 @@
 
 mod draft;
 mod edit;
-mod file;
+pub(crate) mod file;
 mod folder;
 mod new_note;
 mod today;

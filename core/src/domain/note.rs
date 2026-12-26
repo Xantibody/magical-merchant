@@ -14,6 +14,7 @@ mod history;
 pub(crate) mod id;
 pub(crate) mod kind;
 pub(crate) mod list;
+pub(crate) mod merge;
 mod open;
 mod repair;
 mod revision;
