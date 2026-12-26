@@ -8,7 +8,6 @@ import { createLeaveHandlers } from "./leave";
 import type { LeaveHandlers } from "./leave";
 import type { SaveStatus } from "./note-session";
 import type { BackStage } from "./palm-gestures";
-import type { NoteKind } from "./commands";
 
 /** The save state the status dot wears, and the time of the last successful save. */
 interface SaveState {
@@ -73,6 +72,8 @@ interface PageLevels {
 /** What the search field opens with. */
 interface SearchSeed {
   tags?: string[];
+  /** Called to go somewhere rather than to type: a phone's keyboard stays down. */
+  places?: boolean;
 }
 
 /** Only one popover can be open at a time. */
@@ -137,27 +138,26 @@ export interface Shell {
   closeSearch: () => void;
   /**
    * One level out. A screen with a level of its own under the route (a note opened from the
-   * list, a Settings page) hands its "back" here, so a phone's round back button, the stroke
-   * to the right, Android's back and the place pill all take the same step. Null at the top of
-   * a surface, where there is nothing further out.
+   * list, a Settings page) hands its "back" here, so the word at a phone's foot, the stroke to
+   * the right and Android's back all take the same step. Null at the top of a surface, where
+   * there is nothing further out.
    */
   headerBack: Accessor<(() => void) | null>;
   setHeaderBack: (back: (() => void) | null) => void;
   /**
-   * The part of a phone's place pill that a surface fills with its own controls (Scrawl's
-   * field). The pill belongs to the shell so it survives the move between surfaces and can
-   * stretch and shrink as one element; what goes in it stays owned by the surface (a Portal).
-   * Undefined while no pill is mounted.
+   * The part of the line at a phone's foot that a surface fills with its own controls (Scrawl's
+   * field). The line belongs to the shell so the word on it keeps its place between surfaces;
+   * what goes beside it stays owned by the surface (a Portal). Undefined while no line is
+   * mounted.
    */
   placesSlot: Accessor<HTMLElement | undefined>;
   setPlacesSlot: (slot?: HTMLElement) => void;
-  /** A surface sends the pill away while a bar of its own stands there (Scrawl's select mode). */
+  /** A surface sends the line away while a bar of its own stands there (Scrawl's select mode). */
   placesAway: Accessor<boolean>;
   setPlacesAway: (away: boolean) => void;
   /**
-   * Whether the chrome has slimmed while reading (4, 58, 63): the bar at a phone's foot folds to
-   * one thin line of words, and a wide window's note strip steps back. A list or a page that
-   * scrolls reports it (`lib/slim.ts`); the top of anything brings it back.
+   * Whether a wide window's note strip has stepped back while the page is read (4, 58). A list
+   * or a page that scrolls reports it (`lib/slim.ts`); the top of anything brings it back.
    */
   slim: Accessor<boolean>;
   setSlim: (slim: boolean) => void;
@@ -181,13 +181,7 @@ export interface Shell {
   /** The page's own levels for a wide window's two-finger strokes; null where it has none. */
   pageLevels: Accessor<PageLevels | null>;
   setPageLevels: (levels: PageLevels | null) => void;
-  /**
-   * The note last opened on each surface. The place pill's Note and Codex go straight back to it
-   * (93), the way a writer's machine returns to its draft; a held press is the way to the list.
-   */
-  lastNote: Accessor<Partial<Record<NoteKind, string>>>;
-  setLastNote: (kind: NoteKind, filename: string | undefined) => void;
-  /** Whether the one-line window over the place pill is up (68): a Scrawl line from anywhere. */
+  /** Whether the one-line window at the foot is up (68): a Scrawl line from anywhere. */
   quickJot: Accessor<boolean>;
   setQuickJot: (open: boolean) => void;
   /**
@@ -219,13 +213,6 @@ export interface Shell {
   dataVersion: Accessor<number>;
   refreshData: () => void;
   /**
-   * A record was added or removed on this screen. Only the place pill's count of today rereads
-   * for it: the screen that wrote has already updated itself, and `refreshData` would reread
-   * every view.
-   */
-  recordsVersion: Accessor<number>;
-  recordsChanged: () => void;
-  /**
    * The mirror of `refreshData`: the user is leaving the app (`lib/leave.ts`). A screen with
    * something pending registers what writes it; AppLayout runs them all, then syncs.
    */
@@ -255,7 +242,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const [backStage, setBackStage] = createSignal<(() => BackStage | null) | null>(null);
   const [listTucked, setListTucked] = createSignal(readListTucked());
   const [pageLevels, setPageLevels] = createSignal<PageLevels | null>(null);
-  const [lastNote, setLastNote] = createSignal<Partial<Record<NoteKind, string>>>({});
   const [quickJot, setQuickJot] = createSignal(false);
   const [notePanelPinned, setNotePanelPinned] = createSignal(false);
   const [noteState, setNoteState] = createSignal<NoteState | null>(null);
@@ -263,7 +249,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const [saveState, setSaveState] = createSignal<SaveState>(IDLE_SAVE);
   const [toast, setToast] = createSignal<Toast | null>(null);
   const [dataVersion, setDataVersion] = createSignal(0);
-  const [recordsVersion, setRecordsVersion] = createSignal(0);
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -320,8 +305,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
     },
     pageLevels,
     setPageLevels,
-    lastNote,
-    setLastNote: (kind, filename) => setLastNote((last) => ({ ...last, [kind]: filename })),
     quickJot,
     setQuickJot,
     notePanelPinned,
@@ -344,8 +327,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
     },
     dataVersion,
     refreshData: () => setDataVersion((v) => v + 1),
-    recordsVersion,
-    recordsChanged: () => setRecordsVersion((v) => v + 1),
     onLeave: leaveHandlers.register,
     leave: leaveHandlers.run,
   };

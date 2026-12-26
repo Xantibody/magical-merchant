@@ -10,6 +10,8 @@ import HoldButton from "../../components/HoldButton";
 import { typedInvoke } from "../../lib/commands";
 import type { Connection } from "../../lib/commands";
 import { t } from "../../lib/i18n";
+import { createWide } from "../../lib/media";
+import { useShell } from "../../lib/shell";
 import { syncErrorKind, syncErrorText } from "../../lib/sync-status";
 import { Row } from "./Rows";
 
@@ -391,8 +393,23 @@ function ConnectRows(props: { sync: SyncSettings }): JSX.Element {
 }
 
 export default function SyncPage(props: { sync: SyncSettings }): JSX.Element {
+  const shell = useShell();
+  const wide = createWide();
   return (
     <Show when={props.sync.loaded()}>
+      {/* A phone draws no state while all is well, so the details have no mark to be opened
+          from. The switches in them are settings, and this is where those are looked for */}
+      <Show when={!wide() && props.sync.connected()}>
+        <Row label={t().settings.autoSync} desc={t().settings.autoSyncDesc}>
+          <button
+            type="button"
+            class="button-secondary"
+            onClick={(e) => shell.togglePopover("sync", e.currentTarget)}
+          >
+            {t().settings.autoSyncOpen}
+          </button>
+        </Row>
+      </Show>
       <Show
         when={!props.sync.connected() || props.sync.changing()}
         fallback={<ConnectedRow sync={props.sync} />}

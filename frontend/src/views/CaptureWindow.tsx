@@ -31,7 +31,7 @@ async function hear(event: string, run: () => void): Promise<UnlistenFn | null> 
 const TWICE_MS = 300;
 
 /**
- * The window the OS key floats over any app (38, 67): the place pill and nothing else. Enter
+ * The window the OS key floats over any app (38, 67): the one-line pill and nothing else. Enter
  * records and the window goes; the same key pressed again does the same; Esc puts it away and
  * the half-typed line waits in it (and in the app's own field, which keeps the same draft) for
  * the next time. What it records the main window hears about (`capture_window_sent`), so a

@@ -3,12 +3,11 @@ import type { JSX } from "@solidjs/web";
 import { render, screen, fireEvent, cleanup } from "@solidjs/testing-library";
 import {
   StatusDetails,
-  StatusDotButton,
   StatusLine,
   StatusLinks,
   dotLabel,
   dotTone,
-  statusWords,
+  faultWords,
   syncLine,
 } from "./StatusDot";
 import { ShellProvider, useShell } from "../lib/shell";
@@ -110,39 +109,23 @@ describe("syncLine", () => {
   });
 });
 
-describe("statusWords", () => {
-  // With no save on this screen the save half borrows the dot's words, which are the sync's here
-  it("says offline once, beside a save that is on the device", () => {
-    expect(statusWords({ status: "idle", at: "" }, "offline")).toBe("保存しました · オフライン");
-  });
-});
-
-describe("StatusDotButton", () => {
-  afterEach(() => {
-    cleanup();
+// All a phone says of the state: what needs nothing from anyone is not said at all
+describe("faultWords", () => {
+  it("says nothing while all is well or on its way", () => {
+    expect(faultWords("savedAt", "success")).toBe("");
+    expect(faultWords("saving", "syncing")).toBe("");
+    expect(faultWords("idle", "needs-setup")).toBe("");
   });
 
-  it("wears the tone of the save", () => {
-    const shell = inShell(() => <StatusDotButton sync="success" onOpen={() => {}} />);
-    const dot = screen.getByRole("button", { name: /保存と同期/u });
-
-    expect(dot.dataset.tone).toBe("ok");
-
-    shell.setSaveState({ status: "saving", at: "" });
-    expect(dot.dataset.tone).toBe("busy");
-
-    shell.setSaveState({ status: "failed", at: "" });
-    expect(dot.dataset.tone).toBe("failed");
+  // It passes without the user, and what was written is safe on this device
+  it("says nothing while the server is out of reach", () => {
+    expect(faultWords("savedAt", "offline")).toBe("");
   });
 
-  it("hands the pressed button over so the popover can fold on it", () => {
-    const onOpen = vi.fn<(trigger: HTMLElement) => void>();
-    inShell(() => <StatusDotButton sync="success" onOpen={onOpen} />);
-    const dot = screen.getByRole("button", { name: /保存と同期/u });
-
-    fireEvent.click(dot);
-
-    expect(onOpen).toHaveBeenCalledWith(dot);
+  it("names the half that failed, the save first", () => {
+    expect(faultWords("savedAt", "error")).toBe("同期に失敗しました");
+    expect(faultWords("idle", "no-key")).toBe("同期の鍵が使えません");
+    expect(faultWords("failed", "error")).toBe("保存できませんでした");
   });
 });
 
@@ -165,6 +148,27 @@ describe("StatusLine", () => {
     inShell(() => <StatusLine sync="needs-setup" onOpen={() => {}} />);
 
     expect(screen.getByText("保存しました")).toBeDefined();
+  });
+
+  // With no save on this screen the save half borrows the dot's words, which are the sync's here
+  it("says offline once, beside a save that is on the device", () => {
+    inShell(() => <StatusLine sync="offline" onOpen={() => {}} />);
+
+    expect(screen.getByText("保存しました")).toBeDefined();
+    expect(screen.getAllByText("オフライン")).toHaveLength(1);
+  });
+
+  it("wears the tone of the save", () => {
+    const shell = inShell(() => <StatusLine sync="success" onOpen={() => {}} />);
+    const line = screen.getByRole("button", { name: /保存と同期/u });
+
+    expect(line.dataset.tone).toBe("ok");
+
+    shell.setSaveState({ status: "saving", at: "" });
+    expect(line.dataset.tone).toBe("busy");
+
+    shell.setSaveState({ status: "failed", at: "" });
+    expect(line.dataset.tone).toBe("failed");
   });
 
   it("turns red with the failure and opens the details", () => {

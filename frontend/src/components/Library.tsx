@@ -47,17 +47,16 @@ function placeLabel(place: Place): string {
  * The shelf does one thing: it changes the place. The four places hang from the foot with the
  * search and the fan's + under them, and the app's state is a dot at the top. Tags are Browse's
  * job and Templates and Settings are found in the empty search field, so a wide window stands it
- * as a rail of icons. A phone has no shelf: its places are on the pill at the foot, and one way
+ * as a rail of icons. A phone has no shelf: the word at its foot lists its places, and one way
  * to each place is enough. Every row leads somewhere visible, so moving between surfaces needs
  * neither hover nor a key (R1).
  *
  * It carries no counts: a 64px rail has no room to show one, and reading every record to fill
- * a number nobody sees cost a `browse_all` on every change. Today's count is on the phone's
- * pill, where it is seen.
+ * a number nobody sees cost a `browse_all` on every change.
  */
 export default function Library(props: LibraryProps): JSX.Element {
   const location = useLocation();
-  /** The + at the foot: the same ring as a held pill (65, 68), for a pointer or a thumb. */
+  /** The + at the foot: the same ring as a phone's held word (65, 68). */
   const ring = createRingPress({ choices: () => props.choices, holdMs: 0 });
 
   const isHere = (path: RoutePath): boolean => location.pathname === path;

@@ -19,7 +19,7 @@ import { typedInvoke } from "../../lib/commands";
 import { t } from "../../lib/i18n";
 import { Row } from "./Rows";
 
-/** A desktop: a pointer that hovers. A phone has the held pill, the icon and Share instead */
+/** A desktop: a pointer that hovers. A phone has the held word, the icon and Share instead */
 function desktop(): boolean {
   return globalThis.matchMedia("(hover: hover)").matches;
 }

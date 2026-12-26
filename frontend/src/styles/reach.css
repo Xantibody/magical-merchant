@@ -71,15 +71,8 @@
 
 /* The control the ring came out of stays lit over the dimmed page: it is where the thumb is,
    and pressing it again folds the ring */
-.ring-trigger[aria-expanded="true"],
-.place-switch--ring {
+.ring-trigger[aria-expanded="true"] {
   z-index: 141;
-}
-
-/* The place a slide along the pill would let go on, lit as a petal under the thumb is */
-.place-switch-button--aimed {
-  background: var(--app-accent);
-  color: var(--app-on-accent);
 }
 
 /* ---------------- the ring (65, 68, 93) ---------------- */
@@ -289,20 +282,6 @@
   }
 }
 
-/* A phone's field is in the place pill (16px + 56px), which floats: the band stands just over
-   it, and goes up with it over a keyboard that leaves the page its height */
-@media (max-width: 767px) {
-  .scrawl-composer {
-    padding: 6px 16px calc(16px + 56px + 8px + var(--keyboard-lift, 0px));
-  }
-
-  .scrawl-big-title {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-  }
-}
-
 /* While a line is typed, a tag is one press to add (71): the chips take the accent's ground */
 .tag-chip--add {
   border-color: transparent;
@@ -352,8 +331,8 @@
 
 /* ---------------- the one-line window in the pill's shape (38, 67, 68) ---------------- */
 
-/* The place pill stretched over Scrawl, taken whole: Scrawl's mark where the places stand,
-   then the same field and send. One quiet line under it says how it sends and closes */
+/* One box over whatever is open: Scrawl's mark, then the same field and send. One quiet line
+   under it says how it sends and closes */
 .capture-pill {
   display: flex;
   flex-direction: column;
@@ -494,18 +473,4 @@ html.capture-page #root {
     padding-bottom: calc(8px + var(--safe-bottom));
     border-top: 1px solid var(--app-hairline);
   }
-}
-
-/* ---------------- the folded bar names what is read (56) ---------------- */
-
-/* A note's title can be long: it takes the cut, and the state's words beside it stay whole */
-.palm-slim-place {
-  flex: 0 1 auto;
-  min-width: 2em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.palm-slim-words {
-  flex: none;
 }

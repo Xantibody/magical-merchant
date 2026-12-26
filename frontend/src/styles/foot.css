@@ -1,0 +1,196 @@
+/* The foot of a phone's screen: the one word that says where you are (FootLine.tsx), and what a
+   surface sets beside it. No box, no shadow and no mark: the tone alone says these are not the
+   writing. Everything here is 48px high, so the word, the field and a page's buttons lie on one
+   line, and that line is at the same height on every screen. A wide window mounts none of it */
+@media (max-width: 767px) {
+  .foot-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    /* Over an on-screen keyboard that leaves the page its height (lib/keyboard-inset.ts) */
+    bottom: var(--keyboard-lift, 0px);
+    z-index: 25;
+    display: flex;
+    align-items: flex-end;
+    gap: 16px;
+    padding: 0 20px 18px;
+    /* It hides the rows scrolled under it, so it takes their presses too: a row nobody sees
+       must not open */
+    background: var(--app-surface);
+  }
+
+  /* The rows fade out under the line rather than being cut by it */
+  .foot-line::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 26px;
+    background: linear-gradient(to bottom, transparent, var(--app-surface));
+    pointer-events: none;
+  }
+
+  .foot-word {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    /* The shortest word is narrower than a finger */
+    min-width: 44px;
+    height: 48px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--app-text-muted);
+    font: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+
+  .foot-fault {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--app-danger);
+  }
+
+  .foot-slot {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* ---------------- Scrawl's field ---------------- */
+
+  .scrawl-dock {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* The question in it says that it is a field. Focused, the caret does */
+  .scrawl-dock .capture-bar {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+    gap: 0;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+  }
+
+  /* 16px keeps a phone's browser from zooming into the field */
+  .scrawl-dock .capture-input {
+    font-size: 16px;
+  }
+
+  /* The caret is the focus mark of a field with no edge to draw a ring on */
+  .scrawl-dock .capture-input:focus-visible {
+    outline: none;
+  }
+
+  .scrawl-dock .capture-send {
+    width: 44px;
+    height: 48px;
+    margin-right: -10px;
+    border-radius: 0;
+    background: none;
+    color: var(--app-text);
+  }
+
+  /* There is nothing to send yet */
+  .scrawl-dock .capture-send:disabled {
+    visibility: hidden;
+  }
+
+  /* The keyboard is under the line, so the completion opens above it */
+  .scrawl-dock .capture-bar .tag-suggest {
+    bottom: calc(100% + 13px);
+  }
+
+  /* ---------------- the places, and the search ---------------- */
+
+  /* The same line, asked. The word is where it was and now closes; the places rise from it, the
+     ones gone to most nearest the thumb */
+  .search-head {
+    padding: 0 20px 18px;
+  }
+
+  .search-input-row {
+    min-height: 48px;
+    gap: 16px;
+    padding: 0;
+    border: none;
+    border-radius: 0;
+    background: none;
+  }
+
+  .search-input {
+    padding: 0;
+  }
+
+  /* The axes of the search, told as the places are: the one in force is the bright word */
+  .search-chips {
+    gap: 0 24px;
+  }
+
+  .search-chip-group {
+    gap: 0 20px;
+  }
+
+  .search-chip {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    font-size: 14px;
+    text-align: start;
+  }
+
+  .search-chip[aria-pressed="true"] {
+    background: none;
+    font-weight: 700;
+  }
+
+  .search-column {
+    padding-inline: 20px;
+  }
+
+  .search .palette-row {
+    min-height: 48px;
+    padding: 8px 0;
+    border-radius: 0;
+    font-size: 16px;
+  }
+
+  .search .palette-row--place {
+    font-size: 17px;
+  }
+
+  .search .palette-row[aria-current="page"] {
+    font-weight: 700;
+  }
+
+  /* Under a word being typed, something to do is told from what was found by its tone */
+  .search .palette-row--action:not(.palette-row--place) {
+    color: var(--app-text-muted);
+  }
+
+  .search .palette-row--fault {
+    color: var(--app-danger);
+  }
+
+  /* ---------------- the popovers called from here ---------------- */
+
+  /* What called them was a row that has gone, so they stand over the word that led to it */
+  .popover-anchor--sync,
+  .popover-anchor--calendar {
+    top: auto;
+    right: auto;
+    bottom: 88px;
+    left: 12px;
+  }
+}

@@ -1,9 +1,11 @@
-import { describe, it, expect, afterEach, beforeAll, beforeEach, vi } from "vitest";
+import { describe, it, expect, afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { render, fireEvent, cleanup, screen, waitFor } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
+import { page } from "vitest/browser";
 import SearchField from "./SearchField";
 import type { SearchFieldCommand } from "./SearchField";
 import type { SearchHit } from "../lib/commands";
+import type { FootPlace } from "../lib/foot-places";
 import { loadGlyphs } from "../lib/glyphs";
 
 function hit(title: string, change: Partial<SearchHit> = {}): SearchHit {
@@ -39,7 +41,13 @@ function renderField(hits: SearchHit[], tags: string[] = [], commands: SearchFie
   const onOpen = vi.fn<(hit: SearchHit) => void>();
   const onClose = vi.fn<() => void>();
   render(() => (
-    <SearchField seed={{ tags }} commands={commands} onOpen={onOpen} onClose={onClose} />
+    <SearchField
+      seed={{ tags }}
+      commands={commands}
+      places={[]}
+      onOpen={onOpen}
+      onClose={onClose}
+    />
   ));
   const input = screen.getByRole<HTMLInputElement>("searchbox");
   return { searches, onOpen, onClose, input };
@@ -53,6 +61,8 @@ function typed(input: HTMLInputElement, value: string): void {
 const label = (): Element | null => document.querySelector(".palette-row-label");
 
 describe("SearchField", () => {
+  beforeAll(() => page.viewport(1280, 800));
+
   afterEach(() => {
     cleanup();
     clearMocks();
@@ -397,5 +407,154 @@ describe("SearchField", () => {
       expect(tops).toHaveLength(3);
       expect(tops).toStrictEqual(tops.toSorted((a, b) => a - b));
     });
+  });
+});
+
+function phonePlaces(): FootPlace[] {
+  return [
+    { id: "/settings", label: "設定", run: vi.fn<() => void>() },
+    { id: "/notes", label: "Note", run: vi.fn<() => void>() },
+    { id: "/", label: "Scrawl", here: true, run: vi.fn<() => void>() },
+  ];
+}
+
+/** Everything the field lists, each row as it reads. */
+const rowTexts = (): (string | null)[] =>
+  [...document.querySelectorAll("[data-row]")].map((row) => row.textContent);
+
+describe("SearchField on a phone", () => {
+  const settings: SearchFieldCommand = {
+    id: "sync-now",
+    label: "今すぐ同期",
+    icon: "gear",
+    shortcut: "⌘S",
+    run: vi.fn<() => void>(),
+  };
+
+  function call(options: { hits?: SearchHit[]; listed?: FootPlace[]; places?: boolean } = {}) {
+    const asked: string[] = [];
+    mockIPC((cmd) => {
+      asked.push(cmd);
+      return cmd === "search_records" ? (options.hits ?? []) : [hit("最近の記録")];
+    });
+    const onOpen = vi.fn<(hit: SearchHit) => void>();
+    const onClose = vi.fn<() => void>();
+    render(() => (
+      <SearchField
+        seed={{ places: options.places }}
+        commands={[settings]}
+        places={options.listed ?? phonePlaces()}
+        onOpen={onOpen}
+        onClose={onClose}
+      />
+    ));
+    return { asked, onOpen, onClose, input: screen.getByRole<HTMLInputElement>("searchbox") };
+  }
+
+  beforeAll(async () => {
+    await import("../index.css");
+    await page.viewport(390, 844);
+  });
+
+  afterEach(() => {
+    cleanup();
+    clearMocks();
+  });
+
+  afterAll(() => page.viewport(1280, 800));
+
+  // Asked where to go, it answers that alone: no records, no chips, no headings, no marks
+  it("lists the places by their names and nothing else", async () => {
+    const { asked } = call({ places: true });
+
+    expect(rowTexts()).toStrictEqual(["設定", "Note", "Scrawl"]);
+    expect(document.querySelector(".search .icon")).toBeNull();
+    expect(screen.queryByRole("group", { name: "種類" })).toBeNull();
+    expect(document.querySelector(".palette-section")).toBeNull();
+    expect(document.querySelector(".palette-row--active")).toBeNull();
+    expect(screen.getByText("Scrawl").closest("[aria-current=page]")).not.toBeNull();
+    // Nothing is shown, so nothing is read
+    await Promise.resolve();
+    expect(asked).toStrictEqual([]);
+  });
+
+  // The word was pressed to go somewhere: a keyboard coming up would cover half the way
+  it("keeps the keyboard down when called for the places, and brings it for a search", () => {
+    const { input } = call({ places: true });
+    expect(document.activeElement).not.toBe(input);
+    expect(document.querySelector(".search")?.contains(document.activeElement)).toBe(true);
+    cleanup();
+
+    const search = call();
+    expect(document.activeElement).toBe(search.input);
+  });
+
+  it("goes to the place pressed, and closes", () => {
+    const listed = phonePlaces();
+    const { onClose } = call({ listed, places: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "Note" }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(listed[1]?.run).toHaveBeenCalledTimes(1);
+  });
+
+  // Nothing is lit on an empty field, so there is nothing Enter could have been aimed at
+  it("does nothing on an Enter in the empty field", () => {
+    const listed = phonePlaces();
+    const { input, onClose } = call({ listed });
+
+    fireEvent.keyDown(input, { key: "Enter" });
+
+    expect(onClose).not.toHaveBeenCalled();
+    for (const place of listed) {
+      expect(place.run).not.toHaveBeenCalled();
+    }
+  });
+
+  it("finds by a word: the records in their own words, and the chips to narrow them", async () => {
+    const { input } = call({ hits: [hit("会議メモ"), hit("散歩", { kind: "scrawl" })] });
+
+    typed(input, "メモ");
+
+    await screen.findByText("散歩");
+    expect(rowTexts()).toStrictEqual(["会議メモ", "散歩"]);
+    expect(screen.queryByRole("group", { name: "種類" })).not.toBeNull();
+    expect(document.querySelector(".kind-dot")).toBeNull();
+    expect(document.querySelector(".palette-count")).toBeNull();
+    expect(document.querySelector(".palette-row--active")).toBeNull();
+  });
+
+  // Found in the body and not in the title, the row would otherwise not say why it is there
+  it("adds the words around a match only where the title does not hold it", async () => {
+    const { input } = call({
+      hits: [
+        hit("献立", { snippet: "金曜はカレーにする", match_start: 3, match_len: 3 }),
+        hit("旅行", { snippet: "旅行 荷物は前の日に" }),
+      ],
+    });
+
+    typed(input, "カレー");
+
+    await screen.findByText("旅行");
+    expect(rowTexts()).toStrictEqual(["献立金曜はカレーにする", "旅行"]);
+  });
+
+  // What stays behind a word: a sync by hand has no button on a phone's page
+  it("runs a command named by the word", async () => {
+    const { input } = call();
+
+    typed(input, "同期");
+    fireEvent.click(await screen.findByRole("button", { name: "今すぐ同期" }));
+
+    expect(settings.run).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes on the word that took the place of the screen's name", () => {
+    const { onClose } = call({ places: true });
+
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

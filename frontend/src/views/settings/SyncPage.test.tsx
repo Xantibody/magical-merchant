@@ -5,6 +5,7 @@ import { createSignal } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import SyncPage, { createSyncSettings } from "./SyncPage";
 import { t } from "../../lib/i18n";
+import { ShellProvider } from "../../lib/shell";
 
 const BUCKET = { bucket_url: "https://r2.example/notes", region: "auto", key_id: "key-id" };
 const NO_BUCKET = { bucket_url: "", region: "", key_id: "" };
@@ -52,10 +53,10 @@ function Page(): JSX.Element {
   const [message, setMessage] = createSignal("");
   const sync = createSyncSettings({ setMessage, flash: setMessage });
   return (
-    <>
+    <ShellProvider>
       <SyncPage sync={sync} />
       <p>{message()}</p>
-    </>
+    </ShellProvider>
   );
 }
 

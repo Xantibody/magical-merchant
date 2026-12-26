@@ -112,13 +112,4 @@
   .search-chip-rule {
     display: none;
   }
-
-  .search-chip {
-    min-height: 36px;
-    padding-inline: 12px;
-  }
-
-  .search .palette-row {
-    min-height: 44px;
-  }
 }

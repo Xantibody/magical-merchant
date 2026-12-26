@@ -45,31 +45,6 @@ interface DotProps {
   onOpen: (trigger: HTMLElement) => void;
 }
 
-/**
- * The button itself. A phone uses it alone, in its top right corner. The mark is a child, not
- * `::after`, because `::after` is where the hint layer draws its badge.
- */
-export function StatusDotButton(props: DotProps): JSX.Element {
-  const shell = useShell();
-  const tone = (): DotTone => dotTone(shell.saveState().status, props.sync);
-  const label = (): string => `${t().status.label}: ${dotLabel(tone(), props.sync)}`;
-
-  return (
-    <button
-      type="button"
-      class="status-dot"
-      data-tone={tone()}
-      title={label()}
-      aria-label={label()}
-      aria-expanded={shell.popover() === "sync" ? "true" : "false"}
-      data-hint-key={shortcutLabel("syncNow")}
-      onClick={(e) => props.onOpen(e.currentTarget)}
-    >
-      <span class="status-dot-mark" />
-    </button>
-  );
-}
-
 interface LinksProps {
   onScrawl: () => void;
   onSearch: () => void;
@@ -155,27 +130,22 @@ function saveHalf(save: { status: SaveStatus; at: string }, sync: SyncStatus): s
 }
 
 /**
- * The whole state as one short line, the save's time then the sync: what the phone's bar says
- * once it has folded while reading (12). The save half falls back the way the status line's does.
+ * What failed, in words, or an empty string. It is all a phone says of the state (`FootLine`):
+ * while everything is kept there is nothing to do, so nothing is drawn. The save comes first,
+ * because words that did not land are lost sooner than words that did not travel.
  */
-export function statusWords(save: { status: SaveStatus; at: string }, sync: SyncStatus): string {
-  const first = saveHalf(save, sync);
-  const second = syncLine(sync);
-  return second ? `${first} · ${second}` : first;
-}
-
-/**
- * The save half alone. Beside a note's title the folded bar has room for one half (56): while
- * all is well the dot already says the sync, so the save is said whole and the title gives way.
- */
-export function saveWords(save: { status: SaveStatus; at: string }, sync: SyncStatus): string {
-  return statusWords(save, sync).split(" · ")[0] ?? "";
+export function faultWords(save: SaveStatus, sync: SyncStatus): string {
+  if (dotTone(save, sync) !== "failed") {
+    return "";
+  }
+  return save === "failed" ? t().status.saveFailed : syncLine(sync);
 }
 
 /**
  * The dot with its words, at the top of the shelf's rail (R5): the save and the sync are read
  * without pressing anything. The colour keeps its meaning; the words say which half it is
- * about. Pressing it opens the same details the bare dot does.
+ * about. Pressing it opens the details. The mark is a child, not `::after`, because `::after` is
+ * where the hint layer draws its badge.
  */
 export function StatusLine(props: DotProps): JSX.Element {
   const shell = useShell();

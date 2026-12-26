@@ -4,7 +4,7 @@
    +. A 64px rail of 44px icons, always: it changes the place and nothing else, so names beside
    the icons would be mostly empty room. The names are not gone: each shows beside its icon on
    hover and on keyboard focus, the status line's words included, so the rail asks for no
-   memorising. A phone has no rail: its places are on the pill (layout.css) */
+   memorising. A phone has no rail: its places are behind the word at its foot (foot.css) */
 .library {
   position: relative;
   z-index: 40;

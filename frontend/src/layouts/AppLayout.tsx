@@ -17,19 +17,12 @@ import {
   watchCaptured,
 } from "../lib/capture-window";
 import SheetGrip from "../components/SheetGrip";
-import {
-  StatusDetails,
-  StatusDotButton,
-  StatusLinks,
-  saveWords,
-  statusWords,
-  dotTone,
-} from "../components/StatusDot";
+import { StatusDetails, StatusLinks, faultWords } from "../components/StatusDot";
 import SyncPopover from "../components/SyncPopover";
 import SyncProgressLine from "../components/SyncProgressLine";
 import UndoToast from "../components/UndoToast";
 import FirstRunCard from "../components/FirstRunCard";
-import PlaceSwitch from "../components/PlaceSwitch";
+import FootLine from "../components/FootLine";
 import { foldRing, ringStanding } from "../components/Ring";
 import { createKeyboardInset } from "../lib/keyboard-inset";
 import { ShellProvider, useShell } from "../lib/shell";
@@ -47,7 +40,9 @@ import {
   startsTypedSearch,
 } from "../lib/shortcuts";
 import { ROUTES, routeLabel, settingsPage } from "../lib/routes";
+import { footPlaces } from "../lib/foot-places";
 import { ringChoices } from "../lib/ring";
+import { toTop } from "../lib/scrawl-scroll";
 import type { RoutePath } from "../lib/routes";
 import { noteRoute, writeRoute } from "../lib/note-route";
 import { typedInvoke } from "../lib/commands";
@@ -77,6 +72,15 @@ function watching(watch: () => Promise<() => void>): () => void {
     stop = await watch();
   })();
   return () => stop?.();
+}
+
+/** Scrawl's own field, under the thumb on a phone and at the sheet's foot on a wide window. */
+function focusScrawlField(): void {
+  requestAnimationFrame(() =>
+    document
+      .querySelector<HTMLTextAreaElement>(".scrawl .capture-input, .scrawl-dock .capture-input")
+      ?.focus(),
+  );
 }
 
 function Chrome(props: { children?: JSX.Element }): JSX.Element {
@@ -113,14 +117,14 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const writing = (): boolean => new URLSearchParams(location.search).get("edit") === "1";
   const wide = createWide();
   /**
-   * Lifts what is typed into at the foot over the keyboard: the pill holding Scrawl's field, the
+   * Lifts what is typed into at the foot over the keyboard: the line holding Scrawl's field, the
    * one-line window, and the search field, which lies at the foot too (reach.css).
    */
   const keyboard = createKeyboardInset(
     () => !wide() && (isActive(ROUTES.SCRAWL) || shell.quickJot() || shell.searchSeed() !== null),
   );
 
-  // A move brings the bar back whole: the new screen has not been read yet
+  // A move brings a note's strip back whole: the new screen has not been read yet
   createEffect(
     () => location.pathname,
     () => {
@@ -234,18 +238,17 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     requestAnimationFrame(() => shell.togglePopover("new-note-menu"));
   };
 
-  /** Scrawl's own field, under the thumb: the pill brought back whole if reading had folded it. */
-  const focusScrawlField = (): void => {
-    shell.setSlim(false);
-    requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLTextAreaElement>(".scrawl .capture-input, .scrawl-dock .capture-input")
-        ?.focus(),
-    );
+  /** Scrawl's calendar: it belongs to that page, so from anywhere else the page comes first. */
+  const openCalendar = (): void => {
+    if (!isActive(ROUTES.SCRAWL)) {
+      navigate(ROUTES.SCRAWL);
+    }
+    shell.closePopovers();
+    requestAnimationFrame(() => shell.togglePopover("calendar"));
   };
 
-  // The ring's petals from the pill and a wide window's shelf (lib/ring.ts keeps their one
-  // order). On Scrawl the line is the field right there
+  // The ring's petals from a phone's foot and a wide window's shelf (lib/ring.ts keeps their
+  // one order). On Scrawl the line is the field right there
   const ring = createMemo(() => {
     const onScrawl = isActive(ROUTES.SCRAWL);
     return ringChoices({
@@ -302,39 +305,23 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const canGoBack = (): boolean => shell.headerBack() !== null;
   /**
    * A level that is a form being filled in (a template open in its editor), like writing: the
-   * keyboard and the form's own bar have the foot, so the pill and the round way out step away
-   * and the form's own back at its top stands in.
+   * keyboard and the form's own bar have the foot, so the word there steps away and the form's
+   * own back stands in.
    */
   const editingLevel = (): boolean => writing() || (isActive(ROUTES.TEMPLATES) && canGoBack());
   /**
-   * Whether the place pill stands. It does on every screen, Settings, Templates and Browse
-   * included: those are reached from the empty search field, and without the pill under them
-   * the only way out would be through that field again (P8). Not while writing: the keyboard
-   * has the foot then.
+   * Whether the word at a phone's foot stands. It does on every screen, Settings, Templates and
+   * Browse included: it is the way out of them as it is the way in (P8). Not while writing: the
+   * keyboard has the foot then.
    */
-  const placesShown = (): boolean =>
+  const footShown = (): boolean =>
     !wide() && !editingLevel() && !shell.placesAway() && !shell.paper() && !shell.quickJot();
   /**
-   * A phone's round way out, low on the left where the thumb already is: shown on a level that
-   * is read (a note, a Settings page), after the pill, which keeps its place (palm.css). It is
-   * what a stroke to the right does there, so the stroke always has a button to match (60).
+   * What failed, in words, or nothing. A phone draws no state while all is well: saved and
+   * synced is what is expected of it, and the details say when for whoever asks.
    */
-  const outShown = (): boolean =>
-    !wide() && canGoBack() && !editingLevel() && !shell.paper() && !shell.quickJot();
-  /** The bar folded to its line of words (4, 12, 63). Never while something is being typed. */
-  const slimShown = (): boolean => placesShown() && shell.slim();
-  const words = (): string => statusWords(shell.saveState(), sync.status());
-  /** The note being read, named on the folded bar once its own title has scrolled away (56). */
-  const slimTitle = (): string | undefined => (canGoBack() ? shell.noteState()?.title : undefined);
-  /**
-   * The folded bar's words. Beside a title there is room for one half at 390px: while all is
-   * well the dot says the sync and the words say the save, whole, and the title takes the cut.
-   * Anything not well is said in full.
-   */
-  const slimWords = (): string =>
-    slimTitle() && dotTone(shell.saveState().status, sync.status()) === "ok"
-      ? saveWords(shell.saveState(), sync.status())
-      : words();
+  const fault = (): string | undefined =>
+    faultWords(shell.saveState().status, sync.status()) || undefined;
 
   /** One press of the system's back: the topmost layer goes, as a stroke to the right does. */
   const runSystemBack = (historyLeft: boolean, leave: () => void): void => {
@@ -399,7 +386,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       watching(() =>
         watchCaptured((captured) => {
           shell.refreshData();
-          shell.recordsChanged();
           shell.showToast(
             captured.via === "link" ? t().reach.capturedLink : t().reach.capturedWindow,
           );
@@ -559,11 +545,38 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
   /** The sheet beside a wide window's page (a note's list), which the page's grip moves. */
   const beside = () => shell.pageLevels()?.beside ?? null;
-  /** One level out, the same as a stroke to the right. Only shown on a level (`outShown`). */
-  const outward = (): void => {
-    shell.closeSearch();
-    shell.headerBack()?.();
+  /**
+   * The word at a phone's foot, pressed: on a level it is the way out, the same as a stroke to
+   * the right; at the top of a surface, the list of everywhere else.
+   */
+  const pressFoot = (): void => {
+    const out = shell.headerBack();
+    if (out) {
+      out();
+      return;
+    }
+    shell.openSearch({ places: true });
   };
+  /** A place chosen there. The one you are on is open already: what is left of it is its top. */
+  const goPlace = (path: RoutePath): void => {
+    if (isActive(path) && !canGoBack()) {
+      toTop(appRef?.querySelector(".scrawl-scroll, .list-scroll"));
+      return;
+    }
+    go(path)();
+  };
+  const places = createMemo(() =>
+    footPlaces({
+      at: location.pathname,
+      go: goPlace,
+      toDate: openCalendar,
+      fault: fault(),
+      openFault: () => {
+        shell.closePopovers();
+        requestAnimationFrame(() => shell.togglePopover("sync"));
+      },
+    }),
+  );
 
   return (
     <div
@@ -575,7 +588,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       ]}
       ref={appRef}
     >
-      {/* The first of the three panes. A phone has none: its places are on the pill */}
+      {/* The first of the three panes. A phone has none: its places are behind the foot's word */}
       <Show when={wide()}>
         <Library
           sync={sync.status()}
@@ -607,56 +620,22 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         </Show>
         {/* A phone has no bar at the top: nothing up there is pressed, so nothing has to be
             reached for. The page runs to the top edge and fades there (58); every control is
-            at the foot, where the thumb is (palm.css) */}
+            at the foot, where the thumb is (foot.css) */}
         <main class="app-main">
           <div class="app-route">
             {props.children}
-            {/* Here rather than in each surface, so the move between Scrawl and a list keeps
-                the one element and its stretch can be seen */}
-            <Show when={placesShown()}>
-              <PlaceSwitch
-                stretched={isActive(ROUTES.SCRAWL)}
-                lift={keyboard()}
+            {/* The whole of a phone's chrome: one word, the same on every screen. The places,
+                the search, the way back and a failure are all behind it */}
+            <Show when={footShown()}>
+              <FootLine
+                word={routeLabel(location.pathname)}
+                out={canGoBack()}
+                fault={fault()}
+                onPress={pressFoot}
                 slot={shell.setPlacesSlot}
-                slim={slimShown()}
+                lift={keyboard()}
                 choices={ring()}
               />
-            </Show>
-            {/* On a level that is read, the way out sits after the pill, low on the left */}
-            <Show when={outShown()}>
-              <button
-                type="button"
-                class={["palm-out", { "palm-out--slim": slimShown() }]}
-                title={t().common.back}
-                aria-label={t().common.back}
-                onClick={outward}
-              >
-                <Icon name="arrow-left" size={20} />
-              </button>
-            </Show>
-            {/* The state's dot, alone in the top corner: no bar holds it. A press opens the
-                details; reading down, the words stand at the foot as well (12). A template's
-                editor keeps its own bar up there (save, its menu), and says its own state */}
-            <Show when={!wide() && !shell.paper() && !(isActive(ROUTES.TEMPLATES) && canGoBack())}>
-              <div class="palm-dot">
-                <StatusDotButton sync={sync.status()} onOpen={openStatus} />
-              </div>
-            </Show>
-            {/* The bar folded to a line of words while reading (4, 12): the state is read
-                without pressing anything, and pressing the line brings the bar back. On a
-                note being read it names the note, whose title has scrolled away up top (56) */}
-            <Show when={slimShown()}>
-              <button
-                type="button"
-                class="palm-slim"
-                data-tone={dotTone(shell.saveState().status, sync.status())}
-                aria-label={`${words()} · ${t().palm.unfold}`}
-                onClick={() => shell.setSlim(false)}
-              >
-                <span class="status-dot-mark" />
-                <span class="palm-slim-place">{slimTitle() ?? routeLabel(location.pathname)}</span>
-                <span class="palm-slim-words">{slimWords()}</span>
-              </button>
             </Show>
           </div>
 
@@ -669,6 +648,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
               <SearchField
                 seed={seed}
                 commands={rows()}
+                places={places()}
                 lift={keyboard()}
                 onOpen={(hit) => {
                   shell.closeSearch();
@@ -697,7 +677,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
       <SyncProgressLine progress={sync.progress()} />
 
-      {/* One status container hangs off the window, whichever dot opened it */}
+      {/* One status container hangs off the window, whatever opened it */}
       <Popover
         open={shell.popover() === "sync"}
         onClose={() => shell.closePopovers()}

@@ -538,6 +538,10 @@ const ja = {
     glyphDeleted: "特殊文字を削除しました",
     glyphSaved: (name: string) => `:${name}: を登録しました`,
     glyphSaveFailed: (reason: string) => `登録できませんでした: ${reason}`,
+    // A phone's row only: a wide window opens the same details from the rail's status line
+    autoSync: "自動同期",
+    autoSyncDesc: "保存時と起動時の切り替え、最終同期、今すぐ同期",
+    autoSyncOpen: "開く",
     // The only place that names the build on the device. The number is the tauri.conf.json
     // value `getVersion()` returns, and it matches the release tag
     versionLine: (version: string) => `Magical Merchant ${version}`,
@@ -661,13 +665,9 @@ const ja = {
     month: (month: number) => `${month + 1}月`,
   },
   palm: {
-    /** The way into search: the shelf's row, the foot of a list, the button on Scrawl's field. */
+    /** The way into search on a wide window: the rail's row, the button on Scrawl's empty field. */
     search: "探す",
-    /** The thin line the bar folds to while reading. Pressing it brings the bar back. */
-    unfold: "下の操作を戻す",
-    /** The surface's today on the place pill (92). */
-    today: (count: number) => `今日 ${count}件`,
-    /** 68: one line into Scrawl over whatever is open, from a held Scrawl on the pill. */
+    /** 68: one line into Scrawl over whatever is open, from the ring. */
     jot: "Scrawl に 1 行",
     jotSent: "Scrawl に記録しました",
     /** 36: the line just sent can be taken back for a few seconds. */
@@ -704,15 +704,13 @@ const ja = {
   reach: {
     /** The phone sheet's foot row: "back to before this edit" in one word. */
     revertShort: "戻す",
-    /** The ring a held pill or + blooms into, as a screen reader names it. */
+    /** The ring a held word or + blooms into, as a screen reader names it. */
     ring: "ここから",
     ringHint: "押したまま滑らせて選ぶ",
     /** The fan let go where it was pressed: it now waits for a tap. */
     ringTap: "押して選ぶ · 外を押すと閉じる",
     newNote: "Note を作る",
     newCodex: "Codex を作る",
-    /** Slid along the pill onto a place while the ring is up: that place's list (93's hold). */
-    placeList: (place: string) => `${place} の一覧`,
     /** The line on Scrawl itself: the field is right there. */
     writeHere: "ここに書く",
     /** 7: the + carried onto a row, and the page. */
@@ -1225,6 +1223,9 @@ const en: Messages = {
     glyphDeleted: "Glyph deleted",
     glyphSaved: (name: string) => `Registered :${name}:`,
     glyphSaveFailed: (reason: string) => `Could not register it: ${reason}`,
+    autoSync: "Auto-sync",
+    autoSyncDesc: "On save and on start, the last sync, and sync now",
+    autoSyncOpen: "Open",
     versionLine: (version: string) => `Magical Merchant ${version}`,
   },
   search: {
@@ -1337,8 +1338,6 @@ const en: Messages = {
   },
   palm: {
     search: "Search",
-    unfold: "Bring the controls back",
-    today: (count: number) => `${count} today`,
     jot: "A line to Scrawl",
     jotSent: "Written to Scrawl",
     takeBack: "Take back",
@@ -1369,7 +1368,6 @@ const en: Messages = {
     ringTap: "Tap one · tap outside to close",
     newNote: "New Note",
     newCodex: "New Codex",
-    placeList: (place: string) => `${place} list`,
     writeHere: "Write here",
     dragPlus: "Drag onto a Note to add to its end",
     dropOnNote: (title: string) => `Add to the end of “${title}”`,

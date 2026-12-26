@@ -2010,8 +2010,8 @@ describe("Workspace › Codex の面", () => {
     await waitFor(() => expect(viewerTitle()).toBe(TITLE_C));
   });
 
-  // 91, 93: the note goes to Codex once the press has been held, the list carries on with the
-  // next note, and the Codex it became is where the place pill's Codex now goes
+  // 91: the note goes to Codex once the press has been held, and the list carries on with the
+  // next note
   it("makes a codex once held, and goes on with the next note", async () => {
     disk.set(FILE_B, BODY_B);
     await viewNoteA();
@@ -2021,7 +2021,6 @@ describe("Workspace › Codex の面", () => {
     await waitFor(() => expect(kinds.get(FILE_A)).toBe("codex"));
     expect(document.querySelector(".list-pane-title")?.textContent).toBe("Note");
     await waitFor(() => expect(viewerTitle()).toBe(TITLE_B));
-    expect(shell?.lastNote().codex).toBe(FILE_A);
   });
 
   // The action cannot be undone, so a press too short to count moves nothing
@@ -3308,21 +3307,6 @@ describe("Workspace › シェルに渡す段", () => {
 
     expect(shell?.pageLevels()).toBeNull();
   });
-
-  // 93: the place pill's Note goes straight back to the note last opened here. A phone's
-  // list is not an opening; the note has to be on screen
-  it("remembers the Note last opened, once it is on screen", async () => {
-    await page.viewport(390, 844);
-    renderWorkspace();
-    await rowOf(TITLE_A);
-    await sleep(50);
-    expect(shell?.lastNote().note).toBeUndefined();
-
-    fireEvent.click(await rowOf(TITLE_A));
-
-    await waitFor(() => expect(shell?.lastNote().note).toBe(FILE_A));
-    expect(shell?.lastNote().codex).toBeUndefined();
-  });
 });
 
 describe("Workspace › テンプレートから作る", () => {
@@ -3500,15 +3484,6 @@ describe("Workspace › スマホの読む手", () => {
 
     await waitFor(() => expect(document.querySelector(".compare-bar")).not.toBeNull());
     expect(palmActions()).toBeNull();
-  });
-
-  it("slims with the bar while the page is read down", async () => {
-    await page.viewport(390, 844);
-    await viewNoteA();
-
-    shell?.setSlim(true);
-
-    await waitFor(() => expect(palmActions()?.classList).toContain("palm-actions--slim"));
   });
 
   it("has no reading hand on a wide window", async () => {

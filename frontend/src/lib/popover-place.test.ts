@@ -10,13 +10,13 @@ describe("placeBesideTrigger", () => {
   it("opens above a trigger at the foot, its right edge on the trigger's", () => {
     const place = placeBesideTrigger({ top: 687, bottom: 711, right: 362 }, phone, 305);
 
-    expect(place).toStrictEqual({ top: "auto", bottom: "121px", right: "28px" });
+    expect(place).toStrictEqual({ top: "auto", bottom: "121px", left: "auto", right: "28px" });
   });
 
   it("follows the trigger across a wide window", () => {
     const place = placeBesideTrigger({ top: 678, bottom: 702, right: 1014 }, wide, 305);
 
-    expect(place).toStrictEqual({ top: "auto", bottom: "130px", right: "266px" });
+    expect(place).toStrictEqual({ top: "auto", bottom: "130px", left: "auto", right: "266px" });
   });
 
   // The scrubber's tab sits right at the edge: the popover keeps a gutter of its own
@@ -29,7 +29,7 @@ describe("placeBesideTrigger", () => {
   it("opens below a trigger with no room above it", () => {
     const place = placeBesideTrigger({ top: 40, bottom: 64, right: 362 }, phone, 305);
 
-    expect(place).toStrictEqual({ top: "72px", right: "28px" });
+    expect(place).toStrictEqual({ top: "72px", bottom: "auto", left: "auto", right: "28px" });
   });
 
   // No trigger (a key opened it): the stylesheet's own place stands

@@ -101,7 +101,7 @@ export const scenes: Scene[] = [
     name: "scrawl-entry-open",
     widths: both,
     url: "/",
-    // The newest line: one further down is scrolled to, and on a phone reading down folds the bar
+    // The newest line, so that nothing is scrolled to reach it
     act: (browser) => click(browser, "[data-entry] .entry-text"),
     ready: ".entry-open",
   },
@@ -109,12 +109,27 @@ export const scenes: Scene[] = [
     name: "scrawl-calendar",
     widths: both,
     url: "/",
-    act: (browser) => click(browser, ".scrawl-head > .icon-button[aria-expanded]"),
+    // A phone asks for a day by name, the third of the places from the top (`lib/foot-places.ts`)
+    act: async (browser, width) => {
+      if (width === "wide") {
+        await click(browser, ".scrawl-head > .icon-button[aria-expanded]");
+        return;
+      }
+      await click(browser, ".foot-word");
+      await click(browser, '.search [data-row="2"]');
+    },
     ready: ".popover-anchor--calendar",
   },
   {
+    name: "places",
+    widths: ["phone"],
+    url: "/",
+    act: (browser) => click(browser, ".foot-word"),
+    ready: ".search .palette-row--place",
+  },
+  {
     name: "search",
-    widths: both,
+    widths: ["wide"],
     url: "/notes",
     act: (browser) => press(browser, "k"),
     ready: ".search .palette-row",
@@ -129,7 +144,7 @@ export const scenes: Scene[] = [
       await field.waitForExist({ timeout: 10_000 });
       await field.setValue("flyout");
     },
-    ready: ".search .palette-count",
+    ready: ".search [data-hit]",
   },
   {
     name: "palette",
@@ -161,10 +176,9 @@ export const scenes: Scene[] = [
   },
   {
     name: "status-details",
-    widths: both,
+    widths: ["wide"],
     url: codex,
-    act: (browser, width) =>
-      click(browser, width === "wide" ? ".library .status-line" : ".palm-dot .status-dot"),
+    act: (browser) => click(browser, ".library .status-line"),
     ready: ".sync-popover .status-details",
   },
   { name: "notes-list", widths: ["phone"], url: "/notes", ready: ".list-pane .list-row" },

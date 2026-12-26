@@ -37,7 +37,7 @@ async function takeBackNewest(date: string, text: string): Promise<boolean> {
 }
 
 /**
- * One line into Scrawl over whatever is open (68): the ring's first petal, from a held pill or a
+ * One line into Scrawl over whatever is open (68): the ring's first petal, from a held word or a
  * +. It is the pill in its own shape (CapturePill), the same one the OS key floats over other
  * apps, at the foot where the thumb (or the pointer's page) is. Sent, it closes and says so with
  * a way to take it back (36); the screen under it never moved. Esc or a tap outside closes it
@@ -49,14 +49,12 @@ export default function QuickJot(props: QuickJotProps): JSX.Element {
 
   const send = async (text: string): Promise<void> => {
     await typedInvoke("save_quick_capture", { text, client: await getClientContext() });
-    shell.recordsChanged();
     props.onClose();
     const date = toIsoDate(new Date());
     shell.showToast(t().palm.jotSent, () => {
       void (async () => {
         try {
           const done = await takeBackNewest(date, text);
-          shell.recordsChanged();
           shell.showToast(done ? t().palm.takenBack : t().palm.takeBackFailed);
         } catch {
           shell.showToast(t().palm.takeBackFailed);

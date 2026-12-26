@@ -1336,16 +1336,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     return () => shell.setPageLevels(null);
   });
 
-  // The note the place pill's Note / Codex goes straight back to (93): the one last opened here
-  createEffect(
-    () => (bodyVisible() ? { kind: kind(), filename: openedFile() } : undefined),
-    (opened) => {
-      if (opened?.filename) {
-        shell.setLastNote(opened.kind, opened.filename);
-      }
-    },
-  );
-
   /** Up or Down in the list already moved the focus to `id`; the viewer follows it there. */
   const stepTo = (id: string): void => {
     openInViewer();
@@ -1366,7 +1356,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       return;
     }
     await refetchNotes();
-    shell.recordsChanged();
     // Open the note just created. Leaving the selection where it was would make whoever types a
     // title rewrite the title of the note they had open before
     const filename = path.split("/").at(-1);
@@ -1400,8 +1389,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * Moves a Note into Codex's store. Neither the ID nor the body changes, only the surface.
    * There is no way back, so it is not an Undo; the held press takes that role (96).
    * The note it leaves gives its place to the next one (91): it stays on this list, so the
-   * work carries on with the neighbour rather than an empty body. The Codex it became is the
-   * one the place pill's Codex now goes straight to (93).
+   * work carries on with the neighbour rather than an empty body.
    */
   const promoteToCodex = async (item: NoteItem): Promise<void> => {
     shell.closePopovers();
@@ -1418,7 +1406,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     if (selected()?.id === item.id) {
       setSelectedId(neighbor);
     }
-    shell.setLastNote("codex", item.filename);
     await refetchNotes();
     // Scrawl's origin chips are derived from the list too. The link survives the change of
     // surface, so make that side reread as well
@@ -1439,7 +1426,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         kind: wanted,
         client: await getDeviceSignals(),
       });
-      shell.recordsChanged();
       navigate(writeRoute(wanted, path.split("/").at(-1)));
     } catch {
       shell.showToast(wanted === "codex" ? t().codex.createFailed : t().notes.createFailed);
@@ -1968,8 +1954,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                 </Show>
 
                 {/* The phone's reading hand (63): the note's sheet and the pencil, low on the
-                  right opposite the place pill. Reading down, the sheet's button steps away and
-                  the pencil stays */}
+                  right on the line that says where you are */}
                 <Show
                   when={
                     !twoPane() &&
@@ -1979,7 +1964,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                     !compareBarOpen()
                   }
                 >
-                  <div class={["palm-actions", { "palm-actions--slim": shell.slim() }]}>
+                  <div class="palm-actions">
                     <button
                       type="button"
                       class="palm-action-more"
@@ -1987,7 +1972,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                       aria-label={sheetLabel()}
                       onClick={() => togglePanel()}
                     >
-                      <Icon name="dots-three" size={20} />
+                      <Icon name="dots-three" size={24} />
                     </button>
                     <button
                       type="button"

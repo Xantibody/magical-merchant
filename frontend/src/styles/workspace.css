@@ -827,8 +827,8 @@
   }
 }
 
-/* A phone's reading hand (63): the sheet's button and the pencil, low on the right opposite the
-   place pill. Reading down, the sheet's button steps away and the pencil stays */
+/* A phone's reading hand (63): the sheet's button and the pencil, low on the right on the line
+   that says where you are (foot.css), in the same tone */
 .palm-actions {
   display: none;
 }
@@ -848,12 +848,11 @@
 
   .palm-actions {
     position: absolute;
-    right: 16px;
-    bottom: 16px;
-    z-index: 25;
+    right: 8px;
+    bottom: 18px;
+    z-index: 26;
     display: flex;
     align-items: center;
-    gap: 10px;
   }
 
   .palm-actions .compose-fab {
@@ -864,41 +863,19 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 46px;
-    height: 46px;
+    width: 48px;
+    height: 48px;
     padding: 0;
     border: none;
-    border-radius: 50%;
-    background: var(--app-surface);
-    box-shadow: var(--shadow-pop);
-    color: var(--app-text);
+    border-radius: 8px;
+    background: none;
+    color: var(--app-text-muted);
     cursor: pointer;
-    transition:
-      opacity 200ms var(--app-ease),
-      transform 200ms var(--app-ease);
-  }
-
-  .palm-actions--slim .palm-action-more {
-    opacity: 0;
-    transform: translateX(12px) scale(0.9);
-    pointer-events: none;
-  }
-}
-
-/* A row of ← · pill · ⋯ · pencil needs 370px with its gaps. Narrower, the ⋯ stands over the
-   pencil instead, still under the thumb, rather than pressed against the pill */
-@media (max-width: 379px) {
-  .palm-actions {
-    flex-direction: column;
-  }
-
-  .palm-actions--slim .palm-action-more {
-    transform: translateY(12px) scale(0.9);
   }
 }
 
 @media (max-width: 767px) {
-  /* The note's last lines scroll clear of the pill and the pencil */
+  /* The note's last lines scroll clear of the line at the foot */
   .workspace--detail .detail-body {
     padding-bottom: 96px;
   }

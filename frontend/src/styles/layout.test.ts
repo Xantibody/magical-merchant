@@ -45,24 +45,17 @@ function mountWide(): HTMLElement {
 }
 
 /**
- * The shell on a phone. It mounts another shape, not a hidden copy of the wide one: no rail,
- * the state's dot in the corner, the place pill and the compose button at the foot.
+ * The shell on a phone. It mounts another shape, not a hidden copy of the wide one: no rail, one
+ * word at the foot and the page's own mark opposite it.
  */
 function mountPhone(): HTMLElement {
   return mountShell(`
       <div class="app-column">
-        <main class="app-main"><div class="view"></div>
-          <div class="palm-dot"><button class="status-dot"><span class="status-dot-mark"></span></button></div>
-        </main>
+        <main class="app-main"><div class="view"></div></main>
       </div>
-      <div class="place-switch">
-        <span class="place-switch-ground"></span>
-        <nav class="place-switch-places">
-          <button class="place-switch-button"></button>
-          <button class="place-switch-button"></button>
-          <button class="place-switch-button"></button>
-        </nav>
-        <div class="place-switch-slot"></div>
+      <div class="foot-line">
+        <button class="foot-word">Note</button>
+        <div class="foot-slot"></div>
       </div>
       <button class="compose-fab"></button>`);
 }
@@ -180,89 +173,63 @@ describe("the shell on a phone", () => {
     await page.viewport(1280, 800);
   });
 
-  // No bar to reach up for: the page starts at the top edge, and only the state's dot is there
-  it("keeps no bar over the page, only the dot in the corner", async () => {
+  // No bar to reach up for: the page starts at the top edge, and nothing lies over it there
+  it("keeps no bar over the page", async () => {
     await page.viewport(390, 800);
     mountPhone();
 
     expect(element(".app-main").getBoundingClientRect().top).toBeCloseTo(0, 0);
-    const dot = element(".palm-dot").getBoundingClientRect();
-    expect(dot.right).toBeGreaterThan(370);
-    expect(dot.top).toBeLessThan(8);
+    expect(document.elementFromPoint(370, 20)?.className).toBe("view");
   });
 
-  // R2: the main action is low on the right, where a thumb rests, and big enough for it
-  it("puts the compose button in the lower right, a thumb's size", async () => {
+  // R1, R2: where you are is low on the left, the page's one act low on the right, on one line
+  it("lays the word and the page's mark on one line at the foot, a thumb's size each", async () => {
     await page.viewport(390, 800);
     mountPhone();
 
-    const fab = element(".compose-fab").getBoundingClientRect();
+    const word = element(".foot-word").getBoundingClientRect();
+    const mark = element(".compose-fab").getBoundingClientRect();
 
-    expect(fab.width).toBeGreaterThanOrEqual(44);
-    expect(fab.height).toBeGreaterThanOrEqual(44);
-    expect(390 - fab.right).toBeCloseTo(16, 0);
-    expect(fab.top).toBeGreaterThan(800 * (2 / 3));
+    expect(word.left).toBe(20);
+    expect(word.top).toBe(mark.top);
+    expect(word.bottom).toBe(mark.bottom);
+    expect(word.top).toBeGreaterThan(800 * (2 / 3));
+    for (const box of [word, mark]) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    // A 24px mark in a 48px box: its edge is on the 20px gutter the text keeps
+    expect(390 - mark.right + 12).toBe(20);
   });
 
-  // R1, R2: Scrawl, Note and Codex are one tap apart, low on the left opposite the compose
-  // button, each button a finger's size and clear of it
-  it("puts the place switch in the lower left, a finger's size, clear of the compose button", async () => {
+  // The controls are told from the writing by their tone alone, so they must not wear a box
+  it("draws no box, shadow or ground behind them", async () => {
     await page.viewport(390, 800);
     mountPhone();
 
-    const bar = element(".place-switch").getBoundingClientRect();
-    const fab = element(".compose-fab").getBoundingClientRect();
-    const buttons = [...document.querySelectorAll<HTMLElement>(".place-switch-button")].map(
-      (button) => button.getBoundingClientRect(),
-    );
-
-    expect(bar.left).toBeCloseTo(16, 0);
-    expect(bar.top).toBeGreaterThan(800 * (2 / 3));
-    expect(bar.right).toBeLessThan(fab.left);
-    for (const button of buttons) {
-      expect(button.width).toBeGreaterThanOrEqual(44);
-      expect(button.height).toBeGreaterThanOrEqual(44);
+    for (const selector of [".foot-word", ".compose-fab"]) {
+      const style = getComputedStyle(element(selector));
+      expect(style.borderTopWidth).toBe("0px");
+      expect(style.boxShadow).toBe("none");
+      expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     }
   });
 
-  // A control keeps its place from one screen to the next: the pill a thumb found on a list is
-  // under the same thumb on a note. The way back a level brings in stands after the pill, in
-  // the room between it and the page's own buttons, so it moves nothing
-  it("keeps the place pill where it was on a level, with the way back after it", async () => {
-    await page.viewport(390, 800);
-    const app = mountPhone();
-    const onList = element(".place-switch").getBoundingClientRect();
-
-    app.insertAdjacentHTML(
-      "beforeend",
-      `<button class="palm-out"></button>
-       <div class="palm-actions">
-         <button class="palm-action-more"></button>
-         <button class="compose-fab"></button>
-       </div>`,
-    );
-    const bar = element(".place-switch").getBoundingClientRect();
-    const out = element(".palm-out").getBoundingClientRect();
-    const more = element(".palm-action-more").getBoundingClientRect();
-
-    expect(bar.left).toBe(onList.left);
-    expect(bar.top).toBe(onList.top);
-    expect(out.left - bar.right).toBe(8);
-    expect(out.top).toBe(bar.top);
-    expect(more.left - out.right).toBeGreaterThanOrEqual(8);
-  });
-
-  // On a list the slot is empty, so the pill is its three buttons and no wider: the stretch
-  // into Scrawl's field is what makes it long
-  it("keeps the place pill on a list to its buttons", async () => {
+  // Its ground hides the rows scrolled under it, and a row nobody sees must not open. The rows
+  // that fade over it are still seen, so those are the page's. A stroke up here is the note's
+  // sheet (palm-gestures.ts), which asks for the line under the finger too
+  it("takes the press beside the word, and leaves the fading rows to the page", async () => {
     await page.viewport(390, 800);
     mountPhone();
+    const line = element(".foot-line");
+    const word = element(".foot-word").getBoundingClientRect();
 
-    const bar = element(".place-switch").getBoundingClientRect();
-    const places = element(".place-switch-places").getBoundingClientRect();
-
-    expect(bar.height).toBe(56);
-    expect(bar.right - places.right).toBe(5);
+    expect(document.elementFromPoint(word.right + 60, word.top + 24)?.closest(".foot-line")).toBe(
+      line,
+    );
+    expect(
+      document.elementFromPoint(word.right + 60, line.getBoundingClientRect().top - 8)?.className,
+    ).toBe("view");
   });
 });
 
@@ -332,8 +299,7 @@ describe("the hint layer", () => {
 
 /**
  * Only one status popover hangs off the window. There are two entry points, the status line
- * at the top of the rail (wide window) and the dot in a phone's top corner, but both open the
- * same popover.
+ * at the top of the rail (wide window) and the foot of a phone, but both open the same popover.
  *
  * The base that hangs it under its anchor (`.popover-anchor { top: 100% }`) cannot be used
  * here. `.app` is the full height of the window, so straight below it is off screen and its

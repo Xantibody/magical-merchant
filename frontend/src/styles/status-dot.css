@@ -1,7 +1,7 @@
 /* ---------------- status dot ---------------- */
 
-/* The dot's mark lives in the phone's top corner and at the top of the rail. With words beside
-   it, see `.status-line` in library.css */
+/* The dot's mark lives at the top of the rail, its words beside it (`.status-line` in
+   library.css). A phone draws no mark while all is well; what fails is on its foot (foot.css) */
 .status-link {
   white-space: nowrap;
   padding: 2px 4px;
@@ -18,35 +18,12 @@
   color: var(--app-text);
 }
 
-/* In a phone's top corner, alone: a size a finger can press, around an 8px mark */
-.status-dot {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-}
-
 .status-dot-mark {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   background-color: var(--app-ok);
   transition: background-color 250ms var(--app-ease);
-}
-
-.status-dot[data-tone="busy"] .status-dot-mark {
-  background-color: var(--app-text-faint);
-}
-
-.status-dot[data-tone="failed"] .status-dot-mark {
-  background-color: var(--app-danger);
 }
 
 /* ---------------- details ---------------- */

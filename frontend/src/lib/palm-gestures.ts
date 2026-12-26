@@ -230,7 +230,7 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
       onRow: row !== null && target.closest("[data-swipe-actions]") === null,
       sideScroll: sideScroller(target, root),
       inText: target.closest(TEXT) !== null,
-      onSheetBar: screen.sheet && target.closest(".place-switch") !== null,
+      onSheetBar: screen.sheet && target.closest(".foot-line") !== null,
     };
   };
 

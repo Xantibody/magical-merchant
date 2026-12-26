@@ -705,45 +705,6 @@
   left: 0;
 }
 
-/* A phone's field: Scrawl's part of the place pill (Scrawl.tsx carries it into the pill's slot,
-   layout.css draws the pill). It takes the stretched part, beside the places at rest and the
-   whole width while writing, at the places' height so the resting pill is one even row */
-.scrawl-dock {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  margin-left: 6px;
-}
-
-.place-switch:has(.capture-input:focus) .scrawl-dock {
-  margin-left: 0;
-}
-
-.scrawl-dock .capture-bar {
-  flex: 1;
-  min-width: 0;
-  min-height: 46px;
-  gap: 4px;
-  padding: 2px 2px 2px 14px;
-  border-radius: 23px;
-}
-
-/* 16px keeps a phone's browser from zooming into the field */
-.scrawl-dock .capture-input {
-  font-size: 16px;
-}
-
-/* Drawn inside the field's 46px; its hit area reaches 44px (layout.css) */
-.scrawl-dock .capture-send {
-  width: 40px;
-  height: 40px;
-}
-
-/* The keyboard is under the pill, so the completion opens above it, clear of its edge */
-.scrawl-dock .capture-bar .tag-suggest {
-  bottom: calc(100% + 13px);
-}
-
 /* The calendar hangs beside the button that opened it (Scrawl.tsx writes the offsets from
    lib/popover-place.ts). This is where it stands when no button did */
 .popover-anchor--calendar {
@@ -859,8 +820,8 @@
 
 /* ---------------- back to the newest ---------------- */
 
-/* Shown once the newest records are out of sight (awayFromNewest), next to where new
-   ones are written: low on the right of a wide window, just above a phone's place pill */
+/* Shown once the newest records are out of sight (awayFromNewest), low on the right of a wide
+   window, next to where new ones are written */
 .scrawl-newest {
   position: absolute;
   right: 24px;
@@ -883,25 +844,6 @@
 
 .scrawl-newest:hover {
   background: var(--app-surface-2);
-}
-
-/* Hung from the pill itself (the nearest positioned box), at its right end: a field grown to
-   five lines, or lifted over the keyboard, carries it up with it */
-.scrawl-dock .scrawl-newest {
-  right: 0;
-  bottom: calc(100% + 12px);
-  width: 44px;
-  height: 44px;
-}
-
-/* Reading down on a phone, the pill it hangs from has folded: it stands over the pencil */
-@media (max-width: 767px) {
-  .scrawl-newest-stand .scrawl-newest {
-    right: 22px;
-    bottom: calc(16px + 56px + 12px);
-    width: 44px;
-    height: 44px;
-  }
 }
 
 /* ---------------- the palm's parts of Scrawl ---------------- */
@@ -936,8 +878,8 @@
 
 /* ---------------- the thumb at the right edge (22) ---------------- */
 
-/* The track: the full height of the list beside the rows, clear of the dot in the top corner
-   and of the pill at the foot. It takes no tap but its thumb's */
+/* The track: the full height of the list beside the rows, clear of the line at the foot. It
+   takes no tap but its thumb's */
 .scrubber {
   position: absolute;
   top: 72px;

@@ -94,7 +94,7 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
     coarseLocation: "denied",
   }),
   create_draft: () => NEW_FILE,
-  // The phone's pill counts today's lines, and the one-line window lists them
+  // The one-line window rereads the day to take a line back
   read_scrawl_by_date: () => [],
   // What the search field and the palette read the moment they open, with or without a scope
   recent_records: () => [],
@@ -270,169 +270,148 @@ describe("AppLayout › キーの振り分け", () => {
   });
 });
 
-/** Which of a phone's four pieces of chrome stand right now. */
-function phoneChrome(): { places: boolean; out: boolean; slim: boolean; dot: boolean } {
-  return {
-    places: document.querySelector(".place-switch") !== null,
-    out: document.querySelector(".palm-out") !== null,
-    slim: document.querySelector(".palm-slim") !== null,
-    dot: document.querySelector(".palm-dot") !== null,
-  };
-}
+/** The word at a phone's foot, or null where the foot belongs to something else. */
+const footWord = (): HTMLElement | null => document.querySelector<HTMLElement>(".foot-word");
 
 const nothing = (): void => {
-  // The folded bar reads the title alone; no action of the note is pressed
+  // Stands in for a call whose effect is not under test
 };
 
-/** A note's part of the status details, as Workspace hands it over. Only the title is read here. */
-function noteStateTitled(title: string): Parameters<Shell["setNoteState"]>[0] {
-  return {
-    title,
-    map: false,
-    examples: false,
-    canCommit: false,
-    canRevert: false,
-    commit: nothing,
-    revert: nothing,
-    openSettings: nothing,
-    openHistory: nothing,
-  };
+/** Presses one of the places the word at the foot lists. */
+async function choosePlace(name: string): Promise<void> {
+  const word = footWord();
+  if (!word) {
+    throw new Error("the foot's word is not mounted");
+  }
+  fireEvent.click(word);
+  await waitFor(() => expect(document.querySelector(".search")).not.toBeNull());
+  // The word is still there under the list, and it may say the same name
+  const list = document.querySelector<HTMLElement>(".search");
+  if (list) {
+    fireEvent.click(within(list).getByRole("button", { name }));
+  }
 }
 
-const back = (): void => {
-  // A level's way out. Only whether one is set decides what stands
-};
-
-describe("AppLayout › スマホの部品が出る条件", () => {
+describe("AppLayout › スマホの足元", () => {
   beforeEach(async () => {
     await setupApp();
     await page.viewport(390, 844);
   });
   afterEach(teardownApp);
 
-  it("stands the pill and the dot at the top of a surface", async () => {
+  it("says where you are in one word, and nothing else stands over the page", async () => {
     await renderApp("/notes");
 
-    expect(phoneChrome()).toStrictEqual({ places: true, out: false, slim: false, dot: true });
+    expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
+    expect(document.querySelector(".app-route")?.querySelectorAll("button")).toHaveLength(1);
+    expect(document.querySelector(".library")).toBeNull();
   });
 
-  it("stands none of them on a wide window, where the rail is", async () => {
+  it("leaves a wide window to its rail", async () => {
     await page.viewport(1280, 800);
     await renderApp("/notes");
 
-    expect(phoneChrome()).toStrictEqual({ places: false, out: false, slim: false, dot: false });
+    expect(document.querySelector(".foot-line")).toBeNull();
     expect(document.querySelector(".library")).not.toBeNull();
   });
 
-  it("adds the round way out on a level", async () => {
+  it("lists the places on a press, and goes to the one chosen", async () => {
     await renderApp("/notes");
 
-    theShell().setHeaderBack(back);
+    await choosePlace("Codex");
 
-    await waitFor(() =>
-      expect(phoneChrome()).toStrictEqual({ places: true, out: true, slim: false, dot: true }),
-    );
+    await waitFor(() => expect(here()).toBe("/codex"));
+    expect(theShell().searchSeed()).toBeNull();
   });
 
-  it("folds the pill and the way out into the line of words while reading down", async () => {
+  // The one you are on is open already, so its top is the only thing left to ask for
+  it("goes back to the top when the place you are on is chosen", async () => {
     await renderApp("/notes");
-    theShell().setHeaderBack(back);
+    const list = document.createElement("div");
+    list.className = "list-scroll";
+    list.style.cssText = "height: 100px; overflow: auto";
+    list.innerHTML = '<div style="height: 2000px"></div>';
+    document.querySelector(".app-main")?.append(list);
+    list.scrollTop = 900;
+
+    await choosePlace("Note");
+
+    await waitFor(() => expect(list.scrollTop).toBe(0));
+    expect(here()).toBe("/notes");
+  });
+
+  it("asks for a day in Scrawl, wherever it is asked from", async () => {
+    await renderApp("/notes");
+
+    await choosePlace(t().capture.menuDate);
+
+    await waitFor(() => expect(here()).toBe("/"));
+    await waitFor(() => expect(theShell().popover()).toBe("calendar"));
+  });
+
+  it("is the way out on a level", async () => {
+    const headerBack = vi.fn<() => void>();
+    await renderApp("/notes");
+
+    theShell().setHeaderBack(headerBack);
+    await waitFor(() => expect(footWord()?.textContent).toBe("‹ Note"));
+    fireEvent.click(screen.getByRole("button", { name: `${t().common.back} · Note` }));
+
+    expect(headerBack).toHaveBeenCalledTimes(1);
+    expect(theShell().searchSeed()).toBeNull();
+  });
+
+  // Reading down used to fold the bar into a line of words. One word is that small already
+  it("stays the same while the page is read down", async () => {
+    await renderApp("/notes");
 
     theShell().setSlim(true);
 
-    await waitFor(() =>
-      expect(phoneChrome()).toStrictEqual({ places: true, out: true, slim: true, dot: true }),
-    );
-    expect(document.querySelector(".place-switch")?.classList).toContain("place-switch--slim");
-    expect(document.querySelector(".palm-out")?.classList).toContain("palm-out--slim");
+    expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
   });
 
-  it("takes everything away for the page alone", async () => {
+  it("marks a failed save, and its details are the first row of the list", async () => {
     await renderApp("/notes");
-    theShell().setHeaderBack(back);
-    theShell().setSlim(true);
+    expect(document.querySelector(".foot-fault")).toBeNull();
+
+    theShell().setSaveState({ status: "failed", at: "" });
+    await waitFor(() => expect(document.querySelector(".foot-fault")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: `Note · ${t().status.saveFailed}` }));
+    fireEvent.click(await screen.findByRole("button", { name: t().status.saveFailed }));
+
+    await waitFor(() => expect(theShell().popover()).toBe("sync"));
+  });
+
+  it("goes away for the page alone", async () => {
+    await renderApp("/notes");
 
     theShell().setPaper(true);
 
-    await waitFor(() =>
-      expect(phoneChrome()).toStrictEqual({ places: false, out: false, slim: false, dot: false }),
-    );
+    await waitFor(() => expect(footWord()).toBeNull());
   });
 
-  it("gives the foot to the one-line window and keeps the dot", async () => {
+  it("gives the foot to the one-line window", async () => {
     await renderApp("/notes");
-    theShell().setHeaderBack(back);
-    theShell().setSlim(true);
 
     theShell().setQuickJot(true);
 
-    await waitFor(() =>
-      expect(phoneChrome()).toStrictEqual({ places: false, out: false, slim: false, dot: true }),
-    );
+    await waitFor(() => expect(footWord()).toBeNull());
   });
 
-  it("gives the foot to the writing screen and keeps the dot", async () => {
+  it("gives the foot to the writing screen", async () => {
     await renderApp("/notes?file=a.md&edit=1");
-    theShell().setHeaderBack(back);
-    theShell().setSlim(true);
 
-    await waitFor(() => expect(theShell().slim()).toBe(true));
-    expect(phoneChrome()).toStrictEqual({ places: false, out: false, slim: false, dot: true });
+    expect(footWord()).toBeNull();
   });
 
-  // A template open in its editor is a form like writing, and its own bar says its state
-  it("gives a template's editor the foot and the top corner", async () => {
+  // A template open in its editor is a form like writing
+  it("gives a template's editor the foot", async () => {
     await renderApp("/templates");
-    expect(phoneChrome()).toStrictEqual({ places: true, out: false, slim: false, dot: true });
+    expect(footWord()).not.toBeNull();
 
-    theShell().setHeaderBack(back);
+    theShell().setHeaderBack(nothing);
 
-    await waitFor(() =>
-      expect(phoneChrome()).toStrictEqual({ places: false, out: false, slim: false, dot: false }),
-    );
-  });
-
-  // Beside a title the folded line has room for one half: the save, while all is well
-  it("says only the save beside a note's title while all is well", async () => {
-    await renderApp("/notes");
-    theShell().setHeaderBack(back);
-    theShell().setNoteState(noteStateTitled("献立"));
-
-    theShell().setSlim(true);
-
-    await waitFor(() =>
-      expect(document.querySelector(".palm-slim-place")?.textContent).toBe("献立"),
-    );
-    expect(document.querySelector(".palm-slim-words")?.textContent).toBe(t().common.saved);
-  });
-
-  it("says the whole state beside a note's title once something is wrong", async () => {
-    await renderApp("/notes");
-    theShell().setHeaderBack(back);
-    theShell().setNoteState(noteStateTitled("献立"));
-    theShell().setSaveState({ status: "failed", at: "" });
-
-    theShell().setSlim(true);
-
-    await waitFor(() =>
-      expect(document.querySelector(".palm-slim-words")?.textContent).toBe(
-        `${t().status.saveFailed} · ${t().sync.synced}`,
-      ),
-    );
-  });
-
-  // At the top of a surface there is no title to name, so the place is named and all is said
-  it("says the whole state beside the place's name with no note open", async () => {
-    await renderApp("/notes");
-
-    theShell().setSlim(true);
-
-    await waitFor(() =>
-      expect(document.querySelector(".palm-slim-place")?.textContent).toBe("Note"),
-    );
-    expect(document.querySelector(".palm-slim-words")?.textContent).toBe(
-      `${t().common.saved} · ${t().sync.synced}`,
-    );
+    await waitFor(() => expect(footWord()).toBeNull());
   });
 });
 

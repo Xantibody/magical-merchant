@@ -7,8 +7,8 @@ import { Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
-import PlaceSwitch from "../components/PlaceSwitch";
 import { TestRouter } from "../test-router";
+import FootLine from "../components/FootLine";
 import { formatDayLine } from "../lib/day-labels";
 import Scrawl from "./Scrawl";
 
@@ -116,15 +116,26 @@ function RouterRoot(props: { children?: JSX.Element }): JSX.Element {
   return <>{props.children}</>;
 }
 
-/** The shell's place pill, as AppLayout mounts it on a phone; Scrawl's field goes into its slot. */
-function PhonePill(props: { children?: JSX.Element }): JSX.Element {
+/** The word at the foot, pressed: AppLayout's business, not this screen's. */
+function nowhere(): void {
+  // AppLayout.test.tsx covers where it leads
+}
+
+/** The shell's line at the foot, as AppLayout mounts it on a phone; Scrawl's field goes into it. */
+function PhoneFoot(props: { children?: JSX.Element }): JSX.Element {
   location = useLocation();
-  const pillShell = useShell();
+  const footShell = useShell();
   return (
     <>
       {props.children}
-      <Show when={!pillShell.placesAway()}>
-        <PlaceSwitch stretched slot={pillShell.setPlacesSlot} />
+      <Show when={!footShell.placesAway()}>
+        <FootLine
+          word="Scrawl"
+          out={false}
+          choices={[]}
+          onPress={nowhere}
+          slot={footShell.setPlacesSlot}
+        />
       </Show>
     </>
   );
@@ -135,7 +146,7 @@ function mountScrawl(phone: boolean): void {
     <ShellProvider>
       <ShellHandle />
       <TestRouter
-        root={phone ? PhonePill : RouterRoot}
+        root={phone ? PhoneFoot : RouterRoot}
         screens={{
           "/": Scrawl,
           "/browse": () => <p>BROWSE</p>,
@@ -272,36 +283,52 @@ describe("Scrawl › 入力行", () => {
     expect(order).toStrictEqual(order.toSorted().toReversed());
   });
 
-  // A phone writes in the shell's place pill, stretched: one thing at the foot, not a bar
-  it("carries the field into the place pill beside the places on a phone", async () => {
+  // A phone writes on the shell's own line, beside the word that names the screen
+  it("carries the field onto the line at the foot on a phone, and adds nothing else to it", async () => {
     await page.viewport(390, 844);
     await openScrawl(true);
 
-    const pill = lineIn().closest(".place-switch");
+    const foot = lineIn().closest(".foot-line");
 
-    expect(pill).not.toBeNull();
-    expect(pill?.querySelector("nav.place-switch-places")).not.toBeNull();
+    expect(foot?.querySelector(".foot-word")?.textContent).toBe("Scrawl");
     expect(lineIn().closest(".scrawl")).toBeNull();
-    // No round button and sheet on top of it: one floating pill, not two
+    // Nothing typed, nothing to press for it: the search is behind the word
+    expect(screen.queryByRole("button", { name: "探す" })).toBeNull();
     expect(document.querySelector(".compose-fab")).toBeNull();
   });
 
-  // The field lives in the pill but is still this screen's: a send keeps the same element
-  it("keeps the line in the pill across a save on a phone", async () => {
+  // The way back to the newest is the word, chosen again (AppLayout)
+  it("floats no way back to the newest over a phone's records", async () => {
+    await page.viewport(390, 844);
+    await openScrawl(true);
+    // No stylesheet here: the scroll area is given its scrolling by hand, a short one
+    const scroll = document.querySelector(".scrawl-scroll") as HTMLElement;
+    scroll.style.overflowY = "auto";
+    scroll.style.height = "100px";
+
+    scroll.scrollTop = 200;
+    fireEvent.scroll(scroll);
+
+    expect(scroll.scrollTop).toBe(200);
+    expect(screen.queryByRole("button", { name: "最新へ" })).toBeNull();
+  });
+
+  // The field lives on the shell's line but is still this screen's: a send keeps the element
+  it("keeps the line's field across a save on a phone", async () => {
     await page.viewport(390, 844);
     await openScrawl(true);
     const before = lineIn();
 
-    fireEvent.input(before, { target: { value: "ピルから残す" } });
+    fireEvent.input(before, { target: { value: "足元から残す" } });
     fireEvent.keyDown(before, { key: "Enter" });
-    await screen.findByText("ピルから残す");
+    await screen.findByText("足元から残す");
 
     expect(lineIn()).toBe(before);
     await waitFor(() => expect(before.value).toBe(""));
   });
 
-  // The select bar stands where the pill floats, so the pill steps away until it is done
-  it("sends the pill away while selecting on a phone", async () => {
+  // The select bar stands where the line is, so the line steps away until it is done
+  it("sends the line away while selecting on a phone", async () => {
     await page.viewport(390, 844);
     await openScrawl(true);
 
@@ -309,12 +336,12 @@ describe("Scrawl › 入力行", () => {
     fireEvent.click(screen.getByRole("button", { name: "選択" }));
 
     expect(shell.placesAway()).toBe(true);
-    expect(document.querySelector(".place-switch")).toBeNull();
+    expect(document.querySelector(".foot-line")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
 
     expect(shell.placesAway()).toBe(false);
-    expect(lineIn().closest(".place-switch")).not.toBeNull();
+    expect(lineIn().closest(".foot-line")).not.toBeNull();
   });
 
   it("turns only the record just left green", async () => {

@@ -41,7 +41,7 @@ import type { NoteItem, ScrawlItem } from "../lib/items";
 import { places } from "../lib/places";
 import { noteRoute, writeRoute } from "../lib/note-route";
 import { scrawlDays } from "../lib/scrawl-days";
-import { awayFromNewest } from "../lib/scrawl-scroll";
+import { awayFromNewest, toTop } from "../lib/scrawl-scroll";
 import { placeBesideTrigger } from "../lib/popover-place";
 import type { ScrawlRow } from "../lib/scrawl-days";
 import { countTags, parseTags } from "../lib/tags";
@@ -349,7 +349,6 @@ export default function Scrawl(): JSX.Element {
 
   const capture = async (text: string): Promise<void> => {
     await typedInvoke("save_quick_capture", { text, client: await getClientContext() });
-    shell.recordsChanged();
     const items = await reloadDay(toIsoDate(new Date()));
     // A capture appends to the day's file, so the one just left has the highest index
     const [left] = items.toSorted((a, b) => b.index - a.index);
@@ -383,7 +382,6 @@ export default function Scrawl(): JSX.Element {
       return;
     }
     await reloadDay(item.date);
-    shell.recordsChanged();
     setRefill({ text: item.text });
     shell.showToast(t().palm.takenBack);
   };
@@ -510,7 +508,6 @@ export default function Scrawl(): JSX.Element {
         [...new Set(plan.map((target) => target.date))].map((date) => reloadDay(date)),
       );
       exitSelecting();
-      shell.recordsChanged();
       shell.showToast(
         deleted === plan.length
           ? t().scrawl.deleted(deleted)
@@ -543,15 +540,16 @@ export default function Scrawl(): JSX.Element {
 
   /**
    * The one field new records are written in, at the foot on both widths: a wide window's
-   * Scrawl sheet ends on it, and a phone carries it in the place pill under the thumb (R2). The
-   * list above it reads newest first, so what is sent appears at the top. Both read the same draft, so a window resized across the line keeps
-   * what was typed.
+   * Scrawl sheet ends on it, and a phone carries it beside the word at its foot (R2). The list
+   * above it reads newest first, so what is sent appears at the top. Both read the same draft,
+   * so a window resized across the line keeps what was typed. A phone's empty field offers no
+   * search: the word beside it leads there.
    */
   const composer = (): JSX.Element => (
     <CaptureBar
       knownTags={knownTags()}
       refill={refill()}
-      searchWhenEmpty
+      searchWhenEmpty={wide()}
       addTag={addTag()}
       onFocusChange={setTyping}
       onSend={capture}
@@ -565,27 +563,6 @@ export default function Scrawl(): JSX.Element {
     />
   );
 
-  /** Back to the newest, at the top of the list. Without the glide where motion is turned down. */
-  const toNewest = (): void => {
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scrollRef?.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
-  };
-
-  /** The round button back to the newest. Near the field: above the phone's dock, or low on the right. */
-  const newestButton = (): JSX.Element => (
-    <Show when={away() && !selecting()}>
-      <button
-        type="button"
-        class="scrawl-newest"
-        title={t().scrawl.newest}
-        aria-label={t().scrawl.newest}
-        onClick={toNewest}
-      >
-        <Icon name="arrow-up" size={18} />
-      </button>
-    </Show>
-  );
-
   /**
    * The week and the tags, at the foot over the field: pressed, a tag searches; while a line is
    * typed, it joins the line (71). The calendar stays at the row's end, out of its scroll.
@@ -595,8 +572,7 @@ export default function Scrawl(): JSX.Element {
       <div class="scrawl-band">
         <Show when={digestVisible() && !typing()}>
           <section class="digest-line" aria-label={t().scrawl.digestTitle}>
-            {/* A phone says the week beside the page's name; a wide window has no name there */}
-            <Show when={wide() && weekSummary().count > 0}>
+            <Show when={weekSummary().count > 0}>
               <span>{t().scrawl.digestSummary(weekSummary().days, weekSummary().count)}</span>
             </Show>
             <Show when={yearAgo()}>
@@ -694,7 +670,7 @@ export default function Scrawl(): JSX.Element {
     { defer: true },
   );
 
-  // The select bar stands where the place pill floats, so the pill steps away meanwhile
+  // The select bar stands where a phone's foot line is, so the line steps away meanwhile
   createEffect(selecting, (choosing) => {
     if (!choosing) {
       return;
@@ -819,27 +795,29 @@ export default function Scrawl(): JSX.Element {
         </div>
       </Show>
 
-      {/* A phone writes in the shell's place pill, stretched here to the right gutter: one
-          thing floating at the foot, not the pill and a bar. The pill is AppLayout's so it can
-          stretch from a list as one element; the field stays this screen's, carried there by a
-          Portal. While the field has the focus the places step aside (layout.css). The way back
-          to the newest rides on the pill, so a field grown to five lines lifts it too */}
+      {/* A phone writes on the shell's own line, beside the word that names this screen. The
+          line is AppLayout's so the word keeps its place between screens; the field stays this
+          screen's, carried there by a Portal */}
       <Show when={!wide() && !selecting() && shell.placesSlot()} keyed>
         {(slot) => (
           <Portal mount={slot}>
-            <div class="scrawl-dock">
-              {newestButton()}
-              {composer()}
-            </div>
+            <div class="scrawl-dock">{composer()}</div>
           </Portal>
         )}
       </Show>
 
-      {/* A wide window keeps it low on the right. A phone reading down has folded the pill it
-          rides on, so it stands over the pencil instead: away from the newest, the way back is
-          always in sight (S6) */}
-      <Show when={wide() || (shell.slim() && !selecting())}>
-        <div class="scrawl-newest-stand">{newestButton()}</div>
+      {/* The way back to the newest, low on the right of a wide window (S6). On a phone it is
+          Scrawl itself, chosen again from the foot's word */}
+      <Show when={wide() && away() && !selecting()}>
+        <button
+          type="button"
+          class="scrawl-newest"
+          title={t().scrawl.newest}
+          aria-label={t().scrawl.newest}
+          onClick={() => toTop(scrollRef)}
+        >
+          <Icon name="arrow-up" size={18} />
+        </button>
       </Show>
 
       <ScrawlScrubber
@@ -848,25 +826,6 @@ export default function Scrawl(): JSX.Element {
         onJump={jumpToDay}
         onCalendar={(trigger) => shell.togglePopover("calendar", trigger)}
       />
-
-      {/* Reading down, the bar folds to its line of words and the field to one pencil (63):
-          pressed, the bar comes back with the field in hand */}
-      <Show when={!wide() && shell.slim() && !selecting()}>
-        <button
-          type="button"
-          class="compose-fab compose-fab--write"
-          title={t().capture.label}
-          aria-label={t().capture.label}
-          onClick={() => {
-            shell.setSlim(false);
-            requestAnimationFrame(() =>
-              document.querySelector<HTMLTextAreaElement>(".scrawl-dock .capture-input")?.focus(),
-            );
-          }}
-        >
-          <Icon name="pencil" size={22} />
-        </button>
-      </Show>
 
       <Show when={selecting()}>
         <div class="capture-dock">

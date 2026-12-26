@@ -8,7 +8,7 @@
  *
  * The rule, in words: a stroke to the right goes one level out. From a note that is its list,
  * from writing it is reading, and at the top of a surface there is nothing further out, so the
- * stroke is left alone (the places are on the pill, under the thumb). A stroke to the left
+ * stroke is left alone (the word at the foot lists the places). A stroke to the left
  * opens the row under the finger; on a wide window, off a row, it tucks the level beside the
  * page under it (the mirror of going out). Something that scrolls sideways keeps the strokes it
  * can still answer, and where text is being written the middle belongs to the caret, so only
