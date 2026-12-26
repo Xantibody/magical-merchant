@@ -102,7 +102,8 @@ local scan → diff → `POST /sync/bulk`, repeated until nothing is left over.
   user leaves the app with something unsent (`sync.leave()`; the mark is
   `dirtiedAt > carriedAt`, and only a round that succeeds moves `carriedAt`).
   A save a round failed to send is tried again on a leave or a return, no
-  sooner than a minute after the failure (`sendDue`). A `syncNow` during a
+  sooner than a minute after the failure (`sendDue`), or at once on the
+  `online` event. A `syncNow` during a
   round is kept as one rerun, not dropped
 - Sync on start (`sync_on_start`) runs one round at start-up, after the event
   listeners are in place, and on each return to the foreground at most once

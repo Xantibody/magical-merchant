@@ -145,7 +145,7 @@ A save stays unsent until a round that started after it succeeds. When a
 round fails, the save is tried again on the next leave or return, with Auto
 sync on and whether or not **Sync when the app opens** is, but not within a
 minute of the failure: a server that is down would otherwise be asked at every
-window switch.
+window switch. The network coming back is the exception, and tries it at once.
 
 A round that finds nothing to transfer sends no bulk: it records what the
 server said and returns, one Worker call and one R2 read instead of two

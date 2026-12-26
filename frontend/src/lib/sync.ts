@@ -271,6 +271,18 @@ export function createSyncState(onSynced: () => void): SyncState {
     void syncNow();
   };
 
+  // The network is back. No interval here: it is news about the one thing the last round lacked.
+  // An offline round is run again even with nothing unsent, since somebody asked for it
+  const online = (): void => {
+    if (cannotSync()) {
+      return;
+    }
+    if (status() === "offline" || (unsent() && autoSync())) {
+      void syncNow();
+    }
+  };
+  globalThis.addEventListener("online", online);
+
   onMount(async () => {
     await checkReadiness();
 
@@ -315,6 +327,7 @@ export function createSyncState(onSynced: () => void): SyncState {
   });
 
   onCleanup(() => {
+    globalThis.removeEventListener("online", online);
     if (autoSyncTimer) {
       clearTimeout(autoSyncTimer);
     }

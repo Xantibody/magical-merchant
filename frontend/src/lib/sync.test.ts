@@ -727,6 +727,42 @@ describe("createSyncState leaving the app", () => {
     dispose();
   });
 
+  it("sends at once when the network is back", async () => {
+    const { state, dispose } = await mountSettled();
+    await save();
+    state.leave();
+    await failRound();
+    expect(syncStarts()).toBe(2);
+
+    globalThis.dispatchEvent(new Event("online"));
+
+    expect(syncStarts()).toBe(3);
+    dispose();
+  });
+
+  // The details promise it, and a device that only reads has no save to bring the round
+  it("runs again the round that found no network, with nothing unsent", async () => {
+    config.auto_sync = false;
+    const { state, dispose } = await mountSettled();
+    await state.syncNow();
+    await emit(EVENTS.SYNC_ERROR, { kind: "network", message: "Network error: dns" });
+    expect(state.status()).toBe("offline");
+
+    globalThis.dispatchEvent(new Event("online"));
+
+    expect(syncStarts()).toBe(3);
+    dispose();
+  });
+
+  it("does nothing on a network that comes back with nothing to do", async () => {
+    const { dispose } = await mountSettled();
+
+    globalThis.dispatchEvent(new Event("online"));
+
+    expect(syncStarts()).toBe(1);
+    dispose();
+  });
+
   // Every switch of window on desktop is a leave and a return. Trying on each would ask a
   // server that is down every few seconds, with a toast every time
   it("does not hurry a save that a round has just failed to send", async () => {
