@@ -10,15 +10,15 @@ A wide window (768px and up) has a 64px **rail** of icons at its left edge.
 At its top is the status, one dot; at its foot are the four places — Scrawl,
 Note, Codex, 絞る — then the search and a +. The rail never folds or opens
 out: a name shows beside its icon on hover and focus, and the status says
-itself in words the same way. A phone has no rail and no header; its places
-are on a pill at the foot (see [Mobile](#mobile)).
+itself in words the same way. A phone has no rail and no header; the one word
+at its foot lists its places (see [Mobile](#mobile)).
 
 Every list reads the same way, newest first from the top: Scrawl, the Note
 and Codex lists, Browse's records and the search field's results.
 
 ### The ring — one way to make a record
 
-Pressing a + — the rail's, or a list's own — or holding the phone's pill
+Pressing a + — the rail's, or a list's own — or holding the phone's word
 opens a fan of labelled pills out of it: a line to Scrawl
 (ここに書く on Scrawl itself, where the field is right there, Scrawl に 1 行
 anywhere else), Note を作る, Codex を作る, テンプレートから. Slide onto one and
@@ -56,16 +56,24 @@ they grew from already leads to them.
 
 ### Mobile
 
-The same journal on a phone. There is no header: everything pressed is at the
-foot, under the thumb. A pill at the lower left holds the three places —
-Scrawl, Note, Codex — always at the same spot, and on Scrawl it stretches to
-hold the input field; the band of tags sits just over it, and the status is
-one dot in the top right corner. At the lower right is the page's one round
-button: + on a list, the pencil on a note with `…` for the note's sheet
-beside it. On a level — an open note, a Settings page — a round back button
-stands after the pill. The other screens (絞る, 設定, テンプレート) are reached
-through the empty search field. Reading down folds the bar to a single line
-so the page has the screen.
+On a phone the screen holds what you wrote, and a tool is not there until it is
+called. Scrawl is the day and the lines under it; pressing a line says when,
+where and on what it was written, with コピー, Note にする, 選択 and 削除. A
+Note or Codex list is the titles under the month they were made in, and an open
+note is its title and its text; the day, the tags, the versions and the map are
+in the sheet behind its `…`.
+
+At the foot stands one word, the name of the place. Pressing it lists all the
+others — Scrawl, Note, Codex, 絞る, a date to jump to, テンプレート, 設定 —
+over the search field. On a level — an open note, a Settings page — it reads ‹
+and goes one back instead. On Scrawl the input field stands after it, and the
+tags come up over the field while a line is being typed. At the lower right a
+list has its +, and a note its `…` and the pencil.
+
+Nothing says that all is well. When a save or a sync fails, the word carries a
+red mark and the list it opens starts with the reason. The details of a sync
+that went well are in Settings, under 自動同期. The weekly digest and the count
+of the day are a wide window's.
 
 ![Scrawl on a phone](images/mobile-scrawl.png)
 ![A note on a phone](images/mobile-note.png)
@@ -117,8 +125,8 @@ carries which one you are on (`edit=1`), so back and forward move between
 them. Saving is automatic (debounced), and the first content-changing save of
 a session keeps the pre-edit body on the device, so 編集前に戻す (`⌘⇧R`) can
 undo an accidental edit — press it again to swap back. It sits in the note's
-panel, and in the status dot's details whenever there is something to go back
-to.
+panel, and in a wide window's status details whenever there is something to go
+back to.
 
 Note-level settings and actions live in a **panel at the right edge**,
 because none of it is used often enough to sit in the way of writing. The
@@ -240,7 +248,7 @@ enter:
   there, and nowhere else.
 
 Nothing is committed for you, and committing asks nothing of you. 版を刻む —
-in the panel, and in the status dot's details whenever the draft has
+in the panel, and in a wide window's status details whenever the draft has
 moved on (`⌘⇧K`) — flushes whatever save is still in flight and writes the
 version at once — no message prompt, because a version is named by its number
 and its day, and being asked for a sentence is what stops people committing at
@@ -351,7 +359,7 @@ beside a note, sync now, settings — each with its key down the right-hand side
 
 There is no cheat sheet to look up, because the app can show you the keys in
 the place they belong. The way around is always in sight as well: the rail of
-places at the left of a wide window, the pill at the foot of a phone, and the
+places at the left of a wide window, the word at the foot of a phone, and the
 places the empty search field lists. Hold ⌘
 (Ctrl on anything that is not a Mac) for a moment and a badge floats on the
 shoulder of every visible control whose key works right now — the rail's

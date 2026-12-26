@@ -89,20 +89,25 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
 5. One way to each thing. A place is changed in one spot, a record is made
    from the ring, search has one field per screen: before adding a control,
    find the one that already does the job
-6. A control keeps its place from one screen to the next. The place pill, the
-   round button at the lower right and the status dot stand at the same spot
-   on every phone screen (`styles/layout.test.ts`); what a screen adds goes in
-   the room between them
+6. A control keeps its place from one screen to the next. A phone's word at the
+   lower left and its marks at the lower right stand at the same spot on every
+   screen (`styles/layout.test.ts`); what a screen adds goes in the room
+   between them
 7. Bottom docks (`capture-dock`, now only Scrawl's select-mode bar) float; the
    scroll area pads its bottom so content never hides under them
 
 ## Mobile (max-width: 767px)
 
+- **What is on the screen is what was written.** The bright text is the
+  writer's own; a tool, a date, a count or a state is not drawn until it is
+  called. Keep the information and take it off the page: the press that says it
+  is on the record itself, in the note's sheet (`…`), or behind the word at the
+  foot. What goes well is never announced; what failed is
 - No header: the page runs to the top edge, and everything pressed is at the
-  foot — the place pill at the lower left, the page's one round button at the
-  lower right, the status dot alone in the top right corner
-- One pane at a time; a level's way back is the round button after the pill
-  (a stroke to the right and Android's back do the same); hit targets ≥ 44px
+  foot — one word at the lower left (`components/FootLine.tsx`), the page's
+  marks at the lower right, no box or shadow round either (`styles/foot.css`)
+- One pane at a time; a level's way back is that same word, reading ‹ (a stroke
+  to the right and Android's back do the same); hit targets ≥ 44px
 - A popover opens beside the control that opened it (`lib/popover-place.ts`),
   not at a fixed place: the controls are at the foot, so it opens upward
 - A control drawn smaller than that keeps its look and takes the rest as a box

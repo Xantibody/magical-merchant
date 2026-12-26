@@ -35,11 +35,14 @@
 - **Everything pressed is where the hand is** — a wide window has a 64px
   rail of icons at its left edge: the status at its top, and at its foot the
   four places (Scrawl · Note · Codex · 絞る), the search and a +. A phone has
-  no header at all: a pill at the lower left holds the three places (and, on
-  Scrawl, the input field), the page's one round button is at the lower
-  right, and a stroke goes back, opens a row's actions or raises the note's
-  sheet — each with a visible control that does the same
-- **One + makes every record** — pressing a + (or holding the phone's pill)
+  no header at all, only one word at its foot that says where you are:
+  pressing it lists every other place and the search, and a stroke goes back,
+  opens a row's actions or raises the note's sheet — each with a visible
+  control that does the same
+- **A phone shows what you wrote** — a record is its words, a Note's list is
+  its titles, an open Note is its title and its text. The time, the place, the
+  tags and the versions are all kept, and said when you press for them
+- **One + makes every record** — pressing a + (or holding the phone's word)
   opens a fan of labelled pills: a line to Scrawl, a Note, a Codex, or one
   from a template
 - **A line from outside the app** — on the desktop `⌘⇧Space` floats a small
