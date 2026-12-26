@@ -140,10 +140,10 @@ fn no_layer_exception_is_allowed() {
     assert_eq!(allowed, Vec::<String>::new());
 }
 
-/// `utils` holds the five modules that know nothing of this app. Anything else belongs
+/// `utils` holds the six modules that know nothing of this app. Anything else belongs
 /// in `domain` (an app rule) or `services` (talks to the outside).
 #[test]
-fn utils_holds_only_its_five_modules() {
+fn utils_holds_only_its_six_modules() {
     let utils = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/utils");
     let mut names: Vec<String> = fs::read_dir(utils)
         .expect("readable directory")
@@ -165,6 +165,7 @@ fn utils_holds_only_its_five_modules() {
             "diff.rs",
             "error.rs",
             "frontmatter.rs",
+            "merge.rs",
             "text.rs"
         ]
     );

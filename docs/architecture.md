@@ -169,7 +169,7 @@ Two tests hold the tree to this page. `core/tests/layers.rs` reads the
 sources and fails on an import against the direction above, on code in an
 entry file and on a rule file that names a service; its list of allowed
 exceptions is empty, and a test keeps it so. It also pins `utils/` to its
-five modules. `core/tests/public_api.rs` touches every name `lib.rs`
+six modules. `core/tests/public_api.rs` touches every name `lib.rs`
 re-exports, so a name dropped in a move fails even when no caller uses it.
 
 ## `backend/src`
