@@ -34,6 +34,7 @@ const RULE_FILES: &[&str] = &[
     "src/domain/scrawl/entry.rs",
     "src/domain/sync/conflict_copy.rs",
     "src/domain/sync/diff.rs",
+    "src/domain/sync/merge.rs",
     "src/domain/sync/result.rs",
     "src/domain/sync/rounds.rs",
     "src/domain/sync/token.rs",

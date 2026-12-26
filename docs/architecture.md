@@ -80,7 +80,7 @@ core/src/
     backlinks.rs   records pointing here
     device/        context, place
                    + place_names, current_context, visits
-    sync/          diff, rounds, conflict_copy, token, result
+    sync/          diff, merge, rounds, conflict_copy, token, result
                    + run, login, settings, scan, state
   services/        files.rs  worker.rs  keyring.rs  os.rs
   utils/           clock/  diff.rs  error.rs  frontmatter.rs  text.rs
@@ -128,7 +128,9 @@ Imports between things inside `domain/`:
   rule files).
 - `sync/` is one sync with the Worker. Its rule files are `diff.rs` (what to
   upload, download, delete or keep as a conflict, and the records it
-  compares: `LocalFile`, `RemoteFile`, `SyncState`), `rounds.rs` (how many of
+  compares: `LocalFile`, `RemoteFile`, `SyncState`), `merge.rs` (what a file
+  becomes when both sides wrote it; nothing calls it yet, the sync that will
+  is being built), `rounds.rs` (how many of
   those fit one bulk), `conflict_copy.rs` (a conflict copy's name),
   `token.rs` (a login's expiry and when to renew it) and `result.rs` (what
   one sync reports, `SyncResult` and `SyncIssue`). Its operations are

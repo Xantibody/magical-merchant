@@ -5,6 +5,7 @@
 
 pub mod conflict_copy;
 pub mod diff;
+pub mod merge;
 mod result;
 pub mod scan;
 pub mod state;
