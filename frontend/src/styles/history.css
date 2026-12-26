@@ -239,6 +239,16 @@
 
 /* ---- Phone: the history tab of the panel screen. Rows a finger can press ---- */
 @media (max-width: 767px) {
+  /* Over the line at the foot (18px + 48px), which would cover it: what is compared, and the
+     way out of comparing */
+  .compare-bar {
+    position: relative;
+    z-index: 26;
+    margin-bottom: 66px;
+    padding: 8px 12px 0 20px;
+    background: var(--app-surface);
+  }
+
   .history-panel--screen .history-list {
     padding: 8px 8px 0;
   }

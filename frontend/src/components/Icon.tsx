@@ -63,7 +63,6 @@ const ICONS = {
   "file-text": () => import("@phosphor-icons/core/assets/regular/file-text.svg?raw"),
   "tree-structure": () => import("@phosphor-icons/core/assets/regular/tree-structure.svg?raw"),
   "caret-left": () => import("@phosphor-icons/core/assets/regular/caret-left.svg?raw"),
-  "circle-notch": () => import("@phosphor-icons/core/assets/regular/circle-notch.svg?raw"),
   funnel: () => import("@phosphor-icons/core/assets/regular/funnel.svg?raw"),
   "sidebar-simple": () => import("@phosphor-icons/core/assets/regular/sidebar-simple.svg?raw"),
   "corners-out": () => import("@phosphor-icons/core/assets/regular/corners-out.svg?raw"),

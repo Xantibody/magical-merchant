@@ -15,7 +15,6 @@
 .list-pane,
 .note-strip,
 .detail-meta-line,
-.detail-status-row,
 .backlinks {
   user-select: none;
 }
@@ -342,27 +341,11 @@
   border-radius: 4px;
 }
 
-/* The phone's state row: save, version, the states that are on, and the two actions
-   worth offering now. A wide window says all of it in the dot's details */
-.detail-status-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px 10px;
-  margin-top: 4px;
+/* A phone's failed save, the one state its note says over the words */
+.detail-save-failed {
+  margin: 8px 0 0;
   font-size: 13px;
-  color: var(--app-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-.detail-status-row:empty {
-  display: none;
-}
-
-@media (min-width: 768px) {
-  .detail-status-row {
-    display: none;
-  }
+  color: var(--app-danger);
 }
 
 .detail-save-status {
@@ -375,61 +358,19 @@
   color: var(--app-text-muted);
 }
 
-/* A state that is on. Pressing it leads to its switch in the panel */
-.detail-state-pill,
 .detail-action-pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   min-height: 32px;
   padding: 0 12px;
+  border: 1px solid var(--app-border);
   border-radius: 999px;
+  background: var(--app-input-bg);
+  color: var(--app-text-muted);
   font: inherit;
   font-size: 13px;
   cursor: pointer;
-}
-
-.detail-state-pill {
-  border: none;
-  background: var(--app-accent-soft);
-  color: var(--app-text);
-}
-
-.detail-status-actions {
-  display: flex;
-  gap: 6px;
-  margin-left: auto;
-}
-
-.detail-status-actions:empty {
-  display: none;
-}
-
-.detail-action-pill {
-  border: 1px solid var(--app-border);
-  background: var(--app-input-bg);
-  color: var(--app-text-muted);
-}
-
-/* Green lights up only for the 2 seconds right after a save. It must not keep glowing while writing */
-.detail-save-status[data-status="saved"] {
-  color: var(--app-ok);
-}
-
-.detail-save-status .icon {
-  align-self: center;
-}
-
-/* AIDEV-NOTE: outside the motion rules. It is an ongoing "still writing" signal; mm-rise runs once and cannot stand in for it */
-/* A spinning thing pulses unless it is linear, so the easing is not --app-ease either */
-.detail-save-status[data-status="saving"] .icon {
-  animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(1turn);
-  }
 }
 
 /* The one visible way into the panel. The sidebar glyph is mirrored so its pane sits on
@@ -643,17 +584,17 @@
     flex: 1;
   }
 
-  /* The round + low on the right makes the new one here, and the list's own large name over
-     its rows names the surface, so a Note / Codex list has no head of its own on a phone.
-     Templates' head (no actions group) is put away in palm.css */
+  /* The + low on the right makes the new one here, and the word at the foot names the surface,
+     so a Note / Codex list has no head of its own on a phone. Templates' head (no actions
+     group) is put away in palm.css */
   .list-pane-actions .new-note,
   .list-pane-head:has(.list-pane-actions) {
     display: none;
   }
 
-  /* So the last row can scroll clear of the compose button */
+  /* So the last row can scroll clear of the line at the foot */
   .list-scroll {
-    padding-bottom: 88px;
+    padding-bottom: 96px;
   }
 
   /* Capture works while looking at the list too. Keep only the capture bar and fold the detail */
@@ -701,26 +642,56 @@
     font-size: 15px;
   }
 
-  .list-row-stamp {
-    font-size: 12px;
-  }
-
+  /* A month, as quiet as Scrawl's days. It scrolls away with its titles: stuck to the top it
+     would be the one thing standing still over them */
   .list-group-label {
-    padding: 18px 20px 2px;
+    position: static;
+    padding: 22px 20px 6px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 20px;
+    letter-spacing: 0;
+    color: var(--app-text-muted);
   }
 
+  .list-group-label:first-child {
+    padding-top: 36px;
+  }
+
+  /* The title's field is 44px high for the finger where the heading is 38, so 3px less stands
+     over it and under it: the letters do not move when the pencil is pressed */
   .detail-head {
-    padding: 4px 20px 0;
+    padding: 33px 20px 0;
   }
 
   .detail-body {
-    padding: 16px 20px 0;
+    padding: 36px 20px 0;
+    font-size: 16px;
+  }
+
+  /* Under a head of its own (writing, the map) the body starts below it, not below the edge */
+  .detail-head + .detail-panes .detail-body {
+    padding-top: 17px;
+  }
+
+  .detail-body .markdown-preview,
+  .detail-body .milkdown-editor .ProseMirror,
+  .detail-peek .markdown-preview {
+    line-height: 1.9;
+  }
+
+  /* Read and written at one size, so the title does not shrink under the pencil */
+  .note-title-view,
+  .note-title-input {
+    margin: 0;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0;
   }
 
   .note-title-input {
-    /* Keep a height a finger can press. Squeezed, the boundary with the body also becomes hard to see */
     min-height: 44px;
-    font-size: 19px;
   }
 }
 
@@ -843,7 +814,7 @@
 
   /* Read on a phone, the head is the top of the scrolling page (Workspace's headInBody) */
   .detail-body > .detail-head {
-    padding: 0 0 8px;
+    padding: 0 0 20px;
   }
 
   .palm-actions {
@@ -886,22 +857,28 @@
     inset: 0;
     z-index: 1;
     overflow: hidden;
-    padding: 4px 20px 0;
+    padding: 36px 20px 0;
     background: var(--app-surface);
+    font-size: 16px;
   }
 
   .detail-peek .note-title-view {
-    font-size: 26px;
+    padding-bottom: 20px;
   }
 
-  .list-swipe {
-    margin: 0 8px;
-    border-radius: var(--radius-2);
-  }
-
+  /* The title alone, from edge to edge of the text: no box shows where a row ends */
   .list-swipe .list-row {
+    align-items: center;
     margin: 0;
     width: 100%;
+    height: 47px;
+    padding: 0 20px;
+    border-radius: 0;
+  }
+
+  .list-swipe .list-row-title {
+    font-size: 16px;
+    font-weight: 400;
   }
 
   .list-swipe .swipe-actions {
@@ -978,27 +955,5 @@
   .list-group-label,
   .list-swipe .list-row {
     background: var(--app-surface);
-  }
-}
-
-/* The list's own search, a phone's alone: the one way into search on a list */
-.list-search {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .list-search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: calc(100% - 32px);
-    padding: 0 14px;
-    border: 1px solid var(--app-border);
-    border-radius: 999px;
-    background: var(--app-input-bg);
-    color: var(--app-text-faint);
-    font: inherit;
-    font-size: 15px;
-    cursor: pointer;
   }
 }

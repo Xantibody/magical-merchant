@@ -648,7 +648,8 @@ describe("viewer head: title, then the date line, then the body", () => {
     document.body.innerHTML = "";
   });
 
-  it("leaves 12px under the title and 32px over the body", () => {
+  it("leaves 12px under the title and 32px over the body", async () => {
+    await page.viewport(1280, 800);
     mountViewerHead();
     const line = element(".detail-meta-line").getBoundingClientRect();
 
@@ -656,7 +657,8 @@ describe("viewer head: title, then the date line, then the body", () => {
     expect(round(element(".markdown-preview").getBoundingClientRect().top - line.bottom)).toBe(32);
   });
 
-  it("sets the title 30px with a 1% tighter spacing, and parts the line by a 10px gap", () => {
+  it("sets the title 30px with a 1% tighter spacing, and parts the line by a 10px gap", async () => {
+    await page.viewport(1280, 800);
     mountViewerHead();
     const title = getComputedStyle(element(".note-title-view"));
 
@@ -664,5 +666,125 @@ describe("viewer head: title, then the date line, then the body", () => {
     expect(title.letterSpacing).toBe("-0.3px");
     expect(getComputedStyle(element(".detail-meta-line")).columnGap).toBe("10px");
     expect(getComputedStyle(element(".meta-tag")).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+});
+
+function middle(el: HTMLElement): number {
+  const box = el.getBoundingClientRect();
+  return box.top + box.height / 2;
+}
+
+function mountPhone(detail: string): void {
+  document.body.innerHTML = `
+    <div class="app"><main class="app-main">
+      <div class="workspace ${detail}">
+        <div class="list-pane"><div class="list-scroll">
+          <div class="list-group-label">8月</div>
+          <div class="swipe-row list-swipe">
+            <button class="list-row swipe-face list-row--selected"><span class="list-row-title">題</span></button>
+          </div>
+        </div></div>
+        <div class="detail-pane"><div class="detail-panes"><div class="detail-body">
+          <div class="detail-head"><h1 class="note-title-view">題</h1></div>
+          <div class="markdown-preview"><p>本文</p></div>
+        </div></div></div>
+      </div>
+    </main></div>`;
+}
+
+describe("a phone's Note: titles under months, then a title over its words", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+    await import("./palm.css");
+    await import("./workspace.css");
+    await import("./history.css");
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("lines the months and the titles up on one edge, the title at the body's size", async () => {
+    await page.viewport(390, 844);
+    mountPhone("");
+    const row = element(".list-row");
+    const month = getComputedStyle(element(".list-group-label"));
+
+    expect(getComputedStyle(element(".list-row-title")).fontSize).toBe("16px");
+    expect(round(row.getBoundingClientRect().height)).toBe(47);
+    expect(round(element(".list-row-title").getBoundingClientRect().left)).toBe(20);
+    expect(month.paddingLeft).toBe("20px");
+    expect(month.fontWeight).toBe("400");
+  });
+
+  // The note that was open is not a state of the list: a phone shows one of the two
+  it("lights no row", async () => {
+    await page.viewport(390, 844);
+    mountPhone("");
+
+    expect(getComputedStyle(element(".list-row")).backgroundColor).toBe(
+      getComputedStyle(element(".list-pane")).backgroundColor,
+    );
+  });
+
+  // The bar says what is being compared and holds the way out of it
+  it("stands the compare bar clear over the line at the foot", async () => {
+    await page.viewport(390, 844);
+    document.body.innerHTML = `
+      <div class="app"><div class="app-column"><main class="app-main">
+        <div class="workspace workspace--detail"><div class="detail-pane">
+          <div class="detail-panes"><div class="detail-body"></div></div>
+          <div class="compare-bar"><span class="compare-bar-text">版 2 と比較中</span>
+            <button class="icon-button compare-bar-close">×</button></div>
+        </div></div>
+        <div class="foot-line"><button class="foot-word">‹ Codex</button></div>
+      </main></div></div>`;
+    // The page and the bar both rise into their places
+    await Promise.all(document.getAnimations().map((animation) => animation.finished));
+    const bar = element(".compare-bar").getBoundingClientRect();
+    const close = element(".compare-bar-close");
+    const box = close.getBoundingClientRect();
+
+    expect(bar.bottom).toBeLessThanOrEqual(element(".foot-word").getBoundingClientRect().top);
+    expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(
+      close,
+    );
+  });
+
+  it("keeps the title and the words in place when the pencil is pressed", async () => {
+    await page.viewport(390, 844);
+    mountPhone("workspace--detail");
+    const title = middle(element(".note-title-view"));
+    const words = element(".markdown-preview").getBoundingClientRect().top;
+
+    document.body.innerHTML = `
+      <div class="app"><main class="app-main"><div class="workspace workspace--detail">
+        <div class="detail-pane">
+          <div class="detail-head"><div class="detail-title-row"><input class="note-title-input" value="題" /></div></div>
+          <div class="detail-panes"><div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div></div>
+        </div>
+      </div></main></div>`;
+
+    expect(Math.abs(middle(element(".note-title-input")) - title)).toBeLessThan(1);
+    expect(Math.abs(element(".markdown-preview").getBoundingClientRect().top - words)).toBeLessThan(
+      1,
+    );
+  });
+
+  it("reads a note as a 28px title over 16px words", async () => {
+    await page.viewport(390, 844);
+    mountPhone("workspace--detail");
+    const title = getComputedStyle(element(".note-title-view"));
+    const text = getComputedStyle(element(".markdown-preview"));
+
+    expect(title.fontSize).toBe("28px");
+    expect(text.fontSize).toBe("16px");
+    expect(Number.parseFloat(text.lineHeight)).toBeCloseTo(30.4, 1);
+    expect(
+      round(
+        element(".markdown-preview").getBoundingClientRect().top -
+          element(".note-title-view").getBoundingClientRect().bottom,
+      ),
+    ).toBe(20);
   });
 });

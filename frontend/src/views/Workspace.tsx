@@ -25,7 +25,6 @@ import MarkdownPreview from "../components/MarkdownPreview";
 import NoteList from "../components/NoteList";
 import NotePanel from "../components/NotePanel";
 import type { NotePanelTab } from "../components/NotePanel";
-import NoteStatusRow from "../components/NoteStatusRow";
 import NoteStrip from "../components/NoteStrip";
 import TagEditor from "../components/TagEditor";
 import { createAside } from "../lib/aside";
@@ -48,7 +47,14 @@ import { glyphs } from "../lib/glyphs";
 import { sameEntries } from "../lib/same-entries";
 import { examplesShown, extractExamples, setExamplesShown } from "../lib/template-examples";
 import { useShell } from "../lib/shell";
-import { groupNotes, neighborOf, noteCreatedLabel, stepNote, toNoteItems } from "../lib/items";
+import {
+  groupNotes,
+  groupNotesByMonth,
+  neighborOf,
+  noteCreatedLabel,
+  stepNote,
+  toNoteItems,
+} from "../lib/items";
 import type { ItemGroup, NoteItem } from "../lib/items";
 import { readNoteContent, viewToFrontmatter } from "../lib/note-view";
 import type { NoteView } from "../lib/note-view";
@@ -298,7 +304,11 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const kindOf = (filename: string): NoteKind | undefined =>
     notes()?.find((item) => item.filename === filename)?.kind;
 
-  const groups = createMemo<ItemGroup[]>(() => groupNotes(visibleItems(), today));
+  // A phone's rows say no date of their own, so its headings name the month; a wide window's
+  // rows do, and its headings say how long ago
+  const groups = createMemo<ItemGroup[]>(() =>
+    (twoPane() ? groupNotes : groupNotesByMonth)(visibleItems(), today),
+  );
 
   /** The note being looked at, and whether the body on screen is its (`lib/note-selection.ts`). */
   const { setSelectedId, selected, selectedKey, loaded } = createNoteSelection(
@@ -1732,7 +1742,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         <div class="sheet-grip-host" ref={gripHostRef} />
         <Show when={selected()} fallback={<div class="detail-empty">{t().notes.noSelection}</div>}>
           {(item) => {
-            /** The title, the meta line and the state row: one block drawn in one of two places. */
+            /** The title, and a wide window's meta line: one block drawn in one of two places. */
             const head = (): JSX.Element => (
               <div class="detail-head">
                 {/* The title is the H1 at the top of the body itself. What is typed here is
@@ -1763,10 +1773,14 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                   </div>
                 </Show>
 
-                {/* Created time and tags, in the viewer only. The filename is the ID that sync
-                    and widgets point at, not something to show a person */}
                 <Show when={!writing()}>
                   <h1 class="note-title-view">{noteTitle() || t().notes.untitled}</h1>
+                </Show>
+
+                {/* Created time and tags, in the viewer only. The filename is the ID that sync
+                    and widgets point at, not something to show a person. A phone keeps them in
+                    the note's sheet: what is read there is the title and the words */}
+                <Show when={!writing() && twoPane()}>
                   <div class="detail-meta-line">
                     {metaLine(item(), bodyTags())}
                     {/* A Codex always shows how far it has moved from the newest version */}
@@ -1785,21 +1799,14 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                   </div>
                 </Show>
 
-                <NoteStatusRow
-                  saveStatus={saveStatus()}
-                  savedAt={savedAt()}
-                  mapShown={mapShown()}
-                  examplesShown={examplesShown() && item().template !== undefined}
-                  canCommit={canCommit()}
-                  canRevert={canRevert()}
-                  onOpenSettings={() => openSettings()}
-                  onCommit={() => {
-                    void commitVersion(item());
-                  }}
-                  onRevert={() => {
-                    void revertEdit(item());
-                  }}
-                />
+                {/* A save that went well is not said on a phone. One that failed is, here, since
+                    the writing screen has no word at its foot to carry the mark; a wide window's
+                    status dot says it */}
+                <Show when={!twoPane() && saveStatus() === "failed"}>
+                  <p class="detail-save-failed" role="alert">
+                    {t().status.saveFailed}
+                  </p>
+                </Show>
               </div>
             );
             return (

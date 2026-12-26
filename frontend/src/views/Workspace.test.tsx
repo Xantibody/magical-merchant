@@ -1214,15 +1214,25 @@ describe("Workspace › 保存の見え方", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  // A green "saved" left lit keeps glowing at the edge of vision the whole time you write.
-  // After 2 seconds it settles onto the time it saved at
-  it("settles from the green tick onto the time it saved at", async () => {
+  /** Waits for the open note's save to reach `status`, as the shell hands it on. */
+  async function saveReaches(status: string): Promise<void> {
+    await waitFor(() => expect(shell?.saveState().status).toBe(status), { timeout: 3000 });
+  }
+
+  // On a phone what goes well is not said; a failure is, over the words being written, since
+  // the writing screen has no foot to carry the mark
+  it("says a save on a phone only when it failed", async () => {
+    await page.viewport(390, 844);
     await openNoteA();
-
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
+    await saveReaches("saved");
+    expect(document.querySelector(".detail-head")?.children).toHaveLength(1);
 
-    await screen.findByText("保存しました", {}, { timeout: 3000 });
-    await waitFor(() => expect(screen.getByText(/に保存$/u)).toBeDefined(), { timeout: 4000 });
+    brokenMeta.add(FILE_A);
+    fireEvent.input(titleInput(), { target: { value: "会議メモ 改 2" } });
+    await saveReaches("failed");
+
+    expect(document.querySelector(".detail-save-failed")?.textContent).toBe("保存できませんでした");
   });
 
   /**
@@ -1241,19 +1251,19 @@ describe("Workspace › 保存の見え方", () => {
     expect(shell?.saveState().at).toMatch(/^\d\d:\d\d$/u);
   });
 
-  // The 2 seconds of green belong to that note. A "saved at 21:40" that lands after moving
+  // The 2 seconds of "saved" belong to that note. A "saved at 21:40" that lands after moving
   // to the next note claims a save on a note that was never saved
   it("does not carry the saved time onto the next note", async () => {
     disk.set(FILE_B, BODY_B);
     await openNoteA();
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
-    await screen.findByText("保存しました", {}, { timeout: 3000 });
+    await saveReaches("saved");
 
     fireEvent.click(await rowOf(TITLE_B));
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
 
     await sleep(2500);
-    expect(screen.queryByText(/に保存$/u)).toBeNull();
+    expect(shell?.saveState().status).toBe("idle");
   });
 
   // On a device with slow writes, the previous note's save lands after moving to the next
@@ -1263,15 +1273,14 @@ describe("Workspace › 保存の見え方", () => {
     await openNoteA();
     blockWrites();
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
-    await screen.findByText("保存中…", {}, { timeout: 3000 });
+    await saveReaches("saving");
 
     fireEvent.click(await rowOf(TITLE_B));
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
     releaseWrites();
 
     await waitFor(() => expect(disk.get(FILE_A)).toContain("会議メモ 改"));
-    expect(screen.queryByText("保存しました")).toBeNull();
-    expect(screen.queryByText("保存中…")).toBeNull();
+    expect(shell?.saveState().status).toBe("idle");
   });
 });
 
@@ -1445,7 +1454,7 @@ describe("Workspace › 編集中に選択が差し替わる", () => {
     disk.set(FILE_B, BODY_B);
     await openNoteA();
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
-    await screen.findByText("保存しました", {}, { timeout: 3000 });
+    await waitFor(() => expect(shell?.saveState().status).toBe("saved"), { timeout: 3000 });
     expect(screen.queryByRole("button", { name: /会議メモ 改/u })).toBeNull();
 
     fireEvent.click(await rowOf(TITLE_B));
@@ -3416,6 +3425,53 @@ describe("Workspace › 記入例のスイッチ", () => {
   });
 });
 
+describe("Workspace › スマホの一覧と読む画面", () => {
+  beforeEach(setupWorkspace);
+  afterEach(teardownWorkspace);
+
+  // The list says the writer's words and the month they were written in. The day, the count and
+  // the version are kept, and said by the note's sheet
+  it("lists the titles under their month and nothing else", async () => {
+    await page.viewport(390, 844);
+    renderWorkspace();
+    await rowOf(TITLE_A);
+
+    expect(document.querySelector(".list-row-stamp")).toBeNull();
+    expect(document.querySelector(".list-big-title")).toBeNull();
+    expect(document.querySelector(".list-search")).toBeNull();
+    expect(document.querySelector(".list-group-label")?.textContent).toBe("9月");
+  });
+
+  it("leaves the version mark off a Codex row", async () => {
+    await page.viewport(390, 844);
+    disk.set("20260903_140000.md", "# 育てる文書\n\n本文");
+    kinds.set("20260903_140000.md", "codex");
+    renderWorkspace();
+    navigateTo?.("/codex");
+    await rowOf("育てる文書");
+
+    expect(document.querySelector(".page-mark")).toBeNull();
+  });
+
+  it("keeps the day on every row of a wide window", async () => {
+    await page.viewport(1280, 800);
+    renderWorkspace();
+    await rowOf(TITLE_A);
+
+    expect(document.querySelector(".list-row-stamp")).not.toBeNull();
+  });
+
+  // The created time and the tags are in the sheet the … raises
+  it("opens a note on its title and its words alone", async () => {
+    await page.viewport(390, 844);
+    await viewNoteA();
+
+    expect(document.querySelector(".note-title-view")?.textContent).toBe(TITLE_A);
+    expect(document.querySelector(".detail-meta-line")).toBeNull();
+    expect(document.querySelector(".detail-head")?.children).toHaveLength(1);
+  });
+});
+
 /** The phone's reading hand: the sheet's … and the pencil, low on the right. */
 const palmActions = (): HTMLElement | null => document.querySelector(".palm-actions");
 
@@ -3423,7 +3479,7 @@ describe("Workspace › スマホの読む手", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  // 63: the note's sheet and the pencil, opposite the place pill
+  // 63: the note's sheet and the pencil, opposite the word at the foot
   it("offers the sheet's … and the pencil while a phone reads a note", async () => {
     await page.viewport(390, 844);
     await viewNoteA();

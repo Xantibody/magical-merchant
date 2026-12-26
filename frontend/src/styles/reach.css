@@ -4,40 +4,6 @@
 
 /* ---------------- a list's foot ---------------- */
 
-/* A phone's list ends on its search, under the rows and over the pill (16px + 56px), as Scrawl
-   ends on its band. A wide window searches from the rail instead */
-.list-foot {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .list-foot {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    padding: 6px 0 calc(16px + 56px + 8px);
-  }
-
-  .list-foot .list-search {
-    margin: 0 16px;
-    min-height: 44px;
-  }
-
-  /* The large name opens the list, its count beside it */
-  .list-scroll > .list-big-title {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-  }
-}
-
-.list-big-count {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--app-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 /* A wide window's list sheet ends on its name and its "+ new": the + that blooms the ring sits
    at the foot, where every control is */
 @media (min-width: 768px) {
@@ -46,12 +12,12 @@
     border-top: 1px solid var(--app-hairline);
   }
 
-  .workspace > .list-pane .list-big-title + .list-group-label {
+  .workspace > .list-pane .list-group-label:first-child {
     padding-top: 14px;
   }
 }
 
-/* The phone's round + opposite the pill. Its mark turns to × while the ring stands */
+/* The phone's + opposite the word. Its mark turns to × while the ring stands */
 .list-plus-mark {
   display: flex;
   transition: transform 200ms var(--app-ease);
@@ -303,7 +269,7 @@
   padding-block: 8px 12px;
 }
 
-/* The field itself looks like one: the pill's own shape, as the list's search row does */
+/* The field itself looks like one on a wide window; a phone's is bare (foot.css) */
 .search-input-row {
   min-height: 44px;
   padding: 0 6px 0 14px;
@@ -329,7 +295,7 @@
   margin-top: auto;
 }
 
-/* ---------------- the one-line window in the pill's shape (38, 67, 68) ---------------- */
+/* ---------------- the one-line window (38, 67, 68) ---------------- */
 
 /* One box over whatever is open: Scrawl's mark, then the same field and send. One quiet line
    under it says how it sends and closes */

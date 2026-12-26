@@ -3,6 +3,7 @@ import {
   toScrawlItems,
   toNoteItems,
   groupNotes,
+  groupNotesByMonth,
   itemTitle,
   keepUnchangedItems,
   noteCreatedLabel,
@@ -153,6 +154,22 @@ describe("groupNotes", () => {
       note({ filename: "c.md", time: "2026-07-25T10:00:00+09:00" }),
     ]);
     expect(groupNotes(items, TODAY).map((g) => g.label)).toStrictEqual(["今日", "今週", "先週"]);
+  });
+});
+
+describe("groupNotesByMonth", () => {
+  it("puts the notes of one month under one heading, the year said only when it is another", () => {
+    const items = toNoteItems([
+      note({ filename: "a.md", time: "2026-08-04T10:00:00+09:00" }),
+      note({ filename: "b.md", time: "2026-08-01T10:00:00+09:00" }),
+      note({ filename: "c.md", time: "2026-07-25T10:00:00+09:00" }),
+      note({ filename: "d.md", time: "2025-12-31T10:00:00+09:00" }),
+    ]);
+
+    const groups = groupNotesByMonth(items, TODAY);
+
+    expect(groups.map((g) => g.label)).toStrictEqual(["8月", "7月", "2025年12月"]);
+    expect(groups.map((g) => g.items.length)).toStrictEqual([2, 1, 1]);
   });
 });
 

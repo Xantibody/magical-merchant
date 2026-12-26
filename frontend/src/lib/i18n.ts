@@ -718,8 +718,6 @@ const ja = {
     dropOnNote: (title: string) => `「${title}」の末尾に書く`,
     dragPencil: "引いて本文に置くと、その場所から書く",
     dropInPage: "ここから書く",
-    /** The foot of a list: how many there are, said beside its name. */
-    count: (count: number) => `${count}件`,
     /** 71: the tags beside the field while a line is typed, pressed to add. */
     addTag: (tag: string) => `#${tag} を足す`,
     /** 5: send slid up or held. Letting go on send still sends; the pill over it makes a Note. */
@@ -1373,7 +1371,6 @@ const en: Messages = {
     dropOnNote: (title: string) => `Add to the end of “${title}”`,
     dragPencil: "Drag into the page to write from that spot",
     dropInPage: "Write from here",
-    count: (count: number) => `${count}`,
     addTag: (tag: string) => `Add #${tag}`,
     asNote: "Make it a Note",
     sendRelease: "Let go to send · slide up to make it a Note",

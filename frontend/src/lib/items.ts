@@ -1,6 +1,12 @@
 import { untrack } from "solid-js";
 import type { Note, NoteKind } from "./commands";
-import { daysBetween, formatMonthDay, formatNoteGroupLabel, parseIsoDate } from "./day-labels";
+import {
+  daysBetween,
+  formatMonthDay,
+  formatMonthLine,
+  formatNoteGroupLabel,
+  parseIsoDate,
+} from "./day-labels";
 import { t } from "./i18n";
 import { parseScrawlEntry } from "./parse-scrawl";
 import { isPreservedEmptyLine } from "./preserved-empty-line";
@@ -209,6 +215,11 @@ export function neighborOf(items: readonly { id: string }[], id: string): string
 
 export function groupNotes(items: NoteItem[], today: Date): ItemGroup[] {
   return groupBy(items, (item) => formatNoteGroupLabel(item.date, today));
+}
+
+/** The groups of a phone's list, where the heading is the only date said: a month each. */
+export function groupNotesByMonth(items: NoteItem[], today: Date): ItemGroup[] {
+  return groupBy(items, (item) => formatMonthLine(item.date, today));
 }
 
 /**
