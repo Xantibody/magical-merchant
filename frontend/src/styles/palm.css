@@ -3,9 +3,9 @@
 
 /* ---------------- a phone's top: nothing to press ---------------- */
 
-/* A phone has no bar at the top. Each page carries its own large name, pressing nothing up
-   there, and the rows lie where the thumb reaches. Once a list has left its top, the rows fade
-   into the top edge rather than meet one (58) */
+/* A phone has no bar at the top. The word at the foot says the page, and the rows start on the
+   writing itself. Once a list has left its top, the rows fade into the top edge rather than
+   meet one (58) */
 @media (max-width: 767px) {
   /* The scrollers of a phone: only a vertical stroke is the browser's, so a sideways one is
      never half taken by a scroll before the gesture rule has decided (palm-gestures.ts) */
@@ -23,36 +23,23 @@
   }
 }
 
-/* ---------------- a page's own large name (a phone's) ---------------- */
+/* ---------------- a page's name is said once (a phone's) ---------------- */
 
-/* With no bar above, each page says its name in large type, in the page itself. Scrawl, a list
-   and Templates open on it, over their newest rows, and Settings stands it at the foot of its
-   pages (settings.css) */
-.list-big-title {
-  display: none;
-}
-
+/* The word at the foot is the page's name, so no page says it again in large type */
 @media (max-width: 767px) {
-  .list-big-title,
-  .settings .settings-title {
-    display: block;
-    margin: 0;
-    padding: 28px 20px 10px;
-    font-size: 28px;
-    font-weight: 700;
-    line-height: 1.2;
-    letter-spacing: 0;
-    color: var(--app-text);
+  .settings .settings-title,
+  .browse .browse-title {
+    display: none;
   }
 
-  /* Templates' wide head (its name, + new) gives way to that name and the round + */
+  /* Templates' wide head (its name, + new) gives way to that word and the + beside it */
   .workspace.templates .list-pane-head {
     display: none;
   }
 
-  /* The page clears the line at its foot */
+  /* The rows start where every list's do, and clear the line at the foot */
   .workspace.templates .list-scroll {
-    padding-bottom: 96px;
+    padding: 24px 0 96px;
   }
 
   /* Leaving a template closes its level, not the template: it stays chosen, so the editor is
@@ -431,17 +418,6 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-  }
-}
-
-/* Browse opens on its own large name as every page does on a phone, over its chips */
-@media (max-width: 767px) {
-  .browse .browse-title {
-    /* A line of its own in the wrapping band of chips, so no chip beside it is stretched */
-    flex: 0 0 100%;
-    padding: 20px 4px 12px;
-    font-size: 28px;
-    line-height: 1.2;
   }
 }
 

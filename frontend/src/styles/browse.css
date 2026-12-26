@@ -395,9 +395,8 @@
   }
 }
 
-/* The chips are a phone's controls here, so they go under the thumb with the page's name over
-   them, and the records take the reading half above. The place pill floats over the foot (P8),
-   so the band ends above it */
+/* The chips are a phone's controls here, so they go under the thumb, and the records take the
+   reading half above. The page's name is the word at the foot (P8), so the band ends above it */
 @media (max-width: 767px) {
   .browse {
     flex-direction: column-reverse;
@@ -406,12 +405,6 @@
 
   .browse-list {
     padding-bottom: 4px;
-  }
-
-  /* The count and order head the page, so they leave the corner to the state's dot, as a day
-     heading does (palm.css) */
-  .browse-list-head {
-    padding-right: 36px;
   }
 
   .browse-facets {

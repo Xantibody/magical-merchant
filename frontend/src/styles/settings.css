@@ -466,7 +466,7 @@
 }
 
 @media (max-width: 767px) {
-  /* The page clears the place pill at the foot, and the list of pages too */
+  /* The page clears the line at the foot, and the list of pages too */
   .settings-nav,
   .settings-page {
     padding-bottom: 96px;
@@ -488,15 +488,10 @@
     z-index: 1;
   }
 
-  /* Built from the foot (the reach): the pages hang over the page's own name, which stands by
-     the pill, and the build, read once, goes to the top */
+  /* Built from the foot (the reach): the pages hang over the page's name, which is the word
+     there, and the build, read once, goes to the top */
   .settings-nav {
     justify-content: flex-end;
-  }
-
-  .settings .settings-title {
-    order: 2;
-    padding: 12px 12px 2px;
   }
 
   .settings-version {
