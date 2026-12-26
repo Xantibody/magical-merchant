@@ -47,7 +47,8 @@ serde_yaml = "0.9"
 sha2 = "0.11"
 # Codex の版どうしの unified diff。既定の feature は inline (語単位) と bytes まで
 # 抱えるので、行単位のテキスト diff に要る 2 つだけにする。依存は 0 のまま。
-similar = { version = "3", default-features = false, features = [
+# 3.2 からの 3-way merge は同期が使う。
+similar = { version = "3.2", default-features = false, features = [
   "std",
   "text",
 ] }
