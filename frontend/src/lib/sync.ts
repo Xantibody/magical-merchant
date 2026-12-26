@@ -120,11 +120,28 @@ export function createSyncState(onSynced: () => void): SyncState {
     }
   };
 
+  // When the last round started, whatever started it. `resume` counts its interval from here
+  let lastStartedAt = Number.NEGATIVE_INFINITY;
+  // When something was last written on this device
+  let dirtiedAt = Number.NEGATIVE_INFINITY;
+  // The start of the round that has what was written before it: the one running, or the last
+  // that succeeded. A round that fails gives the place back to the one before it
+  let carriedAt = Number.NEGATIVE_INFINITY;
+  let carriedBefore = Number.NEGATIVE_INFINITY;
+  const unsent = (): boolean => dirtiedAt > carriedAt;
+  // Whether a leave or a return sends what is unsent now. A fresh save goes at once. One that a
+  // round has already failed to send waits out the interval: every switch of window on desktop
+  // is a leave and a return, and a server that is down would be asked, and told of, each time
+  const sendDue = (): boolean =>
+    unsent() &&
+    (dirtiedAt > lastStartedAt || Date.now() - lastStartedAt >= RESUME_SYNC_INTERVAL_MS);
+
   // A busy retry happens only once per round. The other side can be stuck holding the lock,
   // and retrying unconditionally would keep hammering it forever
   let busyRetried = false;
 
   const applyError = (err: unknown): void => {
+    carriedAt = carriedBefore;
     const ui = describeSyncError(err);
     if (ui.status === "signed-out") {
       enterSignedOut(ui.message);
@@ -152,14 +169,6 @@ export function createSyncState(onSynced: () => void): SyncState {
     }
   };
 
-  // When the last round started, whatever started it. `resume` counts its interval from here
-  let lastStartedAt = Number.NEGATIVE_INFINITY;
-  // When something was last written on this device, or -Infinity once a round that started
-  // after it has finished. While it is newer than the last round's start, the device holds
-  // something unsent: a leave syncs at once, and a return does not wait out its interval
-  let dirtiedAt = Number.NEGATIVE_INFINITY;
-  const dirty = (): boolean => dirtiedAt > lastStartedAt;
-
   // A sync asked for while one is running. Dropping it lost whatever was saved during the
   // round until the next save or return, and leaving the app has no next save. Several
   // asks fold into one more round, run when the current one ends
@@ -180,6 +189,8 @@ export function createSyncState(onSynced: () => void): SyncState {
       return;
     }
     lastStartedAt = Date.now();
+    carriedBefore = carriedAt;
+    carriedAt = lastStartedAt;
     setStatus("syncing");
     setMessage(t().sync.syncing);
     try {
@@ -206,15 +217,15 @@ export function createSyncState(onSynced: () => void): SyncState {
   };
 
   /**
-   * The sync a start or a return brings: at once when something is still unsent, since the
-   * leave sync can be cut short by the OS and the return is its second chance; otherwise
-   * when the setting asks for it and not too soon.
+   * The sync a start or a return brings: for what is still unsent, since the leave sync can be
+   * cut short by the OS or fail, and the return is its second chance; otherwise when the
+   * setting asks for it and not too soon.
    */
   const syncIfAsked = (): void => {
     if (cannotSync()) {
       return;
     }
-    if (dirty() && autoSync()) {
+    if (sendDue() && autoSync()) {
       void syncNow();
       return;
     }
@@ -243,7 +254,7 @@ export function createSyncState(onSynced: () => void): SyncState {
   // keystrokes, and on Android the process may be gone before the timer fires. Every switch
   // of window on desktop is a leave too, so it does nothing when nothing was saved
   const leave = (): void => {
-    if (!autoSync() || cannotSync() || !dirty()) {
+    if (!autoSync() || cannotSync() || !sendDue()) {
       return;
     }
     if (autoSyncTimer) {
@@ -269,11 +280,9 @@ export function createSyncState(onSynced: () => void): SyncState {
           // A round finished, so hitting busy again may retry once more
           busyRetried = false;
           setLastSyncedAt(new Date());
-          // A save that landed during the round is newer than its start and stays unsent
-          if (!dirty()) {
-            dirtiedAt = Number.NEGATIVE_INFINITY;
-          }
         } else {
+          // Some file did not make it, so the save may be the one left behind
+          carriedAt = carriedBefore;
           setAlertVersion((v) => v + 1);
         }
         // A refresh rereads every record on screen, and auto sync brings a send-only round after

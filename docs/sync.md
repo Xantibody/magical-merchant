@@ -141,6 +141,12 @@ at most once a minute: desktop reports every change of window focus. The
 minute is waived when something is still unsent, since the leave sync can be
 cut short by the OS and the return is its second chance.
 
+A save stays unsent until a round that started after it succeeds. When a
+round fails, the save is tried again on the next leave or return, with Auto
+sync on and whether or not **Sync when the app opens** is, but not within a
+minute of the failure: a server that is down would otherwise be asked at every
+window switch.
+
 A round that finds nothing to transfer sends no bulk: it records what the
 server said and returns, one Worker call and one R2 read instead of two
 calls, two reads and a write. Most returns to the app are such rounds.

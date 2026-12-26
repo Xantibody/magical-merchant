@@ -668,6 +668,67 @@ describe("createSyncState leaving the app", () => {
     });
     dispose();
   });
+
+  // A round that failed sent nothing. Counting its start as the save's round left the save on
+  // this device until the next one, for a user who asked for no sync on start
+  it("sends on a later return what a failed round could not", async () => {
+    const { state, dispose } = await mountSettled();
+    config.sync_on_start = false;
+    vi.useFakeTimers();
+    await save();
+    state.leave();
+    await failRound();
+    expect(syncStarts()).toBe(2);
+
+    await vi.advanceTimersByTimeAsync(RESUME_SYNC_INTERVAL_MS);
+    state.resume();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(syncStarts()).toBe(3);
+    dispose();
+  });
+
+  // The round ran, but the file it left behind may be the one that was saved
+  it("does not take a round that left a file behind as having sent the save", async () => {
+    const { state, dispose } = await mountSettled();
+    config.sync_on_start = false;
+    vi.useFakeTimers();
+    await save();
+    state.leave();
+    await emit(EVENTS.SYNC_COMPLETE, {
+      uploaded: 0,
+      downloaded: 0,
+      deleted_remote: 0,
+      deleted_local: 0,
+      conflicts: 0,
+      errors: [{ kind: "missing_local_file", key: "notes/20260101_000000.md" }],
+    });
+
+    await vi.advanceTimersByTimeAsync(RESUME_SYNC_INTERVAL_MS);
+    state.leave();
+
+    expect(syncStarts()).toBe(3);
+    dispose();
+  });
+
+  // Every switch of window on desktop is a leave and a return. Trying on each would ask a
+  // server that is down every few seconds, with a toast every time
+  it("does not hurry a save that a round has just failed to send", async () => {
+    const { state, dispose } = await mountSettled();
+    config.sync_on_start = false;
+    await save();
+    state.leave();
+    await failRound();
+
+    state.leave();
+    state.resume();
+    await vi.waitFor(() => {
+      expect(calls.filter((c) => c === "auth_status")).toHaveLength(2);
+    });
+
+    expect(syncStarts()).toBe(2);
+    dispose();
+  });
 });
 
 describe("createSyncState refreshing the screens after a round", () => {

@@ -100,8 +100,10 @@ local scan → diff → `POST /sync/bulk`, repeated until nothing is left over.
   (`rename_without_clobber` in `core/src/services/files.rs`)
 - Auto sync runs a few seconds after any successful write, and at once when the
   user leaves the app with something unsent (`sync.leave()`; the mark is
-  `dirtiedAt > lastStartedAt`). A `syncNow` during a round is kept as one
-  rerun, not dropped
+  `dirtiedAt > carriedAt`, and only a round that succeeds moves `carriedAt`).
+  A save a round failed to send is tried again on a leave or a return, no
+  sooner than a minute after the failure (`sendDue`). A `syncNow` during a
+  round is kept as one rerun, not dropped
 - Sync on start (`sync_on_start`) runs one round at start-up, after the event
   listeners are in place, and on each return to the foreground at most once
   a minute (`resume` in `lib/sync.ts`, called from `AppLayout`'s return hook).
