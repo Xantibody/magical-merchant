@@ -154,13 +154,7 @@ impl DayLog {
     }
 
     fn expand(&self, entry: &str) -> String {
-        let Some((prefix, rest)) = split_time_prefix(entry) else {
-            return entry.to_string();
-        };
-        let Some(json) = split_context_json(rest) else {
-            return entry.to_string();
-        };
-        let Ok(stored) = serde_json::from_str::<StoredContext>(json) else {
+        let Some((head, stored)) = split_stored_context(entry) else {
             return entry.to_string();
         };
         // An entry that wrote no device (old format) already has a complete end of line.
@@ -168,7 +162,6 @@ impl DayLog {
             return entry.to_string();
         };
 
-        let text = &rest[..rest.len() - json.len()];
         // Only the device information is restored. `d` stays folded (0 is not written), and `s`
         // is a record of the line itself, not of the device state, so it stays on the expanded
         // line too. Dropping it would hide the origin from readers (MCP output, the line's meta).
@@ -177,11 +170,18 @@ impl DayLog {
             device: 0,
             source: stored.source,
         };
-        serde_json::to_string(&full).map_or_else(
-            |_| entry.to_string(),
-            |full| format!("{prefix}{text}{full}"),
-        )
+        serde_json::to_string(&full)
+            .map_or_else(|_| entry.to_string(), |full| format!("{head}{full}"))
     }
+}
+
+/// An entry up to its trailing JSON, and what that JSON says. `None` for an entry that
+/// ends in none.
+fn split_stored_context(entry: &str) -> Option<(&str, StoredContext)> {
+    let (_, rest) = split_time_prefix(entry)?;
+    let json = split_context_json(rest)?;
+    let stored = serde_json::from_str(json).ok()?;
+    Some((&entry[..entry.len() - json.len()], stored))
 }
 
 /// An entry runs from a line starting with "- [" to the next "- [" (the body may contain newlines)
