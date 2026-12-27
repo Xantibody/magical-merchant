@@ -120,7 +120,19 @@ where
     Bucket::new(http()?, address, &config.key_id, &secret)
 }
 
-/// Forgets the bucket and the key. The files here stay, and so does what the bucket holds.
+/// Whether this device holds the secret for the key its settings name. That it still works
+/// only the bucket can say.
+pub fn holds_secret<K: Secrets>(base_dir: &Path, secrets: &K) -> Result<bool, SyncError> {
+    let config = SyncConfig::load(base_dir)?.unwrap_or_default();
+    if !config.has_bucket() {
+        return Ok(false);
+    }
+    let held = secrets.read(&config.key_id).map_err(SyncError::other)?;
+    Ok(held.is_some())
+}
+
+/// Forgets the bucket, the key and when to sync: the device is as if it was never set up.
+/// The files here stay, and so does what the bucket holds.
 pub fn disconnect<K: Secrets>(base_dir: &Path, secrets: &K) -> Result<(), SyncError> {
     let Some(config) = SyncConfig::load(base_dir)? else {
         return Ok(());
@@ -129,13 +141,9 @@ pub fn disconnect<K: Secrets>(base_dir: &Path, secrets: &K) -> Result<(), SyncEr
         secrets.forget(&config.key_id).map_err(SyncError::other)?;
     }
     if SyncConfig::is_editable(base_dir) {
-        let left = SyncConfig {
-            bucket_url: String::new(),
-            region: String::new(),
-            key_id: String::new(),
-            ..config
-        };
-        left.save(base_dir).map_err(SyncError::other)?;
+        SyncConfig::default()
+            .save(base_dir)
+            .map_err(SyncError::other)?;
     }
     Ok(())
 }
@@ -386,11 +394,31 @@ mod tests {
         let server = TestBucket::start().await;
         let device = Device::new();
         device.connect(&to(&server)).await.unwrap();
+        let syncing = SyncConfig {
+            auto_sync: true,
+            ..device.config().unwrap()
+        };
+        syncing.save(device.dir.path()).unwrap();
 
         disconnect(device.dir.path(), &device.secrets).unwrap();
 
         assert_eq!(device.secrets.read(KEY_ID).unwrap(), None);
+        assert_eq!(device.config(), Some(SyncConfig::default()));
         assert_eq!(device.open().unwrap_err().kind, "notConfigured");
+    }
+
+    #[tokio::test]
+    async fn a_device_knows_whether_it_holds_the_secret_its_settings_ask_for() {
+        let server = TestBucket::start().await;
+        let device = Device::new();
+        let holds = || holds_secret(device.dir.path(), &device.secrets).unwrap();
+        assert!(!holds());
+
+        device.connect(&to(&server)).await.unwrap();
+        assert!(holds());
+
+        device.secrets.forget(KEY_ID).unwrap();
+        assert!(!holds());
     }
 
     /// Another key's secret would not do: the bucket would call it wrong, and the reader

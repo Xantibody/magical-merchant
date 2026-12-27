@@ -81,8 +81,8 @@ core/src/
     backlinks.rs   records pointing here
     device/        context, place
                    + place_names, current_context, visits
-    sync/          connection, diff, entry, merge, rounds, conflict_copy, token,
-                   result
+    sync/          connection, diff, entry, merge, progress, rounds, conflict_copy,
+                   token, result
                    + run, log, catch_up, base, storage, connect, key, login,
                    settings, scan, state
   services/        files.rs  worker.rs  s3.rs  keyring.rs  os.rs
