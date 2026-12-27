@@ -90,7 +90,7 @@ fn the_crate_root_keeps_its_functions() {
     let _: fn(_, _) -> _ = open_note;
     let _: fn(_, _) -> _ = read_note_by_filename;
     let _: fn(_, _) -> _ = read_note_meta;
-    let _: fn(_, _, _, _, _) -> _ = update_note;
+    let _: fn(_, _, _, _, _) -> _ = update_note::<fn() -> DeviceContext>;
     let _: fn(_, _, _, _) -> _ = update_note_meta;
     let _: fn(_, _, _) -> _ = update_note_view;
     let _: fn(_, _, _) -> _ = update_note_origin;
@@ -106,7 +106,7 @@ fn the_crate_root_keeps_its_functions() {
     let _: fn(_, _) -> _ = list_note_versions;
     let _: fn(_, _, _) -> _ = read_note_version;
     let _: fn(_, _, _, _) -> _ = diff_note_versions;
-    let _: fn(_, _, _, _, _) -> _ = restore_note_version;
+    let _: fn(_, _, _, _, _) -> _ = restore_note_version::<fn() -> DeviceContext>;
     let _: fn(_, _, _) -> _ = delete_note_version;
     let _: fn(_, _) -> _ = note_version_status;
     let _: fn(_) -> _ = migrate_scrawl_dir;

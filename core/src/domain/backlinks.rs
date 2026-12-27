@@ -214,7 +214,7 @@ mod tests {
             tmp.path(),
             &filename_of(&target),
             &format!("自分 [[{stem}]]"),
-            &context(),
+            context,
             None,
         )
         .unwrap();

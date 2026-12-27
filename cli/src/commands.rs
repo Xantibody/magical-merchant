@@ -331,7 +331,7 @@ mod tests {
                 tmp.path(),
                 &filename,
                 "the app",
-                &Context::default(),
+                Context::default,
                 None,
             )
             .unwrap();

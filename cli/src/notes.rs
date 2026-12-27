@@ -117,7 +117,7 @@ pub(crate) fn overwrite(
         .ok_or_else(|| WriteError::NotFound(filename.clone()))?;
     // Core writes it where it lives. A note turned into a Codex is not in `notes/`
     let revision =
-        match magical_merchant_core::update_note(data_dir, filename, body, &context(), expected) {
+        match magical_merchant_core::update_note(data_dir, filename, body, context, expected) {
             Ok(revision) => revision,
             Err(CoreError::Stale(_)) => return Err(WriteError::Stale(filename.clone())),
             Err(e) => return Err(e.into()),

@@ -1007,7 +1007,7 @@ impl McpServer {
             &self.data_dir,
             &filename,
             &param.id,
-            &notes::context(),
+            notes::context,
             expected.as_ref(),
         )
         .map_err(err)?;
@@ -1974,7 +1974,7 @@ mod tests {
             tmp.path(),
             &filename,
             "from the app",
-            &Context::default(),
+            Context::default,
             None,
         )
         .unwrap();
@@ -2211,7 +2211,7 @@ mod tests {
             tmp.path(),
             &filename,
             "from the app",
-            &Context::default(),
+            Context::default,
             None,
         )
         .unwrap();
@@ -2820,7 +2820,7 @@ mod tests {
             tmp.path(),
             &NoteFilename::parse(&target).unwrap(),
             &format!("# Target\nme [[{}]]", stem(&target)),
-            &Context::default(),
+            Context::default,
             None,
         )
         .unwrap();
