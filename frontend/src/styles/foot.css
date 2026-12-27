@@ -1,7 +1,7 @@
 /* The foot of a phone's screen: the one word that says where you are (FootLine.tsx), and what a
-   surface sets beside it. No box, no shadow and no mark: the tone alone says these are not the
-   writing. Everything here is 48px high, so the word, the field and a page's buttons lie on one
-   line, and that line is at the same height on every screen. A wide window mounts none of it */
+   surface sets beside it. No box and no shadow: a line over it and the tone say these are not
+   the writing. Everything here is 48px high, so the word, the field and a page's buttons lie on
+   one row, at the same height on every screen. A wide window mounts none of it */
 @media (max-width: 767px) {
   .foot-line {
     position: absolute;
@@ -13,22 +13,11 @@
     display: flex;
     align-items: flex-end;
     gap: 16px;
-    padding: 0 20px 18px;
+    padding: 5px 20px 18px;
+    border-top: 1px solid var(--app-rule);
     /* It hides the rows scrolled under it, so it takes their presses too: a row nobody sees
        must not open */
     background: var(--app-surface);
-  }
-
-  /* The rows fade out under the line rather than being cut by it */
-  .foot-line::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 100%;
-    height: 26px;
-    background: linear-gradient(to bottom, transparent, var(--app-surface));
-    pointer-events: none;
   }
 
   .foot-word {
@@ -117,7 +106,8 @@
   /* The same line, asked. The word is where it was and now closes; the places rise from it, the
      ones gone to most nearest the thumb */
   .search-head {
-    padding: 0 20px 18px;
+    padding: 5px 20px 18px;
+    border-top: 1px solid var(--app-rule);
   }
 
   .search-input-row {

@@ -717,6 +717,15 @@ describe("a phone's Note: titles under months, then a title over its words", () 
     expect(month.fontWeight).toBe("400");
   });
 
+  it("runs a line from the month to the page's edge, as from Scrawl's days", async () => {
+    await page.viewport(390, 844);
+    mountPhone("");
+    const line = getComputedStyle(element(".list-group-label"), "::after");
+
+    expect(line.height).toBe("1px");
+    expect(Number.parseFloat(line.width)).toBeGreaterThan(250);
+  });
+
   // The note that was open is not a state of the list: a phone shows one of the two
   it("lights no row", async () => {
     await page.viewport(390, 844);

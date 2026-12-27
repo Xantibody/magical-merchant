@@ -215,10 +215,21 @@ describe("the shell on a phone", () => {
     }
   });
 
-  // Its ground hides the rows scrolled under it, and a row nobody sees must not open. The rows
-  // that fade over it are still seen, so those are the page's. A stroke up here is the note's
-  // sheet (palm-gestures.ts), which asks for the line under the finger too
-  it("takes the press beside the word, and leaves the fading rows to the page", async () => {
+  // What is written ends at a line, and what is pressed is under it. The rows meet it whole: a
+  // fade over it as well would say the same thing twice
+  it("parts the foot from the page by one line, edge to edge", async () => {
+    await page.viewport(390, 800);
+    mountPhone();
+    const line = element(".foot-line");
+
+    expect(getComputedStyle(line).borderTopWidth).toBe("1px");
+    expect(line.getBoundingClientRect().width).toBe(390);
+    expect(getComputedStyle(line, "::before").content).toBe("none");
+  });
+
+  // Its ground hides the rows scrolled under it, and a row nobody sees must not open. A stroke
+  // up here is the note's sheet (palm-gestures.ts), which asks for the line under the finger too
+  it("takes the press beside the word, and leaves the rows over it to the page", async () => {
     await page.viewport(390, 800);
     mountPhone();
     const line = element(".foot-line");

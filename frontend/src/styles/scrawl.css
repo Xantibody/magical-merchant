@@ -350,6 +350,22 @@
   color: var(--app-text-muted);
 }
 
+/* The day's name is as quiet as its records' own words, so a line after it is what parts it
+   from the day before. On the name's own row: it adds no height */
+.day-heading--quiet {
+  align-items: center;
+  gap: 14px;
+  /* The records keep 28px clear for the scrubber; the line ends on the page's own 20px gutter */
+  margin-right: -8px;
+}
+
+.day-heading--quiet::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--app-rule);
+}
+
 /* Hidden actions for one entry. They appear on hover only (a long press on touch) */
 .entry-actions {
   position: absolute;

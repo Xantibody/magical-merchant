@@ -646,12 +646,22 @@
      would be the one thing standing still over them */
   .list-group-label {
     position: static;
+    display: flex;
+    align-items: center;
+    gap: 14px;
     padding: 22px 20px 6px;
     font-size: 13px;
     font-weight: 400;
     line-height: 20px;
     letter-spacing: 0;
     color: var(--app-text-muted);
+  }
+
+  .list-group-label::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: var(--app-rule);
   }
 
   .list-group-label:first-child {

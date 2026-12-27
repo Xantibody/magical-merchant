@@ -257,15 +257,15 @@ function mountEntry(): void {
 function displayUnder(condition: string, target: Element): string | undefined {
   const rules: CSSRule[] = [];
   for (const sheet of document.styleSheets) {
-    for (const rule of sheet.cssRules) {
-      if (rule instanceof CSSMediaRule && rule.conditionText === condition) {
-        rules.push(...rule.cssRules);
+    for (const outer of sheet.cssRules) {
+      if (outer instanceof CSSMediaRule && outer.conditionText === condition) {
+        rules.push(...outer.cssRules);
       }
     }
   }
   const own = rules.find(
-    (rule): rule is CSSStyleRule =>
-      rule instanceof CSSStyleRule && target.matches(rule.selectorText),
+    (inner): inner is CSSStyleRule =>
+      inner instanceof CSSStyleRule && target.matches(inner.selectorText),
   );
   return own?.style.display;
 }
@@ -295,6 +295,16 @@ describe("the promote button on an entry", () => {
     expect(getComputedStyle(element(".entry-actions")).display).not.toBe("none");
   });
 });
+
+/** The colour of a line between two things, as the browser reads it back. */
+function rule(): string {
+  const probe = document.createElement("div");
+  probe.style.color = "var(--app-rule)";
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+}
 
 /**
  * A phone's Scrawl: the list, then the shell's line at its foot with the field carried onto it,
@@ -357,6 +367,23 @@ describe("Scrawl's field on the line at a phone's foot", () => {
     expect(field.bottom).toBe(word.bottom);
   });
 
+  // The day is short and its records are all one tone, so the line after it is what parts it
+  // from the day before. It takes no height: the records stay as close as they were
+  it("runs a line from the day to the page's edge", () => {
+    mountDock(3);
+    element(".scrawl-column").insertAdjacentHTML(
+      "afterbegin",
+      `<section class="day-group"><header class="day-heading day-heading--quiet"><h2 class="day-heading-label">今日</h2></header></section>`,
+    );
+    const heading = element(".day-heading");
+    const label = element(".day-heading-label").getBoundingClientRect();
+    const line = getComputedStyle(heading, "::after");
+
+    expect(line.height).toBe("1px");
+    expect(label.right + 14 + Number.parseFloat(line.width)).toBeCloseTo(370, 0);
+    expect(line.backgroundColor).toBe(rule());
+  });
+
   // The question in it says it is a field. A box round it would be the one box on the screen
   it("draws no box round the field", () => {
     mountDock(3);
@@ -409,7 +436,7 @@ describe("Scrawl's field on the line at a phone's foot", () => {
     const last = [...document.querySelectorAll<HTMLElement>(".entry")].at(-1);
 
     expect(last?.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      element(".foot-line").getBoundingClientRect().top - 26,
+      element(".foot-line").getBoundingClientRect().top,
     );
   });
 
