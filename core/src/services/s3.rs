@@ -9,6 +9,7 @@ use std::time::Duration;
 use reqwest::StatusCode;
 use rusty_s3::actions::ListObjectsV2;
 use rusty_s3::{Credentials, S3Action, UrlStyle};
+use url::Url;
 
 use crate::utils::error::{SyncError, describe};
 
@@ -23,9 +24,9 @@ const REQUEST_TIMEOUT: Duration = Duration::from_mins(2);
 /// Where a bucket is. The key is passed beside it: this one may be printed.
 #[derive(Debug, Clone, Copy)]
 pub struct Address<'a> {
-    pub endpoint: &'a str,
+    /// The one Cloudflare shows on the bucket's settings page: it ends with the bucket's name.
+    pub url: &'a str,
     pub region: &'a str,
-    pub bucket: &'a str,
 }
 
 #[derive(Debug, Clone)]
@@ -42,16 +43,16 @@ impl Bucket {
         key_id: &str,
         secret: &str,
     ) -> Result<Self, SyncError> {
-        let unusable =
-            |e: &dyn std::fmt::Display| SyncError::other(format!("Not a bucket's address: {e}"));
-        let endpoint = address.endpoint.parse().map_err(|e| unusable(&e))?;
-        let address = rusty_s3::Bucket::new(
-            endpoint,
-            UrlStyle::Path,
-            address.bucket.to_string(),
-            address.region.to_string(),
-        )
-        .map_err(|e| unusable(&e))?;
+        let (endpoint, name) = split(address.url).ok_or_else(|| {
+            SyncError::new(
+                "badBucketUrl",
+                "Not a bucket's URL. It starts with https:// and ends with the bucket's name, \
+                 like https://<account>.r2.cloudflarestorage.com/<bucket>.",
+            )
+        })?;
+        let region = address.region.to_string();
+        let address = rusty_s3::Bucket::new(endpoint, UrlStyle::Path, name, region)
+            .map_err(|e| SyncError::other(format!("Not a bucket's address: {e}")))?;
         Ok(Self {
             http,
             address,
@@ -142,6 +143,20 @@ impl Bucket {
     }
 }
 
+/// The server's URL and the bucket's name, which is the last thing in the path.
+fn split(url: &str) -> Option<(Url, String)> {
+    let mut endpoint = Url::parse(url).ok()?;
+    if !matches!(endpoint.scheme(), "https" | "http") {
+        return None;
+    }
+    endpoint.set_query(None);
+    endpoint.set_fragment(None);
+    let path = endpoint.path().trim_end_matches('/').to_string();
+    let (parent, name) = path.rsplit_once('/')?;
+    endpoint.set_path(parent);
+    (!name.is_empty()).then(|| (endpoint, name.to_string()))
+}
+
 /// The URL is taken out: it carries the signature, and this message is shown and logged.
 fn network_error(e: reqwest::Error) -> SyncError {
     SyncError::new(
@@ -171,13 +186,12 @@ fn error_code(body: &str) -> Option<&str> {
 mod tests {
     use super::{Address, Bucket, error_code};
     use crate::utils::error::SyncError;
-    use magical_merchant_test_bucket::{KEY_ID, NAME, REGION, SECRET, TestBucket};
+    use magical_merchant_test_bucket::{KEY_ID, REGION, SECRET, TestBucket};
 
-    fn open(endpoint: &str, secret: &str) -> Result<Bucket, SyncError> {
+    fn open(url: &str, secret: &str) -> Result<Bucket, SyncError> {
         let address = Address {
-            endpoint,
+            url,
             region: REGION,
-            bucket: NAME,
         };
         Bucket::new(reqwest::Client::new(), address, KEY_ID, secret)
     }
@@ -185,7 +199,7 @@ mod tests {
     #[tokio::test]
     async fn an_object_comes_back_as_it_was_written() {
         let server = TestBucket::start().await;
-        let bucket = open(&server.endpoint, SECRET).unwrap();
+        let bucket = open(&server.url, SECRET).unwrap();
 
         assert!(
             bucket
@@ -204,7 +218,7 @@ mod tests {
     async fn an_object_that_is_not_there_is_none() {
         let server = TestBucket::start().await;
 
-        let missing = open(&server.endpoint, SECRET)
+        let missing = open(&server.url, SECRET)
             .unwrap()
             .get("log/0000000001")
             .await;
@@ -216,7 +230,7 @@ mod tests {
     #[tokio::test]
     async fn a_name_that_is_taken_is_not_written_again() {
         let server = TestBucket::start().await;
-        let bucket = open(&server.endpoint, SECRET).unwrap();
+        let bucket = open(&server.url, SECRET).unwrap();
         bucket
             .create("log/0000000001", b"one".to_vec())
             .await
@@ -238,7 +252,7 @@ mod tests {
     #[tokio::test]
     async fn a_list_goes_on_past_the_first_page_and_starts_after_a_name() {
         let server = TestBucket::start().await;
-        let bucket = open(&server.endpoint, SECRET).unwrap();
+        let bucket = open(&server.url, SECRET).unwrap();
         let log = server.objects().as_ref().join("log");
         std::fs::create_dir(&log).unwrap();
         for number in 1..=1_205 {
@@ -259,7 +273,7 @@ mod tests {
     #[tokio::test]
     async fn a_wrong_key_is_told_apart_from_other_failures() {
         let server = TestBucket::start().await;
-        let bucket = open(&server.endpoint, "not the secret").unwrap();
+        let bucket = open(&server.url, "not the secret").unwrap();
 
         let read = bucket.get("log/0000000001").await.unwrap_err();
         let written = bucket
@@ -279,7 +293,7 @@ mod tests {
     /// Nobody listens there. The error is shown to the user and written to logs.
     #[tokio::test]
     async fn a_bucket_out_of_reach_is_a_network_error_without_the_signature() {
-        let bucket = open("http://127.0.0.1:1", SECRET).unwrap();
+        let bucket = open("http://127.0.0.1:1/notes", SECRET).unwrap();
 
         let error = bucket.get("log/0000000001").await.unwrap_err();
 
@@ -287,17 +301,49 @@ mod tests {
         assert!(!error.message.contains("X-Amz"), "{error}");
     }
 
+    /// Cloudflare shows two URLs, and the one that comes with a new key has no bucket in it.
     #[test]
-    fn an_endpoint_that_is_no_url_is_refused_before_any_request() {
-        for endpoint in ["", "r2.example.com", "ftp://r2.example.com"] {
-            let refused = open(endpoint, SECRET).unwrap_err();
-            assert_eq!(refused.kind, "other", "endpoint: {endpoint}");
+    fn a_url_that_does_not_name_a_bucket_is_refused_before_any_request() {
+        for url in [
+            "",
+            "r2.example.com/notes",
+            "ftp://r2.example.com/notes",
+            "https://r2.example.com",
+            "https://r2.example.com/",
+        ] {
+            let refused = open(url, SECRET).unwrap_err();
+            assert_eq!(refused.kind, "badBucketUrl", "url: {url}");
+        }
+    }
+
+    /// The address of a bucket is also how a device tells one from another, so two ways to
+    /// paste the same URL have to come out as one.
+    #[test]
+    fn a_bucket_is_named_by_the_last_part_of_its_url() {
+        for (pasted, url) in [
+            (
+                "https://r2.example.com/notes",
+                "https://r2.example.com/notes/",
+            ),
+            (
+                "https://R2.example.com/notes/?a=b#c",
+                "https://r2.example.com/notes/",
+            ),
+            (
+                "http://localhost:9000/storage/notes",
+                "http://localhost:9000/storage/notes/",
+            ),
+        ] {
+            assert_eq!(open(pasted, SECRET).unwrap().url(), url, "pasted: {pasted}");
         }
     }
 
     #[test]
     fn a_printed_bucket_does_not_give_the_secret_away() {
-        let printed = format!("{:?}", open("https://r2.example.com", SECRET).unwrap());
+        let printed = format!(
+            "{:?}",
+            open("https://r2.example.com/notes", SECRET).unwrap()
+        );
 
         assert!(!printed.contains(SECRET), "{printed}");
     }
