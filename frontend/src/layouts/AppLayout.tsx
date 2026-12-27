@@ -7,6 +7,7 @@ import {
   onSettled,
   Show,
   Switch,
+  untrack,
 } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useLocation, useNavigate } from "@solidjs/router";
@@ -26,7 +27,7 @@ import SyncDetails from "../components/SyncDetails";
 import SyncProgressLine from "../components/SyncProgressLine";
 import TemplatePicker from "../components/TemplatePicker";
 import UndoToast from "../components/UndoToast";
-import FirstRunCard from "../components/FirstRunCard";
+import FirstRunSheet, { firstRunUnseen } from "../components/FirstRunSheet";
 import FootLine from "../components/FootLine";
 import { foldSheet, sheetStanding } from "../components/SheetPress";
 import { createKeyboardInset } from "../lib/keyboard-inset";
@@ -116,6 +117,16 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     }
   });
 
+  // Nothing else is called up over a launch: a widget's line is what that launch was for
+  createEffect(
+    () => sync.status() === "needs-setup",
+    (unset) => {
+      if (unset && firstRunUnseen() && untrack(shell.sheet) === null) {
+        shell.openSheet("first-run");
+      }
+    },
+  );
+
   const isActive = (path: RoutePath): boolean => location.pathname === path;
   /** The writing screen is up (the URL carries it): nothing floats over the writing hand. */
   const writing = (): boolean => new URLSearchParams(location.search).get("edit") === "1";
@@ -130,6 +141,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       (isActive(ROUTES.SCRAWL) ||
         shell.quickJot() ||
         shell.sheet() === "search" ||
+        shell.sheet() === "first-run" ||
         (isActive(ROUTES.TEMPLATES) && shell.headerBack() !== null)),
   );
 
@@ -684,6 +696,16 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             onClose={shell.closeSheet}
           />
         </Match>
+        <Match when={shell.sheet() === "first-run"}>
+          <FirstRunSheet
+            lift={keyboard()}
+            onFirstDevice={() => {
+              shell.closeSheet();
+              navigate(settingsPage("sync"));
+            }}
+            onClose={shell.closeSheet}
+          />
+        </Match>
         {/* The places with every key on them, what the page itself can be asked first. While ⌘ is
             held it is read, so nothing takes the keys or the pointer from the page */}
         <Match when={keysShown()}>
@@ -705,11 +727,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       <Show when={standIn()}>
         <CaptureStandIn onClose={() => setStandIn(false)} />
       </Show>
-
-      <FirstRunCard
-        when={sync.status() === "needs-setup"}
-        onFirstDevice={() => navigate(settingsPage("sync"))}
-      />
 
       <Show when={shell.quickJot()}>
         <QuickJot lift={keyboard()} onClose={() => shell.setQuickJot(false)} />

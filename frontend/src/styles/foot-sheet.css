@@ -164,7 +164,7 @@
 }
 
 /* Words take the room there is; a date is as long as it is */
-.sheet-field[type="text"] {
+.sheet-field:is([type="text"], [type="password"]) {
   flex: 1;
 }
 

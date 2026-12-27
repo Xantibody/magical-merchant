@@ -87,7 +87,12 @@ export default function FootSheet(props: FootSheetProps): JSX.Element {
                 </button>
                 <For each={props.words ?? []} keyed={(word) => word.id}>
                   {(word) => (
-                    <button type="button" class="foot-word" onClick={() => word().run()}>
+                    <button
+                      type="button"
+                      class="foot-word"
+                      disabled={word().disabled}
+                      onClick={() => word().run()}
+                    >
                       {word().label}
                       <Show when={word().aside}>
                         {(aside) => (

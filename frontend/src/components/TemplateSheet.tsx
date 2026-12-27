@@ -2,8 +2,8 @@ import { createMemo, createSignal, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import FootSheet from "./FootSheet";
 import PickRows from "./PickRows";
+import SheetField from "./SheetField";
 import { t } from "../lib/i18n";
-import { isImeComposing } from "../lib/ime";
 import { runAs } from "../lib/pick";
 import type { PickRow } from "../lib/pick";
 
@@ -29,49 +29,6 @@ interface TemplateSheetProps {
   /** How far an on-screen keyboard reaches into the window. */
   lift: number;
   onClose: () => void;
-}
-
-/** The name as something to type into. It has the caret as soon as it is there. */
-function NameField(props: {
-  value: string;
-  onInput: (value: string) => void;
-  onEnter: () => void;
-  onEscape?: () => void;
-}): JSX.Element {
-  return (
-    <label class="pick-row">
-      {t().templates.name}
-      <input
-        type="text"
-        class="sheet-field"
-        enterkeyhint="done"
-        placeholder={t().templates.namePlaceholder}
-        value={props.value}
-        ref={(el) =>
-          queueMicrotask(() => {
-            el.focus();
-            el.select();
-          })
-        }
-        onInput={(e) => props.onInput(e.currentTarget.value)}
-        onKeyDown={(e) => {
-          // The keys that end a conversion are the IME's (#102)
-          if (isImeComposing(e)) {
-            return;
-          }
-          if (e.key === "Enter") {
-            e.preventDefault();
-            props.onEnter();
-          } else if (e.key === "Escape" && props.onEscape) {
-            // The sheet's own way out comes next. This press only puts the name back
-            e.preventDefault();
-            e.stopPropagation();
-            props.onEscape();
-          }
-        }}
-      />
-    </label>
-  );
 }
 
 /**
@@ -137,7 +94,10 @@ export default function TemplateSheet(props: TemplateSheetProps): JSX.Element {
         when={!props.fresh}
         fallback={
           <>
-            <NameField
+            <SheetField
+              first
+              label={t().templates.name}
+              placeholder={t().templates.namePlaceholder}
               value={props.name}
               onInput={(value) => props.onName(value)}
               onEnter={() => props.onNamed()}
@@ -160,7 +120,10 @@ export default function TemplateSheet(props: TemplateSheetProps): JSX.Element {
             </button>
           }
         >
-          <NameField
+          <SheetField
+            first
+            label={t().templates.name}
+            placeholder={t().templates.namePlaceholder}
             value={renaming() ?? ""}
             onInput={(value) => {
               setRenaming(value);

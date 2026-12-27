@@ -63,8 +63,8 @@ interface Kept {
 }
 
 /**
- * What the foot can be asked (`components/FootSheet.tsx`), one at a time. The first six are the
- * app's (AppLayout); the rest belong to the open note or template, and its view draws them.
+ * What the foot can be asked (`components/FootSheet.tsx`), one at a time. The first seven are the
+ * app's (AppLayout); the rest belong to one screen, and its view draws them.
  */
 type SheetName =
   | "places"
@@ -73,11 +73,13 @@ type SheetName =
   | "sync"
   | "search"
   | "keys"
+  | "first-run"
   | "note"
   | "versions"
   | "backlinks"
   | "link"
-  | "today";
+  | "today"
+  | "promote";
 
 interface Toast {
   message: string;

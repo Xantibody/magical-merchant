@@ -81,10 +81,7 @@ const ja = {
   },
   scrawl: {
     promote: "Note にする",
-    promoteConfirm: "この記録を本文にした Note を作って開きます。Scrawl の記録は",
-    promoteConfirmStrong: "そのまま残ります",
-    promoteConfirmEnd: "。",
-    promoteNo: "やめる",
+    promoteConfirm: "この記録を本文にした Note を作って開きます。Scrawl の記録はそのまま残ります。",
     unlink: (title: string) => `「${title}」との関係を解除`,
     unlinkWord: "外す",
     unlinked: "Note との関係を解除しました",
@@ -513,12 +510,10 @@ const ja = {
     exportFailed: "図を保存できませんでした",
   },
   firstRun: {
-    title: "同期はあとからでも設定できます",
-    body: "設定しなければ、書いたものはこの端末の中だけに残ります。それで困らないなら、このまま使い始めて構いません。",
-    hint: "もう同期している端末があるなら、その設定画面で作った接続コードを貼ってください。",
-    connect: "つなぐ",
+    title: "同期の案内",
+    body: "書いたものは、この端末の中だけに残ります。ほかの端末とそろえる同期は、いつでもあとから設定できます。",
+    hint: "もう同期している端末があるなら、その端末で作った接続コードを貼ってください。",
     firstDevice: "1 台目を設定する",
-    later: "あとで",
   },
   calendar: {
     monthTitle: (year: number, month: number) => `${year}年${month + 1}月`,
@@ -656,10 +651,8 @@ const en: Messages = {
   },
   scrawl: {
     promote: "Make a Note",
-    promoteConfirm: "It makes a Note from this record and opens it. The record ",
-    promoteConfirmStrong: "stays in Scrawl",
-    promoteConfirmEnd: ".",
-    promoteNo: "Not now",
+    promoteConfirm:
+      "It makes a Note from this record and opens it. The record stays in Scrawl as it is.",
     unlink: (title: string) => `Unlink “${title}”`,
     unlinkWord: "Unlink",
     unlinked: "Note unlinked from this day",
@@ -1035,12 +1028,10 @@ const en: Messages = {
     exportFailed: "Could not save the diagram",
   },
   firstRun: {
-    title: "You can set up sync later",
-    body: "Without it, everything you write stays on this device. If that is fine, start writing as you are.",
-    hint: "If another device syncs already, paste the connection code made in its settings.",
-    connect: "Connect",
+    title: "About sync",
+    body: "What you write stays on this device. Sync with your other devices can be set up at any time.",
+    hint: "If another device syncs already, paste the connection code made on it.",
     firstDevice: "Set up the first device",
-    later: "Later",
   },
   calendar: {
     monthTitle: (year: number, month: number) => `${MONTHS[month] ?? String(month + 1)} ${year}`,

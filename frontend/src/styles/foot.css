@@ -51,7 +51,7 @@
   font-weight: 600;
 }
 
-.foot-word:hover {
+.foot-word:hover:not(:disabled) {
   color: var(--app-text);
 }
 

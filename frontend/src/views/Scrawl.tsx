@@ -16,8 +16,8 @@ import DayHeading from "../components/DayHeading";
 import RecordRow from "../components/RecordRow";
 import ScrawlEntry from "../components/ScrawlEntry";
 import ScrawlScrubber from "../components/ScrawlScrubber";
+import FootSheet from "../components/FootSheet";
 import HoldButton from "../components/HoldButton";
-import PromoteDialog from "../components/PromoteDialog";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { typedInvoke } from "../lib/commands";
 import { getClientContext } from "../lib/client-context";
@@ -91,7 +91,7 @@ export default function Scrawl(): JSX.Element {
   const [freshId, setFreshId] = createSignal<string | null>(null);
   /** The record opened by a tap: its full meta and its actions show. One at a time. */
   const [openId, setOpenId] = createSignal<string | null>(null);
-  /** The record waiting on "Make a Note"'s confirmation. */
+  /** The record a Note is asked to be made of, while the sheet says what comes of it. */
   const [promoting, setPromoting] = createSignal<ScrawlItem | null>(null);
   /** The line just sent, while it can still be taken back (36). */
   const [takeBackId, setTakeBackId] = createSignal<string | null>(null);
@@ -450,7 +450,10 @@ export default function Scrawl(): JSX.Element {
           setSelecting(true);
           toggleSelected(row.item.id);
         }}
-        onPromote={() => setPromoting(row.item)}
+        onPromote={() => {
+          setPromoting(row.item);
+          shell.openSheet("promote");
+        }}
         onCopy={() => {
           void copy(row.item);
         }}
@@ -602,27 +605,29 @@ export default function Scrawl(): JSX.Element {
         </div>
       </Show>
 
-      <PromoteDialog
-        open={promoting() !== null}
-        title={t().scrawl.promote}
-        body={
-          <>
-            {t().scrawl.promoteConfirm}
-            <strong>{t().scrawl.promoteConfirmStrong}</strong>
-            {t().scrawl.promoteConfirmEnd}
-          </>
-        }
-        yes={t().scrawl.promote}
-        no={t().scrawl.promoteNo}
-        onClose={() => setPromoting(null)}
-        onConfirm={() => {
-          const item = promoting();
-          setPromoting(null);
-          if (item) {
-            void promote(item);
-          }
-        }}
-      />
+      {/* Every other press on a record is undone from a toast. This one makes a new file and moves
+          you to it, so it says so and waits for one more */}
+      <Show when={shell.sheet() === "promote" && promoting()}>
+        {(item) => (
+          <FootSheet
+            label={t().scrawl.promote}
+            words={[
+              {
+                id: "promote",
+                label: t().scrawl.promote,
+                run: () => {
+                  const from = item();
+                  shell.closeSheet();
+                  void promote(from);
+                },
+              },
+            ]}
+            onClose={shell.closeSheet}
+          >
+            <p class="sheet-line">{t().scrawl.promoteConfirm}</p>
+          </FootSheet>
+        )}
+      </Show>
     </div>
   );
 }

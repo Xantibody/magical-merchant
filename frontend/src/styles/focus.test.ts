@@ -213,18 +213,15 @@ describe("the focus ring on screen", () => {
     expect(style.outlineOffset).toBe("2px");
   });
 
-  it.each(["settings-input", "first-run-input"])(
-    "draws the same ring on the edge of a %s",
-    async (field) => {
-      const style = await tabTo(mount(`<input class="${field}" data-target>`));
+  it("draws the same ring on the edge of a settings-input", async () => {
+    const style = await tabTo(mount(`<input class="settings-input" data-target>`));
 
-      expect(style.outlineStyle).toBe("solid");
-      expect(style.outlineWidth).toBe("2px");
-      expect(style.outlineColor).toBe(token("--app-focus"));
-      expect(style.outlineOffset).toBe("-2px");
-      expect(style.boxShadow).toBe("none");
-    },
-  );
+    expect(style.outlineStyle).toBe("solid");
+    expect(style.outlineWidth).toBe("2px");
+    expect(style.outlineColor).toBe(token("--app-focus"));
+    expect(style.outlineOffset).toBe("-2px");
+    expect(style.boxShadow).toBe("none");
+  });
 
   // A ring 2px out would spill onto the next row's fill, or be cut off by the column
   it.each([

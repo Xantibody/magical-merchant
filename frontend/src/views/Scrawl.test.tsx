@@ -558,7 +558,7 @@ describe("Scrawl › Note にする", () => {
 
     fireEvent.click(promoteButtonOf("朝ラン 5km"));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "やめる" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(made).toBe(false);

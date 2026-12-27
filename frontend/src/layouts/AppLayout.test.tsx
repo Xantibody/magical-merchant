@@ -78,7 +78,7 @@ let calls: { cmd: string; args: Record<string, unknown> }[];
 let refused: Set<string>;
 
 const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
-  // Connected, with its key: the first-run card stays away and the state reads "synced"
+  // Connected, with its key: the first run's sheet stays away and the state reads "synced"
   get_sync_config: () => ({
     bucket_url: "https://r2.invalid/notes",
     region: "auto",
@@ -869,5 +869,37 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
 
     await waitFor(() => expect(here()).toBe("/codex"));
     expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("AppLayout › the first run", () => {
+  beforeEach(async () => {
+    await setupApp();
+    // A device that cannot tell of any key was never set up
+    refused.add("has_sync_key");
+  });
+  afterEach(teardownApp);
+
+  it("says once that the sync can be set up later", async () => {
+    await renderApp("/");
+    await screen.findByLabelText("接続コード");
+
+    press("Escape");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    cleanup();
+    calls = [];
+    await renderApp("/");
+    await sleep(50);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("goes to where the first device is set up", async () => {
+    await renderApp("/");
+
+    fireEvent.click(await screen.findByRole("button", { name: "1 台目を設定する" }));
+
+    await waitFor(() => expect(location?.pathname).toBe("/settings"));
+    expect(screen.queryByLabelText("接続コード")).toBeNull();
   });
 });
