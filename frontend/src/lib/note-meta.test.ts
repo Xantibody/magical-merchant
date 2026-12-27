@@ -16,6 +16,11 @@ describe("addTag", () => {
     expect(addTag(["rust"], "RUST")).toStrictEqual(["rust"]);
   });
 
+  // A template's tag: `MM` is the month and `mm` the minute, so the two are not one tag
+  it("tells variables apart by their case", () => {
+    expect(addTag(["{{date:mm}}"], "{{date:MM}}")).toStrictEqual(["{{date:mm}}", "{{date:MM}}"]);
+  });
+
   it("appends a trimmed tag without the leading hash", () => {
     expect(addTag(["a"], " #memo ")).toStrictEqual(["a", "memo"]);
   });

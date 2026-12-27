@@ -1,4 +1,4 @@
-import { Show } from "solid-js";
+import { For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import FootSheet from "./FootSheet";
 import MarkdownPreview from "./MarkdownPreview";
@@ -11,6 +11,8 @@ interface NotePeekProps {
   /** The body, without its title line. */
   source: string;
   noteTitles: ReadonlyMap<string, string>;
+  /** Said under the title, for a note whose tags are part of what is being asked. */
+  tags?: string[];
   /** Said in place of the body when there is no such note. */
   missing?: string;
   /** What the row at the foot offers after "close". */
@@ -19,8 +21,8 @@ interface NotePeekProps {
 }
 
 /**
- * A note raised over the page to be read and put away, drawn as it will be when it is opened: the
- * one a link points at (`LinkPeek.tsx`).
+ * A note raised over the page to be read and put away: the one a link points at (`LinkPeek.tsx`),
+ * or the one a template would make today. It is drawn as it will be when it is opened.
  */
 export default function NotePeek(props: NotePeekProps): JSX.Element {
   const title = (): string => props.title || t().notes.untitled;
@@ -28,6 +30,11 @@ export default function NotePeek(props: NotePeekProps): JSX.Element {
     <FootSheet label={title()} full words={props.words} onClose={() => props.onClose()}>
       <article class="note-peek">
         <h2 class="note-peek-title">{title()}</h2>
+        <Show when={props.tags?.length}>
+          <p class="sheet-words note-peek-tags">
+            <For each={props.tags}>{(tag) => <span>#{tag}</span>}</For>
+          </p>
+        </Show>
         <Show
           when={props.missing}
           fallback={

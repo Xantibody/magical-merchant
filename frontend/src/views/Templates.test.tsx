@@ -1,13 +1,15 @@
 import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
-import { render, screen, fireEvent, cleanup, waitFor } from "@solidjs/testing-library";
+import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
+import { flush } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import UndoToast from "../components/UndoToast";
 import { TestRouter } from "../test-router";
 import FootSlot from "../test/foot-slot";
+import ListSlot from "../test/list-slot";
 import Templates from "./Templates";
 
 // The reason for mockIPC rather than vi.mock is written in commands.test.ts
@@ -17,6 +19,9 @@ const DAILY = {
   tags: ["daily"],
   preview: "Daily {{date}}",
 };
+
+/** What `list_templates` answers with. */
+const listed: (typeof DAILY)[] = [];
 
 interface SavedTemplate {
   filename: string;
@@ -52,7 +57,7 @@ function mockCommands(): void {
   mockIPC((cmd, args) => {
     const filename = (args as { filename?: string }).filename ?? "";
     if (cmd === "list_templates") {
-      return [DAILY];
+      return listed;
     }
     if (cmd === "read_template") {
       return { body: "# Daily {{date}}\n\n## メモ", tags: ["daily"] };
@@ -74,8 +79,13 @@ function mockCommands(): void {
     if (cmd === "list_notes") {
       return notes;
     }
+    if (cmd === "count_tags") {
+      return [{ tag: "work", notes: 2, entries: 1 }];
+    }
     if (cmd === "rename_template") {
-      renamed.push(args as { from: string; to: string });
+      const { from, to } = args as { from: string; to: string };
+      renamed.push({ from, to });
+      listed.splice(0, 1, { ...DAILY, filename: to, name: to.replace(/\.md$/u, "") });
       return;
     }
     if (cmd === "list_template_drafts") {
@@ -118,345 +128,324 @@ function capturedShell(): Shell {
   return shell;
 }
 
-// AppLayout draws the toast. The test should reach as far as reporting the discard, so it
-// lines up the same pair
+// AppLayout draws the toast and the row at the foot. The test should reach as far as reporting
+// the discard, so it lines up the same parts
 function renderTemplates() {
   return render(() => (
     <ShellProvider>
       <CaptureShell />
       <FootSlot />
+      <ListSlot />
       <TestRouter screens={{ "/": Templates }} />
       <UndoToast />
     </ShellProvider>
   ));
 }
 
+function titleInput(): HTMLInputElement {
+  return screen.getByLabelText<HTMLInputElement>("Note のタイトル");
+}
+
+function bodyInput(): HTMLTextAreaElement {
+  return screen.getByLabelText<HTMLTextAreaElement>("本文");
+}
+
+/** The row of the list that holds this name. The same name can stand on the sheet too. */
+function row(name: string): HTMLElement {
+  const found = [...document.querySelectorAll<HTMLElement>(".list-row")].find((one) =>
+    one.textContent?.startsWith(name),
+  );
+  if (!found) {
+    throw new Error(`${name} is not in the list`);
+  }
+  return found;
+}
+
+const names = (): (string | null)[] =>
+  [...document.querySelectorAll(".list-row")].map((one) => one.textContent);
+
 /** Advance until the list has arrived and the first entry is open. */
 async function openDaily() {
   const rendered = renderTemplates();
-  await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-  fireEvent.click(screen.getByText("daily"));
-  await waitFor(() =>
-    expect(screen.getByLabelText<HTMLInputElement>("Note のタイトル").value).toBe("Daily {{date}}"),
-  );
+  fireEvent.click(await waitFor(() => row("daily")));
+  await waitFor(() => expect(titleInput().value).toBe("Daily {{date}}"));
   return rendered;
 }
 
-function saveButton(): HTMLButtonElement {
-  return screen.getByRole<HTMLButtonElement>("button", { name: "保存" });
+/** The word at the page's foot that saves. It is there only while there is something to save. */
+const saveWord = (): HTMLElement | null =>
+  within(document.querySelector(".foot-slot") as HTMLElement).queryByRole("button", {
+    name: "保存",
+  });
+
+function pressSave(): void {
+  const word = saveWord();
+  if (!word) {
+    throw new Error("nothing to save");
+  }
+  fireEvent.click(word);
 }
 
 /** The word at the foot that makes one, the same one a list of Notes has. */
-function newTemplate(): HTMLElement {
-  return screen.getByRole("button", { name: "作る" });
+async function startNew(): Promise<HTMLInputElement> {
+  renderTemplates();
+  await waitFor(() => row("daily"));
+  fireEvent.click(screen.getByRole("button", { name: "作る" }));
+  return screen.findByLabelText<HTMLInputElement>("名前");
 }
 
-function bodyInput(container: HTMLElement): HTMLTextAreaElement {
-  const el = container.querySelector<HTMLTextAreaElement>(".templates-body-input");
-  if (!el) {
-    throw new Error("templates-body-input not found");
-  }
-  return el;
+/** What the open template is besides its words, called up by the … at the foot. */
+function openSheet(): Promise<HTMLElement> {
+  fireEvent.click(screen.getByRole("button", { name: "このテンプレート" }));
+  return screen.findByRole("dialog", { name: "このテンプレート" });
 }
 
-function listPane(container: HTMLElement): HTMLElement {
-  const el = container.querySelector<HTMLElement>(".list-pane");
-  if (!el) {
-    throw new Error("list-pane not found");
-  }
-  return el;
+const sheet = (): HTMLElement | null => screen.queryByRole("dialog", { name: "このテンプレート" });
+
+/** The open template's name, turned into a field. */
+async function openName(): Promise<HTMLInputElement> {
+  await openSheet();
+  fireEvent.click(screen.getByRole("button", { name: /^名前/u }));
+  return screen.findByLabelText<HTMLInputElement>("名前");
 }
 
-/** The insert button over the body. Only a wide screen shows it, so it is found by class. */
-function insertButton(container: HTMLElement): HTMLButtonElement {
-  const el = container.querySelector<HTMLButtonElement>(".templates-insert-button");
-  if (!el) {
-    throw new Error("templates-insert-button not found");
-  }
-  return el;
+/** Presses "delete" for as long as it takes. The timers have to be fake: the undo is timed too. */
+async function holdDelete(): Promise<void> {
+  await openSheet();
+  const button = screen.getByRole("button", { name: /^削除/u });
+  fireEvent(button, new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
+  await vi.advanceTimersByTimeAsync(950);
 }
 
-/** Open the ⋯ menu of the template being edited. */
-function openMenu(): void {
-  fireEvent.click(screen.getByLabelText("その他の操作"));
+/** The note it would make now, raised over it. */
+async function openToday(): Promise<HTMLElement> {
+  await openSheet();
+  fireEvent.click(screen.getByRole("button", { name: "今日作ると" }));
+  return waitFor(() => {
+    const found = document.querySelector<HTMLElement>(".note-peek");
+    if (!found) {
+      throw new Error("no note raised");
+    }
+    return found;
+  });
 }
 
-/** Where the text inside a field starts, on the screen. */
-function textLeft(el: HTMLElement): number {
-  return el.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el).paddingLeft);
+function todayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+const discardedToast = (): HTMLElement | null =>
+  screen.queryByText("保存していない変更を破棄しました");
+
+function reset(): void {
+  listed.splice(0, listed.length, DAILY);
+  saved.length = 0;
+  deleted.length = 0;
+  deleteRefusal = undefined;
+  refusedDeletes.length = 0;
+  uncaught.length = 0;
+  drafts.clear();
+  discardedDrafts.length = 0;
+  renamed.length = 0;
+  notes.length = 0;
+  shell = undefined;
+  mockCommands();
+}
+
+function teardown(): void {
+  clearMocks();
+  cleanup();
+  vi.useRealTimers();
+  document.body.innerHTML = "";
 }
 
 describe("Templates", () => {
-  beforeEach(() => {
-    saved.length = 0;
-    deleted.length = 0;
-    deleteRefusal = undefined;
-    refusedDeletes.length = 0;
-    uncaught.length = 0;
-    drafts.clear();
-    discardedDrafts.length = 0;
-    renamed.length = 0;
-    notes.length = 0;
-    mockCommands();
+  beforeEach(async () => {
+    reset();
+    await page.viewport(390, 844);
   });
 
-  afterEach(() => {
-    clearMocks();
-    cleanup();
-    vi.useRealTimers();
-    document.body.innerHTML = "";
+  afterEach(teardown);
+
+  // Its tags, how many notes came from it and what it makes today are its sheet's to say
+  it("lists the templates by their names alone", async () => {
+    drafts.set("weekly.md", { body: "# 週次", tags: ["weekly"] });
+    notes.push({ template: "daily", filename: "20260901_090000.md", preview: "Daily" });
+    renderTemplates();
+
+    await waitFor(() => expect(names()).toStrictEqual(["daily", "weekly 未保存"]));
   });
 
-  // A row says what pressing "create" makes today, not how the definition is spelled
-  it("lists each template with the title it makes today", async () => {
-    const { container } = renderTemplates();
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+  it("says what there is to do while there is none", async () => {
+    listed.length = 0;
+    renderTemplates();
 
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-    const meta = container.querySelector(".list-row .list-row-meta");
-
-    expect(meta?.textContent).toBe(`Daily ${today}`);
+    await waitFor(() => expect(screen.getByText("テンプレートがありません")).toBeDefined());
   });
 
-  // Tags on the row squeezed the name. They are read under the automatic tags once opened
-  it("keeps tags off the list rows", async () => {
-    const { container } = renderTemplates();
-
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-
-    expect(listPane(container).querySelector(".tag-badge")).toBeNull();
-  });
-
-  // The edit screen shows it exactly as written. If the variables were resolved here, an
-  // intended correction would write a fixed date in
-  it("shows the body with its variables unresolved", async () => {
-    const { container } = await openDaily();
-
-    expect(bodyInput(container).value).toBe("## メモ");
-    expect(screen.getByLabelText<HTMLInputElement>("Note のタイトル").value).toBe("Daily {{date}}");
-  });
-
-  it("puts a variable where the cursor is", async () => {
-    const { container } = await openDaily();
-    const body = bodyInput(container);
-    body.setSelectionRange(2, 2);
-
-    fireEvent.click(screen.getByText("日付"));
-
-    await waitFor(() => expect(body.value).toBe("##{{date}} メモ"));
-  });
-
-  // A variable goes into the field touched last. Dropping into the body while the title is
-  // being typed would leave no way to put a variable in the title
-  it("puts a variable into the title while the title has the focus", async () => {
+  // The page shows it exactly as written. If the variables were resolved here, an intended
+  // correction would write a fixed date in
+  it("shows the title and the body with their variables unresolved", async () => {
     await openDaily();
-    const title = screen.getByLabelText<HTMLInputElement>("Note のタイトル");
-    fireEvent.focus(title);
-    title.setSelectionRange(0, 0);
 
-    fireEvent.click(screen.getByText("日付"));
-
-    await waitFor(() => expect(title.value).toBe("{{date}}Daily {{date}}"));
+    expect(bodyInput().value).toBe("## メモ");
+    expect(titleInput().value).toBe("Daily {{date}}");
   });
 
-  it("puts a variable into the tag field while the tag field has the focus", async () => {
-    const { container } = await openDaily();
-    const tagInput = screen.getByLabelText<HTMLInputElement>("タグを追加");
-    fireEvent.focus(tagInput);
+  it("goes on to the body from the title on Enter", async () => {
+    await openDaily();
+    titleInput().focus();
 
-    fireEvent.click(screen.getByText("日付"));
+    fireEvent.keyDown(titleInput(), { key: "Enter" });
 
-    await waitFor(() => expect(tagInput.value).toBe("{{date}}"));
-    expect(bodyInput(container).value).toBe("## メモ");
-  });
-
-  // Come back to the body and the insertion target returns to the body too
-  it("goes back to the body once the body has the focus again", async () => {
-    const { container } = await openDaily();
-    const body = bodyInput(container);
-    fireEvent.focus(screen.getByLabelText("Note のタイトル"));
-    fireEvent.focus(body);
-    body.setSelectionRange(2, 2);
-
-    fireEvent.click(screen.getByText("日付"));
-
-    await waitFor(() => expect(body.value).toBe("##{{date}} メモ"));
-  });
-
-  // "This is what it becomes made today". Whether a variable is written right is seen here
-  it("previews the title as it will be written today", async () => {
-    const { container } = await openDaily();
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-    const preview = container.querySelector(".templates-preview");
-
-    expect(preview?.textContent).toContain(`Daily ${today}`);
-  });
-
-  // Without seeing the body too, there is no way to check that a line with a variable comes out as intended
-  it("previews the body as it will be written today", async () => {
-    const { container } = await openDaily();
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-    fireEvent.input(bodyInput(container), { target: { value: "## {{date}} のメモ\n- [ ] 洗濯" } });
-
-    await waitFor(() =>
-      expect(container.querySelector(".templates-preview-body h2")?.textContent).toBe(
-        `${today} のメモ`,
-      ),
-    );
-    expect(container.querySelector(".templates-preview-task")?.textContent).toBe("洗濯");
-  });
-
-  it("links the previous note where the body asks for it", async () => {
-    notes.push({
-      template: "daily",
-      filename: "20260924_090000.md",
-      time: "2026-09-24T09:00:00+09:00",
-      preview: "Daily 2026-09-24",
-    });
-    const { container } = await openDaily();
-
-    fireEvent.input(bodyInput(container), { target: { value: "前回: {{prev}}" } });
-
-    await waitFor(() =>
-      expect(container.querySelector(".templates-preview-prev")?.textContent).toBe(
-        "Daily 2026-09-24",
-      ),
-    );
-    expect(screen.getByText("「前回」は Daily 2026-09-24 へのリンクになります")).toBeDefined();
-  });
-
-  // Core drops the line on creation when there is nothing to link to; the preview shows that
-  it("leaves out the previous-note line while there is no previous note", async () => {
-    const { container } = await openDaily();
-
-    fireEvent.input(bodyInput(container), { target: { value: "上\n前回: {{prev}}" } });
-
-    await waitFor(() =>
-      expect(screen.getByText("前回の Note がまだないので「前回」の行は省かれます")).toBeDefined(),
-    );
-    expect(container.querySelector(".templates-preview-paragraph")?.textContent).toBe("上");
-    expect(container.querySelectorAll(".templates-preview-paragraph")).toHaveLength(1);
-  });
-
-  it("says how many example lines stay out of the note", async () => {
-    const { container } = await openDaily();
-
-    fireEvent.input(bodyInput(container), {
-      target: { value: "## 状況\n{{eg}}\n- 何?\n- なぜ?\n\n## 次" },
-    });
-
-    await waitFor(() =>
-      expect(screen.getByText("記入例 2 行は Note に書き出されません")).toBeDefined(),
-    );
-  });
-
-  // The example block is not written into a note. "Made today" is where the written shape is
-  // shown, so leaving it here would read as something that does not go away
-  it("keeps the example block out of the preview", async () => {
-    const { container } = await openDaily();
-
-    fireEvent.input(bodyInput(container), {
-      target: { value: "## 状況\n{{eg}}\n- 何があったか?\n\n## 次" },
-    });
-    const body = container.querySelector(".templates-preview-body");
-    await waitFor(() => expect(body?.textContent).toContain("状況"));
-    expect(body?.textContent).not.toContain("何があったか?");
-    expect(body?.textContent).not.toContain("{{eg}}");
-  });
-
-  // The syntax can be typed by hand, but being typeable alone does not make it discoverable
-  it("offers the example marker as a chip", async () => {
-    const { container } = await openDaily();
-
-    const chips = [...container.querySelectorAll(".templates-var-chip")].map(
-      (chip) => chip.textContent,
-    );
-
-    expect(chips).toContain("記入例");
+    expect(document.activeElement).toBe(bodyInput());
   });
 
   // The example block is never written into a note. Faint, it reads as a prompt, not content
   it("draws the lines of an example block faint", async () => {
-    const { container } = await openDaily();
+    await openDaily();
 
-    fireEvent.input(bodyInput(container), {
+    fireEvent.input(bodyInput(), {
       target: { value: "## 状況\n{{eg}}\n- 何があったか?\n\n## 次" },
     });
 
     await waitFor(() =>
       expect(
-        [...container.querySelectorAll(".templates-body-highlight .templates-eg")].map(
-          (line) => line.textContent,
-        ),
+        [...document.querySelectorAll(".template-faint")].map((line) => line.textContent),
       ).toStrictEqual(["- 何があったか?"]),
     );
   });
 
   // The textarea's own placeholder is drawn in its transparent text colour
   it("says what the body is for while it is empty", async () => {
-    const { container } = await openDaily();
+    await openDaily();
 
-    fireEvent.input(bodyInput(container), { target: { value: "" } });
+    fireEvent.input(bodyInput(), { target: { value: "" } });
 
     await waitFor(() =>
-      expect(
-        container.querySelector(".templates-body-highlight .templates-body-placeholder")
-          ?.textContent,
-      ).toBe("テンプレートの本文…"),
+      expect(document.querySelector(".template-faint")?.textContent).toBe("テンプレートの本文…"),
     );
   });
+});
 
-  it("names the field a variable will go into on the insert button", async () => {
-    const { container } = await openDaily();
-    const button = insertButton(container);
-    expect(button.textContent).toContain("→ 本文");
+/** Calls the variables up from the word at the foot. */
+function callVars(): HTMLElement[] {
+  fireEvent.click(screen.getByRole("button", { name: "変数" }));
+  flush();
+  return screen.getAllByRole("option");
+}
 
-    fireEvent.focus(screen.getByLabelText("Note のタイトル"));
-
-    await waitFor(() => expect(button.textContent).toContain("→ タイトル"));
-  });
-
-  it("inserts the variable picked from the insert button's list", async () => {
-    const { container } = await openDaily();
-    const body = bodyInput(container);
-    body.setSelectionRange(2, 2);
-
-    fireEvent.click(insertButton(container));
-    fireEvent.click(await screen.findByRole("option", { name: /時刻/u }));
-
-    await waitFor(() => expect(body.value).toBe("##{{time}} メモ"));
-  });
-
-  /** Type `{{` at the end of the body, the way a person would. */
-  async function typeBraces(container: HTMLElement): Promise<HTMLTextAreaElement> {
-    const body = bodyInput(container);
-    body.focus();
-    fireEvent.input(body, { target: { value: "前回: {{" } });
-    await screen.findByRole("listbox");
-    return body;
+/** The one with this name, pressed as a finger does: the field takes the press down. */
+function pick(name: string): void {
+  const option = callVars().find((one) => one.textContent?.startsWith(name));
+  if (!option) {
+    throw new Error(`${name} is not offered`);
   }
+  fireEvent.mouseDown(option);
+}
+
+/** Type `{{` at the end of the body, the way a person would. */
+async function typeBraces(): Promise<HTMLTextAreaElement> {
+  const body = bodyInput();
+  body.focus();
+  fireEvent.input(body, { target: { value: "前回: {{" } });
+  await screen.findByRole("listbox");
+  return body;
+}
+
+describe("Templates › 変数", () => {
+  beforeEach(async () => {
+    reset();
+    await page.viewport(390, 844);
+  });
+
+  afterEach(teardown);
+
+  it("says what each becomes today, or what happens to its line", async () => {
+    await openDaily();
+
+    const offered = callVars().map((one) => one.textContent);
+
+    expect(offered[0]).toBe(`日付 ${todayIso()}`);
+    expect(offered[1]).toBe(`年月 ${todayIso().slice(0, 7)}`);
+    expect(offered.slice(4)).toStrictEqual([
+      "前回の Note なければ行ごと消える",
+      "記入例 Note には残らない",
+    ]);
+  });
+
+  it("puts a variable where the cursor is", async () => {
+    await openDaily();
+    bodyInput().focus();
+    bodyInput().setSelectionRange(2, 2);
+
+    pick("日付");
+
+    await waitFor(() => expect(bodyInput().value).toBe("##{{date}} メモ"));
+    expect(screen.queryByRole("listbox")).toBeNull();
+  });
+
+  // A variable goes into the field touched last. Dropping into the body while the title is
+  // being typed would leave no way to put a variable in the title
+  it("puts a variable into the title while the title has the focus", async () => {
+    await openDaily();
+    titleInput().focus();
+    titleInput().setSelectionRange(0, 0);
+    flush();
+
+    pick("日付");
+
+    await waitFor(() => expect(titleInput().value).toBe("{{date}}Daily {{date}}"));
+  });
+
+  // Come back to the body and the insertion target returns to the body too
+  it("goes back to the body once the body has the focus again", async () => {
+    await openDaily();
+    titleInput().focus();
+    flush();
+    bodyInput().focus();
+    bodyInput().setSelectionRange(2, 2);
+    flush();
+
+    pick("日付");
+
+    await waitFor(() => expect(bodyInput().value).toBe("##{{date}} メモ"));
+  });
+
+  // Nothing has the caret right after opening. The keys of the list are the field's to take
+  it("gives the body the caret when no field has it", async () => {
+    await openDaily();
+
+    callVars();
+
+    expect(document.activeElement).toBe(bodyInput());
+  });
+
+  it("goes when the field it is for is left", async () => {
+    await openDaily();
+    callVars();
+
+    bodyInput().blur();
+
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  });
 
   it("offers the variables once {{ is typed, and puts the one picked in its place", async () => {
-    const { container } = await openDaily();
-    const body = await typeBraces(container);
+    await openDaily();
+    const body = await typeBraces();
 
-    fireEvent.keyDown(body, { key: "ArrowDown" });
     fireEvent.keyDown(body, { key: "ArrowDown" });
     fireEvent.keyDown(body, { key: "ArrowDown" });
     fireEvent.keyDown(body, { key: "Enter" });
 
-    await waitFor(() => expect(body.value).toBe("前回: {{prev}}"));
+    await waitFor(() => expect(body.value).toBe("前回: {{time}}"));
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
   it("wraps around at the ends of the list", async () => {
-    const { container } = await openDaily();
-    const body = await typeBraces(container);
+    await openDaily();
+    const body = await typeBraces();
 
     fireEvent.keyDown(body, { key: "ArrowUp" });
     fireEvent.keyDown(body, { key: "Enter" });
@@ -466,8 +455,8 @@ describe("Templates", () => {
 
   // The Enter that commits a conversion belongs to the IME (#102)
   it("leaves the Enter that ends an IME conversion alone", async () => {
-    const { container } = await openDaily();
-    const body = await typeBraces(container);
+    await openDaily();
+    const body = await typeBraces();
 
     fireEvent.keyDown(body, { key: "Enter", isComposing: true });
 
@@ -476,157 +465,139 @@ describe("Templates", () => {
   });
 
   it("closes the suggestions on Escape", async () => {
-    const { container } = await openDaily();
-    const body = await typeBraces(container);
+    await openDaily();
+    const body = await typeBraces();
 
     fireEvent.keyDown(body, { key: "Escape" });
 
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
     expect(body.value).toBe("前回: {{");
   });
+});
 
-  // A held Backspace runs past the end of the text. Removing a tag is the ×'s alone (#331)
-  it("leaves the tags alone on Backspace in an empty tag field", async () => {
-    const { container } = await openDaily();
-    const tagInput = screen.getByLabelText("タグを追加");
-
-    fireEvent.keyDown(tagInput, { key: "Backspace" });
-
-    expect(container.querySelectorAll(".templates-tags .tag-badge")).toHaveLength(1);
+describe("Templates › 今日作ると", () => {
+  beforeEach(async () => {
+    reset();
+    await page.viewport(390, 844);
   });
 
-  it("marks a tag that holds a variable apart from a fixed one", async () => {
-    const { container } = await openDaily();
-    const tagInput = screen.getByLabelText("タグを追加");
+  afterEach(teardown);
 
-    fireEvent.input(tagInput, { target: { value: "{{date:YYYY-MM}}" } });
-    fireEvent.keyDown(tagInput, { key: "Enter" });
+  // Whether a variable is written right is seen here, before the template is saved
+  it("raises the note it would make, title, tags and body", async () => {
+    await openDaily();
+    fireEvent.input(bodyInput(), { target: { value: "## {{date}} のメモ\n\n- 洗濯" } });
+
+    const note = await openToday();
+
+    expect(note.querySelector(".note-peek-title")?.textContent).toBe(`Daily ${todayIso()}`);
+    expect(note.querySelector(".note-peek-tags")?.textContent).toBe("#daily");
+    await waitFor(() =>
+      expect(note.querySelector(".markdown-preview h2")?.textContent).toBe(`${todayIso()} のメモ`),
+    );
+    expect(note.querySelector("li")?.textContent).toBe("洗濯");
+  });
+
+  it("links the note made from it last where the body asks for it", async () => {
+    notes.push(
+      {
+        template: "daily",
+        filename: "20260924_090000.md",
+        time: "2026-09-24T09:00:00+09:00",
+        preview: "Daily 2026-09-24",
+      },
+      {
+        template: "daily",
+        filename: "20260923_090000.md",
+        time: "2026-09-23T09:00:00+09:00",
+        preview: "Daily 2026-09-23",
+      },
+    );
+    await openDaily();
+    fireEvent.input(bodyInput(), { target: { value: "前回: {{prev}}" } });
+
+    const note = await openToday();
 
     await waitFor(() =>
-      expect(container.querySelectorAll(".templates-tags .tag-badge--var")).toHaveLength(1),
+      expect(note.querySelector(".markdown-preview a")?.textContent).toBe("Daily 2026-09-24"),
     );
-    // The fixed tag keeps its solid border
-    expect(container.querySelectorAll(".templates-tags .tag-badge")).toHaveLength(2);
   });
 
-  // If the Enter that confirms a conversion added a tag, a kanji tag could never be finished (#102)
-  it("does not add a tag while the IME is composing", async () => {
-    const { container } = await openDaily();
-    const tagInput = screen.getByLabelText("タグを追加");
-
-    fireEvent.input(tagInput, { target: { value: "打ち合わせ" } });
-    fireEvent.keyDown(tagInput, { key: "Enter", isComposing: true });
-
-    expect(container.querySelectorAll(".templates-tags .tag-badge")).toHaveLength(1);
-  });
-
-  // Three fields that all look like a title. Named, they cannot be taken for each other
-  it("labels the name, the note's title and the body", async () => {
+  // Core drops the line on creation when there is nothing to link to, and the example always
+  it("leaves out what is not written into the note", async () => {
     await openDaily();
+    fireEvent.input(bodyInput(), {
+      target: { value: "上\n\n前回: {{prev}}\n\n{{eg}}\n何があったか?\n\n下" },
+    });
 
-    expect(screen.getByText("テンプレート名")).toBeDefined();
-    expect(screen.getByText("Note のタイトル")).toBeDefined();
-    expect(screen.getByText("本文")).toBeDefined();
-  });
-
-  // Green is for the two seconds right after a save; after that nothing is left to say
-  it("says saved for a moment after saving, then nothing", async () => {
-    const { container } = await openDaily();
-    fireEvent.input(bodyInput(container), { target: { value: "直した" } });
-    expect(screen.getByText("未保存", { selector: ".detail-save-status" })).toBeDefined();
-
-    fireEvent.click(saveButton());
-
-    await waitFor(() => expect(screen.getByText("保存しました")).toBeDefined());
-    await waitFor(() => expect(screen.queryByText("保存しました")).toBeNull(), { timeout: 3000 });
-    expect(container.querySelector(".detail-save-status")).toBeNull();
-  });
-
-  // A disabled button does not say why. Pressed, it takes the user to what is missing
-  it("asks for a name when a new template without one is saved", async () => {
-    renderTemplates();
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-    fireEvent.click(newTemplate());
-    fireEvent.input(screen.getByLabelText("Note のタイトル"), { target: { value: "週次" } });
-    fireEvent.focus(screen.getByLabelText("Note のタイトル"));
-
-    expect(saveButton().disabled).toBe(false);
-    fireEvent.click(saveButton());
+    const note = await openToday();
 
     await waitFor(() =>
       expect(
-        screen.getByText("名前を入れると保存できます。名前は Note との紐付けに使われます"),
-      ).toBeDefined(),
+        [...note.querySelectorAll(".markdown-preview p")].map((line) => line.textContent),
+      ).toStrictEqual(["上", "下"]),
     );
-    expect(document.activeElement).toBe(screen.getByLabelText("テンプレート名"));
+  });
+});
+
+describe("Templates › タグ", () => {
+  beforeEach(async () => {
+    reset();
+    await page.viewport(390, 844);
+  });
+
+  afterEach(teardown);
+
+  async function editTags(): Promise<HTMLInputElement> {
+    await openSheet();
+    fireEvent.click(screen.getByRole("button", { name: "タグを足す" }));
+    return screen.findByRole<HTMLInputElement>("textbox", { name: "タグを足す" });
+  }
+
+  it("offers the month and the day before the tags already in use", async () => {
+    await openDaily();
+
+    await editTags();
+
+    const offered = await screen.findAllByRole("option");
+    expect(offered.map((option) => option.textContent)).toStrictEqual([
+      "#{{date:YYYY-MM}}",
+      "#{{date}}",
+      "#work",
+    ]);
+  });
+
+  it("saves the tag added with the template, not before", async () => {
+    await openDaily();
+    await editTags();
+
+    fireEvent.click(await screen.findByRole("option", { name: "#{{date:YYYY-MM}}" }));
+    await waitFor(() => expect(saveWord()).not.toBeNull());
     expect(saved).toHaveLength(0);
+    fireEvent.keyDown(document.body, { key: "s", metaKey: true });
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0].tags).toStrictEqual(["daily", "{{date:YYYY-MM}}"]);
   });
 
-  // The delete is a 5-second tombstone. Each test runs the grace out (or undoes it) while
-  // its own IPC mock is still in place: a timer left behind fires into the next file's run
-  it("deletes from the more menu after the undo window", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
+  it("takes a tag off through its ×", async () => {
     await openDaily();
+    await editTags();
 
-    openMenu();
-    fireEvent.click(screen.getByText("削除"));
+    fireEvent.click(screen.getByRole("button", { name: "タグ daily を外す" }));
 
-    await waitFor(() => expect(screen.getByText("テンプレートを削除しました")).toBeDefined());
-    expect(screen.queryByText("daily")).toBeNull();
-    expect(deleted).toHaveLength(0);
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(deleted).toStrictEqual(["daily.md"]);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "#daily" })).toBeNull());
+    expect(saveWord()).not.toBeNull();
+  });
+});
+
+describe("Templates › 名前", () => {
+  beforeEach(async () => {
+    reset();
+    await page.viewport(390, 844);
   });
 
-  it("keeps the template when undo is pressed in time", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    await openDaily();
-
-    openMenu();
-    fireEvent.click(screen.getByText("削除"));
-    await waitFor(() => expect(screen.queryByText("daily")).toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
-
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(deleted).toHaveLength(0);
-  });
-
-  // What a refused delete does today: nothing catches the rejection, so the row stays hidden
-  // until the screen is left and no failure is reported. 48 turns this expectation over
-  it("keeps the row hidden when the delete is refused", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    deleteRefusal = Object.assign(new Error("template not found"), { kind: "missing" });
-    globalThis.addEventListener("unhandledrejection", holdUncaught);
-    onTestFinished(() => globalThis.removeEventListener("unhandledrejection", holdUncaught));
-    await openDaily();
-
-    openMenu();
-    fireEvent.click(screen.getByText("削除"));
-    await waitFor(() => expect(screen.getByText("テンプレートを削除しました")).toBeDefined());
-    await vi.advanceTimersByTimeAsync(5000);
-
-    await waitFor(() => expect(uncaught).toStrictEqual([deleteRefusal]));
-    expect(refusedDeletes).toStrictEqual(["daily.md"]);
-    expect(screen.queryByText("daily")).toBeNull();
-  });
-
-  it("closes the more menu on Escape", async () => {
-    await openDaily();
-    openMenu();
-
-    fireEvent.keyDown(document.body, { key: "Escape" });
-
-    await waitFor(() => expect(screen.queryByText("削除")).toBeNull());
-  });
-
-  it("offers to discard only while there is something unsaved", async () => {
-    await openDaily();
-
-    openMenu();
-
-    expect(screen.queryByText("保存していない変更を破棄")).toBeNull();
-  });
+  afterEach(teardown);
 
   it("says how many notes lose their link before renaming", async () => {
     notes.push(
@@ -637,7 +608,7 @@ describe("Templates", () => {
     );
     await openDaily();
 
-    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
+    await openName();
 
     await waitFor(() =>
       expect(
@@ -651,30 +622,42 @@ describe("Templates", () => {
   it("says so when no note came from the template yet", async () => {
     await openDaily();
 
-    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
+    await openName();
 
-    await waitFor(() =>
-      expect(screen.getByText("このテンプレートから作った Note はまだありません。")).toBeDefined(),
-    );
+    expect(screen.getByText("このテンプレートから作った Note はまだありません。")).toBeDefined();
   });
 
   it("renames on Enter and says so", async () => {
     await openDaily();
-    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
-    const input = screen.getByLabelText<HTMLInputElement>("新しい名前");
+    const input = await openName();
+    await waitFor(() => expect(document.activeElement).toBe(input));
 
     fireEvent.input(input, { target: { value: "diary" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
     await waitFor(() => expect(renamed).toStrictEqual([{ from: "daily.md", to: "diary.md" }]));
     await waitFor(() => expect(screen.getByText("名前を「diary」に変更しました")).toBeDefined());
+    await waitFor(() => expect(screen.getByRole("button", { name: "名前 diary" })).toBeDefined());
+  });
+
+  // The page behind keeps what was being written: a rename is not a change of template
+  it("keeps the edit in progress over a rename", async () => {
+    await openDaily();
+    fireEvent.input(bodyInput(), { target: { value: "書きかけ" } });
+    const input = await openName();
+
+    fireEvent.input(input, { target: { value: "diary" } });
+    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
+
+    await waitFor(() => expect(renamed).toHaveLength(1));
+    await waitFor(() => expect(drafts.get("diary.md")?.body).toBe("# Daily {{date}}\n\n書きかけ"));
+    expect(bodyInput().value).toBe("書きかけ");
   });
 
   // The Enter that commits a conversion belongs to the IME (#102)
   it("does not rename on the Enter that ends an IME conversion", async () => {
     await openDaily();
-    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
-    const input = screen.getByLabelText<HTMLInputElement>("新しい名前");
+    const input = await openName();
 
     fireEvent.input(input, { target: { value: "日記" } });
     fireEvent.keyDown(input, { key: "Enter", isComposing: true });
@@ -684,11 +667,10 @@ describe("Templates", () => {
 
   it("refuses to rename to nothing", async () => {
     await openDaily();
-    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
-    const input = screen.getByLabelText<HTMLInputElement>("新しい名前");
-    fireEvent.input(input, { target: { value: "" } });
+    const input = await openName();
 
-    fireEvent.click(screen.getAllByRole("button", { name: "名前を変更" }).at(-1) as HTMLElement);
+    fireEvent.input(input, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
 
     await waitFor(() => expect(screen.getByText("名前を入れてください")).toBeDefined());
     expect(renamed).toHaveLength(0);
@@ -698,179 +680,112 @@ describe("Templates", () => {
   it("refuses to rename onto a name in use", async () => {
     drafts.set("weekly.md", { body: "# 週次", tags: [] });
     await openDaily();
-    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
-    const input = screen.getByLabelText<HTMLInputElement>("新しい名前");
-    fireEvent.input(input, { target: { value: "weekly" } });
+    const input = await openName();
 
+    fireEvent.input(input, { target: { value: "weekly" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
     await waitFor(() => expect(screen.getByText("同じ名前のテンプレートがあります")).toBeDefined());
     expect(renamed).toHaveLength(0);
   });
 
-  it("closes the rename panel on Escape", async () => {
+  it("puts the name back on Escape, and keeps the sheet", async () => {
     await openDaily();
-    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
+    const input = await openName();
+    fireEvent.input(input, { target: { value: "diary" } });
 
-    fireEvent.keyDown(screen.getByLabelText("新しい名前"), { key: "Escape" });
+    fireEvent.keyDown(input, { key: "Escape" });
 
-    await waitFor(() => expect(screen.queryByLabelText("新しい名前")).toBeNull());
+    await waitFor(() => expect(screen.queryByLabelText("名前")).toBeNull());
+    expect(screen.getByRole("button", { name: "名前 daily" })).toBeDefined();
+  });
+});
+
+describe("Templates › 新しいテンプレート", () => {
+  beforeEach(async () => {
+    reset();
+    await page.viewport(390, 844);
   });
 
-  it("counts the notes made from each template on its row", async () => {
-    notes.push(
-      { template: "daily", filename: "20260901_090000.md", preview: "Daily" },
-      { template: "daily", filename: "20260902_090000.md", preview: "Daily" },
-    );
-    const { container } = renderTemplates();
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-
-    await waitFor(() =>
-      expect(container.querySelector(".list-row .list-row-meta")?.textContent).toBe(
-        `Daily ${today} · 2 件`,
-      ),
-    );
-  });
-
-  // Saving under the same name would silently overwrite the template that already exists
-  it("refuses to save a new template onto an existing name", async () => {
-    renderTemplates();
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-
-    fireEvent.click(newTemplate());
-    fireEvent.input(screen.getByLabelText("テンプレート名"), { target: { value: "daily" } });
-
-    await waitFor(() => expect(screen.getByText("同じ名前のテンプレートがあります")).toBeDefined());
-    fireEvent.click(saveButton());
-    expect(saved).toHaveLength(0);
-    expect(document.activeElement).toBe(screen.getByLabelText("テンプレート名"));
-  });
+  afterEach(teardown);
 
   // Nothing can be saved until the name is settled. Take the user there first
-  it("puts the cursor in the name field when a new template starts", async () => {
-    renderTemplates();
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
+  it("asks for the name first, with the caret in it", async () => {
+    const name = await startNew();
 
-    fireEvent.click(newTemplate());
+    await waitFor(() => expect(document.activeElement).toBe(name));
+  });
 
-    await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByLabelText("テンプレート名")),
-    );
+  it("goes on to the title once the name is given", async () => {
+    const name = await startNew();
+    fireEvent.input(name, { target: { value: "weekly" } });
+
+    fireEvent.keyDown(name, { key: "Enter" });
+
+    await waitFor(() => expect(sheet()).toBeNull());
+    expect(document.activeElement).toBe(titleInput());
   });
 
   it("writes a new template under the name that was typed", async () => {
-    renderTemplates();
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-
-    fireEvent.click(newTemplate());
-    fireEvent.input(screen.getByLabelText("テンプレート名"), { target: { value: "weekly" } });
-    fireEvent.input(screen.getByLabelText("Note のタイトル"), {
-      target: { value: "週次 {{date}}" },
-    });
-    fireEvent.click(saveButton());
+    const name = await startNew();
+    fireEvent.input(name, { target: { value: "weekly" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    fireEvent.input(titleInput(), { target: { value: "週次 {{date}}" } });
+    pressSave();
 
     await waitFor(() => expect(saved).toHaveLength(1));
     expect(saved[0].filename).toBe("weekly.md");
     // What is saved is exactly what was written. Resolving is the job of the core that makes the note
     expect(saved[0].body).toBe("# 週次 {{date}}\n");
+    await waitFor(() => expect(saveWord()).toBeNull());
   });
 
-  // A template left half-written breaks the notes made from it as well. A shape that is
-  // still being typed never goes out to disk
-  it("writes nothing until save is pressed", async () => {
-    const { container } = await openDaily();
+  // The sheet stands over the row that saves the page, so it has the word too
+  it("saves an empty one from the sheet", async () => {
+    const name = await startNew();
+    fireEvent.input(name, { target: { value: "weekly" } });
 
-    fireEvent.input(bodyInput(container), { target: { value: "書きかけ" } });
-
-    expect(saved).toHaveLength(0);
-    expect(saveButton().disabled).toBe(false);
-  });
-
-  it("has nothing to save until something changes", async () => {
-    await openDaily();
-
-    expect(saveButton().disabled).toBe(true);
-  });
-
-  it("goes back to having nothing to save right after a save", async () => {
-    const { container } = await openDaily();
-
-    fireEvent.input(bodyInput(container), { target: { value: "直した" } });
-    fireEvent.click(saveButton());
+    fireEvent.click(
+      within(sheet() as HTMLElement).getByRole<HTMLButtonElement>("button", { name: "保存" }),
+    );
 
     await waitFor(() => expect(saved).toHaveLength(1));
-    await waitFor(() => expect(saveButton().disabled).toBe(true));
+    expect(sheet()).toBeNull();
   });
 
-  it("saves on ⌘S while the body is being written", async () => {
-    const { container } = await openDaily();
+  // A word that did nothing would not say why. Pressed, it asks for what is missing
+  it("asks for a name when one without it is saved", async () => {
+    await startNew();
+    capturedShell().closeSheet();
+    fireEvent.input(titleInput(), { target: { value: "週次" } });
 
-    fireEvent.input(bodyInput(container), { target: { value: "直した" } });
-    fireEvent.keyDown(bodyInput(container), { key: "s", metaKey: true });
-
-    await waitFor(() => expect(saved).toHaveLength(1));
-  });
-
-  // ⌘⇧S is the app-wide "sync now". If a save ran here too, one press meant as a sync would
-  // send half-written text out to disk
-  it("leaves ⌘⇧S to the sync shortcut", async () => {
-    const { container } = await openDaily();
-
-    fireEvent.input(bodyInput(container), { target: { value: "書きかけ" } });
-    fireEvent.keyDown(bodyInput(container), { key: "S", metaKey: true, shiftKey: true });
-
-    expect(saved).toHaveLength(0);
-  });
-
-  // Leaving keeps the edit as a draft. The template itself is untouched until save
-  it("keeps unsaved changes as a draft on the way back", async () => {
-    const { container } = await openDaily();
-    fireEvent.input(bodyInput(container), { target: { value: "書きかけ" } });
-
-    fireEvent.click(screen.getByLabelText("一覧に戻る"));
-
-    await waitFor(() => expect(drafts.get("daily.md")?.body).toBe("# Daily {{date}}\n\n書きかけ"));
-    expect(saved).toHaveLength(0);
-    expect(screen.queryByText("保存していない変更を破棄しました")).toBeNull();
-  });
-
-  it("opens a template with its draft in place of the saved text", async () => {
-    drafts.set("daily.md", { body: "# Daily {{date}}\n\n書きかけ", tags: ["daily"] });
-    const { container } = await openDaily();
-
-    await waitFor(() => expect(bodyInput(container).value).toBe("書きかけ"));
-    expect(saveButton().disabled).toBe(false);
-  });
-
-  it("marks a row whose template has a draft as unsaved", async () => {
-    drafts.set("daily.md", { body: "# Daily {{date}}\n\n書きかけ", tags: ["daily"] });
-    const { container } = renderTemplates();
+    pressSave();
 
     await waitFor(() =>
-      expect(listPane(container).querySelector(".list-row .templates-row-unsaved")).not.toBeNull(),
+      expect(
+        screen.getByText("名前を入れると保存できます。名前は Note との紐付けに使われます"),
+      ).toBeDefined(),
     );
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("名前")));
+    expect(saved).toHaveLength(0);
   });
 
-  // A new template is only a draft until its first save. It still has a row to come back to
-  it("lists a template never saved as new", async () => {
-    drafts.set("weekly.md", { body: "# 週次", tags: [] });
-    const { container } = renderTemplates();
+  // Saving under the same name would silently overwrite the template that already exists
+  it("refuses to save onto an existing name", async () => {
+    const name = await startNew();
+    fireEvent.input(name, { target: { value: "daily" } });
 
-    await waitFor(() => expect(screen.getByText("weekly")).toBeDefined());
-    const row = [...listPane(container).querySelectorAll(".list-row")].find((el) =>
-      el.textContent?.includes("weekly"),
-    );
-    expect(row?.querySelector(".list-row-meta")?.textContent).toBe("新規");
+    await waitFor(() => expect(screen.getByText("同じ名前のテンプレートがあります")).toBeDefined());
+    fireEvent.keyDown(document.body, { key: "s", metaKey: true });
+
+    expect(saved).toHaveLength(0);
+    expect(sheet()).not.toBeNull();
   });
 
   it("keeps a new template as a draft under the name typed", async () => {
-    renderTemplates();
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-
-    fireEvent.click(newTemplate());
-    fireEvent.input(screen.getByLabelText("テンプレート名"), { target: { value: "weekly" } });
-    fireEvent.input(screen.getByLabelText("Note のタイトル"), { target: { value: "週次" } });
+    const name = await startNew();
+    fireEvent.input(name, { target: { value: "weekly" } });
+    fireEvent.input(titleInput(), { target: { value: "週次" } });
 
     await waitFor(() => expect(drafts.get("weekly.md")?.body).toBe("# 週次\n"));
     expect(saved).toHaveLength(0);
@@ -878,10 +793,7 @@ describe("Templates", () => {
 
   // Every keystroke of the name would otherwise leave a draft behind under each prefix
   it("moves a new template's draft when its name changes", async () => {
-    renderTemplates();
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-    fireEvent.click(newTemplate());
-    const name = screen.getByLabelText("テンプレート名");
+    const name = await startNew();
     fireEvent.input(name, { target: { value: "week" } });
     await waitFor(() => expect(drafts.has("week.md")).toBe(true));
 
@@ -891,159 +803,327 @@ describe("Templates", () => {
     expect(drafts.has("week.md")).toBe(false);
   });
 
+  // With no name there is no draft to keep it in, so what was written goes, with a way back
+  it("offers back what was written under no name", async () => {
+    await startNew();
+    capturedShell().closeSheet();
+    fireEvent.input(titleInput(), { target: { value: "週次" } });
+
+    capturedShell().headerBack()?.();
+    await waitFor(() => expect(discardedToast()).not.toBeNull());
+    fireEvent.click(screen.getByText("元に戻す"));
+
+    await waitFor(() => expect(titleInput().value).toBe("週次"));
+  });
+
+  it("opens a template never saved where it was left", async () => {
+    drafts.set("weekly.md", { body: "# 週次", tags: [] });
+    renderTemplates();
+
+    fireEvent.click(await waitFor(() => row("weekly")));
+
+    await waitFor(() => expect(titleInput().value).toBe("週次"));
+    expect(saveWord()).not.toBeNull();
+  });
+});
+
+describe("Templates › 保存と下書き", () => {
+  beforeEach(async () => {
+    reset();
+    await page.viewport(390, 844);
+  });
+
+  afterEach(teardown);
+
+  // The word is what says that something is not saved yet, and nothing else does
+  it("has the word that saves only while there is something to save", async () => {
+    await openDaily();
+    expect(saveWord()).toBeNull();
+
+    fireEvent.input(bodyInput(), { target: { value: "直した" } });
+    await waitFor(() => expect(saveWord()).not.toBeNull());
+    pressSave();
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    await waitFor(() => expect(saveWord()).toBeNull());
+  });
+
+  // A template left half-written breaks the notes made from it as well. A shape that is
+  // still being typed never goes out to disk
+  it("writes nothing until save is pressed", async () => {
+    await openDaily();
+
+    fireEvent.input(bodyInput(), { target: { value: "書きかけ" } });
+
+    await waitFor(() => expect(drafts.has("daily.md")).toBe(true));
+    expect(saved).toHaveLength(0);
+  });
+
+  it("saves on ⌘S while the body is being written", async () => {
+    await openDaily();
+
+    fireEvent.input(bodyInput(), { target: { value: "直した" } });
+    fireEvent.keyDown(bodyInput(), { key: "s", metaKey: true });
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+  });
+
+  // ⌘⇧S is the app-wide "sync now". If a save ran here too, one press meant as a sync would
+  // send half-written text out to disk
+  it("leaves ⌘⇧S to the sync shortcut", async () => {
+    await openDaily();
+
+    fireEvent.input(bodyInput(), { target: { value: "書きかけ" } });
+    fireEvent.keyDown(bodyInput(), { key: "S", metaKey: true, shiftKey: true });
+
+    expect(saved).toHaveLength(0);
+  });
+
+  it("opens a template with its draft in place of the saved text", async () => {
+    drafts.set("daily.md", { body: "# Daily {{date}}\n\n書きかけ", tags: ["daily"] });
+    await openDaily();
+
+    await waitFor(() => expect(bodyInput().value).toBe("書きかけ"));
+    expect(saveWord()).not.toBeNull();
+  });
+
+  it("offers to discard only while there is something unsaved", async () => {
+    await openDaily();
+
+    await openSheet();
+
+    expect(screen.queryByText("保存していない変更を破棄")).toBeNull();
+  });
+
   it("discards the draft back to the saved template, and can put it back", async () => {
-    const { container } = await openDaily();
-    fireEvent.input(bodyInput(container), { target: { value: "書きかけ" } });
+    await openDaily();
+    fireEvent.input(bodyInput(), { target: { value: "書きかけ" } });
     await waitFor(() => expect(drafts.has("daily.md")).toBe(true));
 
-    openMenu();
+    await openSheet();
     fireEvent.click(screen.getByText("保存していない変更を破棄"));
 
-    await waitFor(() => expect(bodyInput(container).value).toBe("## メモ"));
-    expect(drafts.has("daily.md")).toBe(false);
-    await waitFor(() => expect(screen.getByText("保存していない変更を破棄しました")).toBeDefined());
+    await waitFor(() => expect(bodyInput().value).toBe("## メモ"));
+    await waitFor(() => expect(drafts.has("daily.md")).toBe(false));
+    await waitFor(() => expect(discardedToast()).not.toBeNull());
 
     fireEvent.click(screen.getByText("元に戻す"));
 
-    await waitFor(() => expect(bodyInput(container).value).toBe("書きかけ"));
+    await waitFor(() => expect(bodyInput().value).toBe("書きかけ"));
     await waitFor(() => expect(drafts.get("daily.md")?.body).toBe("# Daily {{date}}\n\n書きかけ"));
   });
 });
 
-/** On a wide screen the list stands as a permanent column beside the template being edited. */
-describe("Templates on a wide screen", () => {
+describe("Templates › 削除", () => {
+  beforeEach(async () => {
+    reset();
+    await page.viewport(390, 844);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+  });
+
+  afterEach(teardown);
+
+  // The delete is a 5-second tombstone. Each test runs the grace out (or undoes it) while
+  // its own IPC mock is still in place: a timer left behind fires into the next file's run
+  it("deletes once held, after the undo window", async () => {
+    await openDaily();
+
+    await holdDelete();
+
+    await waitFor(() => expect(screen.getByText("テンプレートを削除しました")).toBeDefined());
+    expect(names()).toStrictEqual([]);
+    expect(deleted).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(deleted).toStrictEqual(["daily.md"]);
+  });
+
+  it("keeps the template when undo is pressed in time", async () => {
+    await openDaily();
+
+    await holdDelete();
+    await waitFor(() => expect(names()).toStrictEqual([]));
+    fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
+
+    await waitFor(() => expect(names()).toStrictEqual(["daily"]));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(deleted).toHaveLength(0);
+  });
+
+  // What a refused delete does today: nothing catches the rejection, so the row stays hidden
+  // until the screen is left and no failure is reported. 48 turns this expectation over
+  it("keeps the row hidden when the delete is refused", async () => {
+    deleteRefusal = Object.assign(new Error("template not found"), { kind: "missing" });
+    globalThis.addEventListener("unhandledrejection", holdUncaught);
+    onTestFinished(() => globalThis.removeEventListener("unhandledrejection", holdUncaught));
+    await openDaily();
+
+    await holdDelete();
+    await waitFor(() => expect(screen.getByText("テンプレートを削除しました")).toBeDefined());
+    await vi.advanceTimersByTimeAsync(5000);
+
+    await waitFor(() => expect(uncaught).toStrictEqual([deleteRefusal]));
+    expect(refusedDeletes).toStrictEqual(["daily.md"]);
+    expect(names()).toStrictEqual([]);
+  });
+});
+
+/** Where the text inside a field starts, on the screen. */
+function textLeft(el: HTMLElement): number {
+  return el.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el).paddingLeft);
+}
+
+/** A wide window shows the template alone, as it does a note. */
+describe("Templates on a wide window", () => {
   beforeAll(async () => {
     await import("../index.css");
   });
 
   beforeEach(async () => {
-    mockCommands();
+    reset();
     await page.viewport(1280, 800);
   });
 
-  afterEach(() => {
-    clearMocks();
-    cleanup();
-    document.body.innerHTML = "";
+  afterEach(teardown);
+
+  async function openFirst(): Promise<void> {
+    renderTemplates();
+    await waitFor(() => expect(titleInput().value).toBe("Daily {{date}}"));
+  }
+
+  // There is no list beside the page to choose from
+  it("opens the first template by itself, with no list on the page", async () => {
+    await openFirst();
+
+    expect(document.querySelector(".workspace .list-pane")).toBeNull();
+    expect(names()).toStrictEqual(["daily"]);
   });
 
-  // The columns are the Note screen's, and this screen can be opened before that one was read
-  it("stands the list beside the page with its own stylesheets alone", async () => {
-    const { container } = await openDaily();
-    const box = (selector: string): DOMRect =>
-      (container.querySelector(selector) as HTMLElement).getBoundingClientRect();
+  it("puts the called list away once a template is chosen", async () => {
+    drafts.set("weekly.md", { body: "# 週次", tags: [] });
+    await openFirst();
+    capturedShell().openSheet("places");
 
-    expect(box(".detail-pane").left).toBeGreaterThanOrEqual(box(".list-pane").right);
-    expect(box(".detail-pane").top).toBe(box(".list-pane").top);
+    fireEvent.click(row("weekly"));
+
+    await waitFor(() => expect(titleInput().value).toBe("週次"));
+    expect(capturedShell().sheet()).toBeNull();
   });
 
-  // The title is one line heading the body's 640px column, not a field that stretches down
-  // the pane and starts at its left edge
-  it("sets the title as one line over the body's column", async () => {
-    const { container } = await openDaily();
+  it("steps to the next template on Down, from the list", async () => {
+    drafts.set("weekly.md", { body: "# 週次", tags: [] });
+    await openFirst();
+    row("daily").focus();
 
-    const title = screen.getByLabelText<HTMLInputElement>("Note のタイトル");
+    fireEvent.keyDown(row("daily"), { key: "ArrowDown" });
 
-    expect(title.getBoundingClientRect().height).toBeLessThan(60);
-    expect(textLeft(title)).toBeCloseTo(textLeft(bodyInput(container)), 0);
+    await waitFor(() => expect(titleInput().value).toBe("週次"));
+    expect(document.activeElement).toBe(row("weekly"));
   });
 
-  // What it makes today stands beside what is being written; nothing to open first
-  it("keeps the preview beside the editor", async () => {
-    const { container } = await openDaily();
+  it("goes on with the next template once one is deleted", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    drafts.set("weekly.md", { body: "# 週次", tags: [] });
+    await openFirst();
 
-    const preview = container.querySelector<HTMLElement>(".templates-preview");
-    const tabs = container.querySelector<HTMLElement>(".templates-tabs");
+    await holdDelete();
 
-    expect(preview?.getBoundingClientRect().width).toBe(320);
-    expect(preview?.getBoundingClientRect().left).toBeGreaterThan(
-      bodyInput(container).getBoundingClientRect().right - 1,
-    );
-    expect(getComputedStyle(tabs as HTMLElement).display).toBe("none");
+    await waitFor(() => expect(titleInput().value).toBe("週次"));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(deleted).toStrictEqual(["daily.md"]);
   });
 
-  // The name gets a line of its own, so a long title beside it cannot cut it short
-  it("puts the title under the name, not beside it", async () => {
-    const { container } = renderTemplates();
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
+  it("calls the sheet up and puts it away on ⌘.", async () => {
+    await openFirst();
 
-    const name = listPane(container).querySelector(".list-row-title");
-    const meta = listPane(container).querySelector(".list-row-meta");
+    fireEvent.keyDown(document.body, { key: ".", metaKey: true });
+    await waitFor(() => expect(sheet()).not.toBeNull());
+    fireEvent.keyDown(document.body, { key: ".", metaKey: true });
 
-    expect(name?.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      Number(meta?.getBoundingClientRect().top),
-    );
+    await waitFor(() => expect(sheet()).toBeNull());
   });
 
-  // The list stands beside the template, so there is no level to go back down to
+  it("sets the title as one line over the body's column, where a note has them", async () => {
+    await openFirst();
+
+    expect(titleInput().getBoundingClientRect().height).toBeLessThan(60);
+    expect(textLeft(titleInput())).toBeCloseTo((1280 - 640) / 2, 0);
+    expect(textLeft(bodyInput())).toBeCloseTo(textLeft(titleInput()), 0);
+  });
+
+  // The field lies over the layer that is drawn, letter for letter, however long the text is. A
+  // last line with nothing on it yet once came out a line short
+  it("scrolls the page, never the field", async () => {
+    await openFirst();
+
+    fireEvent.input(bodyInput(), { target: { value: "行\n".repeat(80) } });
+    flush();
+
+    const drawn = document.querySelector(".template-body-drawn") as HTMLElement;
+    expect(bodyInput().scrollHeight).toBeLessThanOrEqual(bodyInput().clientHeight);
+    expect(bodyInput().getBoundingClientRect().height).toBe(drawn.getBoundingClientRect().height);
+  });
+
+  // The template is all there is, so there is no level to go back down to
   it("hands the shell no way back", async () => {
-    await openDaily();
+    await openFirst();
 
     expect(capturedShell().headerBack()).toBeNull();
     expect(capturedShell().backStage()).toBeNull();
   });
 });
 
-/** A phone has room for one of the two at a time; a segmented control switches them. */
+/** On a phone an open template is a level over the list. */
 describe("Templates on a phone", () => {
   beforeAll(async () => {
     await import("../index.css");
   });
 
   beforeEach(async () => {
-    notes.length = 0;
-    drafts.clear();
-    saved.length = 0;
-    shell = undefined;
-    mockCommands();
+    reset();
     await page.viewport(390, 844);
   });
 
-  afterEach(() => {
-    clearMocks();
-    cleanup();
-    document.body.innerHTML = "";
-  });
+  afterEach(teardown);
 
-  it("switches between editing and what it makes today", async () => {
-    const { container } = await openDaily();
-    const preview = container.querySelector(".templates-preview") as HTMLElement;
-    expect(getComputedStyle(preview).display).toBe("none");
-
-    fireEvent.click(screen.getByRole("tab", { name: "今日作ると" }));
-
-    await waitFor(() => expect(getComputedStyle(preview).display).not.toBe("none"));
-    expect(bodyInput(container).getClientRects()).toHaveLength(0);
-
-    fireEvent.click(screen.getByRole("tab", { name: "編集" }));
-
-    await waitFor(() => expect(getComputedStyle(preview).display).toBe("none"));
-  });
-
-  // An open template is a level over the list, as a note is: the round way out and a stroke
+  // An open template is a level over the list, as a note is: the word at the foot and a stroke
   // to the right both come from what the screen hands the shell
   it("hands the shell a way back once a template is open", async () => {
     renderTemplates();
-    await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
+    await waitFor(() => row("daily"));
     expect(capturedShell().headerBack()).toBeNull();
     expect(capturedShell().backStage()).toBeNull();
 
-    fireEvent.click(screen.getByText("daily"));
+    fireEvent.click(row("daily"));
 
     await waitFor(() => expect(capturedShell().headerBack()).not.toBeNull());
     expect(capturedShell().backStage()).not.toBeNull();
   });
 
-  it("goes back to the list from the round way out", async () => {
+  // Leaving keeps the edit as a draft. The template itself is untouched until save
+  it("goes back to the list, keeping the edit as a draft", async () => {
     const { container } = await openDaily();
     const root = container.querySelector(".templates") as HTMLElement;
     expect(root.classList.contains("workspace--detail")).toBe(true);
+    fireEvent.input(bodyInput(), { target: { value: "書きかけ" } });
 
     capturedShell().headerBack()?.();
 
     await waitFor(() => expect(root.classList.contains("workspace--detail")).toBe(false));
     expect(capturedShell().headerBack()).toBeNull();
-    expect(capturedShell().backStage()).toBeNull();
+    await waitFor(() => expect(drafts.get("daily.md")?.body).toBe("# Daily {{date}}\n\n書きかけ"));
+    await waitFor(() => expect(names()).toStrictEqual(["daily 未保存"]));
+    expect(saved).toHaveLength(0);
+    expect(discardedToast()).toBeNull();
+  });
+
+  // What was open stays mounted, and must lie nowhere on the list
+  it("leaves nothing of the page under the list once it is left", async () => {
+    const { container } = await openDaily();
+
+    capturedShell().headerBack()?.();
+
+    await waitFor(() => expect(container.querySelector(".detail-pane")?.clientHeight).toBe(0));
+    expect(screen.getByRole("button", { name: "作る" })).toBeDefined();
   });
 
   // The stroke moves the template and shows the list through under it
@@ -1054,15 +1134,14 @@ describe("Templates on a phone", () => {
     const stage = capturedShell().backStage()?.();
 
     expect(stage?.page).toBe(container.querySelector(".detail-pane"));
-    expect(stage?.under).toBe(listPane(container));
+    expect(stage?.under).toBe(container.querySelector(".list-pane"));
     expect(root.classList.contains("workspace--peek")).toBe(true);
   });
 
-  // Leaving keeps the edit as a draft, the same as the back button does
   it("goes back to the list on a slide that commits, keeping the edit as a draft", async () => {
     const { container } = await openDaily();
     const root = container.querySelector(".templates") as HTMLElement;
-    fireEvent.input(bodyInput(container), { target: { value: "書きかけ" } });
+    fireEvent.input(bodyInput(), { target: { value: "書きかけ" } });
     const stage = capturedShell().backStage()?.();
 
     stage?.done(true);

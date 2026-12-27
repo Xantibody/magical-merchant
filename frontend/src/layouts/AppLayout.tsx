@@ -121,11 +121,16 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const writing = (): boolean => new URLSearchParams(location.search).get("edit") === "1";
   const wide = createWide();
   /**
-   * Lifts what is typed into at the foot over the keyboard: the line holding Scrawl's field, the
-   * one-line window, and the search's field.
+   * Lifts the foot over the keyboard where it is wanted while typing: the line holding Scrawl's
+   * field, the one-line window, the search's field, and the words of an open template.
    */
   const keyboard = createKeyboardInset(
-    () => !wide() && (isActive(ROUTES.SCRAWL) || shell.quickJot() || shell.sheet() === "search"),
+    () =>
+      !wide() &&
+      (isActive(ROUTES.SCRAWL) ||
+        shell.quickJot() ||
+        shell.sheet() === "search" ||
+        (isActive(ROUTES.TEMPLATES) && shell.headerBack() !== null)),
   );
 
   createEffect(
@@ -229,7 +234,8 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   );
 
   /** On a wide window the list of the surface you are on comes up over the places, not beside. */
-  const listCalled = (): boolean => wide() && (isActive(ROUTES.NOTES) || isActive(ROUTES.CODEX));
+  const listCalled = (): boolean =>
+    wide() && (isActive(ROUTES.NOTES) || isActive(ROUTES.CODEX) || isActive(ROUTES.TEMPLATES));
 
   const go = (path: RoutePath) => (): void => {
     shell.closeSheet();
@@ -281,18 +287,12 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   /** A screen with a level below it: a note over its list, writing over reading. */
   const canGoBack = (): boolean => shell.headerBack() !== null;
   /**
-   * A level that is a form being filled in (a template open in its editor), like writing: the
-   * keyboard and the form's own bar have the foot, so the word there steps away and the form's
-   * own back stands in.
-   */
-  const editingLevel = (): boolean => writing() || (isActive(ROUTES.TEMPLATES) && canGoBack());
-  /**
    * Whether the word at the foot stands. It does on every screen, Settings and Templates
    * included: it is the way out of them as it is the way in (P8). On a phone not while writing,
    * since the keyboard has the foot then; a wide window has the room to keep it.
    */
   const footShown = (): boolean =>
-    !shell.paper() && (wide() || (!editingLevel() && !shell.placesAway() && !shell.quickJot()));
+    !shell.paper() && (wide() || (!writing() && !shell.placesAway() && !shell.quickJot()));
   /**
    * What failed, in words, or nothing. No state is drawn while all is well: saved and synced is
    * what is expected of the app, and the details say when for whoever asks.

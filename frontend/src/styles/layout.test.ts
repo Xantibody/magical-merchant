@@ -38,9 +38,6 @@ const LIST = `
 /** A note as a wide window shows it: the page alone. Its list is called (LIST, on a sheet). */
 const NOTE_PAGE = `<div class="workspace"><div class="detail-pane"></div></div>`;
 
-const TEMPLATES_PAGE = `
-  <div class="workspace templates">${LIST}<div class="detail-pane"></div></div>`;
-
 const SETTINGS_PAGE = `
   <div class="settings"><nav class="settings-nav"></nav><div class="settings-page"></div></div>`;
 
@@ -258,39 +255,36 @@ describe("the shell on a wide window", () => {
 
   // One ground, one line. A shadow, a corner or a second tone would be another thing to read
   it("parts the list from the page by a line and nothing else", () => {
-    mountShell(TEMPLATES_PAGE);
-    const list = getComputedStyle(element(".list-pane"));
-    const note = getComputedStyle(element(".detail-pane"));
+    mountSheet(PLACES, LIST, NOTE_PAGE);
+    const list = getComputedStyle(element(".foot-sheet-list"));
+    const sheet = getComputedStyle(element(".foot-sheet"));
 
     expect(list.borderRightWidth).toBe("1px");
     expect(list.borderRightColor).toBe(token("--app-rule"));
-    expect(list.backgroundColor).toBe(note.backgroundColor);
-    expect([list.borderRadius, note.borderRadius, note.boxShadow]).toStrictEqual([
+    expect(sheet.backgroundColor).toBe(token("--app-surface"));
+    expect([list.borderRadius, list.boxShadow, sheet.boxShadow]).toStrictEqual([
       "0px",
-      "0px",
+      "none",
       "none",
     ]);
   });
 
-  it.each([
-    ["Templates", TEMPLATES_PAGE, ".list-pane"],
-    ["Settings", SETTINGS_PAGE, ".settings-nav"],
-  ])("keeps the line where it is from one screen to the next (%s)", (_name, html, column) => {
-    mountShell(html);
-    const box = element(column).getBoundingClientRect();
+  it("keeps the line where it is on Settings", () => {
+    mountShell(SETTINGS_PAGE);
+    const box = element(".settings-nav").getBoundingClientRect();
 
     expect([box.left, box.right, box.bottom]).toStrictEqual([
       0,
       300,
       element(".foot-line").getBoundingClientRect().top,
     ]);
-    expect(getComputedStyle(element(column)).borderRightColor).toBe(token("--app-rule"));
+    expect(getComputedStyle(element(".settings-nav")).borderRightColor).toBe(token("--app-rule"));
   });
 
   it("lines the word up with the titles over it", () => {
-    mountShell(TEMPLATES_PAGE);
+    mountSheet(PLACES, LIST, NOTE_PAGE);
 
-    expect(element(".foot-word").getBoundingClientRect().left).toBeCloseTo(
+    expect(element("#close").getBoundingClientRect().left).toBeCloseTo(
       element("#other .list-row-title").getBoundingClientRect().left,
       0,
     );
@@ -347,6 +341,18 @@ describe("the words of an open note on a wide window", () => {
     element(".foot-place").focus();
 
     await expect.poll(() => opacityOf("#write")).toBe("1");
+  });
+
+  // A sheet is as wide as the list, and a row with more words than that would show the rest of
+  // them past its edge
+  it("puts them away while a sheet is up over the row", async () => {
+    mountShell(NOTE_PAGE, `<button class="foot-word foot-near" id="write">書く</button>`);
+    element(".foot-place").focus();
+    await expect.poll(() => opacityOf("#write")).toBe("1");
+
+    document.body.insertAdjacentHTML("beforeend", `<div class="foot-sheet-layer"></div>`);
+
+    await expect.poll(() => opacityOf("#write")).toBe("0");
   });
 });
 

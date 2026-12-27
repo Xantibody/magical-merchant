@@ -23,15 +23,6 @@
   }
 }
 
-@media (max-width: 767px) {
-  /* Leaving a template closes its level, not the template: it stays chosen, so the editor is
-     still mounted. Out of its level it is not drawn at all, as a note's body is not under its
-     list; workspace.css only folds a note's own parts and would leave the form under the rows */
-  .workspace.templates:not(.workspace--detail) > .detail-pane {
-    display: none;
-  }
-}
-
 /* What a level slides away from (61): the list under a note or a template, drawn back into
    its place for as long as the finger holds the page, dimmed and set back a quarter by the
    finger's own transform (palm-gestures.ts). The page itself is lifted above it */
@@ -173,11 +164,9 @@
 /* ---------------- a wide window: one page, parted by one line ---------------- */
 
 /* The list and the page are one ground, and the line between them is all that parts them. It
-   stands at the same place on every screen that has a list (Templates, Settings, and Note and
-   Codex once theirs is called: foot-sheet.css), so a move between them moves nothing but the
-   words */
+   stands where a called-up list has it (foot-sheet.css), so a move between them moves nothing
+   but the words */
 @media (min-width: 768px) {
-  .workspace > .list-pane,
   .settings-nav {
     box-sizing: border-box;
     width: var(--list-w);
@@ -187,16 +176,5 @@
   /* What is slid over the list carries the page's ground with it */
   .workspace > .detail-pane {
     background: var(--app-surface);
-  }
-}
-
-/* A template open in its editor is a form: its way back stands in the form's own bar, where its
-   save and its menu already are (the foot's word steps away). The reach lays that bar at the
-   foot */
-@media (max-width: 767px) {
-  .templates .detail-meta-bar .detail-back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
   }
 }

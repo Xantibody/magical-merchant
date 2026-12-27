@@ -110,6 +110,13 @@
   }
 }
 
+/* A sheet is as wide as the list, and the rest of a longer row would show past its edge */
+@media (min-width: 768px) {
+  body:has(.foot-sheet-layer) .foot-line .foot-near {
+    opacity: 0;
+  }
+}
+
 /* A control that takes the finger for its own slide: the page must not scroll under it, or the
    browser would take the stroke and cancel the press */
 .sheet-trigger {

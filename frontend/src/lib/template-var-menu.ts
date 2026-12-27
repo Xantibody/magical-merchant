@@ -1,19 +1,20 @@
 /**
- * The template screen's variable list: which field a variable goes into, the list opened from
- * the insert button or by typing `{{`, and putting the one picked where the caret was.
+ * The template screen's variable list: which field a variable goes into, the list called by the
+ * word at the foot or by typing `{{`, and putting the one picked where the caret was.
  *
  * The fields themselves stay with the screen. This only reads their elements for the caret and
- * hands the new value back, so what a write means (whether it counts as an edit) is the
- * screen's to say.
+ * hands the new value back, so what a write means (that it counts as an edit) is the screen's
+ * to say.
  */
 
 import { createSignal } from "solid-js";
 import type { Accessor } from "solid-js";
 import { isImeComposing } from "./ime";
+import type { PickRow } from "./pick";
 import { TEMPLATE_VARS } from "./template-vars";
 
-/** Where a variable chip is inserted. These three fields are the ones that take `{{...}}`. */
-export type VarField = "title" | "body" | "tag";
+/** The two fields of the page. A tag takes a variable too, from its own suggestions. */
+type VarField = "title" | "body";
 
 interface VarMenuDeps {
   /** The element of a field, where the caret is read and put back. */
@@ -23,43 +24,32 @@ interface VarMenuDeps {
 }
 
 export interface VarMenu {
-  /** The field touched last. If a chip is pressed right after opening, it goes in the body. */
-  field: Accessor<VarField>;
-  setField: (field: VarField) => void;
-  /**
-   * The list of variables: opened from the insert button ("vars"), or by typing `{{` in the
-   * body ("auto"), in which case the braces typed are replaced by the one picked.
-   */
-  opened: Accessor<"vars" | "auto" | null>;
-  /** The row of the list the arrow keys and the pointer are on. */
+  /** A field has the caret: what is picked goes there. Before any had it, it goes in the body. */
+  touched: (field: VarField) => void;
+  opened: Accessor<boolean>;
+  /** What can be picked, each with what it becomes (`components/FieldRows.tsx`). */
+  rows: Accessor<PickRow[]>;
+  /** The row the arrow keys are on. */
   index: Accessor<number>;
-  setIndex: (at: number) => void;
   close: () => void;
-  /** The insert button: opens the list on its first row, or closes it. */
+  /** The word at the foot: opens the list on its first row, or closes it. */
   toggle: () => void;
   /**
-   * Insert a variable where the cursor is. The target is the field touched last: were it
-   * always the body, there would be no way to put a variable in the title or a tag. Focus
-   * returns to that field after the press.
-   */
-  insert: (token: string) => void;
-  /**
-   * The keys of an open variable list, taken before the field sees them. Returns whether the
-   * key was the list's.
+   * The keys of an open list, taken before the field sees them. Returns whether the key was the
+   * list's.
    */
   keys: (e: KeyboardEvent) => boolean;
   /** The body after an input, with where its caret now stands. */
   bodyTyped: (value: string, caret: number) => void;
-  /** The body lost the focus: the list its `{{` opened goes too. The insert button's stays. */
-  closeAuto: () => void;
 }
 
 export function createVarMenu(deps: VarMenuDeps): VarMenu {
   const [field, setField] = createSignal<VarField>("body");
-  const [opened, setOpened] = createSignal<"vars" | "auto" | null>(null);
+  /** Called by the word at the foot, or by the `{{` that the one picked takes the place of. */
+  const [opened, setOpened] = createSignal<"asked" | "typed" | null>(null);
   const [index, setIndex] = createSignal(0);
-  /** Where the caret stood right after the `{{` that opened the "auto" list. */
-  let autoAt = 0;
+  /** Where the caret stood right after the `{{` that opened the list. */
+  let typedAt = 0;
 
   const insert = (token: string): void => {
     const target = field();
@@ -67,11 +57,10 @@ export function createVarMenu(deps: VarMenuDeps): VarMenu {
     if (!el) {
       return;
     }
-    // Picked from the list the typed `{{` opened: the braces become the variable
-    const replacing = opened() === "auto" && target === "body";
+    const replacing = opened() === "typed" && target === "body";
     setOpened(null);
-    const start = replacing ? autoAt - 2 : (el.selectionStart ?? el.value.length);
-    const end = replacing ? autoAt : (el.selectionEnd ?? start);
+    const start = replacing ? typedAt - 2 : (el.selectionStart ?? el.value.length);
+    const end = replacing ? typedAt : (el.selectionEnd ?? start);
     deps.write(target, `${el.value.slice(0, start)}${token}${el.value.slice(end)}`);
 
     const caret = start + token.length;
@@ -80,6 +69,14 @@ export function createVarMenu(deps: VarMenuDeps): VarMenu {
       el.setSelectionRange(caret, caret);
     });
   };
+
+  const rows = (): PickRow[] =>
+    TEMPLATE_VARS.map((variable) => ({
+      id: variable.token,
+      label: variable.label(),
+      aside: variable.hint(),
+      run: () => insert(variable.token),
+    }));
 
   const keys = (e: KeyboardEvent): boolean => {
     if (opened() === null) {
@@ -95,10 +92,7 @@ export function createVarMenu(deps: VarMenuDeps): VarMenu {
     // The Enter that commits a conversion belongs to the IME (#102)
     if (e.key === "Enter" && !isImeComposing(e)) {
       e.preventDefault();
-      const picked = TEMPLATE_VARS[index()];
-      if (picked) {
-        insert(picked.token);
-      }
+      rows()[index()]?.run();
       return true;
     }
     if (e.key === "Escape") {
@@ -110,30 +104,29 @@ export function createVarMenu(deps: VarMenuDeps): VarMenu {
   };
 
   return {
-    field,
-    setField: (next) => setField(next),
-    opened,
+    touched: (next) => setField(next),
+    opened: () => opened() !== null,
+    rows,
     index,
-    setIndex: (at) => setIndex(at),
     close: () => setOpened(null),
     toggle: () => {
+      if (opened() !== null) {
+        setOpened(null);
+        return;
+      }
+      // The keys are the field's to take, and a list no field holds would have none
+      deps.input(field())?.focus();
       setIndex(0);
-      setOpened(opened() === "vars" ? null : "vars");
+      setOpened("asked");
     },
-    insert,
     keys,
     bodyTyped: (value, caret) => {
       // `{{` right before the caret opens the list; typing on past it closes it
       if (value.slice(caret - 2, caret) === "{{") {
-        autoAt = caret;
+        typedAt = caret;
         setIndex(0);
-        setOpened("auto");
-      } else if (opened() === "auto") {
-        setOpened(null);
-      }
-    },
-    closeAuto: () => {
-      if (opened() === "auto") {
+        setOpened("typed");
+      } else if (opened() === "typed") {
         setOpened(null);
       }
     },

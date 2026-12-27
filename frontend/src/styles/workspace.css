@@ -48,6 +48,11 @@
   padding-top: 34px;
 }
 
+/* The templates stand under no month, so the first name is where a list's first month is */
+.list-scroll > .list-row:first-child {
+  margin-top: 28px;
+}
+
 /* A row is one title, from edge to edge of the column: no box shows where a row ends */
 .list-row {
   display: flex;
@@ -78,6 +83,13 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* What belongs to the name follows it, a step quieter: an edit not saved yet */
+.list-row-aside {
+  margin-left: 10px;
+  color: var(--app-text-muted);
+  font-weight: 400;
 }
 
 /* Beside its page, the open one is told by its words, which are as bright as the page they
@@ -159,22 +171,11 @@
   gap: 12px;
 }
 
-/* The back-to-list button only means something in the one-pane mobile layout */
-.detail-back {
-  display: none;
-}
-
 /* A phone's failed save, the one state its note says over the words */
 .detail-save-failed {
   margin: 8px 0 0;
   font-size: 13px;
   color: var(--app-danger);
-}
-
-.detail-save-status {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
 }
 
 /* The viewer's title: the same heading the field writes, read rather than typed */
@@ -281,15 +282,6 @@
   margin-inline: auto;
 }
 
-.detail-empty {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--app-text-muted);
-  font-size: var(--font-size-0);
-}
-
 /* ---------------- mobile: one pane at a time ---------------- */
 
 @media (max-width: 767px) {
@@ -308,8 +300,7 @@
   }
 
   .detail-head,
-  .detail-panes,
-  .detail-empty {
+  .detail-panes {
     display: none;
   }
 
@@ -334,16 +325,19 @@
     display: flex;
   }
 
-  /* A height a finger can press. The text also goes up to about the body's size */
+  /* A height a finger can press, at the body's size. The page's own ground on its face, so what
+     stands behind a row does not show through it */
   .list-row {
-    padding: 12px;
-    min-height: 44px;
-    margin: 0 8px;
-    width: calc(100% - 16px);
+    height: 47px;
+    background: var(--app-surface);
   }
 
   .list-row-title {
-    font-size: 15px;
+    font-size: 16px;
+  }
+
+  .list-scroll > .list-row:first-child {
+    margin-top: 22px;
   }
 
   /* A month, as quiet as Scrawl's days. It scrolls away with its titles: stuck to the top it
@@ -457,31 +451,8 @@
     padding-bottom: 20px;
   }
 
-  /* The title alone, from edge to edge of the text: no box shows where a row ends */
-  .list-swipe .list-row {
-    margin: 0;
-    width: 100%;
-    height: 47px;
-    padding: 0 20px;
-    border-radius: 0;
-  }
-
-  .list-swipe .list-row-title {
-    font-size: 16px;
-  }
-
   .list-swipe .swipe-actions {
     align-items: center;
-  }
-}
-
-/* A phone's list is a page like Scrawl's: the page's own ground, so it runs into the veil above
-   it without an edge (58). The rows take that ground on their face, so nothing behind shows */
-@media (max-width: 767px) {
-  .list-pane,
-  .list-group-label,
-  .list-swipe .list-row {
-    background: var(--app-surface);
   }
 }
 
@@ -501,5 +472,13 @@
   margin: 0 0 14px;
   font-size: 20px;
   font-weight: 700;
+  line-height: 30px;
+}
+
+.note-peek-tags {
+  max-width: none;
+  margin: -14px 0 14px;
+  color: var(--app-text-muted);
+  font-size: 14px;
   line-height: 30px;
 }

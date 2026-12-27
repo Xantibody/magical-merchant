@@ -8,7 +8,6 @@ const ICONS = {
   "circle-half": () => import("@phosphor-icons/core/assets/regular/circle-half.svg?raw"),
   "caret-right": () => import("@phosphor-icons/core/assets/regular/caret-right.svg?raw"),
   "caret-down": () => import("@phosphor-icons/core/assets/regular/caret-down.svg?raw"),
-  "arrow-left": () => import("@phosphor-icons/core/assets/regular/arrow-left.svg?raw"),
   "arrow-line-down": () => import("@phosphor-icons/core/assets/regular/arrow-line-down.svg?raw"),
   pencil: () => import("@phosphor-icons/core/assets/regular/pencil.svg?raw"),
   trash: () => import("@phosphor-icons/core/assets/regular/trash.svg?raw"),
@@ -39,7 +38,6 @@ const ICONS = {
     import("@phosphor-icons/core/assets/regular/magnifying-glass-minus.svg?raw"),
   "corners-in": () => import("@phosphor-icons/core/assets/regular/corners-in.svg?raw"),
   copy: () => import("@phosphor-icons/core/assets/regular/copy.svg?raw"),
-  "dots-three": () => import("@phosphor-icons/core/assets/regular/dots-three.svg?raw"),
   x: () => import("@phosphor-icons/core/assets/regular/x.svg?raw"),
   "file-text": () => import("@phosphor-icons/core/assets/regular/file-text.svg?raw"),
   // AIDEV-NOTE: a fill weight, when one is needed, is registered as one entry with -fill on the

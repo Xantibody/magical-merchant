@@ -30,8 +30,11 @@ interface TagEditorProps {
   onEditingChange: (editing: boolean) => void;
   /** The frontmatter's new tags. */
   onChange: (tags: string[]) => void;
-  /** A tag just left through its ×, and the place it stood in the frontmatter's list. */
-  onRemoved: (tag: string, at: number) => void;
+  /**
+   * A tag just left through its ×, and the place it stood in the frontmatter's list. A note is
+   * written at once and offers it back; a template is not until it is saved.
+   */
+  onRemoved?: (tag: string, at: number) => void;
 }
 
 /**
@@ -87,7 +90,7 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
       input?.focus();
       const at = own.findIndex((kept) => sameTag(kept, tag));
       props.onChange(own.filter((kept) => !sameTag(kept, tag)));
-      props.onRemoved(tag, at);
+      props.onRemoved?.(tag, at);
     }
   };
 

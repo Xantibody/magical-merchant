@@ -1,6 +1,5 @@
 /* ---- An open note's tags, on its sheet (TagEditor.tsx) ----
-   The words themselves are `.sheet-words` (foot-sheet.css), and the × is `.tag-editor-remove`
-   (tags.css), shared with Templates' auto tags. */
+   The words themselves are `.sheet-words` (foot-sheet.css). */
 
 /* Its words run on to the next line. They never make a wide window's sheet wider */
 .tag-editor {
@@ -14,18 +13,20 @@
 }
 
 /* A small mark in a finger's box. The box takes the gap before the next tag as well */
-.tag-editor .tag-editor-remove {
+.tag-editor-remove {
+  display: inline-flex;
   align-items: center;
   width: 44px;
   height: 47px;
   margin-right: -9px;
   padding: 0 4px;
-  border-radius: 0;
+  border: none;
+  background: none;
   color: var(--app-text-muted);
+  cursor: pointer;
 }
 
-.tag-editor .tag-editor-remove:hover {
-  background: none;
+.tag-editor-remove:hover {
   color: var(--app-text);
 }
 

@@ -527,14 +527,14 @@ describe("AppLayout › スマホの足元", () => {
     expect(footWord()).toBeNull();
   });
 
-  // A template open in its editor is a form like writing
-  it("gives a template's editor the foot", async () => {
+  // An open template is a level like a note: the word is the way back, and its own words follow it
+  it("keeps the word under an open template, as the way out of it", async () => {
     await renderApp("/templates");
-    expect(footWord()).not.toBeNull();
+    expect(footWord()?.textContent).toBe("テンプレート");
 
     theShell().setHeaderBack(nothing);
 
-    await waitFor(() => expect(footWord()).toBeNull());
+    await waitFor(() => expect(footWord()?.textContent).toBe("‹ テンプレート"));
   });
 });
 
@@ -548,6 +548,14 @@ function strokeOut(): void {
 describe("AppLayout › 場所のキー", () => {
   beforeEach(setupApp);
   afterEach(teardownApp);
+
+  it("calls the templates up over the places on ⌘\\", async () => {
+    await renderApp("/templates");
+
+    press("\\", { metaKey: true });
+
+    await waitFor(() => expect(theShell().listSlot()?.isConnected).toBe(true));
+  });
 
   // The place you are on, asked for again: its list is what was asked for
   it("calls the list up instead of moving on ⌘2 on /notes", async () => {

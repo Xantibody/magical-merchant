@@ -5,42 +5,40 @@ import {
   createSignal,
   flush,
   For,
+  Match,
   onCleanup,
   onSettled,
   refresh,
   Show,
+  Switch,
 } from "solid-js";
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
-import Icon from "../components/Icon";
-import Popover from "../components/Popover";
-import TemplatePreview from "../components/TemplatePreview";
+import FieldRows from "../components/FieldRows";
+import ListPane from "../components/ListPane";
+import TagEditor from "../components/TagEditor";
+import TemplateSheet from "../components/TemplateSheet";
+import TemplateToday from "../components/TemplateToday";
 import { createAside } from "../lib/aside";
 import { typedInvoke } from "../lib/commands";
 import type { Template, TemplateDetail } from "../lib/commands";
 import { useShell } from "../lib/shell";
-import { locale, t } from "../lib/i18n";
+import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
-import { createKeyboardTop, keyboardTopStyle } from "../lib/keyboard";
+import { createKeyboardInset } from "../lib/keyboard-inset";
 import { createWide } from "../lib/media";
 import { joinTitle, splitTitle } from "../lib/note-title";
+import type { PickRow } from "../lib/pick";
+import { matchesShortcut } from "../lib/shortcuts";
+import type { TagCount } from "../lib/tags";
 import { classifyLines } from "../lib/template-examples";
 import { createVarMenu } from "../lib/template-var-menu";
-import type { VarField } from "../lib/template-var-menu";
-import {
-  addTemplateTag,
-  hasVariable,
-  resolveLine,
-  splitVariables,
-  TEMPLATE_VARS,
-} from "../lib/template-vars";
+import { splitVariables, TEMPLATE_TAGS } from "../lib/template-vars";
+import { readUsedTags } from "../lib/used-tags";
 import "../styles/workspace.css";
 import "../styles/templates.css";
 
 const UNDO_MS = 5000;
-
-/** How long "saved" stays. Green is for the moment right after a save, not a state. */
-const SAVED_FLASH_MS = 2000;
 
 /** The one template being edited. Compared with the template file to show "unsaved". */
 interface Draft {
@@ -50,14 +48,6 @@ interface Draft {
 }
 
 const EMPTY_DRAFT: Draft = { title: "", body: "", tags: [] };
-
-/** The name of a field, as the insert button and the list say where a variable goes. */
-function fieldLabel(field: VarField): string {
-  if (field === "title") {
-    return t().templates.fieldTitle;
-  }
-  return field === "tag" ? t().templates.fieldTag : t().templates.fieldBody;
-}
 
 /**
  * Drop characters a filename cannot hold. A template's name becomes its filename as is.
@@ -75,89 +65,81 @@ function toDraft(detail: TemplateDetail): Draft {
   return { title: titled.title, body: titled.body, tags: detail.tags };
 }
 
-/** A row as the list draws it. */
-function toRow(template: Template, saved: boolean, draft: boolean): Row {
-  return {
-    filename: template.filename,
-    name: template.name,
-    tags: template.tags,
-    preview: template.preview,
-    saved,
-    draft,
-  };
+function isBlank(draft: Draft): boolean {
+  return draft.title === "" && draft.body === "" && draft.tags.length === 0;
 }
 
 /** A row of the list: a saved template, or a new one that so far exists only as a draft. */
-interface Row extends Template {
+interface Row {
+  filename: string;
+  name: string;
   /** Whether the template file exists. A row that is only a draft has never been saved. */
   saved: boolean;
   /** Whether there is an edit not yet saved into the template. */
   draft: boolean;
 }
 
+function toRow({ filename, name }: Template, saved: boolean, draft: boolean): Row {
+  return { filename, name, saved, draft };
+}
+
 /** How long typing pauses before the draft is written. Leaving the screen writes it at once. */
 const DRAFT_DELAY_MS = 300;
 
+/** What the screen says while there is no template, as an empty list of Notes does. */
+function EmptyTemplates(): JSX.Element {
+  return (
+    <div class="notes-empty">
+      <p class="notes-empty-title">{t().templates.empty}</p>
+      <p class="notes-empty-body">{t().templates.emptyHint}</p>
+    </div>
+  );
+}
+
+/** The word at the foot must not take the caret: what it does is done where the caret is. */
+function keepCaret(e: MouseEvent): void {
+  e.preventDefault();
+}
+
 /**
- * The template management screen.
+ * The templates: the words a new note starts from.
  *
- * It is built as the same two panes as Workspace; only what is written changes, from a
- * "note" to a "note template". The editor (Milkdown) is not used for editing because what
- * matters here is not how the body looks but where the `{{...}}` are.
+ * It is the same page as an open note's (Workspace), with the same title and body where a note
+ * has them, the same list and the same …. The body is typed as plain text and not in Milkdown,
+ * because what matters here is not how it looks but where the `{{...}}` are.
  */
 export default function Templates(): JSX.Element {
   const shell = useShell();
+  const wide = createWide();
 
   const templates = createDeferred<Template[] | undefined>(() => typedInvoke("list_templates"), {
     loadingValue: undefined,
   });
   const drafts = createAside(() => typedInvoke("list_template_drafts"));
-  const [selectedFile, setSelectedFile] = createSignal<string | null>(null);
+  /** The saved template that is open. Null while there is none, or a new one is being made. */
+  const [openFile, setOpenFile] = createSignal<string | null>(null);
   const [detailOpen, setDetailOpen] = createSignal(false);
   /** Holds a draft name only while creating a new one. null while editing an existing one. */
   const [draftName, setDraftName] = createSignal<string | null>(null);
   const [title, setTitle] = createSignal("");
   const [body, setBody] = createSignal("");
   const [tags, setTags] = createSignal<string[]>([]);
-  const [tagInput, setTagInput] = createSignal("");
-  const [saveStatus, setSaveStatus] = createSignal<"idle" | "saving" | "saved">("idle");
+  const [saving, setSaving] = createSignal(false);
   /** The last state read from the template file or written to it. */
   const [baseline, setBaseline] = createSignal<Draft>(EMPTY_DRAFT);
   /** Hidden from the list only during the delete grace period. */
   const [hidden, setHidden] = createSignal<string[]>([]);
-  /** The notes on disk, read once, to say how many came from each template. */
+  /** The notes on disk: how many came from this template, and which one came last. */
   const notes = createAside(() => typedInvoke("list_notes"));
-  /** A save just went through. Cleared after SAVED_FLASH_MS. */
-  const [savedFlash, setSavedFlash] = createSignal(false);
+  const usedTags = createAside(readUsedTags);
   /** Save was pressed on a new template with no name. */
-  const [nameError, setNameError] = createSignal(false);
-  const [menuOpen, setMenuOpen] = createSignal(false);
-  const [renaming, setRenaming] = createSignal(false);
-  const [renameValue, setRenameValue] = createSignal("");
-  const [renameError, setRenameError] = createSignal<string | undefined>();
-  /** Which of the two a phone shows. A wide screen shows both and ignores it. */
-  const [tab, setTab] = createSignal<"edit" | "preview">("edit");
+  const [nameAsked, setNameAsked] = createSignal(false);
+  const [tagEditing, setTagEditing] = createSignal(false);
 
   let bodyRef: HTMLTextAreaElement | undefined;
   let titleRef: HTMLInputElement | undefined;
-  let tagRef: HTMLInputElement | undefined;
-  let nameRef: HTMLInputElement | undefined;
-  let highlightRef: HTMLPreElement | undefined;
-  let moreRef: HTMLButtonElement | undefined;
-  let renameRef: HTMLInputElement | undefined;
-  let insertRef: HTMLButtonElement | undefined;
-
-  /** Notes made from each template, by template name (`template:` in their frontmatter). */
-  const noteCounts = createMemo<ReadonlyMap<string, number>>(() => {
-    const counts = new Map<string, number>();
-    for (const note of notes() ?? []) {
-      if (note.template) {
-        counts.set(note.template, (counts.get(note.template) ?? 0) + 1);
-      }
-    }
-    return counts;
-  });
-  const noteCount = (name: string): number => noteCounts().get(name) ?? 0;
+  /** Counts what has been opened, so a save that lands late knows it is no longer the one open. */
+  let opening = 0;
 
   /** The body a line at a time, with the lines of an example block told apart. */
   const bodyLines = createMemo<{ text: string; example: boolean }[]>(() => {
@@ -166,10 +148,6 @@ export default function Templates(): JSX.Element {
       .split("\n")
       .map((text, at) => ({ text, example: kinds[at] === "example" }));
   });
-
-  // The variable row sits at the bottom edge of the screen. On a touch device the keyboard
-  // covers exactly that spot, so move the row above it only while the keyboard is open
-  const keyboardTop = createKeyboardTop();
 
   /** Saved templates and never-saved drafts, one list by name. */
   const rows = createMemo<Row[]>(() => {
@@ -187,10 +165,6 @@ export default function Templates(): JSX.Element {
       .toSorted((a, b) => a.name.localeCompare(b.name));
   });
 
-  const selected = createMemo<Row | undefined>(() =>
-    rows().find((row) => row.saved && row.filename === selectedFile()),
-  );
-
   /**
    * The filename a new template's draft is written under right now. Its name can still
    * change, and the draft moves with it.
@@ -207,7 +181,10 @@ export default function Templates(): JSX.Element {
     );
   });
 
-  const editing = (): boolean => selected() !== undefined || draftName() !== null;
+  const editing = (): boolean => openFile() !== null || draftName() !== null;
+  const savedName = (): string | undefined => openFile()?.replace(/\.md$/u, "");
+  const isOpen = (row: Row): boolean =>
+    row.filename === (row.saved ? openFile() : draftName() !== null && newDraftFile);
 
   /** Copy in the state to edit, against the saved template it is compared with. */
   const load = (saved: Draft, shown: Draft = saved): void => {
@@ -215,7 +192,7 @@ export default function Templates(): JSX.Element {
     setBody(shown.body);
     setTags(shown.tags);
     setBaseline(saved);
-    setSaveStatus("idle");
+    setSaving(false);
   };
 
   const current = (): Draft => ({ title: title(), body: body(), tags: tags() });
@@ -227,19 +204,19 @@ export default function Templates(): JSX.Element {
         typedInvoke("read_template", { filename: file }),
         typedInvoke("read_template_draft", { filename: file }),
       ]);
-      if (selectedFile() !== file || draftName() !== null) {
+      if (openFile() !== file || draftName() !== null) {
         return;
       }
       const saved = toDraft(detail);
       load(saved, draft ? toDraft(draft) : saved);
     } catch {
-      if (selectedFile() === file) {
+      if (openFile() === file) {
         load(EMPTY_DRAFT);
       }
     }
   };
 
-  /** Whether it differs from the template file. This decides if the save button is enabled. */
+  /** Whether it differs from the template file. */
   const dirty = createMemo<boolean>(() => {
     const base = baseline();
     return (
@@ -258,21 +235,17 @@ export default function Templates(): JSX.Element {
       // The name is empty, or it already exists. Either one would overwrite by accident
       return stem === "" || nameTaken() ? undefined : `${stem}.md`;
     }
-    return selected()?.filename;
+    return openFile() ?? undefined;
   };
 
   /**
-   * Whether there is anything to save. A new one can be written as soon as the name is
-   * settled: an empty template is still meaningful. An existing one only when it changed.
+   * Whether there is anything to save, which is also what the word at the foot says by being
+   * there. A new one can be saved from the start: an empty template is still meaningful, and
+   * pressed without a name the word asks for it.
    */
-  const canSave = (): boolean =>
-    targetFilename() !== undefined &&
-    saveStatus() !== "saving" &&
-    (draftName() !== null || dirty());
+  const unsaved = (): boolean => !saving() && editing() && (draftName() !== null || dirty());
 
   let draftTimer: ReturnType<typeof setTimeout> | undefined;
-  let flashTimer: ReturnType<typeof setTimeout> | undefined;
-  onCleanup(() => clearTimeout(flashTimer));
 
   /**
    * Write the edit in progress to the template's draft. The template file itself is not
@@ -321,20 +294,30 @@ export default function Templates(): JSX.Element {
   };
   onSettled(() => flushDraft);
 
+  /** The list of variables over the title and the body (`lib/template-var-menu.ts`). */
+  const varMenu = createVarMenu({
+    input: (field) => (field === "title" ? titleRef : bodyRef),
+    write: (field, value) => {
+      if (field === "title") {
+        setTitle(value);
+      } else {
+        setBody(value);
+      }
+      edited();
+    },
+  });
+
   /**
    * Save explicitly. A template left half-written breaks every note made from it, so this
    * is not built to write out on each keystroke; the draft is what keeps the keystrokes.
    */
-  const save = (): void => {
-    const filename = targetFilename();
-    if (!filename || !canSave()) {
-      return;
-    }
+  const save = (filename: string): void => {
     clearTimeout(draftTimer);
     draftTimer = undefined;
     const draft = current();
     const previous = newDraftFile;
-    setSaveStatus("saving");
+    const saved = opening;
+    setSaving(true);
 
     void (async () => {
       try {
@@ -346,73 +329,67 @@ export default function Templates(): JSX.Element {
         if (previous && previous !== filename) {
           await typedInvoke("discard_template_draft", { filename: previous });
         }
-        setBaseline(draft);
-        setSaveStatus("idle");
-        setSavedFlash(true);
-        clearTimeout(flashTimer);
-        flashTimer = setTimeout(() => setSavedFlash(false), SAVED_FLASH_MS);
-        await Promise.all([refresh(templates), refresh(drafts)]);
-        // Once the name is settled, this turns from creating a new one into editing it
-        if (draftName() !== null) {
+        if (saved === opening) {
+          setBaseline(draft);
+          setSaving(false);
+          // From here on it is an existing template that is being edited
           newDraftFile = undefined;
           setDraftName(null);
-          setSelectedFile(filename);
+          setOpenFile(filename);
         }
+        await Promise.all([refresh(templates), refresh(drafts)]);
       } catch {
-        setSaveStatus("idle");
+        if (saved === opening) {
+          setSaving(false);
+        }
         shell.showToast(t().templates.saveFailed);
       }
     })();
   };
 
-  /**
-   * The save button stays pressable for a new template without a name. Disabled, it would
-   * not say why; pressed, it takes the user to the name and says what it is for.
-   */
-  const canPressSave = (): boolean =>
-    saveStatus() !== "saving" && (draftName() !== null || dirty());
+  const openSheet = (): void => {
+    varMenu.close();
+    setTagEditing(false);
+    shell.openSheet("note");
+  };
 
+  /** Pressed on a new template it cannot be saved as it is named, it asks for the name instead. */
   const pressSave = (): void => {
-    if (draftName() !== null && toFileStem(draftName() ?? "") === "") {
-      setNameError(true);
-      nameRef?.focus();
+    const filename = targetFilename();
+    if (filename === undefined) {
+      setNameAsked(true);
+      openSheet();
       return;
     }
-    if (nameTaken()) {
-      nameRef?.focus();
-      return;
-    }
-    save();
+    shell.closeSheet();
+    save(filename);
   };
 
-  const openRename = (): void => {
-    setRenameValue(selected()?.name ?? "");
-    setRenameError(undefined);
-    setRenaming(true);
-    queueMicrotask(() => renameRef?.select());
+  /** Why a new one cannot be saved. An empty name is no fault until it is asked for. */
+  const nameFault = (): string | undefined => {
+    if (nameTaken()) {
+      return t().templates.nameTaken;
+    }
+    return nameAsked() && toFileStem(draftName() ?? "") === ""
+      ? t().templates.nameRequired
+      : undefined;
   };
 
   /**
-   * Rename the template file. The notes made from it keep the old name, which the panel
-   * says before this runs.
+   * Rename the template file. The notes made from it keep the old name, which the sheet says
+   * before this runs. What stopped it is answered in words.
    */
-  const confirmRename = (): void => {
-    const from = selected();
-    if (!from) {
-      return;
-    }
-    const stem = toFileStem(renameValue());
+  const rename = async (typed: string): Promise<string | undefined> => {
+    const from = openFile();
+    const stem = toFileStem(typed);
     if (stem === "") {
-      setRenameError(t().templates.nameEmpty);
-      return;
+      return t().templates.nameEmpty;
     }
-    if (stem === from.name) {
-      setRenaming(false);
-      return;
+    if (from === null || stem === savedName()) {
+      return undefined;
     }
     if (rows().some((row) => row.name === stem)) {
-      setRenameError(t().templates.nameTaken);
-      return;
+      return t().templates.nameTaken;
     }
     const to = `${stem}.md`;
     // The draft moves with the template in core; one still waiting is written after
@@ -420,39 +397,21 @@ export default function Templates(): JSX.Element {
     clearTimeout(draftTimer);
     draftTimer = undefined;
 
-    void (async () => {
-      try {
-        await typedInvoke("rename_template", { from: from.filename, to });
-        await Promise.all([refresh(templates), refresh(drafts)]);
-        setSelectedFile(to);
-        setRenaming(false);
-        // The draft is filed under the selected template, which is the renamed one from here on
-        flush();
-        if (pending) {
-          writeDraft();
-        }
-        shell.showToast(t().templates.renamed(stem));
-      } catch {
-        setRenameError(t().templates.renameFailed);
-      }
-    })();
-  };
-
-  // Cmd+S / Ctrl+S. With the save button as the only way in, nothing can be kept while
-  // writing. With Shift it is the app-wide "sync now", so it is not picked up here
-  const onKeyDown = (e: KeyboardEvent): void => {
-    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "s") {
-      e.preventDefault();
-      if (canPressSave()) {
-        pressSave();
-      }
-    } else if (e.key === "Escape" && menuOpen()) {
-      // The menu is this screen's own popover; AppLayout's Escape knows only the shell's
-      setMenuOpen(false);
+    try {
+      await typedInvoke("rename_template", { from, to });
+    } catch {
+      return t().templates.renameFailed;
     }
+    setOpenFile(to);
+    // The draft is filed under the open template, which is the renamed one from here on
+    flush();
+    if (pending) {
+      writeDraft();
+    }
+    shell.showToast(t().templates.renamed(stem));
+    await Promise.all([refresh(templates), refresh(drafts)]);
+    return undefined;
   };
-  globalThis.addEventListener("keydown", onKeyDown);
-  onCleanup(() => globalThis.removeEventListener("keydown", onKeyDown));
 
   /**
    * Leave the editor. The draft carries whatever was unsaved, so there is nothing to
@@ -461,18 +420,17 @@ export default function Templates(): JSX.Element {
    */
   const leaveEditor = (next: () => void): void => {
     flushDraft();
-    setRenaming(false);
-    setMenuOpen(false);
-    setNameError(false);
-    setSavedFlash(false);
+    varMenu.close();
+    setNameAsked(false);
+    opening += 1;
     const unnamed = draftName() !== null && targetFilename() === undefined;
     const draft = current();
-    const blank = draft.title === "" && draft.body === "" && draft.tags.length === 0;
-    if (unnamed && !blank) {
+    if (unnamed && !isBlank(draft)) {
       const name = draftName();
       shell.showToast(t().templates.discarded, () => {
         newDraftFile = undefined;
-        setSelectedFile(null);
+        opening += 1;
+        setOpenFile(null);
         setDraftName(name);
         load(EMPTY_DRAFT, draft);
         setDetailOpen(true);
@@ -484,31 +442,30 @@ export default function Templates(): JSX.Element {
 
   const startNew = (): void => {
     leaveEditor(() => {
-      setSelectedFile(null);
+      setOpenFile(null);
       setDraftName("");
-      setTagInput("");
       setDetailOpen(true);
       load(EMPTY_DRAFT);
-      // Nothing can be saved until the name is settled, so go to what is needed first
-      queueMicrotask(() => nameRef?.focus());
+      // Nothing can be saved until the name is settled, so it is what is asked first. Raised
+      // now, within the press: a phone's keyboard opens only for a focus close to a gesture
+      openSheet();
+      flush();
     });
   };
 
   const select = (row: Row): void => {
     leaveEditor(() => {
+      setDetailOpen(true);
       if (row.saved) {
         setDraftName(null);
-        setSelectedFile(row.filename);
-        setDetailOpen(true);
+        setOpenFile(row.filename);
         void openSaved(row.filename);
         return;
       }
       // A template never saved: it is still being created, under the name it was left with
       newDraftFile = row.filename;
-      setSelectedFile(null);
+      setOpenFile(null);
       setDraftName(row.name);
-      setTagInput("");
-      setDetailOpen(true);
       load(EMPTY_DRAFT);
       void (async () => {
         const draft = await typedInvoke("read_template_draft", { filename: row.filename });
@@ -519,10 +476,37 @@ export default function Templates(): JSX.Element {
     });
   };
 
+  /** A press on a row. On a wide window the list it was called on goes once one is chosen. */
+  const pick = (row: Row): void => {
+    shell.closeSheet();
+    if (!(wide() && isOpen(row))) {
+      select(row);
+    }
+  };
+
+  const neighbor = (filename: string | undefined, step: 1 | -1): Row | undefined => {
+    const at = rows().findIndex((row) => row.filename === filename);
+    return at === -1 ? undefined : rows()[at + step];
+  };
+  const openRow = (): Row | undefined => rows().find((row) => isOpen(row));
+
+  // A wide window has no list beside the page to choose from, so there is always one open
+  createEffect(
+    () =>
+      wide() && !editing() && templates() !== undefined && drafts() !== undefined
+        ? rows()[0]
+        : undefined,
+    (first) => {
+      if (first) {
+        select(first);
+      }
+    },
+  );
+
   /** Drop the unsaved edit and go back to the saved template, with a way back. */
   const discardDraft = (): void => {
-    const filename = selected()?.filename;
-    if (!filename) {
+    const filename = openFile();
+    if (filename === null) {
       return;
     }
     clearTimeout(draftTimer);
@@ -535,7 +519,7 @@ export default function Templates(): JSX.Element {
     })();
 
     shell.showToast(t().templates.discarded, () => {
-      if (selectedFile() === filename && draftName() === null) {
+      if (openFile() === filename) {
         load(baseline(), dropped);
       }
       void (async () => {
@@ -552,11 +536,19 @@ export default function Templates(): JSX.Element {
   const remove = (row: Row): void => {
     clearTimeout(draftTimer);
     draftTimer = undefined;
+    // Decided before the row goes. A phone goes back to the list instead, as it came
+    const next = neighbor(row.filename, 1) ?? neighbor(row.filename, -1);
     newDraftFile = undefined;
+    opening += 1;
     setHidden((files) => [...files, row.filename]);
-    setSelectedFile(null);
     setDraftName(null);
+    setOpenFile(null);
     setDetailOpen(false);
+    // The one that takes its place opens on what is now true, not on the row just hidden
+    flush();
+    if (wide() && next) {
+      select(next);
+    }
 
     // AIDEV-NOTE: this timer outlives the screen on purpose. The undo toast lives in the shell
     // and stays after the route changes, so the delete has to wait out the same grace there:
@@ -573,53 +565,38 @@ export default function Templates(): JSX.Element {
     shell.showToast(t().templates.deleted, () => {
       clearTimeout(commit);
       setHidden((files) => files.filter((file) => file !== row.filename));
+      if (wide()) {
+        select(row);
+      }
     });
   };
 
-  /** The row being edited, whether saved or still a new template's draft. */
-  const openRow = (): Row | undefined =>
-    selected() ?? rows().find((row) => !row.saved && row.filename === newDraftFile);
-
-  const commitTagInput = (): void => {
-    const next = addTemplateTag(tags(), tagInput());
-    setTagInput("");
-    if (next !== tags()) {
-      setTags(next);
-      edited();
+  // Cmd+S / Ctrl+S. With the word at the foot as the only way in, nothing can be kept while
+  // writing. With Shift it is the app-wide "sync now", so it is not picked up here
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "s") {
+      e.preventDefault();
+      if (unsaved()) {
+        pressSave();
+      }
+    } else if (matchesShortcut(e, "noteActions") && editing()) {
+      e.preventDefault();
+      if (shell.sheet() === "note") {
+        shell.closeSheet();
+      } else {
+        openSheet();
+      }
     }
   };
+  globalThis.addEventListener("keydown", onKeyDown);
+  onCleanup(() => globalThis.removeEventListener("keydown", onKeyDown));
 
-  /** The variable list over the three fields that take `{{...}}` (`lib/template-var-menu.ts`). */
-  const varMenu = createVarMenu({
-    input: (field) => {
-      if (field === "title") {
-        return titleRef;
-      }
-      if (field === "tag") {
-        return tagRef;
-      }
-      return bodyRef;
-    },
-    // A tag is not part of the template until the tag field commits it
-    write: (field, value) => {
-      if (field === "title") {
-        setTitle(value);
-        edited();
-      } else if (field === "tag") {
-        setTagInput(value);
-      } else {
-        setBody(value);
-        edited();
-      }
-    },
-  });
+  const keyboard = createKeyboardInset(() => !wide() && shell.sheet() === "note");
 
   /**
-   * On a phone a template open in the editor is a level over the list, as a note is: the round
-   * way out at the foot and a stroke to the right go back to it, with the list showing through
-   * (60, 61).
+   * On a phone a template open in the editor is a level over the list, as a note is: the word at
+   * the foot and a stroke to the right go back to it, with the list showing through (60, 61).
    */
-  const wide = createWide();
   let rootRef: HTMLDivElement | undefined;
   let detailRef: HTMLDivElement | undefined;
   const backToList = (): void => leaveEditor(() => setDetailOpen(false));
@@ -653,416 +630,146 @@ export default function Templates(): JSX.Element {
     },
   );
 
+  /** What an open template can be asked. A row is there only while it would do something. */
+  const sheetRows = (): PickRow[] => {
+    const open = openRow();
+    const asked: (PickRow | false | undefined)[] = [
+      { id: "today", label: t().templates.today, run: () => shell.openSheet("today") },
+      openFile() !== null &&
+        dirty() && { id: "discard", label: t().templates.discardDraft, run: discardDraft },
+      open && {
+        id: "delete",
+        label: t().common.delete,
+        tone: "danger",
+        hold: t().palm.holdDelete,
+        run: () => remove(open),
+      },
+    ];
+    return asked.filter((row) => row !== false && row !== undefined);
+  };
+
+  /** The month and the day before the tags in use: what a template's tag is mostly for. */
+  const knownTags = (): TagCount[] => [
+    ...TEMPLATE_TAGS.map((tag) => ({ tag, count: 0 })),
+    ...(usedTags() ?? []),
+  ];
+
+  /** The names, as the Note and Codex lists have their titles. */
+  const list = (): JSX.Element => (
+    <ListPane
+      called={wide()}
+      next={(step) => neighbor(openRow()?.filename, step)?.filename}
+      onStep={(filename) => {
+        const row = rows().find((one) => one.filename === filename);
+        if (row) {
+          select(row);
+        }
+      }}
+    >
+      <Show
+        when={rows().length > 0}
+        fallback={
+          <Show when={templates()}>
+            <EmptyTemplates />
+          </Show>
+        }
+      >
+        <For each={rows()} keyed={(row) => row.filename}>
+          {(row) => (
+            <button
+              type="button"
+              class={["list-row", { "list-row--selected": isOpen(row()) }]}
+              data-id={row().filename}
+              onClick={() => pick(row())}
+            >
+              <span class="list-row-title">
+                {row().name}
+                {/* The open row follows the typing; the others what core last reported */}
+                <Show when={isOpen(row()) ? dirty() || !row().saved : row().draft}>
+                  {" "}
+                  <span class="list-row-aside">{t().templates.unsaved}</span>
+                </Show>
+              </span>
+            </button>
+          )}
+        </For>
+      </Show>
+    </ListPane>
+  );
+
+  const newWord = (near: boolean): JSX.Element => (
+    <button type="button" class={["foot-word", { "foot-near": near }]} onClick={startNew}>
+      {t().make.word}
+    </button>
+  );
+
   return (
     <div class={["workspace templates", { "workspace--detail": detailOpen() }]} ref={rootRef}>
-      <div class="list-pane">
-        {/* Read from the top, as the Note and Codex lists are */}
-        <div class="list-scroll">
-          <Show
-            when={rows().length > 0}
-            fallback={
-              <div class="notes-empty">
-                <Icon name="file-text" size={24} />
-                <p class="notes-empty-title">{t().templates.empty}</p>
-                <p class="notes-empty-body">{t().templates.emptyHint}</p>
-              </div>
-            }
-          >
-            <For each={rows()}>
-              {(row) => {
-                const open = (): boolean => openRow()?.filename === row.filename;
-                // The open row follows the typing; the others what core last reported
-                const unsaved = (): boolean => (open() ? dirty() || !row.saved : row.draft);
-                return (
-                  <button
-                    type="button"
-                    class={["list-row", { "list-row--selected": open() }]}
-                    onClick={() => select(row)}
-                  >
-                    <span class="templates-row-head">
-                      <span class="list-row-title">{row.name}</span>
-                      <Show when={unsaved()}>
-                        <span class="templates-row-unsaved">{t().templates.unsaved}</span>
-                      </Show>
-                    </span>
-                    {/* Resolved: the row answers "what does this make today". How the
-                        definition is spelled, `{{date}}` and all, is read once it is open.
-                        A template never saved makes nothing yet */}
-                    <span class="list-row-meta">
-                      {row.saved
-                        ? [
-                            resolveLine(row.preview, new Date(), locale()),
-                            noteCount(row.name) > 0
-                              ? t().templates.noteCount(noteCount(row.name))
-                              : "",
-                          ]
-                            .filter((part) => part !== "")
-                            .join(" · ")
-                        : t().templates.new}
-                    </span>
-                  </button>
-                );
-              }}
-            </For>
-          </Show>
-        </div>
-
-        <p class="templates-file-hint">{t().templates.fileHint}</p>
-      </div>
-
-      {/* A new template is made where the lists make theirs: beside the word at the foot */}
-      <Show when={shell.placesSlot()}>
-        {(slot) => (
-          <Portal mount={slot()}>
-            <button type="button" class="foot-word" onClick={startNew}>
-              {t().make.word}
-            </button>
-          </Portal>
-        )}
+      {/* A phone's list is a page of its own. A wide window shows the template alone, and the
+          list only once it is called, over the places (AppLayout hands over where) */}
+      <Show
+        when={!wide()}
+        fallback={
+          <Show when={shell.listSlot()}>{(slot) => <Portal mount={slot()}>{list()}</Portal>}</Show>
+        }
+      >
+        {list()}
       </Show>
 
       <div class="detail-pane" ref={detailRef}>
         <Show
           when={editing()}
-          fallback={<div class="detail-empty">{t().templates.noSelection}</div>}
-        >
-          <div class="detail-meta-bar">
-            <button
-              type="button"
-              class="icon-button detail-back"
-              aria-label={t().templates.backToList}
-              onClick={() => leaveEditor(() => setDetailOpen(false))}
-            >
-              <Icon name="arrow-left" size={18} />
-            </button>
-            <div class="templates-name-block">
-              <Show
-                when={draftName() === null}
-                fallback={
-                  <>
-                    <label class="templates-label" for="templates-name-input">
-                      {t().templates.nameLabel}
-                    </label>
-                    <input
-                      id="templates-name-input"
-                      type="text"
-                      class={[
-                        "templates-name-input",
-                        { "templates-name-input--error": nameError() || nameTaken() },
-                      ]}
-                      ref={nameRef}
-                      placeholder={t().templates.namePlaceholder}
-                      value={draftName() ?? ""}
-                      onInput={(e) => {
-                        setDraftName(e.currentTarget.value);
-                        setNameError(false);
-                        edited();
-                      }}
-                    />
-                  </>
-                }
-              >
-                <span class="templates-label">{t().templates.nameLabel}</span>
-                {/* The name is the value written into a note's frontmatter, so changing it
-                    goes through a panel that says how many notes lose their link first */}
-                <span class="templates-name-row">
-                  <span class="templates-name">{selected()?.name}</span>
-                  <button type="button" class="templates-rename-button" onClick={openRename}>
-                    {t().templates.rename}
-                  </button>
-                </span>
-              </Show>
-            </div>
-            {/* Green only for the moment right after a save (workspace.css); unsaved is
-                said for as long as it is true; otherwise nothing is left to say */}
-            <Show
-              when={savedFlash() && !dirty() && draftName() === null}
-              fallback={
-                <Show when={dirty() || draftName() !== null}>
-                  <span class="detail-save-status templates-unsaved">{t().templates.unsaved}</span>
-                </Show>
-              }
-            >
-              <span class="detail-save-status templates-saved">{t().common.saved}</span>
+          fallback={
+            <Show when={wide() && templates() && rows().length === 0}>
+              <EmptyTemplates />
             </Show>
-
-            <div class="detail-actions">
-              <button
-                type="button"
-                class="button-primary templates-save"
-                disabled={!canPressSave()}
-                onClick={pressSave}
-              >
-                {t().common.save}
-              </button>
-              <Show when={openRow()}>
-                {(row) => (
-                  <div class="templates-more">
-                    <button
-                      type="button"
-                      class="icon-button templates-more-button"
-                      ref={moreRef}
-                      title={t().templates.more}
-                      aria-label={t().templates.more}
-                      aria-expanded={menuOpen() ? "true" : "false"}
-                      onClick={() => setMenuOpen(!menuOpen())}
-                    >
-                      <Icon name="dots-three" size={18} />
-                    </button>
-                    <Popover
-                      open={menuOpen()}
-                      onClose={() => setMenuOpen(false)}
-                      trigger={() => moreRef}
-                      label={t().templates.more}
-                    >
-                      <div class="popover templates-menu" role="menu">
-                        <Show when={selected() !== undefined && dirty()}>
-                          <button
-                            type="button"
-                            role="menuitem"
-                            class="templates-menu-item"
-                            onClick={() => {
-                              setMenuOpen(false);
-                              discardDraft();
-                            }}
-                          >
-                            {t().templates.discardDraft}
-                          </button>
-                          <hr class="templates-menu-divider" />
-                        </Show>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          class="templates-menu-item templates-menu-item--danger"
-                          onClick={() => {
-                            setMenuOpen(false);
-                            remove(row());
-                          }}
-                        >
-                          {t().common.delete}
-                        </button>
-                      </div>
-                    </Popover>
-                  </div>
-                )}
-              </Show>
-            </div>
-          </div>
-
-          <Show when={renaming()}>
-            <div class="templates-rename">
-              <label class="templates-label" for="templates-rename-input">
-                {t().templates.renameNew}
-              </label>
+          }
+        >
+          <div class="detail-head">
+            <div class="detail-title-row">
               <input
-                id="templates-rename-input"
                 type="text"
-                class={[
-                  "first-run-input templates-rename-input",
-                  { "templates-rename-input--error": renameError() !== undefined },
-                ]}
-                ref={renameRef}
-                value={renameValue()}
-                onInput={(e) => {
-                  setRenameValue(e.currentTarget.value);
-                  setRenameError(undefined);
-                }}
+                class="note-title-input"
+                ref={titleRef}
+                aria-label={t().templates.titleLabel}
+                placeholder={t().templates.titlePlaceholder}
+                value={title()}
+                onFocus={() => varMenu.touched("title")}
+                onBlur={varMenu.close}
                 onKeyDown={(e) => {
-                  // The Enter that commits a conversion belongs to the IME (#102)
-                  if (e.key === "Enter" && !isImeComposing(e)) {
+                  // The Enter that ends IME conversion is the IME's (#102)
+                  if (!varMenu.keys(e) && e.key === "Enter" && !isImeComposing(e)) {
                     e.preventDefault();
-                    confirmRename();
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    setRenaming(false);
+                    bodyRef?.focus();
                   }
                 }}
+                onInput={(e) => {
+                  setTitle(e.currentTarget.value);
+                  edited();
+                }}
               />
-              <p class="templates-rename-note">
-                {noteCount(selected()?.name ?? "") > 0
-                  ? t().templates.renameWarn(noteCount(selected()?.name ?? ""))
-                  : t().templates.renameNone}
-              </p>
-              <Show when={renameError()}>
-                {(error) => <p class="templates-name-error">{error()}</p>}
-              </Show>
-              <div class="templates-rename-actions">
-                <button type="button" class="button-secondary" onClick={() => setRenaming(false)}>
-                  {t().common.cancel}
-                </button>
-                <button type="button" class="button-primary" onClick={confirmRename}>
-                  {t().templates.rename}
-                </button>
-              </div>
             </div>
-          </Show>
-
-          {/* A phone has room for one of the two. The wide screen shows both */}
-          <div class="templates-tabs" role="tablist">
-            <button
-              type="button"
-              role="tab"
-              class="templates-tab"
-              aria-selected={tab() === "edit" ? "true" : "false"}
-              onClick={() => setTab("edit")}
-            >
-              {t().templates.editTab}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              class="templates-tab"
-              aria-selected={tab() === "preview" ? "true" : "false"}
-              onClick={() => setTab("preview")}
-            >
-              {t().templates.todayPreview}
-            </button>
           </div>
-
-          <div class={["templates-columns", { "templates-columns--preview": tab() === "preview" }]}>
-            <div class="templates-edit">
-              <Show when={nameTaken() || nameError()}>
-                <p class="templates-name-error">
-                  {nameTaken() ? t().templates.nameTaken : t().templates.nameRequired}
-                </p>
-              </Show>
-
-              <div class="templates-field templates-title-field">
-                <label class="templates-label" for="templates-title-input">
-                  {t().templates.titleLabel}
-                </label>
-                <input
-                  id="templates-title-input"
-                  type="text"
-                  class="note-title-input"
-                  ref={titleRef}
-                  placeholder={t().templates.titlePlaceholder}
-                  value={title()}
-                  onFocus={() => varMenu.setField("title")}
-                  onKeyDown={varMenu.keys}
-                  onInput={(e) => {
-                    setTitle(e.currentTarget.value);
-                    edited();
-                  }}
-                />
-              </div>
-
-              <div class="templates-tags">
-                <span class="templates-tags-label">{t().templates.autoTags}</span>
-                <For each={tags()}>
-                  {(tag) => (
-                    <span class={["tag-badge", { "tag-badge--var": hasVariable(tag) }]}>
-                      #{tag}
-                      <button
-                        type="button"
-                        class="tag-editor-remove"
-                        aria-label={t().templates.removeTag(tag)}
-                        onClick={() => {
-                          setTags((tagList) => tagList.filter((kept) => kept !== tag));
-                          edited();
-                        }}
-                      >
-                        <Icon name="x" size={10} />
-                      </button>
-                    </span>
-                  )}
-                </For>
-                <input
-                  type="text"
-                  class="templates-tag-input"
-                  ref={tagRef}
-                  placeholder={t().templates.addTag}
-                  aria-label={t().templates.addTag}
-                  value={tagInput()}
-                  onFocus={() => varMenu.setField("tag")}
-                  onInput={(e) => setTagInput(e.currentTarget.value)}
-                  onBlur={commitTagInput}
-                  onKeyDown={(e) => {
-                    if (varMenu.keys(e)) {
-                      return;
-                    }
-                    // The Enter that commits a conversion belongs to the IME (#102)
-                    if (e.key === "Enter" && !isImeComposing(e)) {
-                      e.preventDefault();
-                      commitTagInput();
-                    }
-                  }}
-                />
-              </div>
-
-              {/* The body. The textarea holds the text as written, and the colour of `{{...}}`
-              is drawn by a layer of the same text laid directly under it. A textarea cannot
-              colour part of itself, so stacking is the only way to show it */}
-              <div class="templates-body-bar">
-                <span class="templates-label">{t().templates.bodyLabel}</span>
-                <button
-                  type="button"
-                  class="templates-insert-button"
-                  ref={insertRef}
-                  aria-expanded={varMenu.opened() === "vars" ? "true" : "false"}
-                  // Do not take the selection from the field: the insert point is lost
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={varMenu.toggle}
-                >
-                  {t().templates.insertVariable}
-                  <span class="templates-insert-target">→ {fieldLabel(varMenu.field())}</span>
-                </button>
-                <Popover
-                  open={varMenu.opened() !== null}
-                  onClose={varMenu.close}
-                  trigger={() => insertRef}
-                  label={t().templates.insertVariable}
-                >
-                  <div class="popover templates-vars-menu">
-                    <p class="templates-vars-menu-head">
-                      {t().templates.insertInto(fieldLabel(varMenu.field()))} · ↑↓ Enter
-                    </p>
-                    <div role="listbox" aria-label={t().templates.insertVariable}>
-                      <For each={TEMPLATE_VARS}>
-                        {(variable, at) => (
-                          <button
-                            type="button"
-                            role="option"
-                            class="templates-vars-option"
-                            aria-selected={at() === varMenu.index() ? "true" : "false"}
-                            // Keep the caret in the field the variable goes into
-                            onMouseDown={(e) => e.preventDefault()}
-                            onMouseEnter={() => varMenu.setIndex(at())}
-                            onClick={() => varMenu.insert(variable.token)}
-                          >
-                            <span class="templates-vars-option-line">
-                              <span>{variable.label()}</span>
-                              <code>{variable.token}</code>
-                            </span>
-                            <span class="templates-vars-option-hint">{variable.hint()}</span>
-                          </button>
-                        )}
-                      </For>
-                    </div>
-                  </div>
-                </Popover>
-              </div>
-              <p class="templates-body-hint">{t().templates.varHint}</p>
-
-              <div class="templates-body">
-                <pre class="templates-body-highlight" aria-hidden="true" ref={highlightRef}>
+          <div class="detail-panes">
+            <div class="detail-body">
+              {/* The textarea holds the text as written, and the colour of `{{...}}` is drawn by
+                  a layer of the same text laid directly under it. A textarea cannot colour part
+                  of itself, so stacking is the only way to show it */}
+              <div class="template-body">
+                <pre class="template-body-drawn" aria-hidden="true">
                   {/* The textarea's own placeholder would be drawn in its transparent text */}
                   <Show
                     when={body() !== ""}
-                    fallback={
-                      <span class="templates-body-placeholder">
-                        {t().templates.bodyPlaceholder}
-                      </span>
-                    }
+                    fallback={<span class="template-faint">{t().templates.bodyPlaceholder}</span>}
                   >
                     <For keyed={false} each={bodyLines()}>
                       {(line, at) => (
                         <>
                           {at > 0 ? "\n" : ""}
-                          <span class={{ "templates-eg": line().example }}>
+                          <span class={{ "template-faint": line().example }}>
                             <For each={splitVariables(line().text)}>
                               {(run) => (
-                                <span class={{ "templates-var": run.variable }}>{run.text}</span>
+                                <span class={{ "template-var": run.variable }}>{run.text}</span>
                               )}
                             </For>
                           </span>
@@ -1070,71 +777,116 @@ export default function Templates(): JSX.Element {
                       )}
                     </For>
                   </Show>
-                  {"\n"}
                 </pre>
                 <textarea
-                  class="templates-body-input"
+                  class="template-body-input"
                   ref={bodyRef}
                   aria-label={t().templates.bodyLabel}
                   spellcheck={false}
                   value={body()}
-                  onFocus={() => varMenu.setField("body")}
+                  onFocus={() => varMenu.touched("body")}
+                  onBlur={varMenu.close}
                   onKeyDown={varMenu.keys}
-                  onBlur={varMenu.closeAuto}
                   onInput={(e) => {
                     const { value, selectionEnd: caret } = e.currentTarget;
                     setBody(value);
                     edited();
                     varMenu.bodyTyped(value, caret);
                   }}
-                  onScroll={(e) => {
-                    if (highlightRef) {
-                      highlightRef.scrollTop = e.currentTarget.scrollTop;
-                      highlightRef.scrollLeft = e.currentTarget.scrollLeft;
-                    }
-                  }}
                 />
               </div>
-
-              <div
-                class={[
-                  "templates-footer",
-                  { "templates-footer--floating": keyboardTop() !== undefined },
-                ]}
-                style={keyboardTopStyle(keyboardTop())}
-              >
-                {/* The phone's way in: no insert button above the body, and no list to open */}
-                <p class="templates-vars-head">
-                  {t().templates.insertInto(fieldLabel(varMenu.field()))}
-                </p>
-                <div class="templates-vars" role="group" aria-label={t().templates.insertVariable}>
-                  <For each={TEMPLATE_VARS}>
-                    {(variable) => (
-                      <button
-                        type="button"
-                        class="tag-chip templates-var-chip"
-                        // Do not take the selection from the textarea: the insert point is lost
-                        onMouseDown={(e) => e.preventDefault()}
-                        onClick={() => varMenu.insert(variable.token)}
-                      >
-                        {variable.label()}
-                      </button>
-                    )}
-                  </For>
-                </div>
-              </div>
             </div>
-
-            <TemplatePreview
-              title={title()}
-              body={body()}
-              tags={tags()}
-              templateName={selected()?.name}
-              notes={notes() ?? []}
-            />
           </div>
         </Show>
       </div>
+
+      {/* The words this screen is for, after the one that says where you are. "Save" is there
+          while there is something to save, and that is all that says so. A wide window keeps the
+          others for when the pointer comes to the row */}
+      <Show when={shell.placesSlot()}>
+        {(slot) => (
+          <Portal mount={slot()}>
+            <Show when={editing() && (wide() || detailOpen())} fallback={newWord(false)}>
+              <Show when={unsaved()}>
+                <button type="button" class="foot-word" onMouseDown={keepCaret} onClick={pressSave}>
+                  {t().common.save}
+                </button>
+              </Show>
+              <button
+                type="button"
+                class="foot-word foot-near"
+                aria-expanded={varMenu.opened() ? "true" : "false"}
+                onMouseDown={keepCaret}
+                onClick={varMenu.toggle}
+              >
+                {t().templates.vars}
+              </button>
+              <button
+                type="button"
+                class="foot-word foot-near"
+                aria-label={t().templates.panel}
+                aria-expanded={shell.sheet() === "note" ? "true" : "false"}
+                onClick={openSheet}
+              >
+                …
+              </button>
+              <Show when={wide()}>{newWord(true)}</Show>
+              <Show when={varMenu.opened()}>
+                <FieldRows label={t().templates.vars} rows={varMenu.rows()} at={varMenu.index()} />
+              </Show>
+            </Show>
+          </Portal>
+        )}
+      </Show>
+
+      <Switch>
+        <Match when={shell.sheet() === "note" && editing()}>
+          <TemplateSheet
+            name={draftName() ?? savedName() ?? ""}
+            fresh={draftName() !== null}
+            onName={(name) => {
+              setDraftName(name);
+              setNameAsked(false);
+              edited();
+            }}
+            onNamed={() => {
+              if (!nameTaken()) {
+                shell.closeSheet();
+                titleRef?.focus();
+              }
+            }}
+            nameFault={nameFault()}
+            onRename={rename}
+            made={(notes() ?? []).filter((note) => note.template === savedName()).length}
+            onSave={pressSave}
+            tags={() => (
+              <TagEditor
+                tags={tags()}
+                own={tags()}
+                known={knownTags()}
+                editing={tagEditing()}
+                onEditingChange={setTagEditing}
+                onChange={(next) => {
+                  setTags(next);
+                  edited();
+                }}
+              />
+            )}
+            rows={sheetRows()}
+            lift={keyboard()}
+            onClose={shell.closeSheet}
+          />
+        </Match>
+        <Match when={shell.sheet() === "today" && editing()}>
+          <TemplateToday
+            source={joinTitle(title(), body())}
+            tags={tags()}
+            name={savedName()}
+            notes={notes() ?? []}
+            onClose={shell.closeSheet}
+          />
+        </Match>
+      </Switch>
     </div>
   );
 }

@@ -64,7 +64,7 @@ interface Kept {
 
 /**
  * What the foot can be asked (`components/FootSheet.tsx`), one at a time. The first six are the
- * app's (AppLayout); the rest belong to the open note, and Workspace draws them.
+ * app's (AppLayout); the rest belong to the open note or template, and its view draws them.
  */
 type SheetName =
   | "places"
@@ -76,7 +76,8 @@ type SheetName =
   | "note"
   | "versions"
   | "backlinks"
-  | "link";
+  | "link"
+  | "today";
 
 interface Toast {
   message: string;
@@ -130,7 +131,8 @@ export interface Shell {
   setBackStage: (stage: (() => BackStage | null) | null) => void;
   /**
    * Where a wide window's list is drawn: over the places, on the sheet they rise on, and there
-   * only while that sheet is up. The list itself is the page's (Workspace), which fills it.
+   * only while that sheet is up. The list itself is the page's (Workspace, Templates), which
+   * fills it.
    */
   listSlot: Accessor<HTMLElement | undefined>;
   setListSlot: (el?: HTMLElement) => void;
