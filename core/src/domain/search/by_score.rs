@@ -217,6 +217,7 @@ fn best_part(candidate: &Candidate, words: &Words, seen: &Seen) -> (Option<Strin
     let parts = match candidate.hit.kind {
         HitKind::Scrawl => vec![section::Section {
             path: String::new(),
+            level: 0,
             text,
         }],
         HitKind::Note | HitKind::Codex => section::split(text),

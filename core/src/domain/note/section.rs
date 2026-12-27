@@ -11,6 +11,8 @@ pub(crate) struct Section<'a> {
     /// The headings that lead here, the outermost first. Empty for what stands before the
     /// first heading.
     pub(crate) path: String,
+    /// How many signs the heading has, and 0 where there is none.
+    pub(crate) level: usize,
     /// The heading line itself included, so that all of them together are the body.
     pub(crate) text: &'a str,
 }
@@ -22,6 +24,7 @@ pub(crate) fn split(body: &str) -> Vec<Section<'_>> {
     let mut leading: Vec<(usize, String)> = Vec::new();
     let mut heading: Option<(usize, String)> = None;
     let mut path = String::new();
+    let mut level_here = 0;
     let (mut start, mut depth) = (0, 0_usize);
 
     for (event, range) in Parser::new(body).into_offset_iter() {
@@ -40,6 +43,7 @@ pub(crate) fn split(body: &str) -> Vec<Section<'_>> {
                 if line > start {
                     sections.push(Section {
                         path: std::mem::take(&mut path),
+                        level: level_here,
                         text: &body[start..line],
                     });
                 }
@@ -52,6 +56,7 @@ pub(crate) fn split(body: &str) -> Vec<Section<'_>> {
                 {
                     leading.retain(|(above, _)| *above < level);
                     leading.push((level, words));
+                    level_here = level;
                     path = leading
                         .iter()
                         .map(|(_, words)| words.as_str())
@@ -70,6 +75,7 @@ pub(crate) fn split(body: &str) -> Vec<Section<'_>> {
     if start < body.len() {
         sections.push(Section {
             path,
+            level: level_here,
             text: &body[start..],
         });
     }
@@ -80,12 +86,18 @@ pub(crate) fn split(body: &str) -> Vec<Section<'_>> {
 ///
 /// A note can say one heading twice. The path does not tell the two apart, so both come back.
 pub(crate) fn under(body: &str, path: &str) -> Option<String> {
-    let nested = format!("{path}{STEP}");
-    let text: String = split(body)
-        .iter()
-        .filter(|section| section.path == path || section.path.starts_with(&nested))
-        .map(|section| section.text)
-        .collect();
+    let mut text = String::new();
+    let mut inside: Option<usize> = None;
+    for section in split(body) {
+        if section.path == path {
+            inside = Some(section.level);
+        } else if inside.is_some_and(|level| section.level <= level) {
+            inside = None;
+        }
+        if inside.is_some() {
+            text.push_str(section.text);
+        }
+    }
     (!text.is_empty()).then_some(text)
 }
 
@@ -186,6 +198,21 @@ mod tests {
         );
         assert_eq!(under(body, "引っ越し").as_deref(), Some(body));
         assert_eq!(under(body, "費用"), None);
+    }
+
+    /// What is nested is told by the depth of the headings, not by how their names read.
+    #[test]
+    fn a_heading_that_reads_like_a_path_is_not_nested() {
+        let body = "# 設定\n一\n## 一般\n二\n# 設定 > 詳細\n三\n";
+
+        assert_eq!(
+            under(body, "設定").as_deref(),
+            Some("# 設定\n一\n## 一般\n二\n")
+        );
+        assert_eq!(
+            under(body, "設定 > 詳細").as_deref(),
+            Some("# 設定 > 詳細\n三\n")
+        );
     }
 
     #[test]
