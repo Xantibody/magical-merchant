@@ -184,7 +184,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
           <Show when={props.open}>
             <div class="entry-open" role="toolbar" aria-label={t().scrawl.actions}>
               <button type="button" class="foot-word" onClick={() => props.onCopy()}>
-                {t().scrawl.copy}
+                {t().common.copy}
               </button>
               <button type="button" class="foot-word" onClick={() => props.onPromote()}>
                 {t().scrawl.promote}

@@ -1,8 +1,6 @@
 import { $view } from "@milkdown/kit/utils";
 import { codeBlockSchema } from "@milkdown/kit/preset/commonmark";
 import { TextSelection } from "@milkdown/kit/prose/state";
-import copyIcon from "@phosphor-icons/core/assets/regular/copy.svg?raw";
-import checkIcon from "@phosphor-icons/core/assets/regular/check.svg?raw";
 import { t } from "./i18n";
 import { isImeComposing } from "./ime";
 import { extractCaption } from "./diagram-caption";
@@ -128,18 +126,17 @@ class CodeBlockPreviewView implements NodeView {
   }
 
   /**
-   * Copy button that appears on hover (visibility is controlled by CSS). It is
-   * outside the editable node, so contentEditable is off and mousedown is
-   * stopped to protect the cursor and the selection
+   * The word that copies the block, shown while the pointer is on it (code-copy.css) as in the
+   * viewer. It is outside the editable node, so contentEditable is off and mousedown is stopped
+   * to protect the cursor and the selection
    */
   private createCopyButton(): HTMLButtonElement {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "code-copy-button";
+    button.className = "code-copy";
     button.contentEditable = "false";
     button.tabIndex = -1;
-    button.setAttribute("aria-label", t().editor.copyCode);
-    button.innerHTML = copyIcon;
+    button.textContent = t().common.copy;
     button.addEventListener("mousedown", (event) => {
       event.preventDefault();
     });
@@ -150,8 +147,7 @@ class CodeBlockPreviewView implements NodeView {
   }
 
   private applyCopyState(copied: boolean): void {
-    this.copyButton.classList.toggle("is-copied", copied);
-    this.copyButton.innerHTML = copied ? checkIcon : copyIcon;
+    this.copyButton.textContent = copied ? t().common.copied : t().common.copy;
   }
 
   /**

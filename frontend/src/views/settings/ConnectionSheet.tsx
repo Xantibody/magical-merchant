@@ -158,9 +158,9 @@ export function createConnection(say: (text: string) => void): ConnectionState {
   const copyCode = async (): Promise<void> => {
     try {
       await navigator.clipboard.writeText(madeCode());
-      say(t().settings.connectionCodeCopied);
+      say(t().common.copied);
     } catch {
-      setFault(t().reach.copyFailed);
+      setFault(t().common.copyFailed);
     }
   };
 
@@ -346,7 +346,7 @@ export default function ConnectionSheet(props: {
         ? [
             {
               id: "copy",
-              label: t().settings.copyConnectionCode,
+              label: t().common.copy,
               run: () => {
                 void connection.copyCode();
               },

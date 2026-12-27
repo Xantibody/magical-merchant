@@ -21,8 +21,8 @@ export interface TapSpot {
 }
 
 /**
- * What answers a tap on its own: links, buttons (code copy, diagram tools), checkboxes, tags,
- * diagrams (they zoom), images and the backlinks under the body.
+ * What answers a tap on its own: links, buttons (code copy), checkboxes, tags, diagrams (they
+ * open on a sheet), images and the backlinks under the body.
  */
 const OWN_BEHAVIOUR = [
   "a",
@@ -34,8 +34,6 @@ const OWN_BEHAVIOUR = [
   "img",
   "video",
   "audio",
-  "[data-action]",
-  ".preview-tools",
   ".mermaid-block",
   ".tag-inline",
   ".backlinks",

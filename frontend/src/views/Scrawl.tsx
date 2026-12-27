@@ -419,9 +419,9 @@ export default function Scrawl(): JSX.Element {
   const copy = async (item: ScrawlItem): Promise<void> => {
     try {
       await navigator.clipboard.writeText(item.text);
-      shell.showToast(t().scrawl.copied);
+      shell.showToast(t().common.copied);
     } catch {
-      shell.showToast(t().scrawl.copyFailed);
+      shell.showToast(t().common.copyFailed);
     }
   };
 

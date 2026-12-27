@@ -41,6 +41,12 @@
   animation: mm-rise 180ms var(--app-ease);
 }
 
+/* More words than a narrow phone is wide go on a line over the first, so close stays put */
+.foot-sheet > .foot-row {
+  flex-wrap: wrap-reverse;
+  row-gap: 0;
+}
+
 .foot-sheet-body {
   flex: 0 1 auto;
   min-height: 0;

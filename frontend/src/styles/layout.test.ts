@@ -217,6 +217,25 @@ describe("what is raised from the foot", () => {
     expect(element(".foot-sheet").getBoundingClientRect().width).toBe(300);
   });
 
+  it("keeps close where it is when its words take a second line", async () => {
+    await page.viewport(320, 800);
+    mountSheet(PLACES);
+    const alone = element("#close").getBoundingClientRect();
+    element(".foot-sheet > .foot-row").insertAdjacentHTML(
+      "beforeend",
+      `<button class="foot-word">書き出しの語</button>`.repeat(4),
+    );
+    const words = [...document.querySelectorAll(".foot-sheet > .foot-row > .foot-word")];
+
+    expect(element("#close").getBoundingClientRect().top).toBe(alone.top);
+    expect(
+      Math.max(...words.map((word) => word.getBoundingClientRect().right)),
+    ).toBeLessThanOrEqual(320);
+    expect(Math.min(...words.map((word) => word.getBoundingClientRect().top))).toBeLessThan(
+      alone.top,
+    );
+  });
+
   // What belongs to a word follows it: a key set at the far end would be read as its own column
   it("sets what belongs to a word right after it", () => {
     mountSheet(PLACES);

@@ -36,13 +36,20 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * Press one of a block's tools the way a pointer does. They stay transparent and let clicks
- * through until the block is hovered (markdown-preview.css), and Vitest 5's click no longer
- * lands on them unhovered
+ * Press the word that copies a block the way a pointer does. It stays transparent and lets clicks
+ * through until the block is hovered (code-copy.css), and Vitest 5's click no longer lands on it
+ * unhovered
  */
-async function pressTool(block: Locator, tool: Locator): Promise<void> {
+async function pressCopy(block: Locator): Promise<void> {
   await userEvent.hover(block);
-  await userEvent.click(tool);
+  await userEvent.click(block.locator(".code-copy"));
+}
+
+/** Opens the first diagram on its sheet and presses a word at its foot */
+async function pressOnSheet(screen: Locator, word: string): Promise<void> {
+  await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
+  await userEvent.click(screen.locator(".mermaid-block"));
+  await userEvent.click(screen.getByRole("button", { name: word }));
 }
 
 describe("MarkdownPreview", () => {
@@ -125,7 +132,7 @@ describe("MarkdownPreview", () => {
     const screen = page.elementLocator(baseElement);
 
     await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
-    await pressTool(screen.locator(".mermaid-block"), screen.locator('[data-action="zoom"]'));
+    await userEvent.click(screen.locator(".mermaid-block"));
     const zoom = screen.locator(".diagram-stage");
     await expect.element(zoom).toBeInTheDocument();
     const canvas = screen.locator(".diagram-canvas");
@@ -156,14 +163,20 @@ describe("MarkdownPreview", () => {
     expect(baseElement.querySelector(".mermaid-block")).toBeNull();
   });
 
-  it("opens the diagram from its zoom tool", async () => {
+  // Enter in the viewer starts writing (Workspace listens on the window)
+  it("opens the diagram the keyboard stands on, and keeps that Enter to itself", async () => {
+    const heard = vi.fn<(e: KeyboardEvent) => void>();
+    globalThis.addEventListener("keydown", heard);
     const { baseElement } = render(() => <MarkdownPreview source={FLOWCHART} />);
     const screen = page.elementLocator(baseElement);
-
     await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
-    await pressTool(screen.locator(".mermaid-block"), screen.locator('[data-action="zoom"]'));
+
+    baseElement.querySelector<HTMLElement>(".mermaid-block")?.focus();
+    await userEvent.keyboard("{Enter}");
 
     await expect.element(screen.locator(".diagram-canvas svg")).toBeInTheDocument();
+    expect(heard).not.toHaveBeenCalled();
+    globalThis.removeEventListener("keydown", heard);
   });
 
   describe("glyph registry", () => {
@@ -193,7 +206,7 @@ describe("MarkdownPreview", () => {
     });
   });
 
-  describe("export tools", () => {
+  describe("saving a diagram from its sheet", () => {
     const calls: { cmd: string; args: Record<string, unknown> }[] = [];
 
     beforeEach(() => {
@@ -212,8 +225,7 @@ describe("MarkdownPreview", () => {
       ));
       const screen = page.elementLocator(baseElement);
 
-      await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
-      await pressTool(screen.locator(".mermaid-block"), screen.locator('[data-action="svg"]'));
+      await pressOnSheet(screen, "SVG");
 
       await expect.poll(() => calls.map((call) => call.cmd)).toStrictEqual(["save_export"]);
       expect(calls[0].args.suggestedName).toBe("20260903_101010-1.svg");
@@ -226,8 +238,7 @@ describe("MarkdownPreview", () => {
       const { baseElement } = render(() => <MarkdownPreview source={FLOWCHART} />);
       const screen = page.elementLocator(baseElement);
 
-      await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
-      await pressTool(screen.locator(".mermaid-block"), screen.locator('[data-action="png"]'));
+      await pressOnSheet(screen, "PNG");
 
       await expect.poll(() => calls.map((call) => call.cmd)).toStrictEqual(["save_export"]);
       expect(calls[0].args.suggestedName).toBe("diagram-1.png");
@@ -250,8 +261,7 @@ describe("MarkdownPreview", () => {
       ));
       const screen = page.elementLocator(baseElement);
 
-      await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
-      await pressTool(screen.locator(".mermaid-block"), screen.locator('[data-action="png"]'));
+      await pressOnSheet(screen, "PNG");
 
       await expect.poll(() => errors).toStrictEqual(["図を保存できませんでした"]);
       expect(calls).toStrictEqual([]);
@@ -268,14 +278,13 @@ describe("MarkdownPreview", () => {
       ));
       const screen = page.elementLocator(baseElement);
 
-      await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
-      await pressTool(screen.locator(".mermaid-block"), screen.locator('[data-action="svg"]'));
+      await pressOnSheet(screen, "SVG");
 
       await expect.poll(() => errors).toStrictEqual(["図を保存できませんでした"]);
     });
   });
 
-  describe("copy tool", () => {
+  describe("copying code", () => {
     const written: string[] = [];
     const clipboard = Object.getOwnPropertyDescriptor(Navigator.prototype, "clipboard");
 
@@ -310,13 +319,13 @@ describe("MarkdownPreview", () => {
       const screen = page.elementLocator(baseElement);
 
       await expect.element(screen.locator("pre").nth(1)).toBeInTheDocument();
-      await pressTool(screen.locator("pre").nth(1), screen.locator('[data-action="copy"]').nth(1));
+      await pressCopy(screen.locator("pre").nth(1));
 
       await expect.poll(() => written).toStrictEqual(["const b = 2;\n"]);
-      await expect.element(screen.locator('[data-action="copy"]').nth(1)).toHaveClass("is-copied");
+      await expect.element(screen.locator(".code-copy").nth(1)).toHaveTextContent("コピーしました");
       await expect
-        .element(screen.locator('[data-action="copy"]').nth(0))
-        .not.toHaveClass("is-copied");
+        .element(screen.locator(".code-copy").nth(0))
+        .not.toHaveTextContent("コピーしました");
     });
   });
 });

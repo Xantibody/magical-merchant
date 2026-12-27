@@ -48,7 +48,7 @@ export default function OutsideSheet(props: {
       await navigator.clipboard.writeText(SHORTCUT_URL);
       props.say(t().reach.linkCopied);
     } catch {
-      props.say(t().reach.copyFailed);
+      props.say(t().common.copyFailed);
     }
   };
 

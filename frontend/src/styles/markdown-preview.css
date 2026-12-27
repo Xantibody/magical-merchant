@@ -1,3 +1,4 @@
+@import "./code-copy.css";
 @import "./diagram-caption.css";
 
 .markdown-preview {
@@ -45,7 +46,7 @@
 }
 
 .markdown-preview pre {
-  /* Positioning origin for the hover tools (same as the pre in editor.css) */
+  /* Positioning origin for .code-copy (same as the pre in editor.css) */
   position: relative;
   /* Drop normalize's max-content fit so this takes the body width (same reason as
      editor.css). The total padding also matches the pre in editor.css: if it differs, the
@@ -59,7 +60,7 @@
 }
 
 /* A long line is shown by scrolling. The scroll box is code, not pre, because when pre
-   scrolls the hover tools at its top right (absolutely positioned) slide away with the
+   scrolls the word at its top right (.code-copy, absolutely positioned) slides away with the
    content. sticky cannot fix it: the containing block it would stick to is the content box
    of the side that does not scroll, so there is no room for it to move at all.
    The horizontal padding moves here because a diff line reaches its background into the
@@ -274,86 +275,6 @@
   height: auto;
   /* The whole stage takes the drag. Do not let shapes or labels eat the hit test */
   pointer-events: none;
-}
-
-/* ---- Hover tools: controls that appear at the top right of a diagram or a code block
-   only while the pointer is on it. They are absolutely positioned, so they do not change
-   the page height: if a diagram or code differs in height between reading and the editor,
-   the body below it shifts (#168). ---- */
-
-.markdown-preview .preview-tools {
-  position: absolute;
-  top: var(--size-2);
-  right: var(--size-2);
-  display: flex;
-  align-items: center;
-  gap: var(--size-1);
-  padding: 2px var(--size-1);
-  background: var(--app-input-bg);
-  border-radius: var(--radius-2);
-  box-shadow: var(--shadow-pop);
-  /* It sits inside pre, so it inherits mono and white-space: pre. A tool is not body text */
-  font-family: var(--font-sans);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: default;
-  opacity: 0;
-  /* Left transparent, the invisible tools swallow clicks meant for the diagram or the code */
-  pointer-events: none;
-  transition: opacity 150ms var(--app-ease);
-}
-
-.markdown-preview pre:hover .preview-tools,
-.markdown-preview .mermaid-block:hover .preview-tools,
-.markdown-preview .preview-tools:focus-within {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* A touch device has no hover (and where it does, it sticks after the tap). Leave the tools
-   showing, faint */
-@media (hover: none) {
-  .markdown-preview .preview-tools {
-    opacity: 0.75;
-    pointer-events: auto;
-  }
-}
-
-.markdown-preview .preview-tools-lang {
-  padding-inline: var(--size-1);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-0);
-  color: var(--app-text-faint);
-}
-
-.markdown-preview .preview-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--size-1);
-  border: none;
-  border-radius: var(--radius-1);
-  background: none;
-  color: var(--app-text-muted);
-  font-size: var(--font-size-0);
-  font-weight: var(--font-weight-6);
-  cursor: pointer;
-}
-
-.markdown-preview .preview-tool:hover {
-  color: var(--app-text);
-  background: var(--app-surface-2);
-}
-
-.markdown-preview .preview-tool svg {
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
-}
-
-/* The check shown right after a copy. The smallest change that confirms the press */
-.markdown-preview .preview-tool.is-copied {
-  color: var(--app-ok);
 }
 
 /* Shiki dual theme: the colors switch through CSS variables according to data-theme.

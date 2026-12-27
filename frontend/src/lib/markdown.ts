@@ -1,7 +1,5 @@
 import MarkdownIt from "markdown-it";
 import type { Env, MarkdownIt as MarkdownItInstance } from "markdown-it";
-import copyIcon from "@phosphor-icons/core/assets/regular/copy.svg?raw";
-import cornersOutIcon from "@phosphor-icons/core/assets/regular/corners-out.svg?raw";
 import { extractCaption } from "./diagram-caption";
 import { renderDiffBlock } from "./diff-block";
 import { glyphPlugin } from "./glyph-markdown";
@@ -117,25 +115,13 @@ function withMark(html: string, mark: LineMark | undefined): string {
 }
 
 /**
- * The actions that appear on hover. The render result is fed to innerHTML, so no SolidJS
- * part can sit there; as in the node view (code-block-view-plugin.ts) a raw SVG string is
- * embedded. What happens on a press is taken by MarkdownPreview through data-action.
- */
-function toolButton(action: string, label: string, content: string): string {
-  const escaped = fenceMd.utils.escapeHtml(label);
-  return (
-    `<button type="button" class="preview-tool" data-action="${action}" ` +
-    `title="${escaped}" aria-label="${escaped}">${content}</button>`
-  );
-}
-
-/**
- * Attach the copy tool and the raw source to a code block. The source is held in the DOM so
- * the pressed block's contents need not be worked back out of the render result: a diff's
+ * Attach the word that copies it and the raw source to a code block. The source is held in the
+ * DOM so the pressed block's contents need not be worked back out of the render result: a diff's
  * lines are divs with no newlines, so textContent does not restore them.
- * The tools go inside the pre (the same structure as the node view). Wrapped outside, the
+ * The word goes inside the pre (the same structure as the node view). Wrapped outside, the
  * element directly under a block would differ between the preview and the editor, and the
- * assumption that their geometry lines up would break.
+ * assumption that their geometry lines up would break. The render result is fed to innerHTML, so
+ * no SolidJS part can sit there: a press is taken by MarkdownPreview.
  */
 function codeBlock(pre: string, block: FenceBlock): string {
   const openEnd = pre.indexOf(">");
@@ -143,23 +129,12 @@ function codeBlock(pre: string, block: FenceBlock): string {
   if (!pre.startsWith("<pre") || openEnd === -1 || end === -1) {
     return pre;
   }
-  const lang = block.lang
-    ? `<span class="preview-tools-lang">${fenceMd.utils.escapeHtml(block.lang)}</span>`
-    : "";
-  const tools = `<div class="preview-tools">${lang}${toolButton("copy", t().editor.copyCode, copyIcon)}</div>`;
+  const copy = `<button type="button" class="code-copy">${fenceMd.utils.escapeHtml(t().common.copy)}</button>`;
   // Keep the class Shiki attached at the head. Added after it, `<pre class="shiki` still counts
   const source = fenceMd.utils.escapeHtml(block.code);
   return withMark(
-    `${pre.slice(0, openEnd)} data-source="${source}"${pre.slice(openEnd, end)}${tools}${pre.slice(end)}`,
+    `${pre.slice(0, openEnd)} data-source="${source}"${pre.slice(openEnd, end)}${copy}${pre.slice(end)}`,
     block.mark,
-  );
-}
-
-function diagramTools(): string {
-  const { preview } = t();
-  return (
-    `<div class="preview-tools">${toolButton("zoom", preview.zoom, cornersOutIcon)}` +
-    `${toolButton("svg", preview.saveSvg, "SVG")}${toolButton("png", preview.savePng, "PNG")}</div>`
   );
 }
 
@@ -215,7 +190,8 @@ async function highlightBlocks(blocks: FenceBlock[]): Promise<string[]> {
  * A diagram is wrapped in `<figure>`, and a `<figcaption>` is added when it has a caption.
  * The editor's node view emits the same figcaption: if only one of them grew taller, the
  * assumption that the cursor lands on the character at the pressed coordinate would break
- * and the body below the diagram would shift (#168).
+ * and the body below the diagram would shift (#168). It is pressed as a whole, so the keyboard
+ * can stand on it.
  */
 function diagramBlock(svg: string, block: FenceBlock): string {
   const caption = extractCaption(block.code);
@@ -223,8 +199,8 @@ function diagramBlock(svg: string, block: FenceBlock): string {
     ? `<figcaption class="mermaid-caption">${fenceMd.utils.escapeHtml(caption)}</figcaption>`
     : "";
   return withMark(
-    `<figure class="mermaid-block"><div class="mermaid-figure">${svg}</div>` +
-      `${figcaption}${diagramTools()}</figure>`,
+    `<figure class="mermaid-block" tabindex="0"><div class="mermaid-figure">${svg}</div>` +
+      `${figcaption}</figure>`,
     block.mark,
   );
 }

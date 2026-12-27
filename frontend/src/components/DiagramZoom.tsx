@@ -1,6 +1,7 @@
 import { onSettled } from "solid-js";
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
+import type { ExportFormat } from "../lib/diagram-export";
 import { t } from "../lib/i18n";
 import type { PickRow } from "../lib/pick";
 import { fitToViewport, toCss, wheelFactor, zoomAtPoint } from "../lib/zoom-transform";
@@ -38,6 +39,7 @@ function midpoint(a: Point, b: Point): Point {
  */
 export default function DiagramZoom(props: {
   diagram: ZoomedDiagram;
+  onSave: (format: ExportFormat) => void;
   onClose: () => void;
 }): JSX.Element {
   let stage: HTMLDivElement | undefined;
@@ -132,6 +134,8 @@ export default function DiagramZoom(props: {
     { id: "larger", label: t().preview.zoomIn, run: () => zoomCenter(STEP) },
     { id: "smaller", label: t().preview.zoomOut, run: () => zoomCenter(1 / STEP) },
     { id: "whole", label: t().preview.fit, run: fitToScreen },
+    { id: "svg", label: t().preview.saveSvg, run: () => props.onSave("svg") },
+    { id: "png", label: t().preview.savePng, run: () => props.onSave("png") },
   ];
 
   onSettled(() => {

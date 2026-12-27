@@ -1,3 +1,4 @@
+@import "./code-copy.css";
 @import "./diagram-caption.css";
 
 /* The editor itself does not scroll. It leaves that to .detail-body, like the
@@ -141,9 +142,9 @@
      given slack instead of being fitted to the text. Every measured fit (the
      size attribute, ch, scrollWidth, canvas) drifted against font fallback or
      against layout taken while hidden, and cut off the end. The cap is a width
-     that does not reach the copy button at the top right */
+     that does not reach the word that copies the block (code-copy.css) */
   width: 10em;
-  max-width: calc(100% - var(--size-8));
+  max-width: calc(100% - 96px);
 }
 
 .milkdown-editor .code-language-input:focus {
@@ -157,50 +158,6 @@
 .milkdown-editor pre:hover .code-language-input:placeholder-shown,
 .milkdown-editor .code-language-input:focus {
   opacity: 1;
-}
-
-/* Copy button: hidden by default, appearing in the corner only while the block
-   is hovered (the house style is that actions come out on hover). visibility is
-   switched too, because a button left merely transparent would still swallow
-   clicks while invisible */
-.milkdown-editor .code-copy-button {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  display: inline-flex;
-  align-items: center;
-  padding: var(--size-1);
-  border: none;
-  border-radius: var(--radius-1);
-  background: none;
-  color: var(--app-text-muted);
-  cursor: pointer;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 150ms var(--app-ease);
-}
-
-.milkdown-editor pre:hover .code-copy-button {
-  visibility: visible;
-  opacity: 1;
-}
-
-/* The block under it is already --app-surface-2, so the hover takes the next step out */
-.milkdown-editor .code-copy-button:hover {
-  color: var(--app-text);
-  background: var(--app-border);
-}
-
-/* The check shown right after a copy. The smallest change that confirms the
-   press */
-.milkdown-editor .code-copy-button.is-copied {
-  color: var(--app-accent);
-}
-
-.milkdown-editor .code-copy-button svg {
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
 }
 
 /* Mermaid preview inside the editor: the rendered diagram hangs directly under
@@ -471,7 +428,7 @@
   align-items: center;
 }
 
-/* On the tooltip's --app-surface-2, as the code copy button is */
+/* On the tooltip's --app-surface-2 */
 .milkdown-link-preview .button:hover {
   color: var(--app-text);
   background: var(--app-border);

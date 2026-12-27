@@ -52,7 +52,7 @@ describe("startsWriting", () => {
   it.each([
     ['<a class="note-link">リンク</a>', "a"],
     ['<input type="checkbox" />', "input"],
-    ['<div class="preview-tools"><button data-action="copy">copy</button></div>', "button"],
+    ['<button class="code-copy">copy</button>', "button"],
     ['<span class="tag-inline">#perf</span>', ".tag-inline"],
     ['<figure class="mermaid-block"><svg></svg></figure>', "svg"],
   ])("leaves %s to its own behaviour", (html, selector) => {

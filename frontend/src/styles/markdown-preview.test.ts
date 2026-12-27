@@ -66,29 +66,27 @@ describe("diff rows in the preview", () => {
 });
 
 /**
- * The hover tools stay at the top right of the block. A code block shows a long line by
- * scrolling sideways, so if the tools flowed with its contents, the copy button would leave
- * the screen the moment the reader scrolled to the part they want to read.
+ * The word that copies it stays at the top right of the block. A code block shows a long line by
+ * scrolling sideways, so if the word flowed with its contents, it would leave the screen the
+ * moment the reader scrolled to the part they want to read.
  */
 const LONG_LINE = "const answer = 1;".padEnd(400, "-");
 
-/** The same tools markdown.ts attaches to a code block */
-const TOOLS =
-  '<div class="preview-tools"><span class="preview-tools-lang">ts</span>' +
-  '<button type="button" class="preview-tool" data-action="copy">c</button></div>';
+/** The word as markdown.ts attaches it to a code block */
+const COPY = '<button type="button" class="code-copy">コピー</button>';
 
-function mountCodeBlock(tools: string): void {
+function mountCodeBlock(copy: string): void {
   document.body.innerHTML = `
     <div class="detail-pane">
       <div class="detail-body">
         <div class="markdown-preview" style="width: 320px">
-          <pre class="shiki">${tools}<code>${LONG_LINE}</code></pre>
+          <pre class="shiki"><code>${LONG_LINE}</code>${copy}</pre>
         </div>
       </div>
     </div>`;
 }
 
-describe("hover tools in the preview", () => {
+describe("the word that copies a block of code", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
@@ -100,7 +98,7 @@ describe("hover tools in the preview", () => {
   });
 
   it("stays inside the visible block when the code is scrolled sideways", () => {
-    mountCodeBlock(TOOLS);
+    mountCodeBlock(COPY);
     const pre = element("pre");
     const code = element("pre code");
 
@@ -110,20 +108,31 @@ describe("hover tools in the preview", () => {
 
     // There is length to scroll sideways at all (at 0 here, the rest checks nothing)
     expect(Math.max(pre.scrollLeft, code.scrollLeft)).toBeGreaterThan(0);
-    const tools = element(".preview-tools").getBoundingClientRect();
+    const copy = element(".code-copy").getBoundingClientRect();
     const block = pre.getBoundingClientRect();
-    expect(tools.right).toBeLessThanOrEqual(block.right);
-    expect(tools.left).toBeGreaterThan(block.left);
+    expect(copy.right).toBeLessThanOrEqual(block.right);
+    expect(copy.left).toBeGreaterThan(block.left);
   });
 
-  // The tools do not change the height of the page. A block whose height differs between
-  // the editor and reading shifts the body (#168)
+  it("is not there until the pointer or the keyboard comes to it", () => {
+    mountCodeBlock(COPY);
+    const copy = element(".code-copy");
+
+    expect(getComputedStyle(copy).pointerEvents).toBe("none");
+
+    copy.focus({ focusVisible: true } as FocusOptions);
+
+    expect(getComputedStyle(copy).pointerEvents).toBe("auto");
+  });
+
+  // It does not change the height of the page. A block whose height differs between the editor
+  // and reading shifts the body (#168)
   it("adds nothing to the height of the block it sits in", () => {
-    mountCodeBlock(TOOLS);
-    const withTools = element("pre").getBoundingClientRect().height;
+    mountCodeBlock(COPY);
+    const withCopy = element("pre").getBoundingClientRect().height;
 
     mountCodeBlock("");
 
-    expect(element("pre").getBoundingClientRect().height).toBe(withTools);
+    expect(element("pre").getBoundingClientRect().height).toBe(withCopy);
   });
 });
