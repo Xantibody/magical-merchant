@@ -8,6 +8,7 @@ pub(crate) mod day;
 mod delete;
 pub mod entry;
 pub(crate) mod journal;
+pub(crate) mod merge;
 mod migrate;
 
 pub use capture::save_scrawl_entry;

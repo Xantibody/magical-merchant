@@ -49,8 +49,8 @@ utils  <-  services  <-  domain  <-  backend, cli
   another project as it is: `clock/` (every time the app prints, parses or
   takes), `diff.rs` (line diff), `error.rs` (`CoreError`, `SyncError`,
   `describe`), `frontmatter.rs` (the generic `---` split, parse and render),
-  `text.rs` (snippets, highlight spans, fast lowercase). Nothing else goes
-  here.
+  `merge.rs` (two edits of one text, line by line), `text.rs` (snippets,
+  highlight spans, fast lowercase). Nothing else goes here.
 - **`domain/`** is this app's rules and the operations that apply them. The
   app, the CLI, the MCP server and the widget all share it, which is what
   earns a domain layer here.
@@ -63,11 +63,11 @@ core/src/
   lib.rs           the three layers, then the re-exported names (utils, then domain)
   domain/
     data.rs        where data/ is; each kind's directory hangs off it
-    note/          file, id, kind, revision, row
+    note/          file, id, kind, merge (two copies of a note), revision, row
                    + create, open, list, edit, details, delete, history, conflicts, repair
     codex/         version
                    + draft, commit, compare, restore, promote
-    scrawl/        entry (one line), day (the day file)
+    scrawl/        entry (one line), day (the day file), merge (two copies of a day)
                    + capture (add a line), journal (read days back, or between two), delete, migrate (data/timeline/)
     templates/     file, variables, today
                    + folder, edit, draft, new_note
@@ -80,10 +80,10 @@ core/src/
     backlinks.rs   records pointing here
     device/        context, place
                    + place_names, current_context, visits
-    sync/          diff, rounds, conflict_copy, token, result
+    sync/          diff, entry, merge, rounds, conflict_copy, token, result
                    + run, login, settings, scan, state
   services/        files.rs  worker.rs  keyring.rs  os.rs
-  utils/           clock/  diff.rs  error.rs  frontmatter.rs  text.rs
+  utils/           clock/  diff.rs  error.rs  frontmatter.rs  merge.rs  text.rs
 ```
 
 Inside `domain/`:
@@ -128,7 +128,9 @@ Imports between things inside `domain/`:
   rule files).
 - `sync/` is one sync with the Worker. Its rule files are `diff.rs` (what to
   upload, download, delete or keep as a conflict, and the records it
-  compares: `LocalFile`, `RemoteFile`, `SyncState`), `rounds.rs` (how many of
+  compares: `LocalFile`, `RemoteFile`, `SyncState`), `entry.rs` (one entry of
+  the change log the next sync is built on) and `merge.rs` (what a file becomes
+  when both sides wrote it), which nothing calls yet, `rounds.rs` (how many of
   those fit one bulk), `conflict_copy.rs` (a conflict copy's name),
   `token.rs` (a login's expiry and when to renew it) and `result.rs` (what
   one sync reports, `SyncResult` and `SyncIssue`). Its operations are
@@ -167,7 +169,7 @@ Two tests hold the tree to this page. `core/tests/layers.rs` reads the
 sources and fails on an import against the direction above, on code in an
 entry file and on a rule file that names a service; its list of allowed
 exceptions is empty, and a test keeps it so. It also pins `utils/` to its
-five modules. `core/tests/public_api.rs` touches every name `lib.rs`
+six modules. `core/tests/public_api.rs` touches every name `lib.rs`
 re-exports, so a name dropped in a move fails even when no caller uses it.
 
 ## `backend/src`

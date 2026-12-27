@@ -1,6 +1,8 @@
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::value::RawValue;
 
 use crate::domain::data::data_dir;
 use crate::domain::device::{Context, DeviceIdentity, Source};
@@ -83,6 +85,20 @@ impl DayLog {
         }
     }
 
+    /// The day, or `None` when it is not certain which device each line names: a head that
+    /// does not read, or a number that is not in it. For moving lines into another day,
+    /// where a wrong number would turn into another device's.
+    pub(crate) fn parse_exact(content: &str) -> Option<Self> {
+        let (head, body) = frontmatter::parse::<DayFrontmatter>(content).ok()?;
+        let day = Self {
+            devices: head.devices,
+            entries: split_entries(body),
+        };
+        let listed =
+            |entry: &String| device_number(entry).is_none_or(|(_, n)| n <= day.devices.len());
+        day.entries.iter().all(listed).then_some(day)
+    }
+
     pub(crate) fn render(&self) -> Result<String, CoreError> {
         let mut body = self.entries.join("\n");
         body.push('\n');
@@ -111,11 +127,35 @@ impl DayLog {
     ) {
         let stored = StoredContext {
             context: context.volatile(),
-            device: self.device_number(&context.identity()),
+            device: self.number_for(&context.identity()),
             source: source.map(|s| s.as_str().to_string()),
         };
         self.entries
             .push(format_scrawl_line(text, timestamp, &stored));
+    }
+
+    /// Adds a line of another day as it is written there, its device counted in this day's
+    /// list instead.
+    // AIDEV-NOTE: the number is replaced in the text, not by printing the JSON again: serde_json reads some coordinates back one digit off
+    pub(crate) fn adopt(&mut self, entry: &str, from: &Self) {
+        let mut entry = entry.to_string();
+        if let Some((place, identity)) = from.device_of(&entry) {
+            entry.replace_range(place, &self.number_for(identity).to_string());
+        }
+        self.entries.push(entry);
+    }
+
+    /// The entries as they are on disk, each with its device itself where the number stood:
+    /// what makes one entry the same in two copies of a day that number their devices apart.
+    pub(crate) fn signed(&self) -> Vec<String> {
+        let sign = |entry: &String| {
+            let mut entry = entry.clone();
+            if let Some((place, identity)) = self.device_of(&entry) {
+                entry.replace_range(place, &format!("{identity:?}"));
+            }
+            entry
+        };
+        self.entries.iter().map(sign).collect()
     }
 
     /// Restores lines to their pre-split form. Callers never see how the disk is laid out.
@@ -127,6 +167,11 @@ impl DayLog {
     /// rebuilding the whole day.
     pub(crate) fn expanded_at(&self, index: usize) -> Option<String> {
         self.entries.get(index).map(|e| self.expand(e))
+    }
+
+    /// The entries as they are on disk, device information folded.
+    pub(crate) fn entries(&self) -> &[String] {
+        &self.entries
     }
 
     pub(crate) const fn entries_mut(&mut self) -> &mut Vec<String> {
@@ -142,7 +187,13 @@ impl DayLog {
         self.entries.is_empty()
     }
 
-    fn device_number(&mut self, identity: &DeviceIdentity) -> usize {
+    /// Where an entry of this day names its device, and that device.
+    fn device_of(&self, entry: &str) -> Option<(Range<usize>, &DeviceIdentity)> {
+        let (place, number) = device_number(entry)?;
+        Some((place, self.devices.get(number.wrapping_sub(1))?))
+    }
+
+    fn number_for(&mut self, identity: &DeviceIdentity) -> usize {
         if *identity == DeviceIdentity::default() {
             return 0;
         }
@@ -154,10 +205,7 @@ impl DayLog {
     }
 
     fn expand(&self, entry: &str) -> String {
-        let Some((prefix, rest)) = split_time_prefix(entry) else {
-            return entry.to_string();
-        };
-        let Some(json) = split_context_json(rest) else {
+        let Some((head, json)) = split_trailing_json(entry) else {
             return entry.to_string();
         };
         let Ok(stored) = serde_json::from_str::<StoredContext>(json) else {
@@ -168,7 +216,6 @@ impl DayLog {
             return entry.to_string();
         };
 
-        let text = &rest[..rest.len() - json.len()];
         // Only the device information is restored. `d` stays folded (0 is not written), and `s`
         // is a record of the line itself, not of the device state, so it stays on the expanded
         // line too. Dropping it would hide the origin from readers (MCP output, the line's meta).
@@ -177,11 +224,32 @@ impl DayLog {
             device: 0,
             source: stored.source,
         };
-        serde_json::to_string(&full).map_or_else(
-            |_| entry.to_string(),
-            |full| format!("{prefix}{text}{full}"),
-        )
+        serde_json::to_string(&full)
+            .map_or_else(|_| entry.to_string(), |full| format!("{head}{full}"))
     }
+}
+
+/// An entry up to its trailing JSON, and that JSON. `None` for an entry that ends in none.
+fn split_trailing_json(entry: &str) -> Option<(&str, &str)> {
+    let (_, rest) = split_time_prefix(entry)?;
+    let json = split_context_json(rest)?;
+    Some(entry.split_at(entry.len() - json.len()))
+}
+
+/// The number an entry gives for its device, and where in the entry it stands. `None` for
+/// an entry that gives none.
+fn device_number(entry: &str) -> Option<(Range<usize>, usize)> {
+    #[derive(Deserialize)]
+    struct Named<'a> {
+        #[serde(borrow)]
+        d: &'a RawValue,
+    }
+
+    let (_, json) = split_trailing_json(entry)?;
+    let number = serde_json::from_str::<Named<'_>>(json).ok()?.d.get();
+    // `number` is a slice of `entry`, so its address says where it stands.
+    let start = number.as_ptr().addr() - entry.as_ptr().addr();
+    Some((start..start + number.len(), number.parse().ok()?))
 }
 
 /// An entry runs from a line starting with "- [" to the next "- [" (the body may contain newlines)

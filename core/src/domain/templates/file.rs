@@ -11,7 +11,7 @@ use crate::domain::note::NoteFilename;
 use crate::utils::error::CoreError;
 use crate::utils::frontmatter;
 
-const TEMPLATES_DIR: &str = "templates";
+pub(crate) const TEMPLATES_DIR: &str = "templates";
 
 /// The frontmatter of a template file. A separate type from the note's.
 /// A note always has `time`, but a creation time means nothing for a template: a template
