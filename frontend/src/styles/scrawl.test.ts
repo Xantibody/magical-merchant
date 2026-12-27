@@ -74,6 +74,21 @@ describe("scrawl under the floating delete bar", () => {
     expect(dock.top).toBeGreaterThanOrEqual(scrawl.top);
   });
 
+  // A day's heading stands over its own rows, so one scrolled to the foot meets the bar there
+  it("stays over a day's heading that passes under it", () => {
+    mountScrawl(60);
+    const bar = element(".select-bar").getBoundingClientRect();
+    const heading = element(".day-heading");
+    heading.style.position = "relative";
+    heading.style.top = "0";
+    heading.style.top = `${bar.top - heading.getBoundingClientRect().top}px`;
+
+    const middle = { x: bar.left + bar.width / 2, y: bar.top + bar.height / 2 };
+    const onTop = document.elementFromPoint(middle.x, middle.y);
+
+    expect(onTop?.closest(".select-bar")).not.toBeNull();
+  });
+
   // Short body or long, the three columns of time, rail and body stay aligned
   it("lines the entries up on one rail", () => {
     mountScrawl(3);

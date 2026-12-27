@@ -602,6 +602,8 @@
   left: 0;
   right: 0;
   bottom: 24px;
+  /* Over the days' headings, which stand over their own rows */
+  z-index: 20;
   display: flex;
   justify-content: center;
   /* Outside the bar, the touch reaches the scroll */
