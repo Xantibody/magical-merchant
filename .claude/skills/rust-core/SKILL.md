@@ -49,7 +49,8 @@ runs, so the terminal and the app say the same things about the machine.
 Only the coordinate is missing there; see `notes.rs::context`. `import`
 additionally carries the creation time (core `create_note_at`): a note's
 filename is its creation time and its permanent ID, so a note written
-elsewhere can only keep its date if the creating call takes one. It reads
+elsewhere can only keep its date if the creating call takes one (the MCP
+`create_note`'s `time` goes the same way). It reads
 the body from stdin and prints the filename; quirks of any particular
 source format belong in a conversion script, not in the binary. A refused
 edit (stale, empty, editor failure) keeps the scratch file and prints its
@@ -75,7 +76,7 @@ prints help). `nix run .#mcp` is a wrapper that adds the subcommand.
 are always there: `list_notes`, `read_note`, `read_note_section`, `backlinks`, `search`,
 `list_scrawl_dates`, `read_scrawl`, `read_scrawl_range`, `list_places`,
 `list_tags`, `list_templates`, `read_template`, `list_glyphs`,
-`list_codex_versions`, `read_codex_version`, `diff_codex_versions`. Nine more
+`list_codex_versions`, `read_codex_version`, `diff_codex_versions`. Eleven more
 (`WRITE_TOOLS`) appear only with `--allow-write`, by not removing their
 routes — a tool that is listed and always refuses gives a model nothing to do
 but retry. `McpServer::new` picks the `INSTRUCTIONS` opening from the same
@@ -97,8 +98,8 @@ It is BM25 over whole records; the hit then names the section that fits best
 (`note/section.rs`). A wrapper around this server reads the hits, so their
 fields are only ever added to.
 
-Write tools (`create_note`, `create_codex`, `promote_to_codex`, `update_note`,
-`add_scrawl`, `list_note_history`, `read_note_history`, `restore_note`,
+Write tools (`create_note`, `create_codex`, `promote_to_codex`, `edit_note`, `update_note`,
+`update_note_details`, `add_scrawl`, `list_note_history`, `read_note_history`, `restore_note`,
 `save_glyph`) exist only behind
 `--allow-write` and are removed from the router otherwise — never
 listed-but-refused (`WRITE_TOOLS` in `server.rs`; extend it when adding

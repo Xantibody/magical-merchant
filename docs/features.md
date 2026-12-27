@@ -588,17 +588,19 @@ of the body; pass it to `update_note` and the write is refused if the note
 changed in between (in the app, from the CLI) instead of overwriting that
 edit:
 
-| Tool                | Description                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `create_note`       | Create a note from a Markdown body (first line `# Title`)                                                           |
-| `create_codex`      | Create a Codex from a Markdown body                                                                                 |
-| `promote_to_codex`  | Turn a note into a Codex, keeping its ID and body; there is no way back                                             |
-| `add_scrawl`        | Append an entry to today's Scrawl; it cannot be edited or removed from here                                         |
-| `update_note`       | Replace a note's body, optionally only if its `revision` still holds                                                |
-| `list_note_history` | List the saved copies of a note, newest first                                                                       |
-| `read_note_history` | Read one saved copy, with the note's current `revision`                                                             |
-| `restore_note`      | Bring a note back to a saved copy, optionally only if its `revision` still holds (the current version is saved too) |
-| `save_glyph`        | Register or replace a glyph image (png/svg, base64, up to 256 KiB)                                                  |
+| Tool                  | Description                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `create_note`         | Create a note from a Markdown body (first line `# Title`), at the `time` it was written if that was not now         |
+| `create_codex`        | Create a Codex from a Markdown body                                                                                 |
+| `promote_to_codex`    | Turn a note into a Codex, keeping its ID and body; there is no way back                                             |
+| `add_scrawl`          | Append an entry to today's Scrawl; it cannot be edited or removed from here                                         |
+| `edit_note`           | Change one place in a note's body, named by the text that is there now                                              |
+| `update_note`         | Replace a note's whole body, optionally only if its `revision` still holds                                          |
+| `update_note_details` | Correct a note's creation time, add and remove tags; the body and the filename stay                                 |
+| `list_note_history`   | List the saved copies of a note, newest first                                                                       |
+| `read_note_history`   | Read one saved copy, with the note's current `revision`                                                             |
+| `restore_note`        | Bring a note back to a saved copy, optionally only if its `revision` still holds (the current version is saved too) |
+| `save_glyph`          | Register or replace a glyph image (png/svg, base64, up to 256 KiB)                                                  |
 
 | Flag / variable                                  | Description                                                         |
 | ------------------------------------------------ | ------------------------------------------------------------------- |

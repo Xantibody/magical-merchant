@@ -451,6 +451,19 @@ pub(crate) struct UpdatedNoteOutput {
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct NoteDetailsOutput {
+    /// Unchanged: it is the note's ID, whatever its time now says.
+    pub(crate) filename: String,
+    /// When the note was written, RFC 3339.
+    pub(crate) time: String,
+    /// Every tag of the note as `read_note` gives them, those written in the body too.
+    pub(crate) tags: Vec<String>,
+    /// The copy of the note taken before this write. Pass its `id` to
+    /// `restore_note` to undo.
+    pub(crate) snapshot: SnapshotInfo,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
 pub(crate) struct CodexVersionsOutput {
     /// Newest first.
     pub(crate) versions: Vec<CodexVersionInfo>,
