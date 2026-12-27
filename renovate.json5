@@ -91,6 +91,16 @@
     },
     {
       description: [
+        "@types/node の major は動かす Node のもの (nix/devshells.nix の nodejs_22)。型だけ先に進むと、",
+        "手元の Node に無い API を使っても型検査が通る。nodejs を上げた時に手で合わせる",
+      ],
+      matchManagers: ["npm"],
+      matchPackageNames: ["@types/node"],
+      matchUpdateTypes: ["major"],
+      enabled: false,
+    },
+    {
+      description: [
         "tests/screens は本物のアプリの中でスクリプトを走らせる道具なので、待ちを 2 週間にする。",
         "tests/screens/pnpm-workspace.yaml の minimumReleaseAge と揃える。",
         "app/ の crate も同じ待ちにする (WebDriver サーバーそのものがここにある)。",
