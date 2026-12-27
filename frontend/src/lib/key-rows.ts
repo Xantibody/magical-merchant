@@ -12,8 +12,8 @@ import { shortcutLabel } from "./shortcuts";
 export interface PageRowDeps {
   /** The open note, or null while there is none. */
   note: NoteState | null;
-  /** The list beside the page, or null where none stands. */
-  list: { tucked: boolean; toggle: () => void } | null;
+  /** Calls up the list the page is on, or null where it is on none. */
+  list: (() => void) | null;
 }
 
 function noteRows(note: NoteState): (PickRow | false)[] {
@@ -62,9 +62,9 @@ export function pageRows({ note, list }: PageRowDeps): PickRow[] {
     ...(note ? noteRows(note) : []),
     list !== null && {
       id: "list",
-      label: list.tucked ? t().palm.listOut : t().palm.listTuck,
-      aside: shortcutLabel("sidebar"),
-      run: list.toggle,
+      label: t().library.toggle,
+      aside: shortcutLabel("list"),
+      run: list,
     },
   ];
   return rows.filter((row) => row !== false);

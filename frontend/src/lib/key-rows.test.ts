@@ -19,18 +19,12 @@ describe("pageRows", () => {
   });
 
   it("lists what can be done to the note being read, then to the list", () => {
-    expect(page({}, { tucked: false, toggle: nothing })).toStrictEqual([
+    expect(page({}, nothing)).toStrictEqual([
       "書く E",
       `マップ ${shortcutLabel("noteMap")}`,
       `この Note のこと ${shortcutLabel("noteActions")}`,
-      `一覧をしまう ${shortcutLabel("sidebar")}`,
+      `一覧をしまう・出す ${shortcutLabel("list")}`,
     ]);
-  });
-
-  it("offers to bring back a list that is tucked", () => {
-    expect(page({}, { tucked: true, toggle: nothing }).at(-1)).toBe(
-      `一覧を出す ${shortcutLabel("sidebar")}`,
-    );
   });
 
   // The panel does not open over writing, and there is one way out of it

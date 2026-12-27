@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { t } from "../lib/i18n";
 import type { PickRow } from "../lib/pick";
@@ -11,6 +11,8 @@ interface FootSheetProps {
   words?: PickRow[];
   /** The row at the foot, where it is a field instead of words. */
   foot?: JSX.Element;
+  /** What stands over the rows, up to the top of the window: a wide window's list. */
+  over?: JSX.Element;
   /** The whole width of the window. Without it a wide window's sheet is as wide as its list. */
   full?: boolean;
   /** A press still held is choosing from it: the pointer belongs to the control it came from. */
@@ -31,6 +33,9 @@ interface FootSheetProps {
  * phone its keyboard. AppLayout's one Escape closes it.
  */
 export default function FootSheet(props: FootSheetProps): JSX.Element {
+  // Read once: every read of the prop would build it again
+  const over = createMemo(() => props.over);
+
   return (
     <div
       class={[
@@ -52,10 +57,17 @@ export default function FootSheet(props: FootSheetProps): JSX.Element {
         />
       </Show>
       <section
-        class={["foot-sheet", { "foot-sheet--full": props.full === true }]}
+        class={[
+          "foot-sheet",
+          {
+            "foot-sheet--full": props.full === true,
+            "foot-sheet--tall": over() !== undefined,
+          },
+        ]}
         role="dialog"
         aria-label={props.label}
       >
+        {over()}
         <Show when={props.children}>
           <div class="foot-sheet-body">{props.children}</div>
         </Show>

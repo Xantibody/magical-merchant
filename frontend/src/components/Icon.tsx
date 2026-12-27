@@ -51,7 +51,6 @@ const ICONS = {
   "dots-three": () => import("@phosphor-icons/core/assets/regular/dots-three.svg?raw"),
   "calendar-blank": () => import("@phosphor-icons/core/assets/regular/calendar-blank.svg?raw"),
   x: () => import("@phosphor-icons/core/assets/regular/x.svg?raw"),
-  check: () => import("@phosphor-icons/core/assets/regular/check.svg?raw"),
   "file-text": () => import("@phosphor-icons/core/assets/regular/file-text.svg?raw"),
   "tree-structure": () => import("@phosphor-icons/core/assets/regular/tree-structure.svg?raw"),
   funnel: () => import("@phosphor-icons/core/assets/regular/funnel.svg?raw"),

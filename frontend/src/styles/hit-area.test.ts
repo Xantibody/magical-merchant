@@ -97,16 +97,11 @@ const NOTE_LIST = shell(
   `<button class="foot-word">作る</button>`,
 );
 
-/** A note being read: what can be done with it after the way back, no strip on top. */
+/** A note being read: what can be done with it after the way back. */
 const NOTE = shell(
   `
   <div class="workspace workspace--detail">
-    <div class="detail-pane">
-      <div class="note-strip">
-        <span class="note-strip-fill"></span>
-        <button class="icon-button" aria-label="マップ">${ICON}</button>
-      </div>
-    </div>
+    <div class="detail-pane"></div>
   </div>`,
   "‹ Note",
   `<button class="foot-word">書く</button><button class="foot-word" aria-label="この Note">…</button>`,
@@ -209,12 +204,5 @@ describe("the small controls on a phone", () => {
     document.body.innerHTML = html;
 
     expect(element(selector).getBoundingClientRect().height).toBeLessThan(44);
-  });
-
-  // A phone reads a note from the veil and the foot; the strip on top has nothing left to carry
-  it("puts the strip over a note away on a phone", () => {
-    document.body.innerHTML = NOTE;
-
-    expect(getComputedStyle(element(".note-strip")).display).toBe("none");
   });
 });

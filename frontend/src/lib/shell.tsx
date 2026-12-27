@@ -55,28 +55,6 @@ export interface NoteState {
   toggleHistory: () => void;
 }
 
-/**
- * A wide window's levels beside the page, as the page knows them (Workspace: writing over
- * reading, the list beside the note). Each answers what one more step would do, or null when
- * there is no such step here.
- */
-interface PageLevels {
-  /** One level out: writing back to reading, a tucked list back beside the note. */
-  out: () => (() => void) | null;
-  /** The mirror: the level beside the page tucked under it. */
-  cover: () => (() => void) | null;
-  /**
-   * The list beside the page, which the page's one grip moves; the grip stands on `edge`, the
-   * page's own left side. Without it there is no grip: nothing lies beside the page for one to
-   * move.
-   */
-  beside?: {
-    tucked: () => boolean;
-    tuck: (tucked: boolean) => void;
-    edge: HTMLElement;
-  };
-}
-
 /** What the search field opens with. */
 interface SearchSeed {
   tags?: string[];
@@ -104,32 +82,6 @@ interface Toast {
 }
 
 const TOAST_MS = 5000;
-
-/**
- * Remembers a wide window's list tucked under its note: someone who pushed it away to read
- * wide wants the next start to read wide too. Out is the default.
- */
-const LIST_TUCK_KEY = "list-tucked";
-
-function readListTucked(): boolean {
-  try {
-    return localStorage.getItem(LIST_TUCK_KEY) === "tucked";
-  } catch {
-    return false;
-  }
-}
-
-function rememberListTucked(tucked: boolean): void {
-  try {
-    if (tucked) {
-      localStorage.setItem(LIST_TUCK_KEY, "tucked");
-    } else {
-      localStorage.removeItem(LIST_TUCK_KEY);
-    }
-  } catch {
-    // No storage: the list simply comes out again on the next start
-  }
-}
 
 export interface Shell {
   /** The sheet risen from the foot, whoever called it. */
@@ -182,21 +134,17 @@ export interface Shell {
   backStage: Accessor<(() => BackStage | null) | null>;
   setBackStage: (stage: (() => BackStage | null) | null) => void;
   /**
-   * Whether a wide window's list lies tucked under the note, which then takes its room. It
-   * belongs to the app, not to one note: the next note opens the same way, and so does the
-   * next start (remembered on this device).
+   * Where a wide window's list is drawn: over the places, on the sheet they rise on, and there
+   * only while that sheet is up. The list itself is the page's (Workspace), which fills it.
    */
-  listTucked: Accessor<boolean>;
-  setListTucked: (tucked: boolean) => void;
-  /** The page's own levels for a wide window's two-finger strokes; null where it has none. */
-  pageLevels: Accessor<PageLevels | null>;
-  setPageLevels: (levels: PageLevels | null) => void;
+  listSlot: Accessor<HTMLElement | undefined>;
+  setListSlot: (el?: HTMLElement) => void;
   /** Whether the one-line window at the foot is up (68): a Scrawl line from anywhere. */
   quickJot: Accessor<boolean>;
   setQuickJot: (open: boolean) => void;
   /**
-   * Whether the note's right panel is docked beside the body. Like `listTucked` it belongs to
-   * the app, not to one note: opening the next note keeps it where it was.
+   * Whether the note's right panel is docked beside the body. It belongs to the app, not to one
+   * note: opening the next note keeps it where it was.
    */
   notePanelPinned: Accessor<boolean>;
   setNotePanelPinned: (pinned: boolean) => void;
@@ -250,8 +198,7 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const [placesAway, setPlacesAway] = createSignal(false);
   const [paper, setPaper] = createSignal(false);
   const [backStage, setBackStage] = createSignal<(() => BackStage | null) | null>(null);
-  const [listTucked, setListTucked] = createSignal(readListTucked());
-  const [pageLevels, setPageLevels] = createSignal<PageLevels | null>(null);
+  const [listSlot, setListSlot] = createSignal<HTMLElement | undefined>();
   const [quickJot, setQuickJot] = createSignal(false);
   const [notePanelPinned, setNotePanelPinned] = createSignal(false);
   const [noteState, setNoteState] = createSignal<NoteState | null>(null);
@@ -305,13 +252,8 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
     backStage,
     // Wrapped, like `headerBack`: the setter would call a bare function
     setBackStage: (stage) => setBackStage(() => stage),
-    listTucked,
-    setListTucked: (tucked) => {
-      setListTucked(tucked);
-      rememberListTucked(tucked);
-    },
-    pageLevels,
-    setPageLevels,
+    listSlot,
+    setListSlot,
     quickJot,
     setQuickJot,
     notePanelPinned,

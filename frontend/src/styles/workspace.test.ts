@@ -137,6 +137,11 @@ function measureBlocks(
   );
 }
 
+function middle(el: HTMLElement): number {
+  const box = el.getBoundingClientRect();
+  return box.top + box.height / 2;
+}
+
 describe("note body: preview and editor draw the same page", () => {
   beforeAll(async () => {
     await import("../index.css");
@@ -538,12 +543,8 @@ describe("the note panel", () => {
   });
 });
 
-/**
- * The list is a fixed column beside the body, out unless the note's grip has tucked it. An
- * invisible edge that opens it on hover would leave a wide window with no visible way to the
- * other notes (D1, D2).
- */
-function mountList(detail = false, panel = false): HTMLElement {
+/** A phone's surface as Workspace draws it: the list a page, the note another in its place. */
+function mountList(detail = false): HTMLElement {
   document.body.innerHTML = `
     <div class="app">
       <div class="app-column">
@@ -551,9 +552,8 @@ function mountList(detail = false, panel = false): HTMLElement {
           <div class="workspace ${detail ? "workspace--detail" : ""}">
             <div class="list-pane">
               <div class="list-scroll"></div>
-              <div class="list-pane-foot"></div>
             </div>
-            <div class="detail-pane ${panel ? "detail-pane--panel" : ""}"></div>
+            <div class="detail-pane"></div>
           </div>
         </main>
       </div>
@@ -561,7 +561,7 @@ function mountList(detail = false, panel = false): HTMLElement {
   return element(".list-pane");
 }
 
-describe("the list column", () => {
+describe("a phone's list", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
@@ -570,53 +570,6 @@ describe("the list column", () => {
   afterEach(async () => {
     document.body.innerHTML = "";
     await page.viewport(1280, 800);
-  });
-
-  it("stands 300px wide and pushes the body to its right", async () => {
-    await page.viewport(1280, 800);
-    const pane = mountList();
-
-    const rect = pane.getBoundingClientRect();
-    const detail = element(".detail-pane").getBoundingClientRect();
-
-    expect(rect.width).toBeCloseTo(300, 0);
-    // One page: only the line on the list's own edge parts the two (palm.css)
-    expect(detail.left - rect.right).toBeCloseTo(0, 0);
-  });
-
-  it("runs down to the bottom of the page", async () => {
-    await page.viewport(1280, 800);
-    const pane = mountList();
-
-    const main = element(".app-main").getBoundingClientRect();
-
-    expect(pane.getBoundingClientRect().bottom).toBeCloseTo(main.bottom, 0);
-  });
-
-  // A column of the row, not a sheet laid over the body
-  it("stands in the flow", async () => {
-    await page.viewport(1280, 800);
-
-    expect(getComputedStyle(mountList()).position).toBe("relative");
-  });
-
-  // List + docked panel would leave the body too little at 860. While the panel
-  // is docked on a window that narrow, the list steps aside; with room it stays
-  it.each([
-    [860, "none"],
-    [1099, "none"],
-    [1100, "flex"],
-    [1280, "flex"],
-  ])("at %ipx with the panel docked, the list's display is %s", async (width, display) => {
-    await page.viewport(width, 800);
-
-    expect(getComputedStyle(mountList(false, true)).display).toBe(display);
-  });
-
-  it("stays out under 1100px while the panel is closed", async () => {
-    await page.viewport(860, 800);
-
-    expect(getComputedStyle(mountList()).display).toBe("flex");
   });
 
   it("is the whole page on a phone", async () => {
@@ -641,23 +594,15 @@ describe("the list column", () => {
     expect(style.animationName).toBe("mm-rise");
     expect(style.animationDuration).toBe("0.18s");
   });
-
-  // In a wide window the list and the body stand side by side and the pages do not swap
-  it("does not rise where the list and the body stand side by side", async () => {
-    await page.viewport(1280, 800);
-    mountList(true);
-
-    expect(getComputedStyle(element(".detail-pane")).animationName).toBe("none");
-  });
 });
 
-function mountViewer({ panel = false, peek = false } = {}): void {
+const READ_TITLE = `<h1 class="note-title-view">題</h1>`;
+const WRITTEN_TITLE = `<div class="detail-title-row"><input class="note-title-input" value="題" /></div>`;
+
+function mountNote(title: string): void {
   document.body.innerHTML = `
-    <div class="detail-pane ${panel || peek ? "detail-pane--panel" : ""}">
-      <div class="note-strip">
-        <button type="button" class="icon-button note-panel-toggle" aria-expanded="${panel}">…</button>
-      </div>
-      <div class="detail-head"><h1 class="note-title-view">題</h1></div>
+    <div class="detail-pane">
+      <div class="detail-head">${title}</div>
       <div class="detail-panes">
         <div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div>
       </div>
@@ -676,10 +621,8 @@ describe("the viewer on a wide window: a title, then its words", () => {
     document.body.innerHTML = "";
   });
 
-  const stripOpacity = (): string => getComputedStyle(element(".note-strip")).opacity;
-
   it("sets the title 30px with a 1% tighter spacing, 32px over the body", () => {
-    mountViewer();
+    mountNote(READ_TITLE);
     const title = element(".note-title-view");
 
     expect(getComputedStyle(title).fontSize).toBe("30px");
@@ -692,41 +635,22 @@ describe("the viewer on a wide window: a title, then its words", () => {
     ).toBe(32);
   });
 
-  // Its buttons are on the board ⌘ calls. The row stays, so nothing moves when they show
-  it("keeps the strip out of sight and its row in place", () => {
-    mountViewer();
+  // Writing starts where the eye is: the title is one size, and no line moves under the caret
+  it("keeps the title and the words in place when writing starts", () => {
+    mountNote(READ_TITLE);
+    const title = middle(element(".note-title-view"));
+    const words = element(".markdown-preview").getBoundingClientRect().top;
+    const { fontSize } = getComputedStyle(element(".note-title-view"));
 
-    expect(stripOpacity()).toBe("0");
-    expect(element(".note-strip").getBoundingClientRect().height).toBe(52);
-  });
+    mountNote(WRITTEN_TITLE);
 
-  it("shows the strip once the keyboard is in it", async () => {
-    mountViewer();
-
-    element(".note-strip button").focus();
-
-    await expect.poll(stripOpacity).toBe("1");
-  });
-
-  // The strip holds the button that folds the panel away again
-  it("keeps the strip in sight while the note panel is open", () => {
-    mountViewer({ panel: true });
-
-    expect(stripOpacity()).toBe("1");
-  });
-
-  // The record beside the page has its own way out, so nothing over the page is needed for it
-  it("stays out of sight while a pressed link's record stands beside the page", () => {
-    mountViewer({ peek: true });
-
-    expect(stripOpacity()).toBe("0");
+    expect(getComputedStyle(element(".note-title-input")).fontSize).toBe(fontSize);
+    expect(Math.abs(middle(element(".note-title-input")) - title)).toBeLessThan(1);
+    expect(Math.abs(element(".markdown-preview").getBoundingClientRect().top - words)).toBeLessThan(
+      1,
+    );
   });
 });
-
-function middle(el: HTMLElement): number {
-  const box = el.getBoundingClientRect();
-  return box.top + box.height / 2;
-}
 
 function mountPhone(detail: string): void {
   document.body.innerHTML = `

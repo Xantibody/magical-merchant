@@ -13,16 +13,14 @@
    the body. In Chromium such a range is cut short at the first of these it crosses, so only
    the title came out; the page's own select-all skips them instead */
 .list-pane,
-.note-strip,
 .backlinks {
   user-select: none;
 }
 
 /* ---------------- list pane ---------------- */
 
-/* The titles under the months they were made in, and nothing else. A wide window stands it beside
-   the page (palm.css has the line between them), unless the grip on that line has tucked it away.
-   Seeing the list is how you know where you are */
+/* The titles under the months they were made in, and nothing else. A phone's page of its own; on a
+   wide window it is called over the note (foot-sheet.css) and goes once one is chosen */
 .list-pane {
   background: var(--app-surface);
   flex-shrink: 0;
@@ -156,7 +154,7 @@
   position: relative;
   flex: 0 0 auto;
   width: calc(100% - var(--panel-w));
-  padding: 28px var(--head-right, max(28px, calc(var(--col-room) + 28px - var(--col-left)))) 0
+  padding: 90px var(--head-right, max(28px, calc(var(--col-room) + 28px - var(--col-left)))) 0
     calc(28px + var(--col-left));
   /* Same 220ms as the panel, tightening to the width the panel opens up. Width and
      padding are what move because a transform cannot re-wrap the title and the
@@ -209,68 +207,19 @@
   cursor: pointer;
 }
 
-/* The one visible way into the panel. The sidebar glyph is mirrored so its pane sits on
-   the right, where the panel opens. Pressed in while docked */
-.note-panel-toggle {
-  flex-shrink: 0;
-  margin: -2px -6px 0 0;
-  padding: 6px;
-  color: var(--app-text-muted);
-}
-
-/* The strip over the page (ADR 0003). The viewer: map · write · tidy. The writing
-   screen: done · tidy. It narrows with the docked panel like the head row does */
-.note-strip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  flex: 0 0 auto;
-  width: calc(100% - var(--panel-w));
-  height: 52px;
-  padding: 0 16px;
-  transition: width 220ms var(--app-ease);
-}
-
-.note-strip-fill {
-  flex: 1;
-}
-
-.note-strip .icon-button {
-  padding: 6px;
-  color: var(--app-text-muted);
-}
-
-.note-strip .icon-button:hover,
-.note-strip .icon-button[aria-pressed="true"] {
-  background: var(--app-surface-2);
-  color: var(--app-text);
-}
-
-.note-strip .icon-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 /* The viewer's title: the same heading the field writes, read rather than typed */
-.note-title-view {
-  margin: 10px 0 0;
+.note-title-view,
+.note-title-input {
+  margin: 0;
   color: var(--app-text);
   font-size: 30px;
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: -0.01em;
+}
+
+.note-title-view {
   overflow-wrap: anywhere;
-}
-
-.note-panel-toggle:hover {
-  background: var(--app-surface-2);
-  color: var(--app-text);
-}
-
-.note-panel-toggle[aria-expanded="true"] {
-  background: var(--app-accent-soft);
-  color: var(--app-text);
 }
 
 /* The title is the H1 at the head of the body. No frame, so it reads as one large
@@ -282,11 +231,7 @@
   padding: 0;
   border: none;
   background: none;
-  color: var(--app-text);
   font-family: inherit;
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.4;
 }
 
 .note-title-input::placeholder {
@@ -325,18 +270,12 @@
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 20px max(28px, calc(var(--col-room) + 28px - var(--col-left))) 40px
+  padding: 32px max(28px, calc(var(--col-room) + 28px - var(--col-left))) 40px
     calc(28px + var(--col-left));
   font-size: 15px;
   line-height: 1.8;
   /* Moves with the panes' width, over the panel's 220ms */
   transition: padding 220ms var(--app-ease);
-}
-
-/* In the viewer the page starts further down than where you write: the title and its date
-   line are a block of their own */
-.detail-head:has(.note-title-view) + .detail-panes .detail-body {
-  padding-top: 32px;
 }
 
 /* Sits to the right without pushing the body aside. Fold it and the body returns to its original width */
@@ -395,14 +334,6 @@
   font-size: var(--font-size-0);
 }
 
-/* Under 1100px the list (300) and the docked panel (320) leave the body too little. While the
-   panel is docked the list steps aside; closing the panel brings it straight back */
-@media (min-width: 768px) and (max-width: 1099px) {
-  .workspace:has(.detail-pane--panel) .list-pane {
-    display: none;
-  }
-}
-
 /* ---------------- mobile: one pane at a time ---------------- */
 
 @media (max-width: 767px) {
@@ -420,7 +351,6 @@
     flex: 0 0 auto;
   }
 
-  .note-strip,
   .detail-head,
   .detail-panes,
   .detail-empty {
@@ -603,32 +533,7 @@
 
 /* ---------------- the palm's parts of a note ---------------- */
 
-/* What the strip offers is on the board ⌘ calls (KeyPanel.tsx), so over a page being read it is
-   an empty row until the pointer or the keyboard comes to it. It stays while the note panel is
-   open, whose way back is its last button, and on a screen with no pointer to come near with */
-@media (min-width: 768px) and (hover: hover) {
-  .note-strip {
-    opacity: 0;
-    transition:
-      width 220ms var(--app-ease),
-      opacity 200ms var(--app-ease);
-  }
-
-  .note-strip:hover,
-  .note-strip:focus-within,
-  .note-strip:has(.note-panel-toggle[aria-expanded="true"]) {
-    opacity: 1;
-  }
-}
-
 @media (max-width: 767px) {
-  /* Reading, the foot holds the way back, the sheet and the pencil, so a phone's strip has
-     nothing left to carry: the map and the panel are in the sheet, writing is the pencil.
-     Writing, "done" is in the writing bar (markdown-toolbar.css) */
-  .workspace--detail .note-strip {
-    display: none;
-  }
-
   /* Read on a phone, the head is the top of the scrolling page (Workspace's headInBody) */
   .detail-body > .detail-head {
     padding: 0 0 20px;

@@ -5,7 +5,7 @@
  *
  * Kept apart from the view because the two presentations follow one rule that every entry
  * shares: a wide window docks the panel, a phone raises its sheet (`show`). Whether the
- * panel is docked belongs to the app (`shell.notePanelPinned`, like `shell.listTucked`), so it
+ * panel is docked belongs to the app (`shell.notePanelPinned`), so it
  * comes in through the deps; the phone's sheet and the rest belong to the note on screen.
  */
 

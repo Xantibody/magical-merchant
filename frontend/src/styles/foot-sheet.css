@@ -58,6 +58,28 @@
   }
 }
 
+/* With something over its rows it runs to the top of the window */
+.foot-sheet--tall {
+  height: 100%;
+  border-top: none;
+}
+
+/* A wide window's list, over the places: the whole height of the window, parted from the page by
+   one line and from the places by another. What is in it never makes the sheet wider */
+.foot-sheet-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  contain: inline-size;
+  border-right: 1px solid var(--app-rule);
+  border-bottom: 1px solid var(--app-rule);
+}
+
+.foot-sheet-list .list-pane {
+  flex: 1;
+}
+
 /* ---------------- its rows ---------------- */
 
 .pick-row {

@@ -1,6 +1,5 @@
 import { flush } from "solid-js";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import type { Mock } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { page } from "vitest/browser";
@@ -493,48 +492,65 @@ describe("AppLayout › スマホの足元", () => {
   });
 });
 
-/**
- * Hands the shell a list beside the page, the way Workspace does on a wide window. The grip is
- * portalled onto `edge`, so it has to be a real element on the page.
- */
-function listBeside(tucked: boolean): Mock<(tucked: boolean) => void> {
-  const tuck = vi.fn<(tucked: boolean) => void>();
-  const edge = document.createElement("div");
-  document.body.append(edge);
-  theShell().setPageLevels({
-    out: () => null,
-    cover: () => null,
-    beside: { tucked: () => tucked, tuck, edge },
-  });
-  return tuck;
+/** Two fingers to the right on a trackpad, one whole stroke. */
+function strokeOut(): void {
+  for (let i = 0; i < 6; i += 1) {
+    fireEvent.wheel(document.querySelector(".app-main") as HTMLElement, { deltaX: -30 });
+  }
 }
 
 describe("AppLayout › 場所のキー", () => {
   beforeEach(setupApp);
   afterEach(teardownApp);
 
-  // The place you are on, asked for again with its list tucked: the list is what was asked for
-  it("brings the tucked list back instead of moving on ⌘2 on /notes", async () => {
+  // The place you are on, asked for again: its list is what was asked for
+  it("calls the list up instead of moving on ⌘2 on /notes", async () => {
     await renderApp("/notes?file=a.md");
-    const tuck = listBeside(true);
 
     press("2", { metaKey: true });
 
-    expect(tuck).toHaveBeenCalledExactlyOnceWith(false);
+    await waitFor(() => expect(theShell().listSlot()?.isConnected).toBe(true));
     // The router commits a move inside a transition, a few ms after the press (the next test
     // waits for one); give it far longer than that before saying none happened
     await sleep(150);
     expect(here()).toBe("/notes?file=a.md");
   });
 
-  it("moves to /notes from another place even with a list tucked", async () => {
+  it("moves to /notes from another place, and calls nothing up", async () => {
     await renderApp("/codex?file=a.md");
-    const tuck = listBeside(true);
 
     press("2", { metaKey: true });
 
     await waitFor(() => expect(here()).toBe("/notes"));
-    expect(tuck).not.toHaveBeenCalled();
+    expect(theShell().sheet()).toBeNull();
+  });
+
+  it("calls the list and puts it away with the one key", async () => {
+    await renderApp("/notes?file=a.md");
+
+    press("\\", { metaKey: true });
+    await waitFor(() => expect(theShell().listSlot()?.isConnected).toBe(true));
+
+    press("\\", { metaKey: true });
+    await waitFor(() => expect(theShell().listSlot()).toBeUndefined());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // Two fingers to the right: writing gives way to reading, and the note to the list it came from
+  it("steps out of the writing first, then to the list", async () => {
+    await renderApp("/notes?file=a.md");
+    const done = vi.fn<() => void>();
+    theShell().setNoteState(noteState({ writing: true, done }));
+
+    strokeOut();
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(theShell().sheet()).toBeNull();
+
+    theShell().setNoteState(noteState({ writing: false }));
+    // Another stroke, once the first has stopped (WHEEL_GAP_MS)
+    await sleep(400);
+    strokeOut();
+    await waitFor(() => expect(theShell().sheet()).toBe("places"));
   });
 });
 
@@ -726,7 +742,15 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
     holdCommand();
 
     expect(wordsOn(await screen.findByRole("dialog"))).toStrictEqual({
-      rows: ["書く E", "マップ ⌘⇧M", "この Note のこと ⌘.", "Codex ⌘3", "Note ⌘2", "Scrawl ⌘1"],
+      rows: [
+        "書く E",
+        "マップ ⌘⇧M",
+        "この Note のこと ⌘.",
+        "一覧をしまう・出す ⌘\\",
+        "Codex ⌘3",
+        "Note ⌘2",
+        "Scrawl ⌘1",
+      ],
       foot: ["閉じる", "探す ⌘K", "作る ⌘N", "設定 ⌘,"],
     });
 

@@ -85,6 +85,21 @@
   display: none;
 }
 
+/* On a wide window the word that says where you are is all that is seen. What the open note can be
+   asked shows once the pointer or the keyboard comes to the row; a screen with neither to come
+   near with keeps it in sight */
+@media (min-width: 768px) and (hover: hover) {
+  .foot-near {
+    opacity: 0;
+    transition: opacity 180ms var(--app-ease);
+  }
+
+  .foot-line:hover .foot-near,
+  .foot-line:focus-within .foot-near {
+    opacity: 1;
+  }
+}
+
 /* A control that takes the finger for its own slide: the page must not scroll under it, or the
    browser would take the stroke and cancel the press */
 .sheet-trigger {

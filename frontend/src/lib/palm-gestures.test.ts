@@ -36,7 +36,6 @@ function fakes(options: { canGoBack?: boolean; wide?: boolean } = {}): Fakes {
     wide: {
       active: () => options.wide ?? false,
       out: () => outStep,
-      cover: () => null,
       page: () => page,
     },
   };

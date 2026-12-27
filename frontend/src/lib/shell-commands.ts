@@ -37,7 +37,7 @@ export interface ShellCommandDeps {
   /** Closes the palette and navigates. */
   go: (path: RoutePath) => () => void;
   syncNow: () => void;
-  toggleSidebar: () => void;
+  toggleList: () => void;
 }
 
 export function shellCommands(deps: ShellCommandDeps): ShellCommand[] {
@@ -89,11 +89,11 @@ export function shellCommands(deps: ShellCommandDeps): ShellCommand[] {
       run: deps.syncNow,
     },
     {
-      id: "toggle-sidebar",
+      id: "toggle-list",
       label: t().library.toggle,
       icon: "sidebar-simple",
-      shortcut: "sidebar",
-      run: deps.toggleSidebar,
+      shortcut: "list",
+      run: deps.toggleList,
     },
     {
       id: "go-settings",

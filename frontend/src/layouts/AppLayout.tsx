@@ -8,7 +8,6 @@ import {
   Show,
   Switch,
 } from "solid-js";
-import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import { useLocation, useNavigate } from "@solidjs/router";
 import Icon from "../components/Icon";
@@ -25,7 +24,6 @@ import {
   standIn,
   watchCaptured,
 } from "../lib/capture-window";
-import SheetGrip from "../components/SheetGrip";
 import StatusDetails from "../components/StatusDetails";
 import SyncDetails from "../components/SyncDetails";
 import SyncProgressLine from "../components/SyncProgressLine";
@@ -93,6 +91,13 @@ function focusScrawlField(): void {
   requestAnimationFrame(() =>
     document.querySelector<HTMLTextAreaElement>(".foot-slot .capture-input")?.focus(),
   );
+}
+
+/** Where the page draws its list while a wide window's places are up (`Workspace`). */
+function ListPlace(): JSX.Element {
+  const shell = useShell();
+  onSettled(() => () => shell.setListSlot());
+  return <div class="foot-sheet-list" ref={shell.setListSlot} />;
 }
 
 function Chrome(props: { children?: JSX.Element }): JSX.Element {
@@ -243,13 +248,15 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     }),
   );
 
+  /** On a wide window the list of the surface you are on comes up over the places, not beside. */
+  const listCalled = (): boolean => wide() && (isActive(ROUTES.NOTES) || isActive(ROUTES.CODEX));
+
   const go = (path: RoutePath) => (): void => {
     shell.closePalette();
-    // The place you are on, pressed again with its list tucked under the note: the list is
-    // what was asked for, and navigating to the same path would show nothing new
-    const sheet = shell.pageLevels()?.beside;
-    if (location.pathname === path && sheet?.tucked()) {
-      sheet.tuck(false);
+    // The key of the place you are on: its list is what was asked for, and navigating to the
+    // same path would show nothing new
+    if (isActive(path) && listCalled()) {
+      shell.openSheet("places");
       return;
     }
     navigate(path);
@@ -264,11 +271,14 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         shell.closePalette();
         void sync.syncNow();
       },
-      // The grip's key: the sheet beside the page (a note's list). Without one it does nothing
-      toggleSidebar: () => {
+      // The key of the word at the foot, whose sheet has the list on it
+      toggleList: () => {
         shell.closePalette();
-        const sheet = shell.pageLevels()?.beside;
-        sheet?.tuck(!sheet.tucked());
+        if (shell.sheet() === "places") {
+          shell.closeSheet();
+        } else {
+          shell.openSheet("places");
+        }
       },
     }),
   );
@@ -414,11 +424,16 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
           back: () => shell.backStage()?.() ?? null,
           sheet: () => shell.noteState()?.openSettings(),
           paper: () => shell.setPaper(!shell.paper()),
-          // The page's own levels (writing, the list)
+          // Writing gives way to reading, and the note to the list it came from
           wide: {
             active: wide,
-            out: () => shell.pageLevels()?.out() ?? null,
-            cover: () => shell.pageLevels()?.cover() ?? null,
+            out: () => {
+              if (!listCalled() || shell.sheet()) {
+                return null;
+              }
+              const note = shell.noteState();
+              return note?.writing ? note.done : () => shell.openSheet("places");
+            },
             page: () => root.querySelector<HTMLElement>(".workspace .detail-pane"),
           },
         }),
@@ -527,8 +542,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     };
   });
 
-  /** The sheet beside a wide window's page (a note's list), which the page's grip moves. */
-  const beside = () => shell.pageLevels()?.beside ?? null;
   /**
    * The word at the foot, pressed: everywhere else. On a phone's level it is the way out instead,
    * the same as a stroke to the right.
@@ -547,7 +560,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       toTop(appRef?.querySelector(".scrawl-scroll, .list-scroll"));
       return;
     }
-    go(path)();
+    navigate(path);
   };
   /** ⌘ held is the question the keys answer. Whatever is already open has been asked for first. */
   const keysHeld = (): boolean =>
@@ -589,13 +602,12 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       },
     ]);
   });
-  const pageKeys = createMemo(() => {
-    const list = beside();
-    return pageRows({
+  const pageKeys = createMemo(() =>
+    pageRows({
       note: shell.noteState(),
-      list: list && { tucked: list.tucked(), toggle: () => list.tuck(!list.tucked()) },
-    });
-  });
+      list: listCalled() ? () => shell.openSheet("places") : null,
+    }),
+  );
   /** A list says "make" beside its name: on a phone, and never over an open note. */
   const listing = (): boolean =>
     !wide() && !canGoBack() && (isActive(ROUTES.NOTES) || isActive(ROUTES.CODEX));
@@ -611,24 +623,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       ref={appRef}
     >
       <div class="app-column">
-        {/* A note's page lies on its list, and the grip at the note's own edge (Workspace hands
-            it over) tucks that list under the page; the wrapper adds no box of its own there.
-            A page with no list beside it has no grip: there is nothing for one to move */}
-        <Show when={wide()}>
-          <Show when={beside()}>
-            {(sheet) => (
-              <Portal mount={sheet().edge}>
-                <SheetGrip
-                  open={!sheet().tucked()}
-                  label={sheet().tucked() ? t().palm.listOut : t().palm.listTuck}
-                  onToggle={() => sheet().tuck(!sheet().tucked())}
-                  onCover={() => sheet().tuck(true)}
-                  onOut={() => sheet().tuck(false)}
-                />
-              </Portal>
-            )}
-          </Show>
-        </Show>
         {/* There is no bar at the top on either width: nothing up there is pressed, so nothing
             has to be reached for. A phone's page runs to the top edge and fades there (58) */}
         <main class="app-main">
@@ -690,6 +684,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             label={t().library.places}
             lift={keyboard()}
             words={placeWords()}
+            over={listCalled() ? <ListPlace /> : undefined}
             onClose={shell.closeSheet}
           >
             <PickRows rows={places()} />

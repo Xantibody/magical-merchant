@@ -9,7 +9,7 @@ function table() {
     newNote: vi.fn<() => void>(),
     go: (path: string) => () => went.push(path),
     syncNow: vi.fn<() => void>(),
-    toggleSidebar: vi.fn<() => void>(),
+    toggleList: vi.fn<() => void>(),
   };
   return { commands: shellCommands(deps), deps, went };
 }
@@ -26,7 +26,7 @@ describe("shellCommands", () => {
       "go-codex",
       "go-browse",
       "sync-now",
-      "toggle-sidebar",
+      "toggle-list",
       "go-settings",
       "go-templates",
     ]);
@@ -64,7 +64,7 @@ describe("shellCommands", () => {
 
     expect(deps.newNote).toHaveBeenCalledTimes(1);
     expect(deps.syncNow).toHaveBeenCalledTimes(1);
-    expect(deps.toggleSidebar).toHaveBeenCalledTimes(1);
+    expect(deps.toggleList).toHaveBeenCalledTimes(1);
     expect(went).toStrictEqual([
       ROUTES.SCRAWL,
       ROUTES.NOTES,

@@ -1,4 +1,4 @@
-import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import type { Editor } from "@milkdown/kit/core";
@@ -23,16 +23,13 @@ import "../styles/markdown-toolbar.css";
 
 interface MarkdownToolbarProps {
   editor: Editor | undefined;
-  /**
-   * Done writing, back to reading: the reach keeps it here at the foot, by the thumb, rather
-   * than in a strip at the top of the page where the writing hand cannot reach.
-   */
+  /** Done writing, back to reading. */
   onDone: () => void;
   /**
-   * Where a wide window lays the bar: the page being written, at its foot. A phone keeps it on
-   * the body, over the keyboard.
+   * The row at the foot, where a pointer comes to it. Without one it is a bar of its own on the
+   * body, over the keyboard.
    */
-  mount?: HTMLElement;
+  row?: HTMLElement;
 }
 
 /** One button. label is used for both aria-label and title. */
@@ -86,9 +83,9 @@ function closeKeyboard(editor: Editor): void {
 }
 
 /**
- * The writing bar: above the phone keyboard, and at the foot of the page on a wide window, so
- * every tool for writing is in one place by the hand instead of a lone table button at the
- * page's top. Same order as the mobile versions of Slack, Notion and Obsidian, hardest syntax to
+ * The writing bar: above the phone keyboard, and on the row at the foot of a wide window: the word
+ * that ends the writing, then the notation. Same order as the mobile versions of Slack, Notion and
+ * Obsidian, hardest syntax to
  * type first: list kinds (`- `, `1. ` and `- [ ]` input rules rarely fire through an IME),
  * indentation, a link to a note, code, a table. Inside a table its own controls stand beside
  * the row (TableMenu).
@@ -117,12 +114,18 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
     );
   };
 
-  // Mark the body while the toolbar is up (that is, while editing): the column gives up
-  // the toolbar's height so the lines being typed never sit behind the buttons
-  onSettled(() => {
-    document.body.classList.add("md-toolbar-open");
-    return () => document.body.classList.remove("md-toolbar-open");
-  });
+  // Mark the body while the bar floats: the column gives up its height, so the lines being typed
+  // never sit behind the buttons. On the row at the foot it lies over nothing
+  createEffect(
+    () => props.row === undefined,
+    (floats) => {
+      if (!floats) {
+        return;
+      }
+      document.body.classList.add("md-toolbar-open");
+      return () => document.body.classList.remove("md-toolbar-open");
+    },
+  );
 
   // Track where the caret is. A listener subscription cannot be removed, but it
   // attaches to an instance discarded with the editor, so it does not pile up.
@@ -206,18 +209,24 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
 
   return (
     <Show when={props.editor}>
-      <Portal mount={props.mount}>
+      <Portal mount={props.row}>
         <div
-          class="markdown-toolbar"
+          class={["markdown-toolbar", props.row ? "foot-near" : "markdown-toolbar--bar"]}
           role="toolbar"
           aria-label={t().editor.toolbar}
-          style={keyboardTopStyle(toolbarTop())}
+          style={props.row ? undefined : keyboardTopStyle(toolbarTop())}
         >
+          <button type="button" class="foot-word" onClick={() => props.onDone()}>
+            {t().viewer.done}
+          </button>
           {buttons.map((button) => (
             <Show when={button.when?.() ?? true}>
               <button
                 type="button"
-                class={button.releases ? "markdown-toolbar-release" : undefined}
+                class={[
+                  "markdown-toolbar-tool",
+                  { "markdown-toolbar-release": button.releases === true },
+                ]}
                 // The default pointerdown action takes focus off the body. During an
                 // IME conversion that drops the half-typed characters unconfirmed (#102)
                 onPointerDown={(e) => e.preventDefault()}
@@ -235,15 +244,6 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
               </button>
             </Show>
           ))}
-          <button
-            type="button"
-            class="markdown-toolbar-done"
-            aria-label={t().viewer.done}
-            title={t().viewer.done}
-            onClick={() => props.onDone()}
-          >
-            <Icon name="check" size={20} />
-          </button>
         </div>
       </Portal>
     </Show>

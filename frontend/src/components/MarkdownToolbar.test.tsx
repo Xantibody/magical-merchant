@@ -123,7 +123,7 @@ function createMockEditor(
 function labels(): (string | null)[] {
   return screen
     .getAllByRole("button", { hidden: true })
-    .map((button) => button.getAttribute("aria-label"));
+    .map((button) => button.getAttribute("aria-label") ?? button.textContent);
 }
 
 describe("MarkdownToolbar", () => {
@@ -161,6 +161,7 @@ describe("MarkdownToolbar", () => {
     // Hardest syntax to type first, the table among them rather than alone at the page's top.
     // The last one folds the keyboard once writing is done
     expect(labels()).toStrictEqual([
+      "完了",
       "箇条書き",
       "番号付きリスト",
       "チェックリスト",
@@ -170,7 +171,6 @@ describe("MarkdownToolbar", () => {
       "コードブロック",
       "表を挿入",
       "キーボードを閉じる",
-      "完了",
     ]);
     // Dropped because they compete for width. The `---` input rule and select-and-delete suffice
     expect(screen.queryByLabelText("区切り線")).toBeNull();
@@ -283,7 +283,7 @@ describe("MarkdownToolbar", () => {
     const done = vi.fn<() => void>();
     render(() => <MarkdownToolbar editor={mock.editor} onDone={done} />);
 
-    fireEvent.click(screen.getByLabelText("完了"));
+    fireEvent.click(screen.getByText("完了"));
 
     expect(done).toHaveBeenCalledTimes(1);
   });
@@ -295,6 +295,18 @@ describe("MarkdownToolbar", () => {
     expect(document.body.classList.contains("md-toolbar-open")).toBe(true);
     unmount();
     expect(document.body.classList.contains("md-toolbar-open")).toBe(false);
+  });
+
+  // On the row at the foot nothing is under it, so the page keeps its height
+  it("stands on the row it is given, and leaves the page alone", () => {
+    const { editor } = createMockEditor();
+    const row = document.createElement("div");
+    document.body.append(row);
+    render(() => <MarkdownToolbar editor={editor} onDone={() => {}} row={row} />);
+
+    expect(row.contains(screen.getByRole("toolbar", { hidden: true }))).toBe(true);
+    expect(document.body.classList.contains("md-toolbar-open")).toBe(false);
+    row.remove();
   });
 
   it("hides toolbar when editor becomes undefined", () => {

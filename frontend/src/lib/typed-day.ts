@@ -12,11 +12,11 @@ export interface DayRange {
   to: string;
 }
 
-/** A day of the month, with or without its year: 2026/8/3, 8-3, 8月3日. */
+/** A day of the month, with or without its year: 2026/8/3, 8-3, or with the Japanese marks. */
 const WITH_MARKS = /^(?:(?<year>\d{4})[/.\-年])?(?<month>\d{1,2})[/.\-月](?<date>\d{1,2})日?$/u;
 /** The digits alone: 803, 0803, 20260803. Three digits are one of the month and two of the day. */
 const DIGITS = /^(?<year>\d{4})?(?<month>\d{1,2})(?<date>\d{2})$/u;
-/** A month: 2026/8, 2026-08, 202608 and 8月. A bare 8 is too short to mean one. */
+/** A month: 2026/8, 2026-08, 202608, or its number with the mark. A bare 8 is too short. */
 const MONTH =
   /^(?:(?<year>\d{4})(?:[/.\-年](?<month>\d{1,2})月?|(?<packed>\d{2}))|(?<alone>\d{1,2})月)$/u;
 

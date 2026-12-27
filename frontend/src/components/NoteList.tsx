@@ -23,6 +23,8 @@ interface NoteListProps {
   items: NoteItem[];
   /** The note being looked at. Undefined while there is none. */
   selectedId: string | undefined;
+  /** Called up over the page (a wide window) rather than a page of its own: it takes the keys. */
+  called?: boolean;
   onSelect: (item: NoteItem) => void;
   /**
    * Up or Down moved to the neighboring row. The focus has already moved; the selection follows
@@ -37,7 +39,8 @@ interface NoteListProps {
   onAppendRow: (item: NoteItem) => void;
 }
 
-function EmptyNotes(props: { kind: NoteKind }): JSX.Element {
+/** What a surface with nothing on it yet says. */
+export function EmptyNotes(props: { kind: NoteKind }): JSX.Element {
   const words = (): { empty: string; emptyHint: string } =>
     props.kind === "codex" ? t().codex : t().notes;
   return (
@@ -49,7 +52,8 @@ function EmptyNotes(props: { kind: NoteKind }): JSX.Element {
 }
 
 /**
- * The list of Note and Codex: beside the page on a wide window, a page of its own on a phone. It
+ * The list of Note and Codex: a page of its own on a phone, called up over the note on a wide
+ * window. It
  * reads as Scrawl does, newest first from the top. The rows are their titles under the month they
  * were made in and nothing more: the day, the tags and the version count are kept, and said by the
  * note's panel. What is pressed stays at the foot (`FootLine`). What a press does to the selection
@@ -74,6 +78,24 @@ export default function NoteList(props: NoteListProps): JSX.Element {
       drop: () => props.onAppendRow(item),
     };
   };
+
+  // Called up, it opens on the note you were reading, with the keys on it: up and down go on from
+  // there. What had them gets them back
+  onSettled(() => {
+    if (!props.called) {
+      return;
+    }
+    const had = document.activeElement;
+    const row = listScrollRef?.querySelector<HTMLElement>(".list-row--selected");
+    row?.scrollIntoView({ block: "center" });
+    row?.focus({ preventScroll: true });
+    return () => {
+      const lost = document.activeElement === document.body || document.activeElement === null;
+      if (lost && had instanceof HTMLElement && had.isConnected) {
+        had.focus({ preventScroll: true });
+      }
+    };
+  });
 
   // The word that is carried is the shell's, and the rows it lands on are here
   onSettled(() => {

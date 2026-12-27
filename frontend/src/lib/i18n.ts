@@ -138,7 +138,6 @@ const ja = {
   notes: {
     empty: "Note がありません",
     emptyHint: "新規から始めると、ここに並びます。",
-    noSelection: "項目がありません",
     readOnly: "読み取り専用",
     /** The right panel's name. */
     panel: "この Note",
@@ -665,9 +664,6 @@ const ja = {
     scrub: "日付をたどる",
     /** The sheet's grip (29). */
     grip: "引き上げると広がります",
-    /** A wide window's grip on the note's left edge: the list tucked under it, or brought back. */
-    listTuck: "一覧をしまう",
-    listOut: "一覧を出す",
   },
   /** The reach: everything at the thumb, and the app reached from outside it. */
   reach: {
@@ -817,7 +813,6 @@ const en: Messages = {
   notes: {
     empty: "No Notes yet",
     emptyHint: "Start one with New and it lands here.",
-    noSelection: "Nothing to show",
     readOnly: "Read-only",
     panel: "This Note",
     about: "About this Note",
@@ -1280,8 +1275,6 @@ const en: Messages = {
     peekMissing: "This link leads nowhere",
     scrub: "Travel through the days",
     grip: "Pull up to see more",
-    listTuck: "Tuck the list away",
-    listOut: "Bring the list back",
   },
   reach: {
     revertShort: "Revert",

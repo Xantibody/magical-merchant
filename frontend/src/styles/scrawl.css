@@ -121,7 +121,7 @@
   pointer-events: none;
 }
 
-/* A tab on the right edge, in the gutter the lines leave. It is seen while the list moves, drawn
+/* A tab on the right edge, in the room the lines leave. It is seen while the list moves, drawn
    out to a thumb a finger can hold */
 .scrubber-thumb {
   position: absolute;

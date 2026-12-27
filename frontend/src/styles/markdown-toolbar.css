@@ -1,167 +1,100 @@
-/* A wide window: the same bar at the foot of the page being written (Workspace mounts it in the
-   detail pane), a pill the pointer comes down to, like the reach's other controls. The ✓ moves
-   here with it, so the strip at the page's top has nothing left and goes */
+/* What is pressed while writing (MarkdownToolbar.tsx): the word that ends it, then the notation.
+   Where a pointer is, it stands on the row at the foot like that row's other words (foot.css);
+   under a thumb it is a bar over the keyboard */
+.markdown-toolbar {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.markdown-toolbar .foot-word {
+  margin-inline-end: 12px;
+}
+
+.markdown-toolbar-tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  /* The hit area for a finger. It is held as a size, not as padding (the mobile rule's 44px) */
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.markdown-toolbar-tool:hover:not(:disabled) {
+  color: var(--app-text);
+}
+
+.markdown-toolbar-tool:disabled {
+  color: var(--app-text-faint);
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* `[[` is shown as the characters themselves, not replaced by an icon, because they are exactly
+   what goes into the body */
+.markdown-toolbar-glyph {
+  font-family: var(--font-mono);
+  font-size: var(--font-size-1);
+  font-weight: var(--font-weight-6);
+  line-height: 1;
+}
+
 @media (hover: hover) {
-  .markdown-toolbar {
-    position: absolute;
-    bottom: 16px;
-    left: 50%;
-    z-index: 20;
-    display: flex;
-    align-items: center;
-    gap: 2px;
-    padding: 4px;
-    border-radius: var(--radius-round);
-    background: var(--app-surface-2);
-    box-shadow: var(--shadow-pop);
-    transform: translateX(-50%);
-  }
-
-  .markdown-toolbar button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 36px;
-    block-size: 36px;
-    padding: 0;
-    border: none;
-    border-radius: var(--radius-round);
-    background: none;
-    color: var(--app-text-muted);
-    cursor: pointer;
-  }
-
-  .markdown-toolbar button:hover:not(:disabled) {
-    background: var(--app-hairline);
-    color: var(--app-text);
-  }
-
-  .markdown-toolbar button:disabled {
-    color: var(--app-text-faint);
-    opacity: 0.5;
-    cursor: default;
-  }
-
   /* There is no keyboard to fold where a pointer is */
-  .markdown-toolbar .markdown-toolbar-release {
+  .markdown-toolbar-release {
     display: none;
   }
 
-  .markdown-toolbar .markdown-toolbar-done {
-    margin-inline-start: 6px;
-    background: var(--app-accent);
-    color: var(--app-on-accent);
-  }
-
-  .markdown-toolbar button.markdown-toolbar-done:hover {
-    background: var(--app-accent);
-    color: var(--app-on-accent);
-  }
-
-  .markdown-toolbar-glyph {
-    font-family: var(--font-mono);
-    font-size: var(--font-size-1);
-    font-weight: var(--font-weight-6);
-    line-height: 1;
-  }
-
-  .detail-pane .note-strip.note-strip--writing {
-    display: none;
-  }
-
-  /* The last lines can scroll up clear of the bar */
-  body.md-toolbar-open .detail-pane .milkdown-editor {
-    padding-bottom: 72px;
+  /* Eight side by side on the row are read as a set, so they stand closer than words do */
+  .markdown-toolbar:not(.markdown-toolbar--bar) .markdown-toolbar-tool {
+    inline-size: 36px;
   }
 }
 
-@media (hover: none) {
-  :root {
-    /* One row of 44px buttons and the 1px rule above it */
-    --markdown-toolbar-h: 45px;
-  }
+:root {
+  /* One row of 44px buttons and the 1px rule above it */
+  --markdown-toolbar-h: 45px;
+}
 
-  .markdown-toolbar {
-    display: flex;
-    box-sizing: border-box;
-    block-size: var(--markdown-toolbar-h);
-    position: fixed;
-    /* position: fixed ignores the padding on html, so at 0 it goes behind Android's
-       navigation bar. While the keyboard is open JS sets top, so this value is not
-       used */
-    bottom: var(--safe-bottom, 0px);
-    left: 0;
-    right: 0;
-    z-index: 150;
-    background: var(--app-surface-2);
-    border-top: 1px solid var(--app-border);
-    /* Ten 44px buttons do not fit on a narrow device (eleven inside a code block). Rather
-       than packing them tighter, they scroll */
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-  }
+.markdown-toolbar--bar {
+  box-sizing: border-box;
+  block-size: var(--markdown-toolbar-h);
+  position: fixed;
+  /* position: fixed ignores the padding on html, so at 0 it goes behind Android's navigation
+     bar. While the keyboard is open JS sets top, so this value is not used */
+  bottom: var(--safe-bottom, 0px);
+  left: 0;
+  right: 0;
+  z-index: 150;
+  padding-inline-end: 8px;
+  background: var(--app-surface);
+  border-top: 1px solid var(--app-rule);
+  /* Ten 44px buttons do not fit on a narrow device (eleven inside a code block). Rather than
+     packing them tighter, they scroll */
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 
-  .markdown-toolbar button {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-    /* The hit area for a finger. It is held as a size, not as padding (the mobile rule's
-       44px) */
-    inline-size: 44px;
-    block-size: 44px;
-    padding: 0;
-    background: none;
-    border: none;
-    border-radius: var(--radius-2);
-    color: var(--app-text-muted);
-    cursor: pointer;
-  }
+/* The word stays at the left edge however far the notation is scrolled under it */
+.markdown-toolbar--bar .foot-word {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  margin-inline-end: 0;
+  padding-inline: var(--gutter) 12px;
+  background: var(--app-surface);
+}
 
-  .markdown-toolbar button:active {
-    color: var(--app-text);
-    background: var(--app-surface);
-  }
-
-  /* This button ends the writing rather than formatting it, so it is set apart from the row
-     of notation buttons, at the right edge */
-  .markdown-toolbar-release {
-    margin-inline-start: auto;
-  }
-
-  /* Done writing, at the foot by the thumb (the reach): the strip at the page's top that held
-     it gives way on a phone. It keeps its place at the right end however the row scrolls */
-  .markdown-toolbar .markdown-toolbar-done {
-    position: sticky;
-    right: 0;
-    background: var(--app-accent);
-    color: var(--app-on-accent);
-    border-radius: 0;
-  }
-
-  .markdown-toolbar .markdown-toolbar-done:active {
-    background: var(--app-accent);
-    color: var(--app-on-accent);
-  }
-
-  .workspace--detail .note-strip.note-strip--writing {
-    display: none;
-  }
-
-  /* `[[` is shown as the characters themselves, not replaced by an icon, because they are
-     exactly what goes into the body */
-  .markdown-toolbar-glyph {
-    font-family: var(--font-mono);
-    font-size: var(--font-size-1);
-    font-weight: var(--font-weight-6);
-    line-height: 1;
-  }
-
-  /* The toolbar floats, so the body would run on underneath it and the last lines,
-     the ones being typed, would sit behind the buttons. The column gives up the
-     toolbar's height instead, so the body's scroll box ends at the toolbar's top edge
-     and the browser's own scroll-to-caret keeps the caret above it */
-  body.md-toolbar-open .app-column {
-    padding-bottom: var(--markdown-toolbar-h);
-  }
+/* The bar floats, so the body would run on underneath it and the last lines, the ones being
+   typed, would sit behind the buttons. The column gives up the bar's height instead, so the
+   body's scroll box ends at its top edge and the browser's own scroll-to-caret keeps the caret
+   above it */
+body.md-toolbar-open .app-column {
+  padding-bottom: var(--markdown-toolbar-h);
 }

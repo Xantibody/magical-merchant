@@ -168,11 +168,6 @@
 
 /* ---------------- the page alone (85) ---------------- */
 
-.app--paper .note-strip,
-.app--paper .list-pane {
-  display: none;
-}
-
 /* The way back for a hand with one finger free: small, low and quiet, over the page */
 .paper-back {
   position: absolute;
@@ -198,10 +193,9 @@
 /* ---------------- a wide window: one page, parted by one line ---------------- */
 
 /* The list and the page are one ground, and the line between them is all that parts them. It
-   stands at the same place on every screen that has a list (Note, Codex, Templates, Browse,
-   Settings), so a move between them moves nothing but the words. Scrawl has no list, and so no
-   line. A note's list goes under its page by the grip on the line, or by two fingers on a
-   trackpad (palm-gestures.ts) */
+   stands at the same place on every screen that has a list (Templates, Browse, Settings, and Note
+   and Codex once theirs is called: foot-sheet.css), so a move between them moves nothing but the
+   words */
 @media (min-width: 768px) {
   .workspace > .list-pane,
   .browse-facets,
@@ -215,72 +209,6 @@
   .workspace > .detail-pane {
     background: var(--app-surface);
   }
-
-  /* Tucked, the list lies under the note, which takes its room */
-  .workspace--tucked > .list-pane {
-    display: none;
-  }
-}
-
-.sheet-grip {
-  display: none;
-}
-
-/* Where a note's page holds its grip: no box of its own, the grip lies against the pane */
-.sheet-grip-host {
-  display: contents;
-}
-
-@media (min-width: 768px) {
-  /* On the line itself, half way down. The line is all there is to see until a pointer comes
-     near; then it thickens into something to take hold of */
-  .sheet-grip {
-    position: absolute;
-    top: 50%;
-    left: -7px;
-    z-index: 30;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 14px;
-    height: 80px;
-    padding: 0;
-    border: none;
-    border-radius: 7px;
-    background: none;
-    cursor: grab;
-    transform: translateY(-50%);
-  }
-
-  .sheet-grip:active {
-    cursor: grabbing;
-  }
-
-  /* Tucked, the line is gone with the list and the grip waits at the window's edge */
-  .workspace--tucked .sheet-grip {
-    left: 0;
-  }
-
-  .sheet-grip-bar {
-    width: 4px;
-    height: 40px;
-    border-radius: 2px;
-    background: var(--app-text-faint);
-    opacity: 0;
-    transition: opacity 120ms var(--app-ease);
-  }
-
-  .sheet-grip:hover .sheet-grip-bar,
-  .sheet-grip:focus-visible .sheet-grip-bar {
-    opacity: 1;
-  }
-}
-
-/* A finger has nothing to come near with, so the bar is there to be found */
-@media (min-width: 768px) and (hover: none) {
-  .sheet-grip-bar {
-    opacity: 0.6;
-  }
 }
 
 /* A template open in its editor is a form: its way back stands in the form's own bar, where its
@@ -291,13 +219,5 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-  }
-}
-
-/* Under 1100px a docked panel already sets the list aside (workspace.css), so its grip has
-   nothing to tuck until the panel goes */
-@media (min-width: 768px) and (max-width: 1099px) {
-  .workspace:has(.detail-pane--panel) .sheet-grip--list {
-    display: none;
   }
 }

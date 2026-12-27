@@ -176,20 +176,6 @@ describe("decideGesture", () => {
       expect(decideGesture(at({ onRow: true }), -16, 1)).toBe("row");
     });
   });
-
-  describe("a wide window's trackpad", () => {
-    const wide = at({ canCover: true });
-
-    it("tucks the level beside the page with a stroke to the left off a row", () => {
-      expect(decideGesture(wide, -40, 2)).toBe("cover");
-      expect(decideGesture({ ...wide, onRow: true }, -40, 2)).toBe("row");
-    });
-
-    it("brings a tucked level back with a stroke to the right", () => {
-      expect(decideGesture({ ...wide, canGoBack: true }, 40, 2)).toBe("back");
-      expect(decideGesture(wide, 40, 2)).toBe("none");
-    });
-  });
 });
 
 describe("commitsSlide", () => {

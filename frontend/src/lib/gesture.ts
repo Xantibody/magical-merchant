@@ -9,8 +9,7 @@
  * The rule, in words: a stroke to the right goes one level out. From a note that is its list,
  * from writing it is reading, and at the top of a surface there is nothing further out, so the
  * stroke is left alone (the word at the foot lists the places). A stroke to the left
- * opens the row under the finger; on a wide window, off a row, it tucks the level beside the
- * page under it (the mirror of going out). Something that scrolls sideways keeps the strokes it
+ * opens the row under the finger. Something that scrolls sideways keeps the strokes it
  * can still answer, and where text is being written the middle belongs to the caret, so only
  * the left edge goes out. Up on the bar raises the sheet. A list at its foot only scrolls:
  * search has one way in, the field at the foot, and a pull past the list would be a second one
@@ -31,8 +30,6 @@
 export type GestureIntent =
   /** The screen slides right and the one below it shows through (60, 61). */
   | "back"
-  /** A wide window: the level beside the page tucks under it (a note's list). */
-  | "cover"
   /** The row slides left and its actions show behind it (25). */
   | "row"
   /** The bar is pushed up and the note's sheet rises from it (29). */
@@ -59,8 +56,6 @@ export interface GestureContext {
   inText: boolean;
   /** Whether the finger landed on the bar at the foot, and a sheet can rise from it. */
   onSheetBar: boolean;
-  /** A wide window only: whether a level beside the page can still be tucked under it. */
-  canCover?: boolean;
 }
 
 /** How far a finger may wander before its stroke means anything (Chrome's own slop is 8px). */
@@ -134,9 +129,6 @@ export function decideGesture(
   }
   if (context.onRow && !context.inText) {
     return ax < ROW_TRAVEL_PX ? "pending" : "row";
-  }
-  if (context.canCover && !context.inText) {
-    return ax < MIDDLE_TRAVEL_PX ? "pending" : "cover";
   }
   return "none";
 }

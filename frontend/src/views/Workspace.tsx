@@ -23,10 +23,9 @@ import Icon from "../components/Icon";
 import KindDot from "../components/KindDot";
 import LinkPeek from "../components/LinkPeek";
 import MarkdownPreview from "../components/MarkdownPreview";
-import NoteList from "../components/NoteList";
+import NoteList, { EmptyNotes } from "../components/NoteList";
 import NotePanel from "../components/NotePanel";
 import type { NotePanelTab } from "../components/NotePanel";
-import NoteStrip from "../components/NoteStrip";
 import TagEditor from "../components/TagEditor";
 import { createAside } from "../lib/aside";
 import { createCodexHistory } from "../lib/codex-history";
@@ -240,7 +239,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   let detailBodyRef: HTMLDivElement | undefined;
   let workspaceRef: HTMLDivElement | undefined;
   let detailPaneRef: HTMLDivElement | undefined;
-  let gripHostRef: HTMLDivElement | undefined;
   let peekRef: HTMLDivElement | undefined;
   /** Where the phone's sheet stands (29). */
   const [sheetPoint, setSheetPoint] = createSignal<SheetPoint>(SHEET_HALF);
@@ -1293,49 +1291,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     return () => shell.setBackStage(null);
   });
 
-  /**
-   * A wide window's note is a sheet lying over the list: pushed left it covers the list and
-   * takes its room, pulled right it uncovers it. The grip on its edge and two fingers on a
-   * trackpad both do it; the sheet slides from where it stood, so the step is seen.
-   */
-  const tuckList = (tucked: boolean): void => {
-    const pane = detailPaneRef;
-    const before = pane?.getBoundingClientRect().left ?? 0;
-    shell.setListTucked(tucked);
-    if (!pane) {
-      return;
-    }
-    // Drawn now, to be measured where it lands
-    flush();
-    const after = pane.getBoundingClientRect().left;
-    pane.classList.remove("palm-settling");
-    pane.style.transform = `translateX(${before - after}px)`;
-    // Reading the layout commits the starting place before the slide lets it go
-    pane.getBoundingClientRect();
-    pane.classList.add("palm-settling");
-    pane.style.transform = "";
-    setTimeout(() => pane.classList.remove("palm-settling"), 260);
-  };
-
-  // The levels a wide window's two-finger stroke steps through on this page: writing gives
-  // way to reading first, then the list comes back or goes under the note (palm-gestures.ts)
-  createEffect(twoPane, (beside) => {
-    if (!beside || !gripHostRef) {
-      return;
-    }
-    shell.setPageLevels({
-      out: () => {
-        if (writing()) {
-          return stopWriting;
-        }
-        return shell.listTucked() ? () => tuckList(false) : null;
-      },
-      cover: () => (shell.listTucked() ? null : () => tuckList(true)),
-      beside: { tucked: shell.listTucked, tuck: tuckList, edge: gripHostRef },
-    });
-    return () => shell.setPageLevels(null);
-  });
-
   /** Up or Down in the list already moved the focus to `id`; the viewer follows it there. */
   const stepTo = (id: string): void => {
     openInViewer();
@@ -1592,38 +1547,43 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     }
   });
 
+  const list = (): JSX.Element => (
+    <NoteList
+      kind={kind()}
+      groups={groups()}
+      items={visibleItems()}
+      selectedId={selected()?.id}
+      called={twoPane()}
+      onSelect={select}
+      onStep={stepTo}
+      onWriteRow={(row) => {
+        select(row);
+        setSearchParams({ edit: "1" }, { replace: true });
+      }}
+      onPromoteRow={(row) => {
+        void promoteToCodex(row);
+      }}
+      onDeleteRow={(row) => {
+        void remove(row);
+      }}
+      onAppendRow={(row) => {
+        void appendTo(row);
+      }}
+    />
+  );
+
   return (
-    <div
-      class={[
-        "workspace",
-        {
-          "workspace--detail": detailOpen(),
-          "workspace--tucked": twoPane() && shell.listTucked(),
-        },
-      ]}
-      ref={workspaceRef}
-    >
-      <NoteList
-        kind={kind()}
-        groups={groups()}
-        items={visibleItems()}
-        selectedId={selected()?.id}
-        onSelect={select}
-        onStep={stepTo}
-        onWriteRow={(row) => {
-          select(row);
-          setSearchParams({ edit: "1" }, { replace: true });
-        }}
-        onPromoteRow={(row) => {
-          void promoteToCodex(row);
-        }}
-        onDeleteRow={(row) => {
-          void remove(row);
-        }}
-        onAppendRow={(row) => {
-          void appendTo(row);
-        }}
-      />
+    <div class={["workspace", { "workspace--detail": detailOpen() }]} ref={workspaceRef}>
+      {/* A phone's list is a page of its own. A wide window shows the note alone, and its list
+          only once it is called, over the places (AppLayout hands over where) */}
+      <Show
+        when={!twoPane()}
+        fallback={
+          <Show when={shell.listSlot()}>{(slot) => <Portal mount={slot()}>{list()}</Portal>}</Show>
+        }
+      >
+        {list()}
+      </Show>
 
       {/* The page to be read, under the one being written while a finger slides it away (61) */}
       <Show when={peekReading() && selected()}>
@@ -1651,11 +1611,15 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         ]}
         ref={detailPaneRef}
       >
-        {/* The note sheet's grip stands on its left edge: AppLayout puts the one grip, the
-            list's, in here (`beside`). A host of its own, since the pane's own children are
-            redrawn whole when the note changes */}
-        <div class="sheet-grip-host" ref={gripHostRef} />
-        <Show when={selected()} fallback={<div class="detail-empty">{t().notes.noSelection}</div>}>
+        {/* With no note there is no page either, and a wide window has no list to say so */}
+        <Show
+          when={selected()}
+          fallback={
+            <Show when={twoPane() && notes()}>
+              <EmptyNotes kind={kind()} />
+            </Show>
+          }
+        >
           {(item) => {
             /** The title, and a wide window's meta line: one block drawn in one of two places. */
             const head = (): JSX.Element => (
@@ -1706,22 +1670,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
               <>
                 {/* The body stays under the phone's sheet as it does beside the wide window's
                   panel: the sheet rises over it and stops part way (29) */}
-                {/* Title, record and actions in one group. They sit on the same level as the body,
-                  so what you want to know about a note is not searched for somewhere far away */}
-                <NoteStrip
-                  kind={kind()}
-                  writing={writing()}
-                  mapOpen={mapOpen()}
-                  historyOpen={historyOpen()}
-                  onToggleMap={() => {
-                    void toggleMap(item());
-                  }}
-                  onWrite={startWriting}
-                  onDone={stopWriting}
-                  onTogglePanel={togglePanel}
-                  onPaper={() => shell.setPaper(!shell.paper())}
-                />
-
                 {/* A phone reading a note scrolls the head away with the body (4): the large
                     title opens the page and then gives the screen to the text. Writing, or on a
                     wide window, it stands over the body */}
@@ -1858,12 +1806,11 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                   </div>
                 </Show>
 
-                {/* What a note read on a phone can be asked, after the word that says where you
-                    are (FootLine) */}
+                {/* What the open note can be asked, after the word that says where you are
+                    (FootLine). A wide window says them once the pointer comes to that row */}
                 <Show
                   when={
-                    !twoPane() &&
-                    detailOpen() &&
+                    bodyVisible() &&
                     !writing() &&
                     !panelScreenShown() &&
                     !compareBarOpen() &&
@@ -1874,7 +1821,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                     <Portal mount={slot()}>
                       <button
                         type="button"
-                        class="foot-word sheet-trigger"
+                        class="foot-word foot-near sheet-trigger"
+                        disabled={historyOpen()}
                         data-no-gesture
                         {...write.handlers}
                         onClick={() => {
@@ -1887,8 +1835,9 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                       </button>
                       <button
                         type="button"
-                        class="foot-word"
+                        class="foot-word foot-near"
                         aria-label={sheetLabel()}
+                        aria-expanded={shell.notePanelPinned() ? "true" : "false"}
                         onClick={() => togglePanel()}
                       >
                         …
@@ -1957,7 +1906,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         </Show>
       </div>
 
-      {/* The writing bar: over the keyboard on a touch device, at the foot of the page where a
+      {/* The writing bar: over the keyboard on a touch device, on the row at the foot where a
           pointer is. It is lazy, so drawing it unconditionally would load the whole editor just
           from looking at the list. It is drawn only once the editor is up */}
       <Show when={markdownEditor()}>
@@ -1966,7 +1915,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
             <MarkdownToolbar
               editor={editor()}
               onDone={stopWriting}
-              mount={matchMedia("(hover: hover)").matches ? detailPaneRef : undefined}
+              row={matchMedia("(hover: hover)").matches ? shell.placesSlot() : undefined}
             />
           </Loading>
         )}

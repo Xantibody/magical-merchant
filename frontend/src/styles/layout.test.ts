@@ -22,21 +22,24 @@ function element(selector: string): HTMLElement {
   return found;
 }
 
-const NOTE_PAGE = `
-  <div class="workspace">
-    <div class="list-pane">
-      <div class="list-scroll">
-        <div class="list-group-label">8月</div>
-        <div class="swipe-row list-swipe">
-          <button class="list-row swipe-face list-row--selected"><span class="list-row-title">開いた Note</span></button>
-        </div>
-        <div class="swipe-row list-swipe">
-          <button class="list-row swipe-face" id="other"><span class="list-row-title">ほかの Note</span></button>
-        </div>
+const LIST = `
+  <div class="list-pane">
+    <div class="list-scroll">
+      <div class="list-group-label">8月</div>
+      <div class="swipe-row list-swipe">
+        <button class="list-row swipe-face list-row--selected"><span class="list-row-title">開いた Note</span></button>
+      </div>
+      <div class="swipe-row list-swipe">
+        <button class="list-row swipe-face" id="other"><span class="list-row-title">ほかの Note の、列の幅にはとても収まらないくらいに長い長い題</span></button>
       </div>
     </div>
-    <div class="detail-pane"><button class="sheet-grip"><span class="sheet-grip-bar"></span></button></div>
   </div>`;
+
+/** A note as a wide window shows it: the page alone. Its list is called (LIST, on a sheet). */
+const NOTE_PAGE = `<div class="workspace"><div class="detail-pane"></div></div>`;
+
+const TEMPLATES_PAGE = `
+  <div class="workspace templates">${LIST}<div class="detail-pane"></div></div>`;
 
 const BROWSE_PAGE = `
   <div class="browse">
@@ -169,14 +172,15 @@ describe("the row at the foot", () => {
   });
 });
 
-/** The sheet a word raises, over the page it was raised from. */
-function mountSheet(rows: string): void {
-  mountShell();
+/** The sheet a word raises, over the page it was raised from, with a list over its rows or not. */
+function mountSheet(rows: string, list = "", route?: string): void {
+  mountShell(route);
   document.body.insertAdjacentHTML(
     "beforeend",
     `<div class="foot-sheet-layer">
       <div class="foot-sheet-veil"></div>
-      <section class="foot-sheet">
+      <section class="foot-sheet ${list && "foot-sheet--tall"}">
+        ${list && `<div class="foot-sheet-list">${list}</div>`}
         <div class="foot-sheet-body"><div class="pick-rows">${rows}</div></div>
         <div class="foot-row"><button class="foot-word foot-word--first" id="close">閉じる</button></div>
       </section>
@@ -261,7 +265,7 @@ describe("the shell on a wide window", () => {
 
   // One ground, one line. A shadow, a corner or a second tone would be another thing to read
   it("parts the list from the page by a line and nothing else", () => {
-    mountShell(NOTE_PAGE);
+    mountShell(TEMPLATES_PAGE);
     const list = getComputedStyle(element(".list-pane"));
     const note = getComputedStyle(element(".detail-pane"));
 
@@ -276,7 +280,7 @@ describe("the shell on a wide window", () => {
   });
 
   it.each([
-    ["Note", NOTE_PAGE, ".list-pane"],
+    ["Templates", TEMPLATES_PAGE, ".list-pane"],
     ["Browse", BROWSE_PAGE, ".browse-facets"],
     ["Settings", SETTINGS_PAGE, ".settings-nav"],
   ])("keeps the line where it is from one screen to the next (%s)", (_name, html, column) => {
@@ -292,7 +296,7 @@ describe("the shell on a wide window", () => {
   });
 
   it("lines the word up with the titles over it", () => {
-    mountShell(NOTE_PAGE);
+    mountShell(TEMPLATES_PAGE);
 
     expect(element(".foot-word").getBoundingClientRect().left).toBeCloseTo(
       element("#other .list-row-title").getBoundingClientRect().left,
@@ -302,7 +306,7 @@ describe("the shell on a wide window", () => {
 
   // Where you are is brighter, not boxed: a ground under one row would be a second mark
   it("tells the open note from the others by its words alone", () => {
-    mountShell(NOTE_PAGE);
+    mountSheet(PLACES, LIST, NOTE_PAGE);
     const open = getComputedStyle(element(".list-row--selected .list-row-title"));
     const other = getComputedStyle(element("#other .list-row-title"));
 
@@ -311,6 +315,46 @@ describe("the shell on a wide window", () => {
     expect(getComputedStyle(element(".list-row--selected")).backgroundColor).toBe(
       getComputedStyle(element("#other")).backgroundColor,
     );
+  });
+
+  // The page is not pushed aside for the list: the line being read stays under the eye
+  it("lays a called list over the page, from the top of the window to the places", () => {
+    mountShell(NOTE_PAGE);
+    const before = element(".detail-pane").getBoundingClientRect();
+    mountSheet(PLACES, LIST, NOTE_PAGE);
+    const list = element(".foot-sheet-list").getBoundingClientRect();
+
+    expect(element(".detail-pane").getBoundingClientRect()).toStrictEqual(before);
+    expect([before.left, before.right]).toStrictEqual([0, 1280]);
+    // However long a title is, it is cut: the column is as wide as every other list
+    expect([list.left, list.top, list.right]).toStrictEqual([0, 0, 300]);
+    expect(list.bottom).toBe(element(".foot-sheet-body").getBoundingClientRect().top);
+    expect(element(".foot-sheet-list .list-pane").getBoundingClientRect().height).toBeGreaterThan(
+      400,
+    );
+  });
+});
+
+// "Only the note" (ui-design): what it can be asked is a press away, and not on the page
+describe("the words of an open note on a wide window", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+    await page.viewport(1280, 800);
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  const opacityOf = (selector: string): string => getComputedStyle(element(selector)).opacity;
+
+  it("shows where you are alone, and the rest once the keyboard comes to the row", async () => {
+    mountShell(NOTE_PAGE, `<button class="foot-word foot-near" id="write">書く</button>`);
+    expect([opacityOf(".foot-place"), opacityOf("#write")]).toStrictEqual(["1", "0"]);
+
+    element(".foot-place").focus();
+
+    await expect.poll(() => opacityOf("#write")).toBe("1");
   });
 });
 

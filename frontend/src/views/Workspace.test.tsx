@@ -12,6 +12,7 @@ import type { Shell } from "../lib/shell";
 import { setExamplesShown } from "../lib/template-examples";
 import { TestRouter } from "../test-router";
 import FootSlot from "../test/foot-slot";
+import ListSlot from "../test/list-slot";
 import Workspace from "./Workspace";
 
 // The real Milkdown drags in all of ProseMirror. What matters here is only the decision of
@@ -58,9 +59,15 @@ vi.mock(import("../components/MilkdownEditor"), () => ({
   },
 }));
 
-// The row of tools that appears once the editor is up. Nothing here matters for these tests
+// The row of tools that appears once the editor is up. Only the way out of the writing matters here
 vi.mock(import("../components/MarkdownToolbar"), () => ({
-  default: (): JSX.Element => null,
+  default: (props: { onDone: () => void }): JSX.Element => {
+    const done = document.createElement("button");
+    done.type = "button";
+    done.textContent = "完了";
+    done.addEventListener("click", () => props.onDone());
+    return done;
+  },
 }));
 
 // markmap drags in d3. All that matters here is whether it is alongside and when it redraws
@@ -408,6 +415,7 @@ function renderWorkspace(): void {
   render(() => (
     <ShellProvider>
       <CaptureShell />
+      <ListSlot />
       <FootSlot />
       <TestRouter screens={{ "/": WorkspaceRoute, "/codex": CodexRoute }} />
     </ShellProvider>
@@ -506,15 +514,11 @@ function panelToggle(): HTMLElement {
   return screen.getByRole("button", { name: /^この (?:Note|Codex)$/u });
 }
 
-/** Opens the right panel from the strip, unless it is already open. The viewer has the way in. */
+/** Opens the panel from the foot, unless it is already open. The viewer has the way in. */
 async function openPanel(): Promise<HTMLElement> {
-  const done = screen.queryByRole("button", { name: "完了" });
-  if (done) {
-    fireEvent.click(done);
-    await screen.findByRole("button", { name: /^この (?:Note|Codex)$/u });
-  } else if (document.querySelector(".note-title-input")) {
-    // A phone has no strip: the round way out at the foot (the shell's back) ends the writing
-    shell?.headerBack()?.();
+  if (document.querySelector(".note-title-input")) {
+    // The writing row stands up with the editor
+    fireEvent.click(await screen.findByRole("button", { name: "完了" }));
     await screen.findByRole("button", { name: /^この (?:Note|Codex)$/u });
   }
   if (!openedPanel()) {
@@ -772,7 +776,7 @@ describe("Workspace › ビューアと書く画面", () => {
   it("selects the body on ⌘A in the writing screen when the caret left it", async () => {
     await openNoteA();
     await waitFor(() => expect(document.activeElement).toBe(editorBody()));
-    const done = screen.getByRole("button", { name: "完了" });
+    const done = await screen.findByRole("button", { name: "完了" });
     done.focus();
     const event = new KeyboardEvent("keydown", {
       key: "a",
@@ -829,9 +833,9 @@ describe("Workspace › ビューアと書く画面", () => {
     expect(shell?.notePanelPinned()).toBe(false);
   });
 
-  // The strip's … and Cmd+. already dock and fold it. A second control for the same thing in
+  // The foot's … and Cmd+. already dock and fold it. A second control for the same thing in
   // the panel's own corner only asked which one to press
-  it("has no pin of its own; the strip's … folds it", async () => {
+  it("has no pin of its own; the foot's … folds it", async () => {
     await openNoteA();
     const panel = await openPanel();
 
@@ -2515,21 +2519,6 @@ describe("Workspace › タグ", () => {
     expect(openedPanel()).not.toBeNull();
   });
 
-  // The strip's controls are symbols. The name stays for the pointer and the screen reader
-  it("names the strip's write and done buttons without printing them", async () => {
-    await viewNoteA();
-
-    const write = await screen.findByRole("button", { name: "書く" });
-    expect(write.textContent).toBe("");
-    expect(write.title).toContain("書く");
-
-    fireEvent.click(write);
-
-    const done = await screen.findByRole("button", { name: "完了" });
-    expect(done.textContent).toBe("");
-    expect(done.title).toContain("完了");
-  });
-
   // Choosing a record is opening it, wherever the hand was (ADR 0003)
   it("opens a note chosen from the list in the viewer, even from the writing screen", async () => {
     disk.set(FILE_B, BODY_B);
@@ -3063,39 +3052,65 @@ describe("Workspace › シェルに渡す段", () => {
 
     await waitFor(() => expect(detailShown()).toBe(false));
   });
+});
 
-  // A wide window's two-finger strokes: out ends the writing first, then brings a tucked list
-  // back; cover tucks the list under the note, and the tuck is remembered on this device
-  it("steps a wide window's levels: writing, then the list beside the note", async () => {
-    await openNoteA();
-    const levels = shell?.pageLevels();
-    expect(levels?.beside?.edge).toBe(document.querySelector(".sheet-grip-host"));
+// "Only the note" on a wide window: the list is on the page's own sheet, and only once called
+/** What the foot says after the word of the place: what can be done with the note being read. */
+const footWords = (): (string | null)[] =>
+  [...document.querySelectorAll(".foot-slot button")].map((word) => word.textContent);
+const footButton = (name: string): HTMLElement =>
+  within(document.querySelector(".foot-slot") as HTMLElement).getByRole("button", { name });
 
-    shell?.pageLevels()?.out()?.();
+describe("Workspace › 呼んだ一覧", () => {
+  beforeEach(setupWorkspace);
+  afterEach(teardownWorkspace);
 
-    await waitFor(() => expect(writingShown()).toBe(false));
-    expect(shell?.pageLevels()?.out()).toBeNull();
-
-    shell?.pageLevels()?.cover()?.();
-
-    expect(shell?.listTucked()).toBe(true);
-    expect(shell?.pageLevels()?.beside?.tucked()).toBe(true);
-    expect(localStorage.getItem("list-tucked")).toBe("tucked");
-    await waitFor(() => expect(document.querySelector(".workspace--tucked")).not.toBeNull());
-    expect(shell?.pageLevels()?.cover()).toBeNull();
-
-    shell?.pageLevels()?.out()?.();
-
-    expect(shell?.listTucked()).toBe(false);
-    expect(localStorage.getItem("list-tucked")).toBeNull();
-    await waitFor(() => expect(document.querySelector(".workspace--tucked")).toBeNull());
-  });
-
-  it("has no levels to hand over on a phone", async () => {
-    await page.viewport(390, 844);
+  it("draws no list on the page itself", async () => {
     await viewNoteA();
 
-    expect(shell?.pageLevels()).toBeNull();
+    expect(document.querySelector(".workspace .list-pane")).toBeNull();
+  });
+
+  it("opens on the note being read, with the keys on it", async () => {
+    await viewNoteA();
+    // Called again: AppLayout hands over a new place each time
+    shell?.setListSlot();
+    flush();
+    const place = document.createElement("div");
+    document.body.append(place);
+
+    shell?.setListSlot(place);
+    await waitFor(() => expect(place.querySelector(".list-pane")).not.toBeNull());
+
+    expect(document.activeElement).toBe(place.querySelector(".list-row--selected"));
+    place.remove();
+  });
+
+  it("gives the keys back to what had them when it goes", async () => {
+    await viewNoteA();
+    shell?.setListSlot();
+    flush();
+    const word = footButton("書く");
+    word.focus();
+    const place = document.createElement("div");
+    document.body.append(place);
+    shell?.setListSlot(place);
+    await waitFor(() => expect(document.activeElement?.closest(".list-pane")).not.toBeNull());
+
+    shell?.setListSlot();
+
+    await waitFor(() => expect(document.activeElement).toBe(word));
+    place.remove();
+  });
+
+  it("puts its sheet away once a note is chosen", async () => {
+    disk.set(FILE_B, BODY_B);
+    await viewNoteA();
+    shell?.openSheet("places");
+
+    fireEvent.click(await rowOf(TITLE_B));
+
+    await waitFor(() => expect(shell?.sheet()).toBeNull());
   });
 });
 
@@ -3202,12 +3217,6 @@ describe("Workspace › 読む画面", () => {
   });
 });
 
-/** What the foot says after the way back: what can be done with the note a phone reads. */
-const footWords = (): (string | null)[] =>
-  [...document.querySelectorAll(".foot-slot button")].map((word) => word.textContent);
-const footButton = (name: string): HTMLElement =>
-  within(document.querySelector(".foot-slot") as HTMLElement).getByRole("button", { name });
-
 describe("Workspace › スマホの読む手", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
@@ -3274,10 +3283,11 @@ describe("Workspace › スマホの読む手", () => {
     expect(footWords()).toStrictEqual([]);
   });
 
-  it("says nothing at a wide window's foot", async () => {
+  // The same words on a wide window, faint until the pointer comes near (layout.test.ts)
+  it("says the same at a wide window's foot", async () => {
     await viewNoteA();
 
-    expect(footWords()).toStrictEqual([]);
+    expect(footWords()).toStrictEqual(["書く", "…"]);
   });
 });
 
