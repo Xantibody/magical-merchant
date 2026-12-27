@@ -57,6 +57,76 @@ fn a_scrawl_line_from_an_argument_or_a_pipe_is_added() {
     assert_eq!(lines, ["given", "piped"]);
 }
 
+/// `list | head` closes the pipe while there is more to come.
+#[test]
+fn a_reader_that_leaves_early_is_no_failure() {
+    let dir = TempDir::new().unwrap();
+    let created = with_stdin(program(&dir).arg("new"), "# Title\n\nbody");
+    assert!(created.status.success(), "{created:?}");
+
+    for command in ["list", "show"] {
+        let (reader, writer) = std::io::pipe().unwrap();
+        drop(reader);
+        let output = program(&dir).arg(command).stdout(writer).output().unwrap();
+
+        assert!(output.status.success(), "{command}: {output:?}");
+        assert_eq!(text(&output.stderr), "", "{command}");
+    }
+}
+
+/// The body goes to stdout as it is, so it can be piped on.
+#[test]
+fn show_prints_the_body_and_nothing_else() {
+    let dir = TempDir::new().unwrap();
+    with_stdin(program(&dir).arg("new"), "# Title\n\nbody\n");
+
+    let shown = program(&dir).arg("show").output().unwrap();
+
+    assert_eq!(text(&shown.stdout), "# Title\n\nbody\n");
+    assert_eq!(text(&shown.stderr), "");
+}
+
+/// An import is followed by a sync, and nobody looks at the words between the two.
+#[test]
+fn a_sync_with_nowhere_to_go_is_a_failure() {
+    let dir = TempDir::new().unwrap();
+
+    let output = program(&dir).arg("sync").output().unwrap();
+
+    assert!(!output.status.success(), "{output:?}");
+    assert!(
+        text(&output.stderr).contains("the app's Settings"),
+        "{output:?}"
+    );
+}
+
+/// `$VISUAL` goes before `$EDITOR`, and one that is set to nothing is as good as not set.
+#[cfg(unix)]
+#[test]
+fn the_editor_is_the_one_the_environment_names() {
+    let dir = TempDir::new().unwrap();
+    let editor = |name: &str| {
+        let script = dir.path().join(name);
+        fs::write(&script, format!("echo 'by {name}' > \"$1\"\n")).unwrap();
+        format!("sh {}", script.display())
+    };
+    let (visual, plain) = (editor("visual"), editor("plain"));
+    with_stdin(program(&dir).arg("new"), "before");
+
+    for (named, written) in [(visual.as_str(), "by visual\n"), (" ", "by plain\n")] {
+        let edited = program(&dir)
+            .args(["edit", "--last"])
+            .env("VISUAL", named)
+            .env("EDITOR", &plain)
+            .output()
+            .unwrap();
+
+        assert!(edited.status.success(), "{edited:?}");
+        let shown = program(&dir).arg("show").output().unwrap();
+        assert_eq!(text(&shown.stdout), written);
+    }
+}
+
 /// Whoever piped the line in has only the exit code to tell that it is gone.
 #[test]
 fn a_scrawl_line_that_could_not_be_saved_is_a_failure() {

@@ -292,6 +292,15 @@ mod tests {
     }
 
     /// A bare launch does not become an MCP server waiting on stdin. Only `mcp` does that.
+    /// A list cut short by a full disk is not the list.
+    #[test]
+    fn only_a_closed_pipe_ends_quietly() {
+        use std::io::ErrorKind::{BrokenPipe, StorageFull};
+
+        assert!(quiet_on_closed_pipe(Err(BrokenPipe.into())).is_ok());
+        assert!(quiet_on_closed_pipe(Err(StorageFull.into())).is_err());
+    }
+
     #[test]
     fn running_without_a_subcommand_is_an_error_not_a_server() {
         use clap::CommandFactory as _;

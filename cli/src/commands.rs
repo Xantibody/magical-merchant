@@ -441,6 +441,8 @@ mod tests {
         assert_eq!(create(tmp.path(), "  \n").unwrap(), None);
         let filename = create(tmp.path(), "from stdin").unwrap().unwrap();
         assert_eq!(body_of(tmp.path(), &filename), "from stdin");
+        let details = magical_merchant_core::read_note_meta(tmp.path(), &filename).unwrap();
+        assert_eq!(details.source.as_deref(), Some("cli"));
     }
 
     fn written_at(text: &str) -> Stamp {
