@@ -27,64 +27,6 @@
   background: var(--app-surface-2);
 }
 
-/* ---------------- autocomplete ---------------- */
-
-.tag-suggest {
-  position: absolute;
-  left: 8px;
-  bottom: calc(100% + 8px);
-  width: 240px;
-  display: flex;
-  flex-direction: column;
-  padding: 6px;
-  border-radius: 12px;
-  background: var(--app-surface);
-  box-shadow: var(--shadow-pop);
-  z-index: 130;
-}
-
-.tag-suggest-label {
-  padding: 4px 8px;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--app-text-faint);
-  letter-spacing: 0.08em;
-}
-
-.tag-suggest-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border: none;
-  border-radius: var(--radius-2);
-  background: none;
-  color: var(--app-text);
-  font-size: 13px;
-  font-family: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.tag-suggest-row--active,
-.tag-suggest-row:hover {
-  background: var(--app-hairline);
-}
-
-.tag-suggest-count {
-  margin-left: auto;
-  font-size: 12px;
-  color: var(--app-text-faint);
-  font-variant-numeric: tabular-nums;
-}
-
-/* The row that commits a new word as typed. Shown at a different weight from existing tags */
-.tag-suggest-row--new {
-  color: var(--app-text-faint);
-  font-size: 13px;
-}
-
 /* ---------------- tags in the note list ---------------- */
 
 .tag-badge {

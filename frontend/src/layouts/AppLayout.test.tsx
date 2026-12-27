@@ -260,6 +260,57 @@ describe("AppLayout › キーの振り分け", () => {
     expect(theShell().paper()).toBe(false);
   });
 
+  // The view under the sheet listens for the same key. It must hear that the press was taken, or
+  // one Esc would put the sheet away and leave the writing with it
+  it("takes the Esc that closes a sheet, and leaves the next one", async () => {
+    await renderApp("/notes");
+    theShell().openSheet("note");
+    const [first, next] = ["first", "next"].map(
+      () => new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    ) as [KeyboardEvent, KeyboardEvent];
+
+    fireEvent(document.body, first);
+    fireEvent(document.body, next);
+
+    expect(first.defaultPrevented).toBe(true);
+    expect(theShell().sheet()).toBeNull();
+    expect(next.defaultPrevented).toBe(false);
+  });
+
+  // What was called up belongs to the page it was called on
+  it("puts the sheet away when the page changes under it", async () => {
+    await renderApp("/notes");
+    theShell().openSheet("sync");
+
+    navigateTo?.("/codex");
+
+    await waitFor(() => expect(theShell().sheet()).toBeNull());
+  });
+
+  it("says when the save landed over how the sync stands, and a failed one as a failure", async () => {
+    await renderApp("/notes");
+    theShell().setSaveState({ status: "savedAt", at: "22:18" });
+    theShell().openSheet("sync");
+    const sheet = await screen.findByRole("dialog", { name: t().header.sync });
+    expect(sheet.querySelector(".sheet-line")?.textContent).toBe("22:18 に保存");
+
+    theShell().setSaveState({ status: "failed", at: "22:18" });
+
+    const line = await within(sheet).findByText("保存できませんでした");
+    expect(line.dataset.tone).toBe("danger");
+  });
+
+  // The page alone has one word where the foot's stood, and no control over the text
+  it("brings the foot back from the page alone", async () => {
+    await renderApp("/notes");
+    theShell().setPaper(true);
+
+    fireEvent.click(await screen.findByRole("button", { name: "操作を戻す" }));
+
+    expect(theShell().paper()).toBe(false);
+    await waitFor(() => expect(document.querySelector(".foot-place")).not.toBeNull());
+  });
+
   it("closes the palette and the page alone on Esc", async () => {
     await renderApp("/notes");
     theShell().openPalette();

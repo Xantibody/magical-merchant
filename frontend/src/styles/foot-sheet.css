@@ -132,6 +132,73 @@
   }
 }
 
+/* A field that takes the place of a row's aside, for as long as it is being changed */
+.sheet-field {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--app-text);
+  color-scheme: inherit;
+  font: inherit;
+}
+
+/* What an unfolded row says stands in from it, so it is read as that row's */
+.sheet-details {
+  padding-left: 14px;
+}
+
+.sheet-details > * {
+  min-height: 32px;
+  padding: 4px 0;
+  color: var(--app-text-muted);
+  font-size: 14px;
+}
+
+/* Words that stand side by side and run on to the next line: a note's tags, what a search is
+   narrowed to. Each is as high as a row, and the chosen one is bold as a row is. A short one is
+   narrower than a finger, so each takes half the gap on either side */
+.sheet-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 18px;
+}
+
+.sheet-word {
+  display: inline-flex;
+  align-items: center;
+  min-height: 47px;
+  margin-inline: -9px;
+  padding: 0 9px;
+  border: none;
+  background: none;
+  color: var(--app-text);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+button.sheet-word {
+  cursor: pointer;
+}
+
+/* It asks for something that is not there yet */
+.sheet-word--ask {
+  color: var(--app-text-muted);
+}
+
+.sheet-word[aria-selected="true"],
+.sheet-word[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  button.sheet-word:hover {
+    font-weight: 700;
+  }
+}
+
 /* Words among the rows that nothing happens to when they are pressed */
 .sheet-line {
   margin: 0;

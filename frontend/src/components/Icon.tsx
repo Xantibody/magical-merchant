@@ -6,7 +6,6 @@ const ICONS = {
   "scribble-loop": () => import("@phosphor-icons/core/assets/regular/scribble-loop.svg?raw"),
   "note-pencil": () => import("@phosphor-icons/core/assets/regular/note-pencil.svg?raw"),
   book: () => import("@phosphor-icons/core/assets/regular/book.svg?raw"),
-  "book-bookmark": () => import("@phosphor-icons/core/assets/regular/book-bookmark.svg?raw"),
   list: () => import("@phosphor-icons/core/assets/regular/list.svg?raw"),
   folder: () => import("@phosphor-icons/core/assets/regular/folder.svg?raw"),
   "circle-half": () => import("@phosphor-icons/core/assets/regular/circle-half.svg?raw"),
@@ -14,8 +13,6 @@ const ICONS = {
   "caret-down": () => import("@phosphor-icons/core/assets/regular/caret-down.svg?raw"),
   "arrow-left": () => import("@phosphor-icons/core/assets/regular/arrow-left.svg?raw"),
   "arrow-line-down": () => import("@phosphor-icons/core/assets/regular/arrow-line-down.svg?raw"),
-  "arrow-counter-clockwise": () =>
-    import("@phosphor-icons/core/assets/regular/arrow-counter-clockwise.svg?raw"),
   pencil: () => import("@phosphor-icons/core/assets/regular/pencil.svg?raw"),
   trash: () => import("@phosphor-icons/core/assets/regular/trash.svg?raw"),
   plus: () => import("@phosphor-icons/core/assets/regular/plus.svg?raw"),
@@ -52,11 +49,8 @@ const ICONS = {
   "calendar-blank": () => import("@phosphor-icons/core/assets/regular/calendar-blank.svg?raw"),
   x: () => import("@phosphor-icons/core/assets/regular/x.svg?raw"),
   "file-text": () => import("@phosphor-icons/core/assets/regular/file-text.svg?raw"),
-  "tree-structure": () => import("@phosphor-icons/core/assets/regular/tree-structure.svg?raw"),
   funnel: () => import("@phosphor-icons/core/assets/regular/funnel.svg?raw"),
   "sidebar-simple": () => import("@phosphor-icons/core/assets/regular/sidebar-simple.svg?raw"),
-  "corners-out": () => import("@phosphor-icons/core/assets/regular/corners-out.svg?raw"),
-  "arrow-square-out": () => import("@phosphor-icons/core/assets/regular/arrow-square-out.svg?raw"),
   // AIDEV-NOTE: a fill weight, when one is needed, is registered as one entry with -fill on the
   // name (from assets/fill/). There is no weight argument
 } as const;

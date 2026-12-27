@@ -10,7 +10,6 @@ import {
 } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useLocation, useNavigate } from "@solidjs/router";
-import Icon from "../components/Icon";
 import CommandPalette from "../components/CommandPalette";
 import FootSheet from "../components/FootSheet";
 import PickRows from "../components/PickRows";
@@ -24,7 +23,6 @@ import {
   standIn,
   watchCaptured,
 } from "../lib/capture-window";
-import StatusDetails from "../components/StatusDetails";
 import SyncDetails from "../components/SyncDetails";
 import SyncProgressLine from "../components/SyncProgressLine";
 import TemplatePicker from "../components/TemplatePicker";
@@ -53,7 +51,7 @@ import { footPlaces } from "../lib/foot-places";
 import { pageRows } from "../lib/key-rows";
 import { makeRows } from "../lib/make-rows";
 import type { PickRow } from "../lib/pick";
-import { faultWords } from "../lib/state-words";
+import { faultWords, saveLine } from "../lib/state-words";
 import { toTop } from "../lib/to-top";
 import type { RoutePath } from "../lib/routes";
 import { noteRoute, writeRoute } from "../lib/note-route";
@@ -135,7 +133,9 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   createEffect(
     () => location.pathname,
     () => {
+      // What was called up belongs to the page it was called on
       shell.setQuickJot(false);
+      shell.closeSheet();
     },
     { defer: true },
   );
@@ -422,7 +422,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             sheet: shell.noteState() !== null && canGoBack() && !writing(),
           }),
           back: () => shell.backStage()?.() ?? null,
-          sheet: () => shell.noteState()?.openSettings(),
+          sheet: () => shell.noteState()?.toggleSheet(),
           paper: () => shell.setPaper(!shell.paper()),
           // Writing gives way to reading, and the note to the list it came from
           wide: {
@@ -495,6 +495,10 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         return;
       }
       if (e.key === "Escape") {
+        if (shell.sheet() !== null) {
+          // The topmost layer takes the press: the note under the sheet keeps what it has open
+          e.preventDefault();
+        }
         shell.closeSheet();
         shell.closePalette();
         // The page alone is left by the same key that leaves everything else
@@ -642,6 +646,20 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
                 makeWord={listing() ? { dropAt: shell.dropAt() } : undefined}
               />
             </Show>
+            {/* The page alone (85). The way back is the same two fingers, or this one word where
+                the foot's stood, for a hand that has only one finger free */}
+            <Show when={shell.paper()}>
+              <div class="foot-row foot-line foot-line--paper">
+                <button
+                  type="button"
+                  class="foot-word"
+                  title={t().palm.paperHint}
+                  onClick={() => shell.setPaper(false)}
+                >
+                  {t().palm.paperBack}
+                </button>
+              </div>
+            </Show>
           </div>
 
           <Show when={shell.searchSeed()} keyed>
@@ -660,20 +678,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
           </Show>
         </main>
       </div>
-
-      {/* The page alone (85). The way back is the same two fingers, or this one quiet button
-          for a hand that has only one free */}
-      <Show when={shell.paper()}>
-        <button
-          type="button"
-          class="paper-back"
-          title={t().palm.paperHint}
-          onClick={() => shell.setPaper(false)}
-        >
-          <Icon name="x" size={14} />
-          {t().palm.paperBack}
-        </button>
-      </Show>
 
       <SyncProgressLine progress={sync.progress()} />
 
@@ -711,7 +715,16 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         </Match>
         <Match when={shell.sheet() === "sync"}>
           <FootSheet label={t().header.sync} lift={keyboard()} onClose={shell.closeSheet}>
-            <StatusDetails onClose={shell.closeSheet} />
+            <Show when={saveLine(shell.saveState().status, shell.saveState().at)}>
+              {(line) => (
+                <p
+                  class="sheet-line"
+                  data-tone={shell.saveState().status === "failed" ? "danger" : undefined}
+                >
+                  {line()}
+                </p>
+              )}
+            </Show>
             <SyncDetails sync={sync} onClose={shell.closeSheet} />
           </FootSheet>
         </Match>

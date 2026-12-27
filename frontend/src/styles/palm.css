@@ -147,11 +147,15 @@
   cursor: default;
 }
 
+.hold-button-label {
+  position: relative;
+}
+
 /* The gauge of the press: a line drawn under the word. Frame by frame from the elapsed time
    (HoldButton.tsx), so it carries no transition of its own */
 .hold-button-fill {
   position: absolute;
-  inset: auto 0 6px;
+  inset: auto 0 -3px;
   height: 2px;
   background: currentcolor;
   transform-origin: left center;
@@ -164,30 +168,6 @@
 /* What it says after a press too short to count is not its name */
 .hold-button--told .hold-button-label {
   color: var(--app-text-muted);
-}
-
-/* ---------------- the page alone (85) ---------------- */
-
-/* The way back for a hand with one finger free: small, low and quiet, over the page */
-.paper-back {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  z-index: 40;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 999px;
-  background: var(--app-surface-2);
-  color: var(--app-text-muted);
-  font: inherit;
-  font-size: 12px;
-  opacity: 0.7;
-  cursor: pointer;
-  animation: mm-rise 180ms var(--app-ease);
 }
 
 /* ---------------- a wide window: one page, parted by one line ---------------- */

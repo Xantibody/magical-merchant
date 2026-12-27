@@ -22,36 +22,36 @@ interface SaveState {
 const IDLE_SAVE: SaveState = { status: "idle", at: "" };
 
 /**
- * What the shell says about the open note, and what it can ask of it: the status details, and the
- * board over the page while ⌘ is held (`lib/key-rows.ts`). The note lives in Workspace and both of
- * those in AppLayout, so they meet here the way the save state does. `null` while no note is open.
+ * What is on in the open note, and what it can be asked: the rows on its own sheet
+ * (`lib/note-rows.ts`), and the ones that come up while ⌘ is held (`lib/key-rows.ts`). The note
+ * lives in Workspace and the held key in AppLayout, so they meet here the way the save state does.
+ * `null` while no note is open.
  */
 export interface NoteState {
   kind: NoteKind;
   /** Whether the writing screen is up. */
   writing: boolean;
-  /** Codex only. "+312 B from version 4" and the like. */
-  version?: string;
-  /** While comparing with a version. "comparing with version 2 · 3 lines added". */
-  comparing?: string;
+  /** Whether the draft is held against a version: the page is then a version's, and only read. */
+  comparing: boolean;
   map: boolean;
-  examples: boolean;
+  /** Whether its template's examples are drawn. Absent for a note not made from a template. */
+  examples?: boolean;
   /** Whether "commit a version" is worth offering: a Codex whose draft has moved on. */
   canCommit: boolean;
+  /** How far it has moved since the newest version. Absent before the first. */
+  commitDelta?: string;
   /** Whether "back to before this edit" would do anything right now. */
   canRevert: boolean;
   commit: () => void;
   revert: () => void;
-  /** Opens the panel pinned on its settings tab. A state in the details leads to its switch. */
-  openSettings: () => void;
-  /** Opens the panel pinned on the history tab. */
-  openHistory: () => void;
   /** Reading → writing, and back. */
   write: () => void;
   done: () => void;
   toggleMap: () => void;
-  togglePanel: () => void;
-  /** Does nothing on a Note, which has no history. */
+  toggleExamples: () => void;
+  /** The note's own sheet, up or down. Nothing while it is being written. */
+  toggleSheet: () => void;
+  /** The versions, or the way out of comparing with one. Does nothing on a Note. */
   toggleHistory: () => void;
 }
 
@@ -70,8 +70,19 @@ interface Kept {
   notes?: NoteItem[];
 }
 
-/** What the foot can be asked (`components/FootSheet.tsx`), one at a time. */
-type SheetName = "places" | "make" | "templates" | "sync";
+/**
+ * What the foot can be asked (`components/FootSheet.tsx`), one at a time. The first four are the
+ * app's (AppLayout); the rest belong to the open note, and Workspace draws them.
+ */
+type SheetName =
+  | "places"
+  | "make"
+  | "templates"
+  | "sync"
+  | "note"
+  | "versions"
+  | "backlinks"
+  | "link";
 
 interface Toast {
   message: string;
@@ -123,7 +134,7 @@ export interface Shell {
   /** A surface sends the line away while a bar of its own stands there (Scrawl's select mode). */
   placesAway: Accessor<boolean>;
   setPlacesAway: (away: boolean) => void;
-  /** The page alone, every bar gone (85). Two fingers tapped twice, or the note panel's switch. */
+  /** The page alone, every bar gone (85). Two fingers tapped twice, or a row on the note's sheet. */
   paper: Accessor<boolean>;
   setPaper: (paper: boolean) => void;
   /**
@@ -142,12 +153,6 @@ export interface Shell {
   /** Whether the one-line window at the foot is up (68): a Scrawl line from anywhere. */
   quickJot: Accessor<boolean>;
   setQuickJot: (open: boolean) => void;
-  /**
-   * Whether the note's right panel is docked beside the body. It belongs to the app, not to one
-   * note: opening the next note keeps it where it was.
-   */
-  notePanelPinned: Accessor<boolean>;
-  setNotePanelPinned: (pinned: boolean) => void;
   noteState: Accessor<NoteState | null>;
   setNoteState: (bar: NoteState | null) => void;
   /**
@@ -200,7 +205,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const [backStage, setBackStage] = createSignal<(() => BackStage | null) | null>(null);
   const [listSlot, setListSlot] = createSignal<HTMLElement | undefined>();
   const [quickJot, setQuickJot] = createSignal(false);
-  const [notePanelPinned, setNotePanelPinned] = createSignal(false);
   const [noteState, setNoteState] = createSignal<NoteState | null>(null);
   const [browseFilter, setBrowseFilter] = createSignal<BrowseFilter>(NO_FILTER);
   const [saveState, setSaveState] = createSignal<SaveState>(IDLE_SAVE);
@@ -256,8 +260,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
     setListSlot,
     quickJot,
     setQuickJot,
-    notePanelPinned,
-    setNotePanelPinned,
     noteState,
     setNoteState,
     saveState,

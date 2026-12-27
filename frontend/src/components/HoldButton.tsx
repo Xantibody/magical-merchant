@@ -1,14 +1,11 @@
-import { createSignal, onCleanup, Show } from "solid-js";
+import { createSignal, onCleanup } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import Icon from "./Icon";
-import type { IconName } from "./Icon";
 
 /** How long the press has to last. Long enough not to happen by a brush, short enough not to wait. */
 const HOLD_MS = 800;
 
 interface HoldButtonProps {
   label: string;
-  icon?: IconName;
   /** What the button asks for while it has not been held: "hold to delete". */
   hint: string;
   onConfirm: () => void;
@@ -44,7 +41,8 @@ export default function HoldButton(props: HoldButtonProps): JSX.Element {
   };
 
   const tick = (now: number): void => {
-    const p = Math.min(1, (now - started) / HOLD_MS);
+    // The first frame's own time can be from before the press
+    const p = Math.min(1, Math.max(0, now - started) / HOLD_MS);
     setProgress(p);
     if (p >= 1) {
       stop();
@@ -127,13 +125,14 @@ export default function HoldButton(props: HoldButtonProps): JSX.Element {
       }}
       onBlur={release}
     >
-      <span
-        class="hold-button-fill"
-        aria-hidden="true"
-        style={{ transform: `scaleX(${progress()})` }}
-      />
-      <Show when={props.icon}>{(name) => <Icon name={name()} size={15} />}</Show>
-      <span class="hold-button-label">{words()}</span>
+      <span class="hold-button-label">
+        {words()}
+        <span
+          class="hold-button-fill"
+          aria-hidden="true"
+          style={{ transform: `scaleX(${progress()})` }}
+        />
+      </span>
     </button>
   );
 }

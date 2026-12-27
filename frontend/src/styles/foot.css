@@ -25,6 +25,11 @@
   background: var(--app-surface);
 }
 
+/* The page alone keeps the row's height, so the text does not move, and drops its line */
+.foot-line--paper {
+  border-color: transparent;
+}
+
 .foot-word {
   display: flex;
   flex: none;
@@ -52,6 +57,11 @@
 
 .foot-word:disabled {
   cursor: default;
+}
+
+/* One of the words, but nothing happens to it when it is pressed */
+.foot-word--said {
+  pointer-events: none;
 }
 
 /* Said on the row, not pressed */

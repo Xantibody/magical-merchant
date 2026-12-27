@@ -181,22 +181,6 @@ body {
   }
 }
 
-/* Exactly one added thing pops: the row of the version just committed to the
-   history */
-@keyframes mm-pop {
-  from {
-    transform: scale(0.4);
-  }
-
-  60% {
-    transform: scale(1.25);
-  }
-
-  to {
-    transform: scale(1);
-  }
-}
-
 /* For someone who does not want motion, everything goes to 0.
    When this lived in each surface's CSS, nobody could notice if one surface was
    forgotten on the day it was added: motion still ran on the side that forgot,

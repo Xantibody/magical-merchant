@@ -2,25 +2,33 @@ import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import { page } from "vitest/browser";
 
 /**
- * A wide window's linked note (88) lies where the note panel lies and the body yields the room:
- * a card standing over the text hid the lines next to the one being read, wherever it was put.
+ * A linked note (88) is raised over the one being read on the sheet everything called up is on.
+ * Its text has the column it will have once it is opened, and some of the page it was called from
+ * stays in sight over it, however long it is.
  */
+
+const LONG = "<p>長い本文がここに続いて、行の終わりまで届く。</p>".repeat(60);
 
 const NOTE_WITH_PEEK = `
   <div class="app">
     <div class="app-column">
       <main class="app-main">
-        <div class="workspace">
-          <div class="list-pane"><div class="list-scroll"></div></div>
-          <div class="detail-pane detail-pane--panel">
+        <div class="workspace workspace--detail">
+          <div class="detail-pane">
             <div class="detail-panes">
-              <div class="detail-body">
-                <div class="markdown-preview">
-                  <p>まず 短いメモ を読む。次に パフォーマンス検証ノート。詳しくは 重い方のノート を見る。それから長い一文がここに続いて、行の終わりまで届く。</p>
-                </div>
-              </div>
+              <div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div>
             </div>
-            <aside class="link-peek-card"><div class="link-peek-body"></div></aside>
+          </div>
+          <div class="foot-sheet-layer">
+            <section class="foot-sheet foot-sheet--full">
+              <div class="foot-sheet-body">
+                <article class="link-peek">
+                  <h2 class="link-peek-title">短いメモ</h2>
+                  <div class="markdown-preview peeked">${LONG}</div>
+                </article>
+              </div>
+              <div class="foot-row"><button class="foot-word foot-word--first">閉じる</button></div>
+            </section>
           </div>
         </div>
       </main>
@@ -35,29 +43,36 @@ function box(selector: string): DOMRect {
   return found.getBoundingClientRect();
 }
 
-describe("a linked note lifted on a wide window", () => {
+describe.each([
+  ["a phone", 390, 844],
+  ["a wide window", 1280, 800],
+])("a linked note raised on %s", (_name, width, height) => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
-    await page.viewport(1280, 800);
+    await page.viewport(width, height);
   });
 
   afterEach(() => {
     document.body.innerHTML = "";
   });
 
-  it("lies at the page's right edge, the page's full height", () => {
+  async function mount(): Promise<void> {
     document.body.innerHTML = NOTE_WITH_PEEK;
-    const pane = box(".detail-pane");
-    const card = box(".link-peek-card");
+    await Promise.all(document.getAnimations().map((animation) => animation.finished));
+  }
 
-    expect(card.right).toBeCloseTo(pane.right, 0);
-    expect(card.height).toBeCloseTo(pane.height, 0);
+  it("has the column its text will have when it is opened", async () => {
+    await mount();
+
+    expect(box(".peeked").left).toBeCloseTo(box(".detail-body .markdown-preview").left, 0);
+    expect(box(".link-peek-title").left).toBeCloseTo(box(".peeked").left, 0);
   });
 
-  it("covers none of the text being read", () => {
-    document.body.innerHTML = NOTE_WITH_PEEK;
+  it("leaves a third of the page in sight, and its way out", async () => {
+    await mount();
 
-    expect(box(".markdown-preview p").right).toBeLessThanOrEqual(box(".link-peek-card").left);
+    expect(box(".foot-sheet").top).toBeGreaterThan(height * 0.3);
+    expect(box(".foot-word").bottom).toBeLessThanOrEqual(height);
   });
 });

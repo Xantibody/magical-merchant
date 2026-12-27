@@ -14,6 +14,11 @@ export interface PickRow {
   on?: boolean;
   /** Something that failed, or that cannot be taken back. */
   tone?: "danger";
+  /**
+   * Done only by a press that is held (`components/HoldButton.tsx`), since there is no way back
+   * from it. These are the words a press too short is answered with.
+   */
+  hold?: string;
   disabled?: boolean;
   run: () => void;
 }

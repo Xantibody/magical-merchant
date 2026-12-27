@@ -117,35 +117,6 @@ export function markedBody(draft: string, diff: string): MarkedBody {
   };
 }
 
-/** The number of lines that moved between the selected version and the draft. */
-export interface LineCounts {
-  added: number;
-  removed: number;
-}
-
-/**
- * The numbers behind "3 lines added, 1 line removed". They are counted from the diff the
- * compare mode has already read, so producing them adds no IPC call at all.
- *
- * The `---` / `+++` headers are not lines, but `+---` inside a hunk (an added rule) is. What
- * tells them apart is the position, not the spelling: the same rule as [`markLines`].
- */
-export function diffLineCounts(diff: string): LineCounts {
-  let added = 0;
-  let removed = 0;
-  let inHunk = false;
-  for (const line of linesOf(diff)) {
-    if (HUNK.test(line)) {
-      inHunk = true;
-    } else if (inHunk && line.startsWith("+")) {
-      added += 1;
-    } else if (inHunk && line.startsWith("-")) {
-      removed += 1;
-    }
-  }
-  return { added, removed };
-}
-
 /**
  * The mark for one block. `del` if every line in the range is removed, `add` (changed) if the
  * range holds at least one added or removed line, and no mark if it holds neither.

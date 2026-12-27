@@ -4,7 +4,7 @@ import { describe, it, expect } from "vitest";
  * There is only one motion rule.
  *
  * Only transform and opacity move, over 120 to 350ms, the easing is the single
- * `--app-ease`, and the keyframes are only the two `mm-rise` and `mm-pop`. The CSS is
+ * `--app-ease`, and the only keyframes are `mm-rise`. The CSS is
  * split per surface, so a value outside the rule creeps in as "only this surface feels
  * different" and cannot be noticed without putting them side by side. This reads the CSS
  * of every surface as text and fails whatever is outside the rule, by name.
@@ -183,7 +183,7 @@ describe("the motion rules", () => {
     );
   });
 
-  it("has only the two keyframes, and the one it made an exception for", () => {
-    expect(keyframeNames()).toStrictEqual(["ProseMirror-cursor-blink", "mm-pop", "mm-rise"]);
+  it("has only the one set of keyframes, and the one it made an exception for", () => {
+    expect(keyframeNames()).toStrictEqual(["ProseMirror-cursor-blink", "mm-rise"]);
   });
 });

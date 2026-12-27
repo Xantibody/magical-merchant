@@ -22,19 +22,14 @@ function noteRows(note: NoteState): (PickRow | false)[] {
     note.writing && { id: "done", label: t().viewer.done, aside: "Esc", run: note.done },
     // Comparing, the page is a version's: it is read, not written
     !note.writing &&
-      note.comparing === undefined && {
-        id: "write",
-        label: t().viewer.write,
-        aside: "E",
-        run: note.write,
-      },
+      !note.comparing && { id: "write", label: t().viewer.write, aside: "E", run: note.write },
     { id: "map", label: t().notes.map, aside: shortcutLabel("noteMap"), run: note.toggleMap },
-    // The panel does not open over writing
+    // The note's sheet does not come up over writing
     !note.writing && {
       id: "about",
       label: codex ? t().codex.about : t().notes.about,
       aside: shortcutLabel("noteActions"),
-      run: note.togglePanel,
+      run: note.toggleSheet,
     },
     codex && {
       id: "history",

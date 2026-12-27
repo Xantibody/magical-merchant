@@ -73,11 +73,11 @@
    Where two of them stand side by side, their sheets keep them far enough apart that the
    boxes meet without overlapping (hit-area.test.ts) */
 @media (max-width: 767px) {
-  :where(.browse-chip, .browse-clear, .paper-back, .sheet-summary .detail-action-pill) {
+  :where(.browse-chip, .browse-clear) {
     position: relative;
   }
 
-  :where(.browse-chip, .browse-clear, .paper-back, .sheet-summary .detail-action-pill)::before {
+  :where(.browse-chip, .browse-clear)::before {
     content: "";
     position: absolute;
     inset: min(0px, (100% - 44px) / 2);

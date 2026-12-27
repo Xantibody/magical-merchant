@@ -80,8 +80,34 @@ const SCRAWL = shell(
   </div>`,
 );
 
-/** The page alone (85): its way back is the one thing over it. */
-const PAPER = `<div class="app app--paper"><button class="paper-back">${ICON}戻す</button></div>`;
+/** An open note's sheet, its tags being edited: a tag, its ×, and the ones in use. */
+const NOTE_SHEET = `
+  <div class="foot-sheet-layer">
+    <div class="foot-sheet">
+      <div class="foot-sheet-body">
+        <div class="sheet-words tag-editor">
+          <span class="tag-editor-own">
+            <button class="sheet-word">#daily</button>
+            <button class="tag-editor-remove">${ICON}</button>
+          </span>
+          <span class="tag-editor-own">
+            <button class="sheet-word">#2026-08</button>
+            <button class="tag-editor-remove">${ICON}</button>
+          </span>
+          <input class="tag-editor-input" />
+          <div class="sheet-words tag-editor-offered">
+            <button class="sheet-word">#design</button>
+            <button class="sheet-word">#perf</button>
+          </div>
+        </div>
+        <button class="pick-row">マップ</button>
+        <button class="hold-button long-press pick-row hold-button--danger">
+          <span class="hold-button-label">削除</span>
+        </button>
+      </div>
+      <div class="foot-row"><button class="foot-word foot-word--first">閉じる</button></div>
+    </div>
+  </div>`;
 
 const NOTE_LIST = shell(
   `
@@ -142,6 +168,7 @@ describe("the small controls on a phone", () => {
     await import("../index.css");
     await import("./workspace.css");
     await import("./browse.css");
+    await import("./tag-editor.css");
     await page.viewport(390, 844);
   });
 
@@ -154,7 +181,8 @@ describe("the small controls on a phone", () => {
     ["the word at the foot, and what makes one", NOTE_LIST, ".foot-word"],
     ["the rows of the note list", NOTE_LIST, ".list-row"],
     ["the way back and what can be done with a note", NOTE, ".foot-word"],
-    ["the way back from the page alone", PAPER, ".paper-back"],
+    ["a tag's × and the tags in use", NOTE_SHEET, ".tag-editor-remove, .tag-editor-offered *"],
+    ["the rows of an open note's sheet", NOTE_SHEET, ".pick-row"],
     ["Browse's chips", BROWSE, ".browse-chip, .browse-clear"],
   ])("takes a tap anywhere within 44px of %s", async (_place, html, selector) => {
     document.body.innerHTML = html;
@@ -197,12 +225,9 @@ describe("the small controls on a phone", () => {
   });
 
   // The rule is about where a finger lands, not about drawing bigger chrome
-  it.each([
-    [".browse-chip", BROWSE],
-    [".paper-back", PAPER],
-  ])("keeps %s drawn at its own size", (selector, html) => {
-    document.body.innerHTML = html;
+  it("keeps Browse's chips drawn at their own size", () => {
+    document.body.innerHTML = BROWSE;
 
-    expect(element(selector).getBoundingClientRect().height).toBeLessThan(44);
+    expect(element(".browse-chip").getBoundingClientRect().height).toBeLessThan(44);
   });
 });

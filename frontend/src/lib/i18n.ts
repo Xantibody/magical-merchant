@@ -34,11 +34,6 @@ function sizeOf(bytes: number): string {
   return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
 }
 
-/** The span in "committed M versions over N months". In days when a month is not full. */
-interface Span {
-  months: number;
-  days: number;
-}
 /** The value kept in the settings. `system` follows the device's language. */
 export type LocalePreference = Locale | "system";
 
@@ -138,18 +133,14 @@ const ja = {
   notes: {
     empty: "Note がありません",
     emptyHint: "新規から始めると、ここに並びます。",
-    readOnly: "読み取り専用",
-    /** The right panel's name. */
+    /** The name of the sheet an open note's … calls up. */
     panel: "この Note",
-    /** The board's row that opens that panel. */
+    /** The row that calls it up, while ⌘ is held. */
     about: "この Note のこと",
-    view: "表示",
     map: "マップ",
     examples: "記入例",
-    /** Both live in the one frontmatter key `view`, so turning one on turns the other off. */
     details: "詳細",
     revert: "編集前に戻す",
-    revertNeedsEdit: "この端末で編集するとここから戻せます",
     savedAt: (time: string) => `${time} に保存`,
     titlePlaceholder: "タイトル",
     bodyPlaceholder: "Note を書く…",
@@ -221,18 +212,14 @@ const ja = {
   viewer: {
     write: "書く",
     done: "完了",
-    tidy: "整える",
     pointedFrom: "ここを指す記録",
   },
   codex: {
     empty: "育てる文書がまだありません",
-    emptyHint: "Note のパネルから Codex にするか、新規から始めます。",
-    /** The right panel's first tab on a Codex. */
+    emptyHint: "開いた Note を Codex にするか、ここで新しく作ります。",
     panel: "この Codex",
     about: "この Codex のこと",
     promote: "Codex にする",
-    /** The second line under "Make a Codex" in the panel. What is gained, before any confirmation. */
-    promoteSub: "版を刻める文書として育てる",
     promoted: "Codex にしました",
     promoteFailed: "Codex にできませんでした",
     createFailed: "Codex を作れませんでした",
@@ -240,7 +227,6 @@ const ja = {
     committed: (n: number) => `版 ${n} を刻みました`,
     commitFailed: "刻めませんでした",
     history: "履歴",
-    draft: "下書き",
     restored: "この版に戻しました。戻す前の下書きは履歴にあります",
     /**
      * The restoring write went through, but the reload after it never reached the screen.
@@ -251,41 +237,17 @@ const ja = {
       "この版に戻しましたが、戻した本文を画面に出せませんでした。開き直してください",
     restoreFailed: "戻せませんでした",
     sameShort: "同じ内容",
-    noVersions: "版なし",
     noVersionsHint: "まだ版がありません。いまの本文が最初の版になります。",
-    close: "閉じる",
-    /** "Version 4". The spine row and the status details. */
     versionN: (n: number) => `版 ${n}`,
     /** "+312 B from version 4". The distance from the latest version. */
     deltaFromLatest: (n: number, delta: number) => `版 ${n} から ${sizeDelta(delta)}`,
-    /** "Committed 4 versions over 9 months". The time since the first version and the count. */
-    cadence: (count: number, span: Span): string => {
-      if (span.months >= 1) {
-        return `${span.months} か月で ${count} 回刻んだ`;
-      }
-      return span.days >= 1 ? `${span.days} 日で ${count} 回刻んだ` : `今日 ${count} 回刻んだ`;
-    },
     /** "After 7 days". The toast right after a version is committed. */
     sinceDays: (days: number) => `${days} 日ぶり`,
-    /** The second line of the draft row. Which number it becomes once committed. */
-    nextVersion: (n: number) => `刻めば版 ${n}`,
-    /** When the draft has not moved from the latest version. */
-    sameAsVersion: (n: number) => `版 ${n} と同じ内容`,
-    /** "First version · 2.1 KB". The second line of the oldest row. */
-    firstVersion: (bytes: number) => `最初の版 · ${sizeOf(bytes)}`,
-    /** The "restore version 3" shown under the selected version. */
-    restoreN: (n: number) => `版 ${n} に戻す`,
-    /** Inside the compare bar. It is narrow, so the line above says the version number. */
+    /** Beside the version it goes back to, so it does not say which. */
     restoreShort: "戻す",
-    /** The foot of the panel while the history tab is open. */
-    historyFoot: "版を押すと本文で比べる · Esc で閉じる",
-    /** What compare mode calls itself. The compare bar and the status details show it. */
+    /** Comparing, at the foot: the version, pressed for another one, and the way out. */
     comparing: (n: number) => `版 ${n} と比較中`,
-    /** "3 lines added · 1 line removed". The lines moved between the chosen version and the draft. */
-    lineDelta: (added: number, removed: number): string =>
-      [added > 0 ? `${added} 行追加` : undefined, removed > 0 ? `${removed} 行削除` : undefined]
-        .filter(Boolean)
-        .join(" · "),
+    stopComparing: "やめる",
     sizeDelta,
     sizeOf,
     beforeRestore: "戻す前",
@@ -355,10 +317,8 @@ const ja = {
   tags: {
     /** The label over the suggestions. */
     suggestLabel: "使ったことのあるタグ",
-    addNew: (q: string) => `「${q}」を新しく追加`,
-    footHint: "本文の #タグ は本文側で編集 · ↑↓ Enter Esc",
-    /** The dashed chip in the phone's panel screen. */
-    add: "追加",
+    addNew: (q: string) => `#${q} を足す`,
+    add: "タグを足す",
     /** A tag that comes from the body's `#tag`. It cannot be removed from here. */
     fromBody: "本文の #タグ は本文側で編集",
   },
@@ -366,10 +326,8 @@ const ja = {
     unreadable: "メタデータを読み取れません",
     created: "作成",
     updated: "更新",
-    environment: "環境",
     removeTag: (tag: string) => `タグ ${tag} を外す`,
     tagRemoved: (tag: string) => `タグ ${tag} を外しました`,
-    addTag: "タグを追加",
     saveFailed: "保存できませんでした",
     os: "OS",
     battery: "バッテリー",
@@ -658,17 +616,12 @@ const ja = {
     paperBack: "操作を戻す",
     /** 88: a linked note lifted over the one being read. */
     peekOpen: "開く",
-    peekClose: "閉じる",
     peekMissing: "このリンク先は見つかりません",
     /** 22: the thumb at Scrawl's right edge. */
     scrub: "日付をたどる",
-    /** The sheet's grip (29). */
-    grip: "引き上げると広がります",
   },
   /** The reach: everything at the thumb, and the app reached from outside it. */
   reach: {
-    /** The phone sheet's foot row: "back to before this edit" in one word. */
-    revertShort: "戻す",
     /** What the foot says while "make" or "write" is carried into the page. */
     carryMake: "Note の上で離すと、その末尾に書き足す",
     dropOnNote: (title: string) => `「${title}」の末尾に書く`,
@@ -813,15 +766,12 @@ const en: Messages = {
   notes: {
     empty: "No Notes yet",
     emptyHint: "Start one with New and it lands here.",
-    readOnly: "Read-only",
     panel: "This Note",
     about: "About this Note",
-    view: "View",
     map: "Map",
     examples: "Examples",
     details: "Details",
     revert: "Back to before this edit",
-    revertNeedsEdit: "Edit on this device and you can step back here",
     savedAt: (time: string) => `Saved at ${time}`,
     titlePlaceholder: "Title",
     bodyPlaceholder: "Write a Note…",
@@ -868,16 +818,14 @@ const en: Messages = {
   viewer: {
     write: "Write",
     done: "Done",
-    tidy: "Tidy",
     pointedFrom: "Pointing here",
   },
   codex: {
     empty: "Nothing is growing yet",
-    emptyHint: "Turn a Note into a Codex from its panel, or start one with New.",
+    emptyHint: "Turn an open Note into a Codex, or make one here.",
     panel: "This Codex",
     about: "About this Codex",
     promote: "Make a Codex",
-    promoteSub: "Grow it as a document you commit versions of",
     promoted: "Made a Codex",
     promoteFailed: "Could not make it a Codex",
     createFailed: "Could not create a Codex",
@@ -885,41 +833,18 @@ const en: Messages = {
     committed: (n: number) => `Committed version ${n}`,
     commitFailed: "Could not commit it",
     history: "History",
-    draft: "Draft",
     restored: "Restored this version. The draft from before is in the history",
     restoredNotShown:
       "Restored this version, but its body could not be put on screen. Please reopen the Codex",
     restoreFailed: "Could not restore it",
     sameShort: "same",
-    noVersions: "No versions",
     noVersionsHint: "No versions yet. The current text becomes the first one.",
-    close: "Close",
     versionN: (n: number) => `v${n}`,
     deltaFromLatest: (n: number, delta: number) => `${sizeDelta(delta)} since v${n}`,
-    cadence: (count: number, span: Span): string => {
-      const versions = `${count} version${count === 1 ? "" : "s"}`;
-      if (span.months >= 1) {
-        return `${versions} in ${span.months} month${span.months === 1 ? "" : "s"}`;
-      }
-      return span.days >= 1
-        ? `${versions} in ${span.days} day${span.days === 1 ? "" : "s"}`
-        : `${versions} today`;
-    },
     sinceDays: (days: number) => `after ${days} day${days === 1 ? "" : "s"}`,
-    nextVersion: (n: number) => `commit and it is v${n}`,
-    sameAsVersion: (n: number) => `same as v${n}`,
-    firstVersion: (bytes: number) => `first version · ${sizeOf(bytes)}`,
-    restoreN: (n: number) => `Restore v${n}`,
     restoreShort: "Restore",
-    historyFoot: "Press a version to compare it in the body · Esc closes",
     comparing: (n: number) => `Comparing with v${n}`,
-    lineDelta: (added: number, removed: number): string =>
-      [
-        added > 0 ? `${added} line${added === 1 ? "" : "s"} added` : undefined,
-        removed > 0 ? `${removed} line${removed === 1 ? "" : "s"} removed` : undefined,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+    stopComparing: "Stop",
     sizeDelta,
     sizeOf,
     beforeRestore: "before restore",
@@ -995,19 +920,16 @@ const en: Messages = {
   },
   tags: {
     suggestLabel: "Tags you have used",
-    addNew: (q: string) => `Add “${q}” as new`,
-    footHint: "Edit #tags in the body itself · ↑↓ Enter Esc",
-    add: "Add",
+    addNew: (q: string) => `Add #${q}`,
+    add: "Add a tag",
     fromBody: "Edit #tags in the body itself",
   },
   meta: {
     unreadable: "Cannot read the metadata",
     created: "Created",
     updated: "Updated",
-    environment: "Surroundings",
     removeTag: (tag: string) => `Remove the tag ${tag}`,
     tagRemoved: (tag: string) => `Removed the tag ${tag}`,
-    addTag: "Add a tag",
     saveFailed: "Could not save it",
     os: "OS",
     battery: "Battery",
@@ -1271,13 +1193,10 @@ const en: Messages = {
     paperHint: "Tap twice with two fingers to bring the controls back",
     paperBack: "Bring the controls back",
     peekOpen: "Open",
-    peekClose: "Close",
     peekMissing: "This link leads nowhere",
     scrub: "Travel through the days",
-    grip: "Pull up to see more",
   },
   reach: {
-    revertShort: "Revert",
     carryMake: "Let go on a Note to add to its end",
     dropOnNote: (title: string) => `Add to the end of “${title}”`,
     carryWrite: "Let go in the page to write from that spot",

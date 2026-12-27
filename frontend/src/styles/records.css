@@ -26,6 +26,11 @@
   background: var(--app-rule);
 }
 
+/* A day of records found, off Scrawl */
+.record-day {
+  padding-top: 14px;
+}
+
 /* The words alone, as high as a finger is, so the row itself is what is pressed */
 .record {
   display: block;

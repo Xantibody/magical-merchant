@@ -20,10 +20,10 @@ export interface NoteKey {
 }
 
 export interface NoteKeyDeps {
-  togglePanel: () => void;
+  toggleSheet: () => void;
   toggleMap: (item: NoteItem) => unknown;
   revertEdit: (item: NoteItem) => unknown;
-  /** The panel docked on its settings tab with the details unfolded. */
+  /** The note's sheet with the details unfolded. */
   openDetails: () => void;
   commitVersion: (item: NoteItem) => unknown;
   toggleHistory: () => void;
@@ -33,7 +33,7 @@ export interface NoteKeyDeps {
 
 export function noteKeys(deps: NoteKeyDeps): NoteKey[] {
   return [
-    { shortcut: "noteActions", run: deps.togglePanel },
+    { shortcut: "noteActions", run: deps.toggleSheet },
     { shortcut: "noteMap", run: deps.toggleMap },
     { shortcut: "noteRevert", run: deps.revertEdit },
     { shortcut: "noteInfo", run: deps.openDetails },

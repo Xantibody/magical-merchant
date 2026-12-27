@@ -1,113 +1,58 @@
 import { describe, it, expect } from "vitest";
-import {
-  daysSince,
-  isBeforeRestore,
-  spanSince,
-  versionClock,
-  versionDay,
-  versionMessage,
-  versionStatusLabel,
-  withDeltas,
-} from "./versions";
+import { daysSince, numberVersions, versionAside } from "./versions";
 import type { Version } from "./commands";
 
-const version = (id: string, bytes: number, message: string | null = null): Version => ({
+const TODAY = new Date("2026-09-24T14:02:00+09:00");
+
+const version = (id: string, message: string | null = null): Version => ({
   id,
   time: "2026-09-17T14:03:00+09:00",
   message,
-  bytes,
+  bytes: 100,
 });
 
-describe("withDeltas", () => {
-  // The list is newest first. The difference is "how many bytes that version added", so
-  // the neighbour is the row one below
-  it("measures each version against the one before it", () => {
-    const rows = withDeltas([version("c", 1500), version("b", 1200), version("a", 1300)]);
+describe("numberVersions", () => {
+  // The list is newest first, and a version's number never changes as more are added
+  it("numbers versions from the oldest", () => {
+    const rows = numberVersions([version("c"), version("b"), version("a")]);
 
-    expect(rows.map((row) => row.delta)).toStrictEqual([300, -100, 1300]);
+    expect(rows.map((row) => [row.version.id, row.number])).toStrictEqual([
+      ["c", 3],
+      ["b", 2],
+      ["a", 1],
+    ]);
   });
 
   it("is empty for a codex with no versions", () => {
-    expect(withDeltas([])).toStrictEqual([]);
+    expect(numberVersions([])).toStrictEqual([]);
   });
 });
 
-describe("versionMessage", () => {
-  // "before restore" is the fixed spelling core writes into the file. The screen shows it
-  // in the current language
-  it("translates the fixed message core writes before a restore", () => {
-    expect(versionMessage(version("a", 1, "before restore"), "戻す前")).toBe("戻す前");
+describe("versionAside", () => {
+  // The time is the local time where it was written. It is not converted to the device's zone
+  it("says the day and the clock off the recorded time", () => {
+    expect(versionAside(version("a"), TODAY)).toBe("9/17 木 14:03");
   });
 
-  it("shows the author's own words untouched and nothing when there are none", () => {
-    expect(versionMessage(version("a", 1, "第 3 章を足した"), "戻す前")).toBe("第 3 章を足した");
-    expect(versionMessage(version("a", 1), "戻す前")).toBe("");
+  it("says the author's own words after them", () => {
+    expect(versionAside(version("a", "第 3 章を足した"), TODAY)).toBe(
+      "9/17 木 14:03 第 3 章を足した",
+    );
   });
-});
 
-describe("withDeltas numbering", () => {
-  it("numbers versions from the oldest", () => {
-    const rows = withDeltas([version("c", 1), version("b", 1), version("a", 1)]);
-
-    expect(rows.map((row) => row.number)).toStrictEqual([3, 2, 1]);
+  // "before restore" is the fixed spelling core writes into the file
+  it("translates the message core writes before a restore", () => {
+    expect(versionAside(version("a", "before restore"), TODAY)).toBe("9/17 木 14:03 戻す前");
   });
 });
 
-describe("version dates", () => {
-  const v = version("a", 1);
-
-  // time is the local time where it was written. It is not converted to the device's time zone
-  it("reads the day and the clock off the recorded time", () => {
-    expect(versionDay(v)).toBe("09/17");
-    expect(versionClock(v)).toBe("14:03");
-  });
+describe("daysSince", () => {
+  const { time } = version("a");
 
   it("counts whole days up to now, never negative", () => {
-    const now = new Date("2026-09-24T14:02:00+09:00");
-    expect(daysSince(v.time, now)).toBe(6);
-    expect(daysSince(v.time, new Date("2026-09-17T15:00:00+09:00"))).toBe(0);
-    expect(daysSince(v.time, new Date("2026-09-10T15:00:00+09:00"))).toBe(0);
-    expect(daysSince("garbage", now)).toBe(0);
-  });
-
-  // Months go by the calendar. It is one month only once the same day of the month is reached
-  it("counts calendar months and falls back to days inside the first month", () => {
-    expect(
-      spanSince("2026-01-01T10:00:00+09:00", new Date("2026-09-17T00:00:00+09:00")),
-    ).toStrictEqual({
-      months: 8,
-      days: 258,
-    });
-    expect(
-      spanSince("2026-01-31T10:00:00+09:00", new Date("2026-02-28T00:00:00+09:00")).months,
-    ).toBe(0);
-    expect(
-      spanSince("2026-09-10T10:00:00+09:00", new Date("2026-09-17T12:00:00+09:00")),
-    ).toStrictEqual({
-      months: 0,
-      days: 7,
-    });
-  });
-
-  it("knows the version core commits before a restore", () => {
-    expect(isBeforeRestore(version("a", 1, "before restore"))).toBe(true);
-    expect(isBeforeRestore(v)).toBe(false);
-  });
-});
-
-describe("versionStatusLabel", () => {
-  // A phone's sheet and the status details both say where the draft stands
-  it("says there are no versions yet", () => {
-    expect(versionStatusLabel({ count: 0, dirty: true, bytes_delta: 0 })).toBe("版なし");
-  });
-
-  it("names the newest version while the draft has not moved", () => {
-    expect(versionStatusLabel({ count: 4, dirty: false, bytes_delta: 0 })).toBe("版 4");
-  });
-
-  it("measures a moved draft from the newest version", () => {
-    expect(versionStatusLabel({ count: 4, dirty: true, bytes_delta: 312 })).toBe(
-      "版 4 から +312 B",
-    );
+    expect(daysSince(time, TODAY)).toBe(6);
+    expect(daysSince(time, new Date("2026-09-17T15:00:00+09:00"))).toBe(0);
+    expect(daysSince(time, new Date("2026-09-10T15:00:00+09:00"))).toBe(0);
+    expect(daysSince("garbage", TODAY)).toBe(0);
   });
 });

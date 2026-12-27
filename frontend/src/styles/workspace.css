@@ -6,14 +6,13 @@
   position: relative;
 }
 
-/* The controls around a note are not text to take away. The viewer's select-all is the
+/* The titles around a note are not text to take away. The viewer's select-all is the
    page's own (⌘A, Android's "Select all"), and with these left out it highlights and
    copies only the note: its title and its body.
    AIDEV-NOTE: the viewer's ⌘A is not answered with a script-made range from the title to
    the body. In Chromium such a range is cut short at the first of these it crosses, so only
    the title came out; the page's own select-all skips them instead */
-.list-pane,
-.backlinks {
+.list-pane {
   user-select: none;
 }
 
@@ -126,15 +125,9 @@
   min-width: 0;
   min-height: 0;
   position: relative;
-  /* What stands to the right of the body column: the open panel and the map. The head
-     row lines up with the body column in what remains after these widths */
-  --panel-w: 0px;
+  /* What stands to the right of the body column: the map. The head row lines up with the
+     body column in what remains after its width */
   --map-w: 0px;
-}
-
-/* Open, the panel takes its width from the body */
-.detail-pane--panel {
-  --panel-w: 320px;
 }
 
 .detail-pane--map {
@@ -148,20 +141,12 @@
    Cutting the width with max-width and using margin auto would drift off the body
    column's left edge */
 .detail-head {
-  --col-room: calc(100% - var(--panel-w) - var(--map-w) - 696px);
-  --col-free: calc(100% - var(--map-w) - 696px);
-  --col-left: max(0px, min(var(--col-free) / 2, var(--col-room)));
+  --col-left: max(0px, (100% - var(--map-w) - 696px) / 2);
   position: relative;
   flex: 0 0 auto;
-  width: calc(100% - var(--panel-w));
-  padding: 90px var(--head-right, max(28px, calc(var(--col-room) + 28px - var(--col-left)))) 0
-    calc(28px + var(--col-left));
-  /* Same 220ms as the panel, tightening to the width the panel opens up. Width and
-     padding are what move because a transform cannot re-wrap the title and the
-     record inside */
-  transition:
-    width 220ms var(--app-ease),
-    padding 220ms var(--app-ease);
+  padding: 90px var(--head-right, calc(28px + var(--col-left))) 0 calc(28px + var(--col-left));
+  /* The padding is what moves as the map comes, because a transform cannot re-wrap the title */
+  transition: padding 220ms var(--app-ease);
 }
 
 .detail-pane--map .detail-head {
@@ -190,21 +175,6 @@
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-}
-
-.detail-action-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: var(--app-input-bg);
-  color: var(--app-text-muted);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
 }
 
 /* The viewer's title: the same heading the field writes, read rather than typed */
@@ -243,38 +213,24 @@
   outline: none;
 }
 
-/* The body and the map sit side by side. With the map closed only the body stretches.
-   The history panel's share is left free by width: the panel stands the full height of the pane */
+/* The body and the map sit side by side. With the map closed only the body stretches */
 .detail-panes {
   flex: 1;
   display: flex;
   min-height: 0;
   min-width: 0;
-  width: calc(100% - var(--panel-w));
-  transition: width 220ms var(--app-ease);
 }
 
-/* The 640px column rests centred while nothing is docked. A docked panel's 320px comes
-   out of the margin to the right of the column first; the column moves left only once
-   that margin is gone, and then only as far as keeps it 28px short of the panel.
-   --col-room is the slack beside the column now, --col-free the slack it had undocked.
-   Percentages here are of .detail-panes, whose width is the pane's less the panel, so
-   the undocked slack adds it back.
-   AIDEV-NOTE: not re-centred in the remaining width. Centring moves the text under
-   the reader's eye by half the panel (160px) every time the panel docks or the history
-   opens, which is the jump this replaced */
+/* The 640px column rests in the middle of what the map leaves it. What is called up lies over
+   it, so nothing else ever moves the text under the reader's eye */
 .detail-body {
-  --col-room: calc(100% - var(--map-w) - 696px);
-  --col-free: calc(var(--col-room) + var(--panel-w));
-  --col-left: max(0px, min(var(--col-free) / 2, var(--col-room)));
+  --col-left: max(0px, (100% - var(--map-w) - 696px) / 2);
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 32px max(28px, calc(var(--col-room) + 28px - var(--col-left))) 40px
-    calc(28px + var(--col-left));
+  padding: 32px calc(28px + var(--col-left)) 40px;
   font-size: 15px;
   line-height: 1.8;
-  /* Moves with the panes' width, over the panel's 220ms */
   transition: padding 220ms var(--app-ease);
 }
 
@@ -472,65 +428,6 @@
   --markmap-code-color: var(--app-text);
 }
 
-/* ---- backlinks (records that point at this note) ---- */
-
-/* Folded at the end of the body. Not a different enough topic to deserve a rule line */
-.backlinks {
-  margin-top: 56px;
-}
-
-.backlinks-summary {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--app-text-muted);
-}
-
-.backlinks-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 4px;
-}
-
-.backlink-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border: none;
-  border-radius: var(--radius-2);
-  background: none;
-  color: var(--app-text-muted);
-  font-family: inherit;
-  font-size: 13px;
-  text-align: start;
-  cursor: pointer;
-}
-
-.backlink-row:hover {
-  background: var(--app-surface-2);
-  color: var(--app-text);
-}
-
-.kind-dot--filled + .backlink-title {
-  font-weight: 600;
-}
-
-.backlink-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.backlink-date {
-  margin-left: auto;
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--app-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 /* ---------------- the palm's parts of a note ---------------- */
 
 @media (max-width: 767px) {
@@ -578,67 +475,6 @@
   }
 }
 
-/* ---------------- a linked note lifted over this one (88) ---------------- */
-
-/* A wide window lays the linked note where the note panel lies, the full height of the page's
-   right edge, and the body yields that room (`detail-pane--panel`): nothing being read is under
-   it. Over the panel when that is open too, since the note just lifted is what was asked for */
-.link-peek-card {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 55;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  width: 320px;
-  border-left: 1px solid var(--app-rule);
-  background: var(--app-surface);
-  overflow: hidden;
-  animation: mm-rise 180ms var(--app-ease);
-}
-
-.link-peek-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 12px 8px 20px;
-}
-
-.link-peek-title {
-  flex: 1;
-  min-width: 0;
-  font-size: 16px;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.link-peek-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.link-peek-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 20px 20px;
-  font-size: 14px;
-  line-height: 1.75;
-}
-
-.link-peek-missing {
-  color: var(--app-text-muted);
-}
-
-.link-peek-sheet .link-peek-body {
-  font-size: 15px;
-}
-
 /* A phone's list is a page like Scrawl's: the page's own ground, so it runs into the veil above
    it without an edge (58). The rows take that ground on their face, so nothing behind shows */
 @media (max-width: 767px) {
@@ -647,4 +483,23 @@
   .list-swipe .list-row {
     background: var(--app-surface);
   }
+}
+
+/* ---------------- a linked note raised over this one (88) ---------------- */
+
+/* The column its text will have when it is opened, on the sheet every called-up thing is on */
+.link-peek {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 640px;
+  max-height: 60dvh;
+  margin: 0 auto;
+  padding: 14px 0 24px;
+}
+
+.link-peek-title {
+  margin: 0 0 14px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 30px;
 }

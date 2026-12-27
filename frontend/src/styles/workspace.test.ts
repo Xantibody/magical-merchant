@@ -383,23 +383,23 @@ describe("note head: the title column follows the body", () => {
     document.body.innerHTML = "";
   });
 
-  function mountHead(
-    mapOpen: boolean,
-    pinned = false,
-  ): { head: HTMLElement; title: HTMLElement; text: HTMLElement } {
+  function mountHead(mapOpen: boolean): {
+    head: HTMLElement;
+    title: HTMLElement;
+    text: HTMLElement;
+  } {
     const flag = mapOpen ? "--map" : "";
     document.body.innerHTML = `
       <div class="app">
         <main class="app-main">
           <div class="workspace">
             <div class="list-pane"></div>
-            <div class="detail-pane detail-pane${flag} ${pinned ? "detail-pane--panel" : ""}">
+            <div class="detail-pane detail-pane${flag}">
               <div class="detail-head"><div class="detail-title-row"><input class="note-title-input" value="題" /></div></div>
               <div class="detail-panes detail-panes${flag}">
                 <div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div>
                 ${mapOpen ? '<aside class="detail-map"></aside>' : ""}
               </div>
-              <aside class="note-panel ${pinned ? "note-panel--open" : ""}"></aside>
             </div>
           </div>
         </main>
@@ -420,55 +420,15 @@ describe("note head: the title column follows the body", () => {
   // Laying the map alongside on the right shifts the body column left. The title starts where
   // the body text starts, whatever stands to the right of it
   it.each([
-    ["without the map", false, false],
-    ["with the map alongside", true, false],
-    ["with the panel docked", false, true],
-    ["with the map and the panel", true, true],
-  ])("starts the title where the body text starts (%s)", async (_name, mapOpen, pinned) => {
+    ["without the map", false],
+    ["with the map alongside", true],
+  ])("starts the title where the body text starts (%s)", async (_name, mapOpen) => {
     await page.viewport(1400, 800);
-    const { title, text } = mountHead(mapOpen, pinned);
+    const { title, text } = mountHead(mapOpen);
 
     expect(leftOf(title)).toBe(leftOf(text));
+    expect(text.getBoundingClientRect().width).toBeCloseTo(640, 0);
   });
-
-  // Docking the panel must not throw the text you are reading sideways. Where the room to the
-  // right of the column covers the panel's 320px, the column does not move at all
-  it.each([
-    ["without the map", 1720, false],
-    ["with the map alongside", 2080, true],
-  ])(
-    "keeps the body column in place when the panel docks with room to spare (%s)",
-    async (_name, width, mapOpen) => {
-      await page.viewport(width, 800);
-      const before = leftOf(mountHead(mapOpen).text);
-      const docked = mountHead(mapOpen, true);
-
-      expect(leftOf(docked.text)).toBe(before);
-      expect(docked.text.getBoundingClientRect().width).toBeCloseTo(640, 0);
-      expect(leftOf(docked.title)).toBe(leftOf(docked.text));
-    },
-  );
-
-  // Where that room runs out, the column moves left only as far as it must to end 28px short
-  // of the panel, and no further. Re-centring would move it by half the panel, 160px
-  it.each([
-    ["without the map", 1280, false],
-    ["with the map alongside", 1600, true],
-  ])(
-    "moves the body column only by what the panel cannot take from the margin (%s)",
-    async (_name, width, mapOpen) => {
-      await page.viewport(width, 800);
-      const before = leftOf(mountHead(mapOpen).text);
-      const docked = mountHead(mapOpen, true);
-      const body = element(".detail-body").getBoundingClientRect();
-      const shift = before - leftOf(docked.text);
-
-      expect(shift).toBeGreaterThan(0);
-      expect(shift).toBeLessThan(160);
-      expect(round(docked.text.getBoundingClientRect().right)).toBe(round(body.right - 28));
-      expect(leftOf(docked.title)).toBe(leftOf(docked.text));
-    },
-  );
 
   // Cut at the map's edge, a long title would wrap over a column of empty space. It runs on
   // over the map and stops 28px before the right edge
@@ -488,58 +448,6 @@ describe("note head: the title column follows the body", () => {
     const { head } = mountHead(true);
 
     expect(centerOf(head)).toBe(centerOf(element(".detail-map")));
-  });
-});
-
-describe("the note panel", () => {
-  beforeAll(async () => {
-    await import("../index.css");
-    await import("./workspace.css");
-    await import("./note-panel.css");
-  });
-
-  afterEach(async () => {
-    document.body.innerHTML = "";
-    await page.viewport(1280, 800);
-  });
-
-  function mountPanel(state: "closed" | "open"): HTMLElement {
-    document.body.innerHTML = `
-      <div class="app">
-        <div class="app-column">
-          <main class="app-main">
-            <div class="workspace">
-              <div class="detail-pane ${state === "open" ? "detail-pane--panel" : ""}">
-                <div class="detail-head"></div>
-                <div class="detail-panes"><div class="detail-body"></div></div>
-                <aside class="note-panel ${state === "open" ? "note-panel--open" : ""}"></aside>
-              </div>
-            </div>
-          </main>
-        </div>
-      </div>`;
-    return element(".note-panel");
-  }
-
-  // Open, the body column gives it room. With no shadow it is part of the page
-  it("takes its width from the body", () => {
-    const panel = mountPanel("open");
-
-    expect(element(".detail-panes").getBoundingClientRect().right).toBeCloseTo(
-      panel.getBoundingClientRect().left,
-      0,
-    );
-    expect(getComputedStyle(panel).boxShadow).toBe("none");
-  });
-
-  // If the hit area stayed while it is closed, the right 320px of the body could not be pressed
-  it("is out of the way and out of reach while it is closed", () => {
-    const style = getComputedStyle(mountPanel("closed"));
-
-    expect(style.opacity).toBe("0");
-    expect(style.visibility).toBe("hidden");
-    expect(style.pointerEvents).toBe("none");
-    expect(style.transform).toBe("matrix(1, 0, 0, 1, 24, 0)");
   });
 });
 
@@ -582,8 +490,7 @@ describe("a phone's list", () => {
   /**
    * On a phone the list and the body are one page each and swap in the same place. Without
    * motion in the swap it cannot be read whether the row that was tapped opened or the
-   * screen jumped somewhere else. It rises over 180ms, the same as the history page
-   * (`history.css`).
+   * screen jumped somewhere else. It rises over 180ms, as everything that enters does.
    */
   it("rises when the note takes the page on a phone", async () => {
     await page.viewport(390, 800);
@@ -675,7 +582,6 @@ describe("a phone's Note: titles under months, then a title over its words", () 
     await import("../index.css");
     await import("./palm.css");
     await import("./workspace.css");
-    await import("./history.css");
   });
 
   afterEach(() => {
@@ -711,30 +617,6 @@ describe("a phone's Note: titles under months, then a title over its words", () 
 
     expect(getComputedStyle(element(".list-row")).backgroundColor).toBe(
       getComputedStyle(element(".list-pane")).backgroundColor,
-    );
-  });
-
-  // The bar says what is being compared and holds the way out of it
-  it("stands the compare bar clear over the line at the foot", async () => {
-    await page.viewport(390, 844);
-    document.body.innerHTML = `
-      <div class="app"><div class="app-column"><main class="app-main">
-        <div class="workspace workspace--detail"><div class="detail-pane">
-          <div class="detail-panes"><div class="detail-body"></div></div>
-          <div class="compare-bar"><span class="compare-bar-text">版 2 と比較中</span>
-            <button class="icon-button compare-bar-close">×</button></div>
-        </div></div>
-        <div class="foot-line"><button class="foot-word">‹ Codex</button></div>
-      </main></div></div>`;
-    // The page and the bar both rise into their places
-    await Promise.all(document.getAnimations().map((animation) => animation.finished));
-    const bar = element(".compare-bar").getBoundingClientRect();
-    const close = element(".compare-bar-close");
-    const box = close.getBoundingClientRect();
-
-    expect(bar.bottom).toBeLessThanOrEqual(element(".foot-word").getBoundingClientRect().top);
-    expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(
-      close,
     );
   });
 
