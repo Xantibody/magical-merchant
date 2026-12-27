@@ -43,8 +43,11 @@ function PreviewLine(props: { block: PreviewBlock; prev: string | undefined }): 
   const text = (): JSX.Element => <PreviewText text={props.block.text} prev={props.prev} />;
   return (
     <Switch fallback={<p class="templates-preview-paragraph">{text()}</p>}>
-      <Match when={props.block.kind === "heading" && props.block}>
-        {(heading) => (heading().level === 1 ? <h1>{text()}</h1> : <h2>{text()}</h2>)}
+      <Match when={props.block.kind === "heading" && props.block.level === 1}>
+        <h1>{text()}</h1>
+      </Match>
+      <Match when={props.block.kind === "heading"}>
+        <h2>{text()}</h2>
       </Match>
       <Match when={props.block.kind === "task" && props.block}>
         <p class="templates-preview-task">{text()}</p>
