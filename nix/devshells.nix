@@ -144,7 +144,6 @@ in
       buildInputs =
         androidToolchain
         ++ [
-          pkgs.wrangler
           pkgs.agent-browser
         ]
         ++ jsToolchain
@@ -177,11 +176,6 @@ in
   };
 
   frontend = pkgs.mkShell (playwrightEnv // { buildInputs = jsToolchain; });
-
-  # wrangler is a devDependency in worker/package.json, so the nix one is not needed
-  worker = pkgs.mkShell {
-    buildInputs = jsToolchain;
-  };
 
   # tests/screens checks and tests its TypeScript in CI with this; shooting needs the default shell's Rust too
   screens = pkgs.mkShell {

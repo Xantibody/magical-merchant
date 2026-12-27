@@ -48,9 +48,6 @@ keystore.properties
 plans/
 /sample/
 
-# Wrangler local secrets
-.dev.vars
-
 # Profiling artifacts
 profiles/
 
@@ -70,8 +67,10 @@ profiles/
 .vitest-attachments/
 __screenshots__/
 
-# Wrangler / miniflare local state. It mirrors the R2 bucket, i.e. real notes
+# What Wrangler left in a checkout that ran the sync Worker of earlier versions: a copy of
+# the bucket, i.e. real notes, and its secrets. The Worker is gone and these are not
 .wrangler/
+.dev.vars
 
 # `just sandbox` writes here: a copy of fixtures/, whatever you then type into
 # it, and your own templates if you asked for them. Never the other way round

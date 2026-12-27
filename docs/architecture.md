@@ -23,7 +23,6 @@ needs by where it is.
 | `core/`     | `magical-merchant-core`: everything the app, the CLI, the MCP server and the widgets share              |
 | `cli/`      | `magical-merchant-cli`: the terminal client and the MCP server                                          |
 | `android/`  | The Go patchers applied to the generated `backend/gen/android` (widget, TLS, signing) and their recipes |
-| `worker/`   | The Cloudflare Worker earlier versions synced through; nothing calls it any more                        |
 | `tests/`    | Tools that test the whole app from outside it: `screens/` (every screen as pictures and trees, diffed)  |
 | `xtask/`    | `cargo xtask sandbox …`                                                                                 |
 | `fixtures/` | One record of every surface, read by the core's tests                                                   |

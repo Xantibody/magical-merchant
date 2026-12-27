@@ -56,7 +56,7 @@ export function Row(props: {
   label: string;
   desc?: string;
   labelFor?: string;
-  /** A tall control (glyph management, Workers URL) is aligned to the top edge. */
+  /** A tall control (glyph management, the bucket) is aligned to the top edge. */
   tall?: boolean;
   children: JSX.Element;
 }): JSX.Element {

@@ -115,7 +115,6 @@ magical-merchant/
 ├── frontend/       # SolidJS frontend (TypeScript)
 ├── backend/        # Tauri 2 backend (Rust)
 ├── android/        # Patchers for the generated Android project (widgets, TLS, signing)
-├── worker/         # The sync server of earlier versions (no longer used)
 ├── fixtures/       # Sample data: one of every surface, read by the core's tests
 ├── xtask/          # `cargo xtask sandbox …`, the app over a copy of fixtures/
 ├── docs/           # Documentation

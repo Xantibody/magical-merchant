@@ -36,7 +36,6 @@ jobs:
       # 手で回すのは「filter を信用したくないとき」なので、そこだけは全部走らせる
       rust: ${{ steps.filter.outputs.rust || 'true' }}
       frontend: ${{ steps.filter.outputs.frontend || 'true' }}
-      worker: ${{ steps.filter.outputs.worker || 'true' }}
       screens: ${{ steps.filter.outputs.screens || 'true' }}
       nix-package: ${{ steps.filter.outputs.nix-package || 'true' }}
       desktop-package: ${{ steps.filter.outputs.desktop-package || 'true' }}
@@ -81,12 +80,6 @@ jobs:
             # main だった。外から足すのは共有の入力だけ
             frontend:
               - 'frontend/**'
-              - '.oxlintrc.json'
-              - 'flake.nix'
-              - 'nix/devshells.nix'
-              - 'flake.lock'
-            worker:
-              - 'worker/**'
               - '.oxlintrc.json'
               - 'flake.nix'
               - 'nix/devshells.nix'
@@ -183,8 +176,8 @@ jobs:
   # the patterns that leak (credentials left behind, an expression expanded
   # straight into run). Those two do not go through the nix devshell: adding
   # them to flake.nix would make paths-filter count it as an input of rust,
-  # frontend, worker and android, and a workflow lint change would bring the
-  # 45-minute APK build with it.
+  # frontend and android, and a workflow lint change would bring the 45-minute
+  # APK build with it.
   #
   # Source comments are English and spelled right (justfile: comments), over
   # the whole tree: the same recipe `just check` runs locally
@@ -286,42 +279,6 @@ jobs:
           path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
           key: ${{ steps.pnpm-store.outputs.cache-primary-key }}
 
-  worker:
-    needs: [changes, lint]
-    if: needs.changes.outputs.worker == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-nix
-        with:
-          name: worker
-          hash: ${{ hashFiles('flake.lock', 'flake.nix', 'nix/devshells.nix') }}
-          max-store-size: 2G
-      - name: Get pnpm store directory
-        id: pnpm-cache
-        run: echo "STORE_PATH=$(nix develop .#worker --command pnpm store path)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
-        id: pnpm-store
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: pnpm-worker-${{ runner.os }}-${{ hashFiles('worker/pnpm-lock.yaml') }}
-          restore-keys: |
-            pnpm-worker-${{ runner.os }}-
-      - name: check
-        run: nix develop .#worker --command just worker::check
-      - name: test
-        run: nix develop .#worker --command just worker::test
-      - uses: actions/cache/save@v6
-        if: github.ref == 'refs/heads/main' && steps.pnpm-store.outputs.cache-hit != 'true'
-        with:
-          path: ${{ steps.pnpm-cache.outputs.STORE_PATH }}
-          key: ${{ steps.pnpm-store.outputs.cache-primary-key }}
-
-  # The TypeScript only: taking the shots needs macOS and a window, and the app it drives
-  # (tests/screens/app) is checked and tested in rust
   screens:
     needs: [changes, lint]
     if: needs.changes.outputs.screens == 'true'
@@ -494,7 +451,6 @@ jobs:
       - changes
       - rust
       - frontend
-      - worker
       - screens
       - android
       - nixos-module

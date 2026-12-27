@@ -1,5 +1,5 @@
 {
-  description = "Magical Merchant: Rust core, Tauri app, and Cloudflare Workers sync";
+  description = "Magical Merchant: Rust core and Tauri app, synced through an S3-compatible bucket";
 
   # AIDEV-NOTE: no cachix in nixConfig. No devShell needs it, and an untrusted installing user ignores it anyway (docs/install.md)
   inputs = {

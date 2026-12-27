@@ -70,14 +70,6 @@
       enabled: false,
     },
     {
-      description: "worker は nix ビルドに入らないので frontend と分ける",
-      matchManagers: ["npm"],
-      matchFileNames: ["worker/package.json"],
-      groupName: "worker dependencies",
-      minimumReleaseAge: "1 day",
-      internalChecksFilter: "strict",
-    },
-    {
       description: "ワークスペース 3 crate ぶんが個別に出ると多い。major は config:recommended が切り出す",
       matchManagers: ["cargo"],
       matchUpdateTypes: ["minor", "patch"],

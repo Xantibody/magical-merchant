@@ -129,7 +129,6 @@ fetch what they need:
 | `.#default`  | Everything above                     | Local development |
 | `.#rust`     | Rust + clippy + just                 | CI (`rust`)       |
 | `.#frontend` | Node toolchain + Playwright browsers | CI (`frontend`)   |
-| `.#worker`   | Node toolchain                       | CI (`worker`)     |
 | `.#screens`  | Node toolchain                       | CI (`screens`)    |
 | `.#android`  | `.#default` minus browser automation | Release APK build |
 
@@ -137,18 +136,18 @@ fetch what they need:
 
 ### Root recipes
 
-| Command         | Description                                                        | CI  |
-| --------------- | ------------------------------------------------------------------ | --- |
-| `just fmt`      | Format all files (`nix fmt`)                                       | ✓   |
-| `just check`    | The four module checks + `comments`                                | ✓   |
-| `just comments` | Vale (English only, the proper nouns, proselint) and typos         | ✓   |
-| `just test`     | `rust::test` + `frontend::test` + `worker::test` + `screens::test` | ✓   |
-| `just verify`   | `fmt` → `check` → `test`. Run it before calling something done     |     |
-| `just dev`      | `frontend::dev` — the one recipe worth a short name                |     |
-| `just sandbox`  | The app over a copy of `fixtures/` (see [Sandbox](#sandbox))       |     |
+| Command         | Description                                                    | CI  |
+| --------------- | -------------------------------------------------------------- | --- |
+| `just fmt`      | Format all files (`nix fmt`)                                   | ✓   |
+| `just check`    | The three module checks + `comments`                           | ✓   |
+| `just comments` | Vale (English only, the proper nouns, proselint) and typos     | ✓   |
+| `just test`     | `rust::test` + `frontend::test` + `screens::test`              | ✓   |
+| `just verify`   | `fmt` → `check` → `test`. Run it before calling something done |     |
+| `just dev`      | `frontend::dev` — the one recipe worth a short name            |     |
+| `just sandbox`  | The app over a copy of `fixtures/` (see [Sandbox](#sandbox))   |     |
 
 Everything else is reached through its module — `just frontend::…`,
-`just rust::…`, `just android::…`, `just worker::…`, `just screens::…`. Run `just --list <module>` to see them.
+`just rust::…`, `just android::…`, `just screens::…`. Run `just --list <module>` to see them.
 CI does not call `verify`; it calls the module recipes directly, in
 jobs that a path filter can skip.
 
@@ -178,13 +177,6 @@ every sync with `UnknownPreconfigured`.
 | `just frontend::dev-browser` | Vite + IPC mock in a plain browser                 |     |
 | `just frontend::build`       | Build macOS .app (Apple Silicon)                   |     |
 | `just frontend::icons`       | Regenerate icons from the SVG                      |     |
-
-### Worker recipes (`worker::`)
-
-| Command              | Description         | CI  |
-| -------------------- | ------------------- | --- |
-| `just worker::check` | oxlint + tsc + knip | ✓   |
-| `just worker::test`  | Vitest              | ✓   |
 
 ### Screens recipes (`screens::`)
 
