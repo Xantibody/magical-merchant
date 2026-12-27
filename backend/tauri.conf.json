@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/nicegram/nicegram-app-schemas/refs/heads/main/tauri/tauri.conf.json",
+  "$schema": "https://schema.tauri.app/config/2",
   "productName": "Magical Merchant",
   "version": "0.8.1",
   "identifier": "com.magical-merchant.app",
