@@ -93,6 +93,9 @@ version does not talk to it, and the two kinds of sync never see each other.
    day keeps the records of both sides, and any other file is treated as
    [a conflict](#when-two-devices-changed-the-same-file).
 5. After a few days without surprises, delete the Worker and the old bucket.
+   What they left on a device is of no use without them and can go too: the
+   login in the keyring (`com.magical-merchant.app`, account `auth-jwt`) and
+   `.sync-state.json` in the app's data directory.
 
 A device that synced on its own says each time it starts that sync is not set
 up. Until it is connected, everything stays on the device.
