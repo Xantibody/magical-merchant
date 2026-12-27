@@ -38,7 +38,8 @@ stdenv.mkDerivation (finalAttrs: {
       ../xtask
       ../tests/bucket
       ../tests/screens/app
-      ../backend
+      # gen/ is the Android project, and its Kotlin must not rebuild the desktop app
+      (lib.fileset.difference ../backend ../backend/gen)
       ../frontend/src
       ../frontend/package.json
       ../frontend/pnpm-lock.yaml

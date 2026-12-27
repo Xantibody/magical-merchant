@@ -16,19 +16,19 @@ Other guides: [Feature tour](features.md) ·
 One directory answers to one test command, so a change names the tests it
 needs by where it is.
 
-| Directory   | Holds                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------- |
-| `frontend/` | The SolidJS app: `src/`, the two pages, `public/`, the Vite / Vitest / TypeScript config, the IPC mock  |
-| `backend/`  | The Tauri crate (`magical-merchant-app`): the commands the webview calls, the plugins, the bundle       |
-| `core/`     | `magical-merchant-core`: everything the app, the CLI, the MCP server and the widgets share              |
-| `cli/`      | `magical-merchant-cli`: the terminal client and the MCP server                                          |
-| `android/`  | The Go patchers applied to the generated `backend/gen/android` (widget, TLS, signing) and their recipes |
-| `tests/`    | Tools that test the whole app from outside it: `screens/` (every screen as pictures and trees, diffed)  |
-| `xtask/`    | `cargo xtask sandbox …`                                                                                 |
-| `fixtures/` | One record of every surface, read by the core's tests                                                   |
-| `nix/`      | Packages, modules and the devshells                                                                     |
-| `rust/`     | The Rust just recipes                                                                                   |
-| `docs/`     | These pages                                                                                             |
+| Directory   | Holds                                                                                                  |
+| ----------- | ------------------------------------------------------------------------------------------------------ |
+| `frontend/` | The SolidJS app: `src/`, the two pages, `public/`, the Vite / Vitest / TypeScript config, the IPC mock |
+| `backend/`  | The Tauri crate (`magical-merchant-app`): the commands the webview calls, the plugins, the bundle      |
+| `core/`     | `magical-merchant-core`: everything the app, the CLI, the MCP server and the widgets share             |
+| `cli/`      | `magical-merchant-cli`: the terminal client and the MCP server                                         |
+| `android/`  | The Android recipes and guides (widgets, TLS, signing); the project itself is `backend/gen/android`    |
+| `tests/`    | Tools that test the whole app from outside it: `screens/` (every screen as pictures and trees, diffed) |
+| `xtask/`    | `cargo xtask sandbox …`                                                                                |
+| `fixtures/` | One record of every surface, read by the core's tests                                                  |
+| `nix/`      | Packages, modules and the devshells                                                                    |
+| `rust/`     | The Rust just recipes                                                                                  |
+| `docs/`     | These pages                                                                                            |
 
 ## `core/src`
 

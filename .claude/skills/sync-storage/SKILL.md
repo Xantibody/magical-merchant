@@ -174,7 +174,7 @@ this is what a change must not break. The code is `core/src/domain/sync/`
 - TLS: desktop verifies through the OS trust store (rustls-platform-verifier);
   Android uses `webpki-roots` for the sync client because the platform
   verifier reports OCSP-less certificates as Revoked
-  (`android_tls::sync_tls_config`, `android/tls/README.md`)
+  (`android_tls::sync_tls_config`, `android/tls.md`)
 
 ## Widgets & deep links
 
@@ -184,9 +184,9 @@ this is what a change must not break. The code is `core/src/domain/sync/`
   `magical-merchant://widget/…` deep links; handled in AppLayout (`onOpenUrl`
   and `getCurrent` for cold start); note rows navigate with `?file=<filename>`,
   template rows with `?name=<stem>`
-- Widget sources live in `android/widget/`, injected by
-  `just android::setup` (`apply-widget.go` registers the five
-  receivers in the manifest)
+- Widget sources live in the tracked Android project,
+  `backend/gen/android/app/src/main/` (Kotlin in `…/widget/`, the five
+  receivers in `AndroidManifest.xml`); `android/widgets.md` explains them
 - Template widgets show `todayTitle` from core's
   `templates_today` (same helpers as `create_note_from_template`); Kotlin
   never resolves a variable. A template button remembers only the template's

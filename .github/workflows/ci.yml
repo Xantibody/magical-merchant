@@ -65,11 +65,15 @@ jobs:
             # .github/actions/** はここにだけ入れる。setup-nix は全 nix ジョブが
             # 使うが、7 つ全部の filter に入れると action の 1 行直しが 45 分の
             # APK ビルドを連れてくる。rust はそれを使うジョブの中で一番安い
+            #
+            # backend/gen は Android のプロジェクト。Rust はそこに無いので、Kotlin を
+            # 直しただけの PR で rust と desktop-package を回さないように除く
             rust:
               - '.github/actions/**'
               - 'core/**'
-              - 'backend/**'
+              - 'backend/!(gen)/**'
               - 'cli/**'
+              - 'xtask/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'deny.toml'
@@ -115,7 +119,7 @@ jobs:
               - 'tests/bucket/**'
               - 'tests/screens/app/**'
               - 'frontend/src/**'
-              - 'backend/**'
+              - 'backend/!(gen)/**'
               - 'frontend/index.html'
               - 'frontend/capture.html'
               - 'frontend/package.json'
@@ -144,13 +148,8 @@ jobs:
             # ci.yml をここに入れると、フロントのジョブを 1 行直しただけで
             # 12 分の APK ビルドが乗る
             android:
-              - 'android/widget/**'
-              # android::build-debug は android::setup 経由で apply-tls.go も回す
-              - 'android/tls/**'
               - 'backend/**'
               - 'android/justfile'
-              # android::init は frontend::icons を呼ぶ
-              - 'frontend/justfile'
               - 'Cargo.lock'
               - 'flake.nix'
               - 'nix/devshells.nix'
@@ -320,7 +319,7 @@ jobs:
           key: ${{ steps.pnpm-store.outputs.cache-primary-key }}
 
   # ホーム画面ウィジェットの Kotlin とレイアウトは、ここでしか壊れが分からない。
-  # `R.id.*` の解決も、apply-widget.go が書き込んだマニフェストが通るかも、
+  # `R.id.*` の解決も、マニフェストに足した receiver が通るかも、
   # APK を組んで初めて確かめられる。無かった間は「実機に入れるまで気付かない」
   # ままマージできてしまっていた。
   #
@@ -364,11 +363,14 @@ jobs:
       # 生きていると Gradle が「SDK の場所が複数ある」と言って組み立てを拒む。
       # 上の rm がその実体を消すまでの間だけ起きるので、負けると落ちて勝つと
       # 通るレースになっていた。env を消すほうが待つより確実
-      - name: Generate the Android project
-        run: env -u ANDROID_SDK_ROOT nix develop .#android --command just android::init
-      # android::setup を含む。ウィジェットのソースを入れた状態で組む
       - name: The debug APK builds
         run: env -u ANDROID_SDK_ROOT nix develop .#android --command just android::build-debug
+      # プラグインのビルドスクリプトはマニフェストを書き換える。git にある姿と違うまま
+      # 通すと、組んだ APK の中身がどこにも残らず、手元では毎回差分が出る
+      - name: The build leaves the project as git has it
+        run: |
+          git diff --exit-code -- backend/gen
+          test -z "$(git status --porcelain -- backend/gen | tee /dev/stderr)"
       - uses: actions/cache/save@v6
         if: github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
         with:

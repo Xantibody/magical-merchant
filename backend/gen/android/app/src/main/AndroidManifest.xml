@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- AndroidTV support -->
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
+    <application
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@style/Theme.magical_merchant_app"
+        android:usesCleartextTraffic="${usesCleartextTraffic}">
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
+            android:launchMode="singleTask"
+            android:label="@string/main_activity_title"
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+                <!-- AndroidTV support -->
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+            <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
+            <intent-filter >
+                <action android:name="android.intent.action.VIEW" />
+                <!-- ChromeOS ARC++ uses a different action for deep links -->
+                <action android:name="org.chromium.arc.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="magical-merchant" />
+                <data android:host="widget" />
+                
+                
+                
+                
+            </intent-filter>
+            <!-- DEEP LINK PLUGIN. AUTO-GENERATED. DO NOT REMOVE. -->
+        </activity>
+
+        <provider
+          android:name="androidx.core.content.FileProvider"
+          android:authorities="${applicationId}.fileprovider"
+          android:exported="false"
+          android:grantUriPermissions="true">
+          <meta-data
+            android:name="android.support.FILE_PROVIDER_PATHS"
+            android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- The home screen widgets (android/widgets.md). exported="false" wherever it
+             can be: the system's widget service is exempt from the export check, and
+             the sheet is only started through a PendingIntent this app made. -->
+        <activity
+            android:name=".widget.QuickCaptureActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:theme="@style/Theme.QuickCapture"
+            android:windowSoftInputMode="adjustResize|stateAlwaysVisible" />
+
+        <!-- Share → Scrawl is an exported alias of the sheet, not the sheet itself, so
+             other apps reach SEND and nothing else. The sheet only fills in the shared
+             words; sending them stays the person's press. -->
+        <activity-alias
+            android:name=".widget.ShareToScrawl"
+            android:exported="true"
+            android:label="@string/share_to_scrawl_label"
+            android:targetActivity=".widget.QuickCaptureActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
+
+        <receiver
+            android:name=".widget.CaptureBarWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_capture_bar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_capture_bar_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NotesNewWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_notes_new_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_notes_new_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NotesListWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_notes_list_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_notes_list_info" />
+        </receiver>
+
+        <!-- Exported, because a launcher starts it and not every launcher goes through
+             the system to do so. It refuses a widget id that is not this app's.
+
+             AIDEV-NOTE: the space in its closing tag keeps the deep link plugin out. The
+             plugin's build script writes its intent-filter before every closing activity
+             tag it finds, and two screens answering the app's links means Android asks
+             which one to open. -->
+        <activity
+            android:name=".widget.TemplateButtonConfigureActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.TemplateButtonConfigure">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity >
+
+        <receiver
+            android:name=".widget.TemplateButtonWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_template_button_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_template_button_info" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.TemplatesWidgetProvider"
+            android:exported="false"
+            android:label="@string/widget_templates_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_templates_info" />
+        </receiver>
+
+        <!-- BIND_REMOTEVIEWS is what makes exported="false" safe here: only the
+             system, which holds that permission, can bind the list. -->
+        <service
+            android:name=".widget.NotesRemoteViewsService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+    </application>
+</manifest>

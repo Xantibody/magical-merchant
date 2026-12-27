@@ -56,11 +56,6 @@ jobs:
           max-store-size: 6G
           restore-only: "true"
 
-      # ci.yml と同じ理由で消す。ここは rm が同期なので今は当たらないが、
-      # 消えたパスを指したままの環境変数に配信ビルドを預ける必要はない
-      - name: Generate the Android project
-        run: env -u ANDROID_SDK_ROOT nix develop .#android --command just android::init
-
       - name: Restore the signing keystore
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -69,12 +64,12 @@ jobs:
           KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::secret ANDROID_KEYSTORE_BASE64 is not set (see android/signing/README.md)"
+            echo "::error::secret ANDROID_KEYSTORE_BASE64 is not set (see android/signing.md)"
             exit 1
           fi
           keystore="$RUNNER_TEMP/release.jks"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
-          # gen/android は gitignore 済み。パスワードはこのファイルにしか書かない
+          # gen/android/.gitignore がこの名前を外している。パスワードはこのファイルにしか書かない
           cat > backend/gen/android/keystore.properties <<EOF
           storeFile=$keystore
           storePassword=$STORE_PASSWORD
@@ -82,9 +77,8 @@ jobs:
           keyPassword=$KEY_PASSWORD
           EOF
 
-      # ウィジェットの注入と署名設定は android::build-release の依存で走る。
-      # keystore.properties を書いた後でないと android::sign-setup が落ちるので、
-      # このステップは keystore の復元より後に置くこと
+      # ANDROID_SDK_ROOT は ci.yml と同じ理由で消す。ここは rm が同期なので今は
+      # 当たらないが、消えたパスを指したままの環境変数に配信ビルドを預ける必要はない
       - name: Build the signed APK
         run: env -u ANDROID_SDK_ROOT nix develop .#android --command just android::build-release
 

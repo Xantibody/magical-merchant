@@ -1,5 +1,5 @@
 //! The Android home screen widgets, through `WidgetUpdates` in Kotlin
-//! (`android/widget/…/widget/WidgetUpdates.kt`), looked up by name.
+//! (`backend/gen/android/…/widget/WidgetUpdates.kt`), looked up by name.
 //!
 //! The widgets poll every 30 minutes, the platform minimum. A template saved or
 //! a note made from one in the app would otherwise leave a button showing a stale

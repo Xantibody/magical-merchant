@@ -190,34 +190,50 @@ every sync with `UnknownPreconfigured`.
 
 ### Android recipes (`android::`)
 
-| Command                           | Description                                         | CI  |
-| --------------------------------- | --------------------------------------------------- | --- |
-| `just android::init`              | Generate `gen/android` (runs `icons` + the patches) |     |
-| `just android::setup`             | Re-apply the TLS + widget patches to `gen/android`  |     |
-| `just android::sign-setup`        | Re-inject the signing config into Gradle            |     |
-| `just android::dev`               | Development on a connected device                   |     |
-| `just android::build-debug`       | Build the debug APK                                 | ✓   |
-| `just android::build-release`     | Build a signed release APK                          |     |
-| `just android::install [variant]` | Build and install over USB (`debug` / `release`)    |     |
+| Command                           | Description                                      | CI  |
+| --------------------------------- | ------------------------------------------------ | --- |
+| `just android::dev`               | Development on a connected device                |     |
+| `just android::build-debug`       | Build the debug APK                              | ✓   |
+| `just android::build-release`     | Build a signed release APK                       |     |
+| `just android::install [variant]` | Build and install over USB (`debug` / `release`) |     |
 
-`backend/gen/android/` is generated and gitignored, so everything the
-project needs on top of what `tauri android init` writes is re-applied by a
-Go program each time. There are three, all idempotent (each strips and
-re-inserts its own marked block):
+`backend/gen/android/` is the Android project, and it is edited in place like
+the rest of the source. `tauri android init` wrote it once; every build writes
+only the files its own `.gitignore`s name. What is ours in it:
 
-| Patcher                            | What it adds                                                                               |
-| ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| `android/tls/apply-tls.go`         | The Kotlin half of `rustls-platform-verifier`, which the sync client currently bypasses    |
-| `android/widget/apply-widget.go`   | The widget sources, and the five receivers + two activities + list service in the manifest |
-| `android/signing/apply-signing.go` | The release signing config, read from the gitignored `keystore.properties`                 |
+| Where                                                        | What                                                                                                                                |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `app/src/main/java/…/widget/`, `res/`, `AndroidManifest.xml` | The home screen widgets, the capture sheet and the launcher shortcuts ([guide](../android/widgets.md))                              |
+| `app/src/main/java/…/MainActivity.kt`                        | The window that shrinks with the keyboard (#54)                                                                                     |
+| `app/build.gradle.kts`, `app/proguard-rules.pro`             | The Kotlin half of `rustls-platform-verifier` ([guide](../android/tls.md)) and the release signing ([guide](../android/signing.md)) |
+| `res/mipmap-*`, `res/values/ic_launcher_background.xml`      | The launcher icon, written by `just frontend::icons`                                                                                |
 
-`android::setup` runs the first two, on its own from `android::init` and from
-both build recipes; `android::sign-setup` runs the third, needs
-`keystore.properties`, and so hangs off `android::build-release` only. Call
-either by hand after regenerating `gen/android` some other way.
+#### Raising Tauri
+
+What a new Tauri changes in its template does not arrive on its own:
+`tauri android init` writes only the files that are missing, so over this
+project it changes nothing. Renovate leaves the Gradle and androidx versions
+here alone too, because Tauri picks them together with the Kotlin it generates.
+
+So let both versions write the template and carry over by hand what differs.
+Do this once before raising `@tauri-apps/cli`, into `/tmp/old`, and once after,
+into `/tmp/new`:
+
+```sh
+mv backend/gen/android /tmp/ours
+TAURI_APP_PATH=$PWD/backend pnpm --dir frontend tauri android init
+mv backend/gen/android /tmp/old
+mv /tmp/ours backend/gen/android
+```
+
+```sh
+git diff --no-index /tmp/old /tmp/new
+```
+
+#### Certificates
 
 When an Android certificate error turns up, start from the fact that the
-verifier those patches wire in is not the one the sync client uses:
+verifier wired into the project is not the one the sync client uses:
 `services::android_tls::sync_tls_config` builds a `ClientConfig` over the
 `webpki-roots` bundle and `commands/sync/run.rs` hands it to reqwest with
 `tls_backend_preconfigured`, so the request is verified against Mozilla's
