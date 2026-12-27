@@ -49,44 +49,23 @@ describe("describeSyncResult", () => {
       ...emptyResult,
       uploaded: 1,
       errors: [
-        { kind: "delete_skipped_changed", key: "notes/a.md" },
-        { kind: "write_failed", key: "notes/b.md", detail: "disk full" },
+        { kind: "unsafe_key", key: "../a.md" },
+        { kind: "unsafe_key", key: "../b.md" },
       ],
     });
     expect(ui.status).toBe("error");
     expect(ui.message).toContain("2 件が失敗");
-    expect(ui.message).toContain("notes/a.md");
+    expect(ui.message).toContain("../a.md: 安全でない名前");
   });
 
   it("reports the same failure in english", () => {
     setLocale("en");
     const ui = describeSyncResult({
       ...emptyResult,
-      errors: [{ kind: "delete_skipped_changed", key: "notes/a.md" }],
+      errors: [{ kind: "unsafe_key", key: "../a.md" }],
     });
     expect(ui.message).toContain("1 item(s) failed");
-    expect(ui.message).toContain("notes/a.md");
-  });
-
-  // A download held back because the file moved during the sync names the file, so the
-  // user knows which one the next sync will keep as two
-  it("says which file a held-back download left alone", () => {
-    const ui = describeSyncResult({
-      ...emptyResult,
-      errors: [{ kind: "download_skipped_changed", key: "scrawl/2026-08-05.md" }],
-    });
-    expect(ui.message).toContain("scrawl/2026-08-05.md");
-    expect(ui.message).toContain("上書きせずに残しました");
-  });
-
-  // Dropping the detail would remove the cause of a write failure (disk space, permissions)
-  // from the screen
-  it("keeps the detail core attached to a failure", () => {
-    const ui = describeSyncResult({
-      ...emptyResult,
-      errors: [{ kind: "write_failed", key: "notes/b.md", detail: "disk full" }],
-    });
-    expect(ui.message).toContain("disk full");
+    expect(ui.message).toContain("../a.md: unsafe name");
   });
 });
 

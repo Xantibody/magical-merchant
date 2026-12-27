@@ -4,7 +4,6 @@
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
-use url::Url;
 
 use crate::services::files;
 use crate::utils::error::SyncError;
@@ -13,8 +12,6 @@ const SYNC_CONFIG_FILENAME: &str = "sync-config.json";
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq, Eq)]
 pub struct SyncConfig {
-    #[serde(default)]
-    pub workers_url: String,
     /// The bucket, its region and the public half of this device's key. The secret half is
     /// not here: this file may come from a Nix store that everyone can read (`key.rs`).
     #[serde(default)]
@@ -36,7 +33,7 @@ pub struct SyncConfig {
 impl SyncConfig {
     /// `None` when there is no config. An unreadable one is not rounded to `None`:
     /// treated as "not configured", the settings screen opens blank, and the moment the
-    /// user re-enters the URL, a config that was merely corrupt gets overwritten.
+    /// user connects again, a config that was merely corrupt gets overwritten.
     pub fn load(base_dir: &Path) -> Result<Option<Self>, SyncError> {
         let corrupt = |e: &dyn std::fmt::Display| {
             SyncError::new(
@@ -84,11 +81,6 @@ impl SyncConfig {
         !files::is_read_only(&base_dir.join(SYNC_CONFIG_FILENAME))
     }
 
-    #[must_use]
-    pub const fn is_configured(&self) -> bool {
-        !self.workers_url.is_empty()
-    }
-
     /// Whether it says where to sync. Two of the three are as good as none.
     #[must_use]
     pub const fn has_bucket(&self) -> bool {
@@ -96,40 +88,18 @@ impl SyncConfig {
     }
 }
 
-/// Normalizes and validates the Workers URL before it is saved.
-/// A trailing slash turns the API path into "//files", which the Worker answers with 400,
-/// so it is removed.
-pub fn normalize_workers_url(input: &str) -> Result<String, String> {
-    let trimmed = input.trim().trim_end_matches('/');
-    if trimmed.is_empty() {
-        return Ok(String::new());
-    }
-    let parsed = Url::parse(trimmed)
-        .map_err(|_| "Invalid URL. Expected e.g. https://example.workers.dev".to_string())?;
-    if parsed.scheme() != "https" && parsed.scheme() != "http" {
-        return Err("URL must start with https:// or http://".to_string());
-    }
-    Ok(trimmed.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::fs;
 
-    #[test]
-    fn sync_config_not_configured_when_empty() {
-        let config = SyncConfig::default();
-        assert!(!config.is_configured());
-    }
-
-    #[test]
-    fn sync_config_is_configured() {
-        let config = SyncConfig {
-            workers_url: "https://sync.example.com".to_string(),
+    fn connected() -> SyncConfig {
+        SyncConfig {
+            bucket_url: "https://s3.example.com/notes".to_string(),
+            region: "auto".to_string(),
+            key_id: "key".to_string(),
             ..SyncConfig::default()
-        };
-        assert!(config.is_configured());
+        }
     }
 
     #[test]
@@ -137,80 +107,41 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         // On first launch app_data_dir itself does not exist yet
         let base = dir.path().join("not-yet-created");
-        let config = SyncConfig {
-            workers_url: "https://sync.example.com".to_string(),
-            ..SyncConfig::default()
-        };
-        config.save(&base).unwrap();
-        let loaded = SyncConfig::load(&base).unwrap().unwrap();
-        assert_eq!(loaded.workers_url, "https://sync.example.com");
+        connected().save(&base).unwrap();
+        assert_eq!(SyncConfig::load(&base).unwrap(), Some(connected()));
     }
 
     #[test]
-    fn sync_config_round_trips_auto_sync() {
-        let dir = tempfile::tempdir().unwrap();
-        let config = SyncConfig {
-            workers_url: "https://sync.example.com".to_string(),
-            auto_sync: true,
-            ..SyncConfig::default()
-        };
-        config.save(dir.path()).unwrap();
-        assert!(SyncConfig::load(dir.path()).unwrap().unwrap().auto_sync);
+    fn sync_config_round_trips_when_to_sync() {
+        for (auto_sync, sync_on_start) in [(true, false), (false, true)] {
+            let dir = tempfile::tempdir().unwrap();
+            let config = SyncConfig {
+                auto_sync,
+                sync_on_start,
+                ..connected()
+            };
+            config.save(dir.path()).unwrap();
+            assert_eq!(SyncConfig::load(dir.path()).unwrap(), Some(config));
+        }
     }
 
+    /// A file from before the bucket names the Worker synced through then. The choice of
+    /// when to sync still counts, and there is nowhere to sync to until the device is
+    /// connected.
     #[test]
-    fn sync_config_defaults_auto_sync_off_for_existing_files() {
-        let dir = tempfile::tempdir().unwrap();
-        fs::write(
-            dir.path().join(SYNC_CONFIG_FILENAME),
-            r#"{"workers_url":"https://sync.example.com"}"#,
-        )
-        .unwrap();
-        assert!(!SyncConfig::load(dir.path()).unwrap().unwrap().auto_sync);
-    }
-
-    #[test]
-    fn sync_config_round_trips_sync_on_start() {
-        let dir = tempfile::tempdir().unwrap();
-        let config = SyncConfig {
-            workers_url: "https://sync.example.com".to_string(),
-            sync_on_start: true,
-            ..SyncConfig::default()
-        };
-        config.save(dir.path()).unwrap();
-        assert!(SyncConfig::load(dir.path()).unwrap().unwrap().sync_on_start);
-    }
-
-    #[test]
-    fn sync_config_defaults_sync_on_start_off_for_existing_files() {
+    fn sync_config_reads_a_file_from_before_the_bucket() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(
             dir.path().join(SYNC_CONFIG_FILENAME),
             r#"{"workers_url":"https://sync.example.com","auto_sync":true}"#,
         )
         .unwrap();
-        assert!(!SyncConfig::load(dir.path()).unwrap().unwrap().sync_on_start);
-    }
 
-    #[test]
-    fn normalize_workers_url_trims_trailing_slash_and_whitespace() {
-        assert_eq!(
-            normalize_workers_url(" https://sync.example.com/ ").unwrap(),
-            "https://sync.example.com"
-        );
-    }
+        let config = SyncConfig::load(dir.path()).unwrap().unwrap();
 
-    #[test]
-    fn normalize_workers_url_allows_empty_for_unconfigured() {
-        assert_eq!(normalize_workers_url("").unwrap(), "");
-        assert_eq!(normalize_workers_url("   ").unwrap(), "");
-    }
-
-    #[test]
-    fn normalize_workers_url_rejects_invalid_scheme() {
-        assert!(normalize_workers_url("ftp://example.com").is_err());
-        assert!(normalize_workers_url("not a url").is_err());
-        assert!(normalize_workers_url("example.workers.dev").is_err());
+        assert!(config.auto_sync);
+        assert!(!config.sync_on_start);
+        assert!(!config.has_bucket());
     }
 
     #[test]
@@ -220,7 +151,7 @@ mod tests {
     }
 
     /// Returning a corrupt config as "not configured" opens the settings screen blank. The
-    /// moment a URL is re-entered there, a config that was merely unreadable gets overwritten
+    /// moment a bucket is entered there, a config that was merely unreadable gets overwritten
     #[test]
     fn sync_config_load_refuses_a_corrupt_file() {
         let dir = tempfile::tempdir().unwrap();

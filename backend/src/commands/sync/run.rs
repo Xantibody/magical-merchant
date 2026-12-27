@@ -193,6 +193,7 @@ async fn do_sync<R: Runtime>(handle: &AppHandle<R>) -> Result<SyncResult, SyncEr
 #[cfg(test)]
 mod tests {
     use std::cell::RefCell;
+    use std::time::SystemTime;
 
     use super::*;
 
@@ -209,30 +210,28 @@ mod tests {
     /// of exactly 3, 6 or 9 digits or none at all.
     #[test]
     fn last_synced_at_crosses_ipc_as_z_with_whole_digit_groups() {
-        for (at, expected) in [
+        // 2026-08-05T00:00:00Z
+        let midnight = SystemTime::UNIX_EPOCH + Duration::from_hours(496_080);
+        for (nanos, expected) in [
             (
-                Some("2026-08-05T00:00:00Z"),
+                Some(0),
                 r#"{"is_syncing":false,"last_synced_at":"2026-08-05T00:00:00Z","last_error":null}"#,
             ),
             (
-                Some("2026-08-05T00:00:00.120Z"),
+                Some(120_000_000),
                 r#"{"is_syncing":false,"last_synced_at":"2026-08-05T00:00:00.120Z","last_error":null}"#,
             ),
             (
-                Some("2026-08-05T00:00:00.1Z"),
+                Some(100_000_000),
                 r#"{"is_syncing":false,"last_synced_at":"2026-08-05T00:00:00.100Z","last_error":null}"#,
             ),
             (
-                Some("2026-08-05T00:00:00.123400Z"),
+                Some(123_400_000),
                 r#"{"is_syncing":false,"last_synced_at":"2026-08-05T00:00:00.123400Z","last_error":null}"#,
             ),
             (
-                Some("2026-08-05T00:00:00.544569369Z"),
+                Some(544_569_369),
                 r#"{"is_syncing":false,"last_synced_at":"2026-08-05T00:00:00.544569369Z","last_error":null}"#,
-            ),
-            (
-                Some("2026-08-05T09:00:00.120+09:00"),
-                r#"{"is_syncing":false,"last_synced_at":"2026-08-05T00:00:00.120Z","last_error":null}"#,
             ),
             (
                 None,
@@ -241,13 +240,15 @@ mod tests {
         ] {
             let info = SyncStatusInfo {
                 is_syncing: false,
-                last_synced_at: at.map(|text| text.parse::<UtcStamp>().unwrap()),
+                last_synced_at: nanos.map(|nanos| {
+                    UtcStamp::from_system_time(midnight + Duration::from_nanos(nanos))
+                }),
                 last_error: None,
             };
 
             let json = serde_json::to_string(&info).unwrap();
 
-            assert_eq!(json, expected, "{at:?}");
+            assert_eq!(json, expected, "{nanos:?}");
         }
     }
 

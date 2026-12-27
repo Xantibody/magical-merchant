@@ -152,7 +152,7 @@ describe("dev/ipc-mock.js", () => {
 
     const messages = results.map((result) => describeSyncResult(result).message);
     expect(messages.every((message) => message.length > 0)).toBe(true);
-    expect(messages.some((message) => message.includes("notes/20260805_101500.md"))).toBe(true);
+    expect(messages.some((message) => message.includes("../20260805_101500.md"))).toBe(true);
   });
 });
 

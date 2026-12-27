@@ -20,8 +20,8 @@ pub(super) const fn is_offset(seconds: i32) -> bool {
 ///
 /// AIDEV-NOTE: written by hand, never by jiff's `Display`, serde or `DateTimePrinter`.
 /// Those trim the fraction to its last non-zero digit (`.120` becomes `.12`), always write
-/// `Z` for UTC or add a `[zone]` annotation, and a note's `time:`, a version's, the state
-/// file and the Worker's `last_modified` are hashed and synced byte for byte.
+/// `Z` for UTC or add a `[zone]` annotation, and a note's `time:` and a version's are
+/// hashed and synced byte for byte.
 fn rfc3339(wall: WallClock, offset: i32, use_z: bool) -> String {
     // AutoSi: none, or the fewest of 3, 6 and 9 digits that hold the fraction, never trimmed
     let fraction = match wall.time().shown_nanos() {
@@ -294,10 +294,10 @@ impl<'de> Deserialize<'de> for Stamp {
     }
 }
 
-/// An instant in UTC: sync times (mtimes, the state file, the Worker's `last_modified`).
+/// An instant in UTC: a file's mtime, when a sync ended, the stamp of a conflict copy.
 ///
-/// Serialized as RFC 3339 with `Z` and a fraction of 0, 3, 6 or 9 digits; read by the
-/// relaxed RFC 3339 grammar, any offset turned into UTC.
+/// Serialized as RFC 3339 with `Z` and a fraction of 0, 3, 6 or 9 digits. Nothing reads one
+/// back.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct UtcStamp(WallClock);
 
@@ -334,12 +334,6 @@ impl UtcStamp {
         Self(wall_of_system_time(time))
     }
 
-    /// RFC 3339 spelled `+00:00`: the `last_modified` the Worker stores as it arrives.
-    #[must_use]
-    pub fn rfc3339(&self) -> String {
-        rfc3339(self.0, 0, false)
-    }
-
     /// RFC 3339 spelled `Z`: the spelling serde writes.
     #[must_use]
     pub fn rfc3339_z(&self) -> String {
@@ -369,16 +363,6 @@ impl UtcStamp {
     pub const fn unix_millis(&self) -> i64 {
         self.unix_seconds() * 1000 + (self.subsec_nanos() / 1_000_000) as i64
     }
-
-    /// An exact number of seconds later (earlier when negative).
-    ///
-    /// # Panics
-    ///
-    /// Past the last instant that can be written, as chrono's `+` did.
-    #[must_use]
-    pub fn plus_seconds(self, seconds: i64) -> Self {
-        Self(self.0.plus_seconds(seconds))
-    }
 }
 
 impl fmt::Debug for UtcStamp {
@@ -387,33 +371,10 @@ impl fmt::Debug for UtcStamp {
     }
 }
 
-/// The relaxed RFC 3339 grammar, any offset turned into UTC.
-impl FromStr for UtcStamp {
-    type Err = ClockError;
-
-    fn from_str(text: &str) -> Result<Self, Self::Err> {
-        parse::relaxed(text).map(|at| Self(at.utc))
-    }
-}
-
 impl Serialize for UtcStamp {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(&self.rfc3339_z())
     }
-}
-
-impl<'de> Deserialize<'de> for UtcStamp {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        deserializer
-            .deserialize_str(Rfc3339Visitor)
-            .map(|at| Self(at.utc))
-    }
-}
-
-/// Whole seconds since the Unix epoch, now. What a JWT's `exp` / `iat` is compared with.
-#[must_use]
-pub fn unix_seconds_now() -> i64 {
-    UtcStamp::now().unix_seconds()
 }
 
 #[cfg(test)]
@@ -455,15 +416,9 @@ mod tests {
         ];
         for (written, plain, z) in rows {
             let stamp: Stamp = written.parse().unwrap();
-            let utc: UtcStamp = written.parse().unwrap();
 
             assert_eq!(stamp.rfc3339(), plain, "{written}");
             assert_eq!(stamp.rfc3339_z(), z, "{written}");
-            assert_eq!(
-                utc.rfc3339(),
-                utc.rfc3339_z().replace('Z', "+00:00"),
-                "{written}"
-            );
         }
     }
 
@@ -497,17 +452,17 @@ mod tests {
         let far = Duration::from_secs(1 << 44);
         let mut got = Vec::new();
         if let Some(late) = UNIX_EPOCH.checked_add(far) {
-            got.push(UtcStamp::from_system_time(late).rfc3339());
+            got.push(UtcStamp::from_system_time(late).rfc3339_z());
         }
         if let Some(early) = UNIX_EPOCH.checked_sub(far) {
-            got.push(UtcStamp::from_system_time(early).rfc3339());
+            got.push(UtcStamp::from_system_time(early).rfc3339_z());
         }
 
         for spelled in &got {
             assert!(
                 [
-                    "+262142-12-31T23:59:59.999999999+00:00",
-                    "-262143-01-01T00:00:00+00:00"
+                    "+262142-12-31T23:59:59.999999999Z",
+                    "-262143-01-01T00:00:00Z"
                 ]
                 .contains(&spelled.as_str()),
                 "{spelled}"
@@ -525,8 +480,8 @@ mod tests {
         };
 
         assert_eq!(
-            UtcStamp::from_system_time(late).rfc3339(),
-            "+262142-12-31T23:59:59.999999999+00:00"
+            UtcStamp::from_system_time(late).rfc3339_z(),
+            "+262142-12-31T23:59:59.999999999Z"
         );
         assert_eq!(WallClock::from_unix(i64::try_from(far).unwrap(), 0), None);
     }

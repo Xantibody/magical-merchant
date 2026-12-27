@@ -1,6 +1,6 @@
 ---
 name: sync-storage
-description: Note/Scrawl storage invariants, sync protocol, widgets and deep links. Use when touching file formats, frontmatter, sync, conflict handling, or Android widgets.
+description: Note/Scrawl storage invariants, the sync change log, widgets and deep links. Use when touching file formats, frontmatter, sync, conflict handling, or Android widgets.
 ---
 
 # Storage & Sync
@@ -17,7 +17,7 @@ description: Note/Scrawl storage invariants, sync protocol, widgets and deep lin
 - **Frontmatter** (`time`/`tags`/`context`) is a record of creation, preserved
   verbatim on every edit. `time` must stay the creation time (list sorts by
   filename = creation order)
-- **Time strings** (filenames, frontmatter, day files, sync state, IPC, MCP)
+- **Time strings** (filenames, frontmatter, day files, IPC, MCP)
   are printed and parsed by `core::utils::clock` only, never by jiff's own
   printers, parsers or serde: their bytes are chrono's and must not drift
 - **`updated`** (optional frontmatter): when the body was last rewritten.
@@ -44,55 +44,63 @@ description: Note/Scrawl storage invariants, sync protocol, widgets and deep lin
   `<locale>:<coordinate>` — the OS answers in whatever language it was asked,
   so the language has to be part of the key
 
-## Sync protocol (Workers + R2)
+## Sync (a change log in an S3-compatible bucket)
 
-The Worker owns sync state: `_sync-state/<user>.json` maps every key to a
-content hash + server-issued version stamp. One sync = `GET /sync-state` →
-local scan → diff → `POST /sync/bulk`, repeated until nothing is left over.
+`docs/sync.md` says what a sync does and what each file in the bucket holds;
+this is what a change must not break. The code is `core/src/domain/sync/`
+(`log.rs` is one sync), the bucket is `core/src/services/s3.rs`.
 
-| Client sees                 | Action                            |
-| --------------------------- | --------------------------------- |
-| Hash differs                | Upload (new hash, new stamp)      |
-| Stamp differs               | Download                          |
-| Both differ                 | Conflict — local wins, new stamp  |
-| Gone locally, stamp matches | Delete remote                     |
-| Gone remotely, hash matches | Delete local                      |
-| No state, hashes match      | Nothing to transfer — record only |
-
-- The client **never sends its own state** (would read undownloaded keys as
-  deletions and erase notes everywhere)
-- **A bulk is capped at 40 R2 operations** (`core/src/domain/sync/rounds.rs`), because
-  Workers Free allows 50 subrequests per invocation and the Worker touches R2
-  once per file (three times per conflict, once for all remote deletes). The
-  engine loops rounds until nothing is deferred; the Worker refuses more than
-  45 with 413. A key carried to the next round **keeps its record from before
-  the sync** — recording the server's version makes the old copy still on disk
-  look like a local edit, and the next round uploads it over the newer remote
-  one. `kind: "stalled"` means a round sent nothing while work remained
-- Writes use `expected_etag` compare-and-swap; losing races retry
-- **One sync per data directory**: `run::run` takes an exclusive lock on
-  `<base>/.sync.lock` at its entry (`SyncLock` in `core/src/domain/sync/run.rs`) and fails with
-  `kind: "busy"` if another process holds it. The app's `AtomicBool` only
-  drives the "syncing" indicator; the file lock is the authority. Both the
-  app and `magical-merchant sync` start syncs, so the loser really does get
-  `busy` — the CLI says so and exits 1, the app stays quiet
+- **No server.** Every rule runs on the device. The bucket only has to keep
+  objects and honour `If-None-Match: *`; `connect.rs` finds out by writing
+  `probe` over itself, and refuses a storage that lets it (`conditionIgnored`)
+- **The log is only ever added to.** `log/0000000001…` is written with
+  `If-None-Match: *` and never overwritten or deleted; the next number being
+  free proves that nothing newer was there. 412, and R2's 409 under a bucket
+  lock, both mean "taken". `Storage` (`storage.rs`) has `get`, `list` and
+  `create`, and no other verb: do not give it one
+- **A deletion is said outright** (`Change { content: None }`), never concluded
+  from a file missing in a list. A device whose `data/` came up empty stops with
+  `unsafeDeletion` instead of sending it
+- **`.sync-base/` is what a merge starts from**: the files as last agreed, the
+  last number taken in, and the entry on its way out. It is written before the
+  entry goes out (`hold`) and moved on only after every file is in place
+  (`advance`), so a sync cut short anywhere is finished by the next one. Losing
+  the directory costs a full read and deletes nothing. No clock and no mtime
+  decides anything; `.scan-cache.json` only saves hashing
+- **An entry's shape is a format every device reads.** A change an older build
+  would read wrongly, a new `op` included, raises `FORMAT` in `entry.rs`; the
+  older build then stops with `tooOld` before it changes anything
+- **What one file becomes** is `settle` in `merge.rs`, a rule file: plain values
+  in, an `Outcome` out. Scrawl days merge by record, notes, Codex drafts and
+  templates by line and frontmatter key, the rest not at all. An edit wins over
+  a deletion. In a conflict this device's version stays and the other goes to
+  `conflicts/`
+- **A new kind of file** under `data/` syncs by itself; one that can be edited in
+  place needs its arm in `bring_together`, or two edits of it always conflict
+- **Tests go through a real S3 protocol**, `tests/bucket` (the `s3s` crate over
+  a temporary directory), not a fake of ours. `Line` in `log.rs`'s tests loses
+  answers and writes on purpose
+- **One sync per data directory**: `log::run` takes an exclusive lock on
+  `<base>/.sync.lock` at its entry (`lock.rs`) and fails with `kind: "busy"` if
+  another process holds it. The app's `AtomicBool` only drives the "syncing"
+  indicator; the file lock is the authority. Both the app and
+  `magical-merchant sync` start syncs, so the loser really does get `busy` — the
+  CLI says so and exits 1, the app stays quiet
 - **Repair runs under that lock**, never outside it: `repair_tree` in
-  `run.rs` (the `data/timeline/` → `data/scrawl/` move, malformed notes,
-  legacy conflict copies, duplicate IDs) fires right after the lock is taken
-  and before the first scan, and the duplicate-ID pass runs again before a
-  successful sync returns. A caller cannot take the lock on the engine's
-  behalf — it is a flock on the engine's own descriptor, so the engine would
-  then answer `busy` to itself
+  `repair.rs` (temp files a crash left, the `data/timeline/` → `data/scrawl/`
+  move, malformed notes, legacy conflict copies, duplicate IDs) fires right
+  after the lock is taken and before the files are looked at, and the
+  duplicate-ID pass runs again after each read of the log. A caller cannot take
+  the lock on the engine's behalf — it is a flock on the engine's own
+  descriptor, so the engine would then answer `busy` to itself
 - **`data/timeline/` is the pre-rename name of `data/scrawl/`.**
   `migrate_scrawl_dir` moves it, and every entry that can write a day file
   calls it before reading: the sync lock, app start, the widget's read, core
-  `save_scrawl_entry`. The remote sees the move as `UploadNew` on the new keys plus
-  `DeleteRemote` on the old ones, so one sync finishes it — but a device still
-  on an older build then loses its `data/timeline/` to that delete and shows an
-  empty Scrawl until it is updated. Same-named days are left in the old
-  directory rather than merged; day files grow by appending
-- Conflicts keep the loser as `….sync-conflict-<ts>.md` in R2, and on disk
-  as `conflicts/<key minus extension>/<ts>.md` — outside `data/`, same shape
+  `save_scrawl_entry`. The log then never carries the old spelling. Same-named
+  days are left in the old directory rather than merged; day files grow by
+  appending
+- A conflict keeps the other device's version on disk only, as
+  `conflicts/<key minus extension>/<ts>.md` — outside `data/`, same shape
   as `history/`, so it neither syncs back nor lands in the notes list.
   The name is built and read back in `core/src/domain/sync/conflict_copy.rs` only.
   `<ts>` is precise to the second, so two copies of one key can want the same
@@ -113,22 +121,25 @@ local scan → diff → `POST /sync/bulk`, repeated until nothing is left over.
 - A request that got no answer is `kind: "network"`, and the app shows it as
   `offline`: a grey dot, no toast, the reason in the details. It covers a wrong
   address and a TLS failure as well, which is why the reason is always shown
-- Every return also re-reads the login first (two local calls, no interval).
-  `needs-setup` is a device never set up (quiet, "local only"); `signed-out`
-  is one that was set up and lost its login: the status dot turns red and a
-  toast says so once on the way in (`syncAlertText`); the popover never opens
-  itself (ADR 0011). Its "Sign in" goes to
-  `settingsPage("sync")` (`/settings?page=sync`), which Settings reads at open
-- The login renews itself: past half its lifetime (`exp - iat`, read off the
-  token by `renewal_due` in `core/src/domain/sync/token.rs`) the sync entry of
-  the app and the CLI trades it at `POST /auth/renew` and stores the fresh one
-  (`renew_if_due` in `core/src/domain/sync/login.rs`). Both entries get their
-  client from `sync_client` there, after `check_login` has decided
-  `notConfigured` / `notAuthenticated` once for both; only the place their words
-  send the reader to ("Settings", "the app's Settings") is the entry's. Unreachable server → keep the token in hand;
-  401 → `notAuthenticated`. `auth_time` is carried forward and the Worker
-  refuses past `JWT_MAX_SESSION_SECONDS` (180 days). Only a device away for
-  the whole lifetime (30 days in `wrangler.toml`) signs out
+- Every return also checks first whether the device can sync (`checkReadiness`:
+  two local calls, no interval). `needs-setup` is a device with no bucket
+  (quiet, "local only", except that one whose switches are still on from before
+  the bucket is told once per launch); `no-key` is one that was connected and
+  has no secret, or whose key the bucket refused: the status dot turns red and
+  a toast says so once on the way in (`syncAlertText`); the popover never opens
+  itself (ADR 0011). It leads to `settingsPage("sync")` (`/settings?page=sync`),
+  which Settings reads at open
+- **A connection is four values** (`connection.rs`): the bucket's URL, its
+  region, the key's ID and its secret. The first three are in
+  `sync-config.json`, which Nix may write; the secret never is (`key.rs`: the
+  keyring, one item per key ID, or on Android a file of mode 600, since keyring
+  falls back there to a store in memory). `connect` tries the bucket before it
+  keeps anything, and keeps the secret before the settings name its key.
+  `connect::open` decides `notConfigured` / `notAuthenticated` once for the app
+  and the CLI; only the place their words send the reader to is the entry's
+- **The connection code** (`mm1-…`) carries all four to another device, the
+  secret included and readable. It is made only when asked for; `Connection`'s
+  `Debug` leaves the secret out, and nothing else may print it
 - **Leaving** is `lib/leave.ts`: `watchLeave` fires once per leave (page hidden,
   `WINDOW_BLUR`, `pagehide`; reset on visible / `WINDOW_FOCUS`), the shell's
   `onLeave` registry runs the screens' pending writes (Workspace registers
@@ -139,9 +150,11 @@ local scan → diff → `POST /sync/bulk`, repeated until nothing is left over.
   on the next open (write if the revision still matches, else park as the
   restore point with a toast). The Scrawl capture bar keeps `scrawl-draft`.
   Neither is the `note-backup:` restore point, which keeps its one meaning
-- A round with no actions sends no bulk (`sync_once`): it records the fetched
-  state and returns. Only a zero budget empties a round that still has work,
-  and that keeps falling through to `stalled`
+- Finding nothing new is one read, and a save is one write: do not add a request
+  to either. `a_save_is_one_request_and_so_is_finding_nothing_new` counts them
+- A read of more than one entry reports how far it is (`SyncProgress`, the
+  `sync-progress` event). Both numbers only ever go up; the app shows them once
+  a sync has lasted a second
 - `data/codex/` syncs like everything else under `data/`: the Codex file and
   its `codex/<stem>/*.md` versions are ordinary keys. A build that predates
   Codex simply never lists that directory. The sync engine runs
@@ -154,8 +167,6 @@ local scan → diff → `POST /sync/bulk`, repeated until nothing is left over.
   (synced, committed by a person) are different things; never move one into
   the other. A note's filename never changes, but its directory does move once,
   `notes/` → `codex/`, on promotion
-- JWT: macOS Keychain; Android falls back to app-private file (mode 600) —
-  keyring's in-memory fallback silently loses tokens
 - TLS: desktop verifies through the OS trust store (rustls-platform-verifier);
   Android uses `webpki-roots` for the sync client because the platform
   verifier reports OCSP-less certificates as Revoked

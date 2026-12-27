@@ -1,7 +1,0 @@
-# Keep direct and transitive updates on the same cooldown as Renovate.
-minimumReleaseAge: 1440
-# Wrangler pulls in sharp, but this worker does not use it.
-allowBuilds:
-  esbuild: true
-  workerd: true
-  sharp: false

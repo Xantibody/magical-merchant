@@ -1434,7 +1434,7 @@ const unifiedDiff = (from, to, fromName, toName) => {
               deleted_remote: 0,
               deleted_local: 0,
               conflicts: 0,
-              errors: [{ kind: "delete_skipped_changed", key: "notes/20260805_101500.md" }],
+              errors: [{ kind: "unsafe_key", key: "../20260805_101500.md" }],
             }
           : {
               uploaded: 2,

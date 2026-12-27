@@ -180,7 +180,6 @@ the entry is already on disk.
 | [`core/src/utils/`](../core/src/utils)                                      | Code that knows nothing of this app: `clock/`, line `diff.rs`, `error.rs`, generic `frontmatter.rs`, `text.rs`                                                                   |
 | [`backend/`](../backend/src)                                                | Tauri commands, deep links, device context, the Android HTTP client for sync                                                                                                     |
 | [`frontend/src/`](../frontend/src)                                          | SolidJS views, Milkdown editor integration, client-side device signals                                                                                                           |
-| [`worker/`](../worker/src)                                                  | The server earlier versions synced through. Nothing here calls it any more                                                                                                       |
 | [`cli/`](../cli/src)                                                        | Terminal client (`list` / `show` / `edit` / `new` / `import` / `scrawl` / `sync`) and the MCP server (`mcp`)                                                                     |
 
 > [!NOTE]

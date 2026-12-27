@@ -83,7 +83,9 @@ the secret the app saved.
 Earlier versions synced through a Cloudflare Worker with a Google login. This
 version does not talk to it, and the two kinds of sync never see each other.
 
-1. On every device, run one last sync with the version you have.
+1. With the version you have, sync every device, and then every one a second
+   time. The first round leaves the early ones without what the later ones sent.
+   Do not write anything until step 4 is done.
 2. Make a **new** bucket as above. Leave the old one as it is: its files are
    laid out differently, and it is your backup.
 3. Update one device and connect it. The log is empty, so everything it has
@@ -91,8 +93,14 @@ version does not talk to it, and the two kinds of sync never see each other.
 4. Update and connect the others. A file that is the same on both sides is left
    alone. Where one differs there is no common version to compare with: a Scrawl
    day keeps the records of both sides, and any other file is treated as
-   [a conflict](#when-two-devices-changed-the-same-file).
+   [a conflict](#when-two-devices-changed-the-same-file). After step 1 there
+   should be none. A device that reports some was left behind: its older texts
+   have replaced the newer ones, which are now in `conflicts/` on that device,
+   and notes deleted elsewhere have come back.
 5. After a few days without surprises, delete the Worker and the old bucket.
+   What they left on a device is of no use without them and can go too: the
+   login in the keyring (`com.magical-merchant.app`, account `auth-jwt`) and
+   `.sync-state.json` in the app's data directory.
 
 A device that synced on its own says each time it starts that sync is not set
 up. Until it is connected, everything stays on the device.

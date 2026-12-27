@@ -3,8 +3,8 @@
 //! the item parser behind `NaiveDate`'s `FromStr` and the `%Y-%m-%d`, `%H:%M:%S` and
 //! `%Y%m%d_%H%M%S` patterns of `parse_from_str`.
 //!
-//! AIDEV-NOTE: ported, not written against jiff's parsers. Files on disk, the Worker's state
-//! and what a person types were all read by chrono; jiff's strptime and RFC 3339 parser
+//! AIDEV-NOTE: ported, not written against jiff's parsers. Files on disk and what a person
+//! types were all read by chrono; jiff's strptime and RFC 3339 parser
 //! accept a different set (no `UTC`, no `+0900`, no unpadded fields, no leap second) and say
 //! different words when they refuse, and those words reach the screen and MCP. Each
 //! function below keeps chrono's name and the order in which it gives up.
