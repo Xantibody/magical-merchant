@@ -153,16 +153,6 @@ function underMiddle(box: DOMRect): Element | null {
   return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
 }
 
-function mountAction(): HTMLElement {
-  document.body.innerHTML = `<button class="icon-button" data-hint-key="⌘N"></button>`;
-  return element("[data-hint-key]");
-}
-
-/** The badge is a pseudo-element, so whether it shows can only be read from content. */
-function badge(target: HTMLElement): string {
-  return getComputedStyle(target, "::after").content;
-}
-
 describe("the shell on a wide window", () => {
   beforeAll(async () => {
     await import("../index.css");
@@ -368,48 +358,6 @@ describe("what floats over the app", () => {
 
     expect(style.animationName).toBe("mm-rise");
     expect(style.animationDuration).toBe("0.18s");
-  });
-});
-
-describe("the hint layer", () => {
-  beforeAll(async () => {
-    await import("../index.css");
-  });
-
-  afterEach(() => {
-    delete document.documentElement.dataset.hints;
-    document.body.innerHTML = "";
-  });
-
-  it("draws nothing until the modifier is being held", () => {
-    const action = mountAction();
-
-    expect(badge(action)).toBe("none");
-  });
-
-  // The badge is a pseudo-element. Not one DOM node is added while it is showing
-  it("prints the key from the attribute while the modifier is held", () => {
-    const action = mountAction();
-
-    document.documentElement.dataset.hints = "";
-
-    expect(badge(action)).toBe('"⌘N"');
-    expect(action.childElementCount).toBe(0);
-  });
-
-  /**
-   * The collections of the component library (Kobalte) write a row's internal identifier
-   * into `data-key`. Menu, list, tab and accordion, four families, all do the same, so
-   * excluding by role is not enough: the badge reads only our own attribute name.
-   */
-  it("draws no badge for the identifier a component library writes", () => {
-    document.body.innerHTML = `<div role="menuitem" data-key="item-3">削除</div>
-      <div role="option" data-key="hit-7">ノート</div>`;
-
-    document.documentElement.dataset.hints = "";
-
-    expect(badge(element('[role="menuitem"]'))).toBe("none");
-    expect(badge(element('[role="option"]'))).toBe("none");
   });
 });
 

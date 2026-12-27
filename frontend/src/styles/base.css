@@ -256,7 +256,7 @@ body {
 }
 
 /* The key spelled out at the right edge of a row or a field. Distinct from the
-   badge shown by holding the modifier (below); this one is always visible */
+   boards shown by holding the modifier (key-panel.css); this one is always visible */
 .key-badge {
   margin-left: auto;
   font-size: 12px;
@@ -264,50 +264,6 @@ body {
   border-radius: var(--radius-1);
   padding: 1px 5px;
   color: var(--app-text-faint);
-}
-
-/* ---------------- Hint layer ---------------- */
-
-/* Only while the modifier is held down, the key that works floats at the
-   shoulder of the button (`lib/hints.ts`). The badge is a pseudo-element, so
-   the DOM does not grow by a single node while it is hidden: the spelling is
-   always attached and the html element decides whether it is drawn */
-[data-hint-key] {
-  position: relative;
-}
-
-/* AIDEV-NOTE: `data-hint-key`, not `data-key`. Kobalte writes its internal ID as `data-key` on the rows of menus, lists, tabs and accordions */
-/* Excluding by role (`:not([role="menuitem"])`) would add one exclusion per new
-   component, and on the day one is forgotten the internal IDs line up at the
-   shoulders */
-html[data-hints] [data-hint-key]::after {
-  content: attr(data-hint-key);
-  position: absolute;
-  top: -8px;
-  right: -6px;
-  z-index: 10;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--app-toast-bg);
-  color: var(--app-toast-text);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.5;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-.hint-pill {
-  position: absolute;
-  left: 16px;
-  bottom: 16px;
-  z-index: 130;
-  padding: 6px 10px;
-  border-radius: 8px;
-  background: var(--app-toast-bg);
-  color: var(--app-toast-text);
-  font-size: 12px;
-  pointer-events: none;
 }
 
 /* ---------------- Shared buttons ---------------- */

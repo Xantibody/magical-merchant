@@ -3,6 +3,7 @@ import type { Accessor } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { NO_FILTER } from "./browse";
 import type { BrowseFilter } from "./browse";
+import type { NoteKind } from "./commands";
 import type { PaletteScope } from "./search-scope";
 import { createLeaveHandlers } from "./leave";
 import type { LeaveHandlers } from "./leave";
@@ -19,9 +20,9 @@ interface SaveState {
 const IDLE_SAVE: SaveState = { status: "idle", at: "" };
 
 /**
- * What the status dot's details say about the open note besides the save, and the two actions
- * they offer. The note lives in Workspace and the dot in AppLayout, so they meet here the way
- * the save state does. `null` while no note is open.
+ * What the shell says about the open note, and what it can ask of it: the status details, and the
+ * board over the page while ⌘ is held (`lib/key-rows.ts`). The note lives in Workspace and both of
+ * those in AppLayout, so they meet here the way the save state does. `null` while no note is open.
  */
 export interface NoteState {
   /**
@@ -29,6 +30,9 @@ export interface NoteState {
    * words (56), so what is read and whether it is kept are one glance at the foot.
    */
   title: string;
+  kind: NoteKind;
+  /** Whether the writing screen is up. */
+  writing: boolean;
   /** Codex only. "+312 B from version 4" and the like. */
   version?: string;
   /** While comparing with a version. "comparing with version 2 · 3 lines added". */
@@ -45,6 +49,13 @@ export interface NoteState {
   openSettings: () => void;
   /** Opens the panel pinned on the history tab. */
   openHistory: () => void;
+  /** Reading → writing, and back. */
+  write: () => void;
+  done: () => void;
+  toggleMap: () => void;
+  togglePanel: () => void;
+  /** Does nothing on a Note, which has no history. */
+  toggleHistory: () => void;
 }
 
 /**
@@ -155,12 +166,6 @@ export interface Shell {
   /** A surface sends the line away while a bar of its own stands there (Scrawl's select mode). */
   placesAway: Accessor<boolean>;
   setPlacesAway: (away: boolean) => void;
-  /**
-   * Whether a wide window's note strip has stepped back while the page is read (4, 58). A list
-   * or a page that scrolls reports it (`lib/slim.ts`); the top of anything brings it back.
-   */
-  slim: Accessor<boolean>;
-  setSlim: (slim: boolean) => void;
   /** The page alone, every bar gone (85). Two fingers tapped twice, or the note panel's switch. */
   paper: Accessor<boolean>;
   setPaper: (paper: boolean) => void;
@@ -237,7 +242,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const [headerBack, setHeaderBack] = createSignal<(() => void) | null>(null);
   const [placesSlot, setPlacesSlot] = createSignal<HTMLElement | undefined>();
   const [placesAway, setPlacesAway] = createSignal(false);
-  const [slim, setSlim] = createSignal(false);
   const [paper, setPaper] = createSignal(false);
   const [backStage, setBackStage] = createSignal<(() => BackStage | null) | null>(null);
   const [listTucked, setListTucked] = createSignal(readListTucked());
@@ -291,8 +295,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
     setPlacesSlot,
     placesAway,
     setPlacesAway,
-    slim,
-    setSlim,
     paper,
     setPaper,
     backStage,

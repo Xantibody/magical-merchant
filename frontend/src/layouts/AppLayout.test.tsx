@@ -13,6 +13,8 @@ import { NO_FILTER } from "../lib/browse";
 import { t } from "../lib/i18n";
 import { landing } from "../test-landing";
 import { TestRouter } from "../test-router";
+import { HINT_HOLD_MS } from "../lib/hints";
+import { noteState } from "../test/note-state";
 import AppLayout from "./AppLayout";
 
 // Android's back: AppLayout imports the app module on demand, and only when the user agent says
@@ -350,15 +352,6 @@ describe("AppLayout › スマホの足元", () => {
 
     expect(headerBack).toHaveBeenCalledTimes(1);
     expect(theShell().searchSeed()).toBeNull();
-  });
-
-  // Reading down used to fold the bar into a line of words. One word is that small already
-  it("stays the same while the page is read down", async () => {
-    await renderApp("/notes");
-
-    theShell().setSlim(true);
-
-    expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
   });
 
   it("marks a failed save, and its details are the first row of the list", async () => {
@@ -704,5 +697,94 @@ describe("AppLayout › Android の戻る", () => {
 
     pressBack(false);
     expect(android.exit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+});
+
+/** The names on a board, top to bottom. */
+const namesOn = (board: string): string[] =>
+  [...document.querySelectorAll(`${board} .key-panel-row`)].map(
+    (row) => row.firstChild?.textContent ?? "",
+  );
+
+const releaseCommand = (): void => {
+  document.body.dispatchEvent(new KeyboardEvent("keyup", { key: "Meta", bubbles: true }));
+};
+
+describe("AppLayout › ⌘ を押しているあいだの板", () => {
+  beforeEach(setupApp);
+  afterEach(teardownApp);
+
+  const PLACES = ".popover-anchor--places";
+  const PAGE = ".popover-anchor--page";
+
+  const holdCommand = (): void => press("Meta", { metaKey: true });
+  /** What Workspace hands over for an open note, with `write` watched. */
+  function openNote(write = vi.fn<() => void>()): typeof write {
+    theShell().setNoteState(noteState({ write }));
+    return write;
+  }
+
+  it("names the places and what the open note can be asked, and goes when the key is let go", async () => {
+    await renderApp("/notes");
+    openNote();
+
+    holdCommand();
+
+    await waitFor(() =>
+      expect(namesOn(PLACES).slice(0, 5)).toStrictEqual([
+        "Scrawl",
+        "Note",
+        "Codex",
+        "絞る",
+        "探す",
+      ]),
+    );
+    expect(namesOn(PAGE)).toStrictEqual(["書く", "マップ", "この Note のこと"]);
+
+    releaseCommand();
+    await waitFor(() => expect(document.querySelector(".key-panel")).toBeNull());
+  });
+
+  // A shortcut pressed at the usual speed is not a question
+  it("shows nothing for a key pressed with ⌘ at once", async () => {
+    await renderApp("/notes");
+
+    holdCommand();
+    press("b", { metaKey: true });
+    await sleep(HINT_HOLD_MS + 100);
+
+    expect(document.querySelector(".key-panel")).toBeNull();
+  });
+
+  it("leaves the page's corner alone where no note is open", async () => {
+    await renderApp("/settings");
+
+    holdCommand();
+
+    await waitFor(() => expect(namesOn(PLACES)).not.toHaveLength(0));
+    expect(document.querySelector(PAGE)).toBeNull();
+  });
+
+  // The pointer is a way in too: a row pressed does it, and the boards have done their work
+  it("does what a pressed row says, and goes with ⌘ still down", async () => {
+    await renderApp("/notes");
+    const write = openNote();
+    holdCommand();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^書く/u }));
+
+    expect(write).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(document.querySelector(".key-panel")).toBeNull());
+  });
+
+  it("does not come up over the search field", async () => {
+    await renderApp("/notes");
+    theShell().openSearch();
+    await waitFor(() => expect(document.querySelector(".search-input")).not.toBeNull());
+
+    holdCommand();
+    await sleep(HINT_HOLD_MS + 100);
+
+    expect(document.querySelector(".key-panel")).toBeNull();
   });
 });

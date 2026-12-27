@@ -75,11 +75,10 @@ const ja = {
     light: "ライト",
     dark: "ダーク",
   },
-  hints: {
-    pill: (modifier: string) => `${modifier} を離すと消える · ? で一覧`,
-  },
   library: {
     places: "場所",
+    /** The board of what the open page can be asked. */
+    page: "このページ",
     toggle: "一覧をしまう・出す",
     /** The compose button on a list: what it makes is the surface's own proper noun. */
     create: (name: string) => `${name} を作る`,
@@ -153,6 +152,8 @@ const ja = {
     readOnly: "読み取り専用",
     /** The right panel's name. */
     panel: "この Note",
+    /** The board's row that opens that panel. */
+    about: "この Note のこと",
     view: "表示",
     map: "マップ",
     examples: "記入例",
@@ -239,6 +240,7 @@ const ja = {
     emptyHint: "Note のパネルから Codex にするか、新規から始めます。",
     /** The right panel's first tab on a Codex. */
     panel: "この Codex",
+    about: "この Codex のこと",
     promote: "Codex にする",
     /** The second line under "Make a Codex" in the panel. What is gained, before any confirmation. */
     promoteSub: "版を刻める文書として育てる",
@@ -643,8 +645,6 @@ const ja = {
     weekdays: ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"],
     /** The calendar date shown on a day group's heading. */
     monthDay: (month: number, day: number) => `${month}月${day}日`,
-    /** A Note's creation date. This is the only place that says the year as well. */
-    fullDate: (year: number, month: number, day: number) => `${year}年${month}月${day}日`,
     /** A phone's day heading, `weekday` counted from Sunday. The year only when it is not this one. */
     shortDate: (month: number, day: number, weekday: number, year?: number): string =>
       `${year === undefined ? "" : `${year}/`}${month}/${day} ${"日月火水木金土"[weekday] ?? ""}`,
@@ -790,11 +790,9 @@ const en: Messages = {
     light: "Light",
     dark: "Dark",
   },
-  hints: {
-    pill: (modifier: string) => `Let go of ${modifier} to hide · ? for the list`,
-  },
   library: {
     places: "Places",
+    page: "This page",
     toggle: "Tuck the list away or bring it back",
     create: (name: string) => `New ${name}`,
   },
@@ -866,6 +864,7 @@ const en: Messages = {
     noSelection: "Nothing to show",
     readOnly: "Read-only",
     panel: "This Note",
+    about: "About this Note",
     view: "View",
     map: "Map",
     examples: "Examples",
@@ -925,6 +924,7 @@ const en: Messages = {
     empty: "Nothing is growing yet",
     emptyHint: "Turn a Note into a Codex from its panel, or start one with New.",
     panel: "This Codex",
+    about: "About this Codex",
     promote: "Make a Codex",
     promoteSub: "Grow it as a document you commit versions of",
     promoted: "Made a Codex",
@@ -1300,8 +1300,6 @@ const en: Messages = {
     noDate: "No date",
     weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     monthDay: (month: number, day: number) => `${SHORT_MONTHS[month - 1] ?? month} ${day}`,
-    fullDate: (year: number, month: number, day: number) =>
-      `${SHORT_MONTHS[month - 1] ?? month} ${day}, ${year}`,
     shortDate: (month: number, day: number, weekday: number, year?: number): string => {
       const line = `${SHORT_MONTHS[month - 1] ?? month} ${day} ${SHORT_WEEKDAYS[weekday] ?? ""}`;
       return year === undefined ? line : `${line}, ${year}`;

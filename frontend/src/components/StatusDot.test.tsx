@@ -3,22 +3,9 @@ import type { JSX } from "@solidjs/web";
 import { render, screen, fireEvent, cleanup } from "@solidjs/testing-library";
 import { StatusDetails, StatusLinks, dotTone, faultWords, stateWords, syncLine } from "./StatusDot";
 import { ShellProvider, useShell } from "../lib/shell";
-import type { NoteState, Shell } from "../lib/shell";
+import type { Shell } from "../lib/shell";
+import { noteState } from "../test/note-state";
 import { landing } from "../test-landing";
-
-function note(overrides: Partial<NoteState> = {}): NoteState {
-  return {
-    map: false,
-    examples: false,
-    canCommit: false,
-    canRevert: false,
-    commit: () => {},
-    revert: () => {},
-    openSettings: () => {},
-    openHistory: () => {},
-    ...overrides,
-  };
-}
 
 /** Mounts `what` inside a shell and hands the shell back, for a test to set state on. */
 function inShell(what: () => JSX.Element): Shell {
@@ -192,7 +179,7 @@ describe("StatusDetails", () => {
   it("offers no action on a note with nothing to do", () => {
     const shell = inShell(() => <StatusDetails onClose={() => {}} />);
 
-    shell.setNoteState(note());
+    shell.setNoteState(noteState());
 
     expect(screen.queryByRole("button", { name: "編集前に戻す" })).toBeNull();
     expect(screen.queryByRole("button", { name: "版を刻む" })).toBeNull();
@@ -203,7 +190,7 @@ describe("StatusDetails", () => {
     const onClose = vi.fn<() => void>();
     const shell = inShell(() => <StatusDetails onClose={onClose} />);
 
-    shell.setNoteState(note({ canRevert: true, revert }));
+    shell.setNoteState(noteState({ canRevert: true, revert }));
     fireEvent.click(screen.getByRole("button", { name: "編集前に戻す" }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -215,7 +202,7 @@ describe("StatusDetails", () => {
     const commit = vi.fn<() => void>();
     const shell = inShell(() => <StatusDetails onClose={() => {}} />);
 
-    shell.setNoteState(note({ version: "版 4 から +312 B", canCommit: true, commit }));
+    shell.setNoteState(noteState({ version: "版 4 から +312 B", canCommit: true, commit }));
     fireEvent.click(screen.getByRole("button", { name: "版を刻む" }));
 
     expect(screen.getByText("版 4 から +312 B")).toBeDefined();
@@ -228,7 +215,13 @@ describe("StatusDetails", () => {
     const shell = inShell(() => <StatusDetails onClose={() => {}} />);
 
     shell.setNoteState(
-      note({ map: true, examples: true, comparing: "版 2 と比較中", openSettings, openHistory }),
+      noteState({
+        map: true,
+        examples: true,
+        comparing: "版 2 と比較中",
+        openSettings,
+        openHistory,
+      }),
     );
     fireEvent.click(screen.getByRole("button", { name: "版 2 と比較中" }));
     fireEvent.click(screen.getByRole("button", { name: "マップ" }));

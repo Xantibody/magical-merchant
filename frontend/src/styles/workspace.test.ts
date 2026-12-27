@@ -625,47 +625,75 @@ describe("the list column", () => {
   });
 });
 
-function mountViewerHead(): void {
+function mountViewer({ panel = false, peek = false } = {}): void {
   document.body.innerHTML = `
-    <div class="detail-pane">
-      <div class="detail-head">
-        <h1 class="note-title-view">題</h1>
-        <div class="detail-meta-line"><span>10月9日</span><span class="meta-tag">#a</span></div>
+    <div class="detail-pane ${panel || peek ? "detail-pane--panel" : ""}">
+      <div class="note-strip">
+        <button type="button" class="icon-button note-panel-toggle" aria-expanded="${panel}">…</button>
       </div>
+      <div class="detail-head"><h1 class="note-title-view">題</h1></div>
       <div class="detail-panes">
         <div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div>
       </div>
     </div>`;
 }
 
-describe("viewer head: title, then the date line, then the body", () => {
+describe("the viewer on a wide window: a title, then its words", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
+    await import("./palm.css");
+    await page.viewport(1280, 800);
   });
 
   afterEach(() => {
     document.body.innerHTML = "";
   });
 
-  it("leaves 12px under the title and 32px over the body", async () => {
-    await page.viewport(1280, 800);
-    mountViewerHead();
-    const line = element(".detail-meta-line").getBoundingClientRect();
+  const stripOpacity = (): string => getComputedStyle(element(".note-strip")).opacity;
 
-    expect(round(line.top - element(".note-title-view").getBoundingClientRect().bottom)).toBe(12);
-    expect(round(element(".markdown-preview").getBoundingClientRect().top - line.bottom)).toBe(32);
+  it("sets the title 30px with a 1% tighter spacing, 32px over the body", () => {
+    mountViewer();
+    const title = element(".note-title-view");
+
+    expect(getComputedStyle(title).fontSize).toBe("30px");
+    expect(getComputedStyle(title).letterSpacing).toBe("-0.3px");
+    expect(
+      round(
+        element(".markdown-preview").getBoundingClientRect().top -
+          title.getBoundingClientRect().bottom,
+      ),
+    ).toBe(32);
   });
 
-  it("sets the title 30px with a 1% tighter spacing, and parts the line by a 10px gap", async () => {
-    await page.viewport(1280, 800);
-    mountViewerHead();
-    const title = getComputedStyle(element(".note-title-view"));
+  // Its buttons are on the board ⌘ calls. The row stays, so nothing moves when they show
+  it("keeps the strip out of sight and its row in place", () => {
+    mountViewer();
 
-    expect(title.fontSize).toBe("30px");
-    expect(title.letterSpacing).toBe("-0.3px");
-    expect(getComputedStyle(element(".detail-meta-line")).columnGap).toBe("10px");
-    expect(getComputedStyle(element(".meta-tag")).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(stripOpacity()).toBe("0");
+    expect(element(".note-strip").getBoundingClientRect().height).toBe(52);
+  });
+
+  it("shows the strip once the keyboard is in it", async () => {
+    mountViewer();
+
+    element(".note-strip button").focus();
+
+    await expect.poll(stripOpacity).toBe("1");
+  });
+
+  // The strip holds the button that folds the panel away again
+  it("keeps the strip in sight while the note panel is open", () => {
+    mountViewer({ panel: true });
+
+    expect(stripOpacity()).toBe("1");
+  });
+
+  // The record beside the page has its own way out, so nothing over the page is needed for it
+  it("stays out of sight while a pressed link's record stands beside the page", () => {
+    mountViewer({ peek: true });
+
+    expect(stripOpacity()).toBe("0");
   });
 });
 

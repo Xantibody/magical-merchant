@@ -8,7 +8,6 @@ import type { SaveStatus } from "../lib/note-session";
 import type { SyncStatus } from "../lib/sync";
 import { t } from "../lib/i18n";
 import { MODE_LABELS, ROUTES } from "../lib/routes";
-import { shortcutLabel } from "../lib/shortcuts";
 
 /** What the dot says: everything landed, something is on its way, or something failed. */
 export type DotTone = "ok" | "busy" | "failed";
@@ -178,23 +177,13 @@ function NoteDetails(props: { note: NoteState; run: (action: () => void) => void
         />
       </Show>
       <Show when={note().canCommit}>
-        <button
-          type="button"
-          class="status-details-row"
-          data-hint-key={shortcutLabel("codexCommit")}
-          onClick={() => props.run(note().commit)}
-        >
+        <button type="button" class="status-details-row" onClick={() => props.run(note().commit)}>
           <Icon name="book-bookmark" size={13} />
           {t().codex.commit}
         </button>
       </Show>
       <Show when={note().canRevert}>
-        <button
-          type="button"
-          class="status-details-row"
-          data-hint-key={shortcutLabel("noteRevert")}
-          onClick={() => props.run(note().revert)}
-        >
+        <button type="button" class="status-details-row" onClick={() => props.run(note().revert)}>
           <Icon name="arrow-counter-clockwise" size={13} />
           {t().notes.revert}
         </button>

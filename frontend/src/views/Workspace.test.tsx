@@ -9,7 +9,6 @@ import type { Editor } from "@milkdown/kit/core";
 import type { SearchHit, TagUsage } from "../lib/commands";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
-import { shortcutLabel } from "../lib/shortcuts";
 import { setExamplesShown } from "../lib/template-examples";
 import { TestRouter } from "../test-router";
 import Workspace from "./Workspace";
@@ -2095,21 +2094,6 @@ describe("Workspace › Codex の版", () => {
   }
 
   // A version is a mark a person cuts. Neither a save nor moving to another note triggers one
-  // ADR 0011: the version left the bottom bar for the meta line, which only the viewer has
-  it("says the version on the viewer's meta line", async () => {
-    disk.set(FILE_C, BODY_C);
-    kinds.set(FILE_C, "codex");
-    renderWorkspace();
-    navigateTo?.("/codex");
-    fireEvent.click(await rowOf(TITLE_C));
-
-    await waitFor(() =>
-      expect(document.querySelector(".detail-meta-line .detail-version-status")?.textContent).toBe(
-        "版なし",
-      ),
-    );
-  });
-
   it("never commits a version on its own", async () => {
     disk.set(FILE_D, `# ${TITLE_D}\n\n本文`);
     kinds.set(FILE_D, "codex");
@@ -2340,22 +2324,6 @@ describe("Workspace › Codex の版", () => {
 
     await waitFor(() => expect(historyShown()).toBe(false));
     await waitFor(() => expect(openedPanel()).toBeNull());
-  });
-
-  // The badge that floats at the shoulder while `Cmd` is held. It appears on every way in
-  // that has a key which works
-  it("wears the keys on the shoulders of the toggle and the history tab", async () => {
-    await openCodexC();
-    fireEvent.click(screen.getByRole("button", { name: "完了" }));
-    await screen.findByRole("button", { name: "この Codex" });
-
-    expect(screen.getByRole("button", { name: "この Codex" }).dataset.hintKey).toBe(
-      shortcutLabel("noteActions"),
-    );
-    const panel = await openPanel();
-    expect(within(panel).getByRole("tab", { name: /^履歴/u }).dataset.hintKey).toBe(
-      shortcutLabel("noteHistory"),
-    );
   });
 
   // The strip's … folds the whole panel, history included, and the editor comes back
@@ -2617,30 +2585,6 @@ describe("Workspace › タグ", () => {
 
     await waitFor(() => expect(screen.queryByLabelText("タグを追加")).toBeNull());
     expect(openedPanel()).not.toBeNull();
-  });
-
-  // One part, one role: the line shows the tags, and only the panel changes them
-  it("shows the tags on the meta line with nothing there to press", async () => {
-    meta.set(FILE_A, { tags: ["work"] });
-    await viewNoteA();
-
-    const line = document.querySelector(".detail-meta-line") as HTMLElement;
-    await waitFor(() => expect(line.textContent).toContain("#work"));
-    expect(line.querySelector("button")).toBeNull();
-  });
-
-  // Where a tag is removed differs by where it lives, so the line tells them apart
-  it("outlines a tag written in the body, and only that one", async () => {
-    disk.set(FILE_A, `# ${TITLE_A}\n\n${TEXT_A} #idea`);
-    meta.set(FILE_A, { tags: ["work"], bodyTags: ["idea"] });
-    await viewNoteA();
-
-    const outlined = await waitFor(() => {
-      const found = document.querySelectorAll(".meta-tag--body");
-      expect(found).toHaveLength(1);
-      return found;
-    });
-    expect(outlined[0].textContent).toBe("#idea");
   });
 
   // The strip's controls are symbols. The name stays for the pointer and the screen reader
@@ -3379,18 +3323,37 @@ describe("Workspace › 記入例のスイッチ", () => {
   });
 });
 
-describe("Workspace › スマホの一覧と読む画面", () => {
+describe("Workspace › 読む画面", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  // The created time and the tags are in the sheet the … raises
-  it("opens a note on its title and its words alone", async () => {
-    await page.viewport(390, 844);
+  // The created time, the tags and a Codex's version are in the note's panel
+  it.each([
+    ["phone", 390, 844],
+    ["wide window", 1280, 800],
+  ])("opens a note on its title and its words alone on a %s", async (_name, width, height) => {
+    await page.viewport(width, height);
+    meta.set(FILE_A, { tags: ["work"] });
     await viewNoteA();
 
-    expect(document.querySelector(".note-title-view")?.textContent).toBe(TITLE_A);
-    expect(document.querySelector(".detail-meta-line")).toBeNull();
-    expect(document.querySelector(".detail-head")?.children).toHaveLength(1);
+    const head = document.querySelector(".detail-head");
+    expect(head?.children).toHaveLength(1);
+    expect(head?.textContent).toBe(TITLE_A);
+  });
+
+  // The board ⌘ calls stands in AppLayout, and what its rows do is this view's
+  it("hands the shell what the board can ask of the open note", async () => {
+    await viewNoteA();
+    await waitFor(() => expect(shell?.noteState()).toMatchObject({ kind: "note", writing: false }));
+
+    shell?.noteState()?.write();
+    await waitFor(() => expect(shell?.noteState()?.writing).toBe(true));
+
+    shell?.noteState()?.done();
+    await waitFor(() => expect(shell?.noteState()?.writing).toBe(false));
+
+    shell?.noteState()?.togglePanel();
+    await waitFor(() => expect(openedPanel()).not.toBeNull());
   });
 });
 

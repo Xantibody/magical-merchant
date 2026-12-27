@@ -1,6 +1,6 @@
 import { untrack } from "solid-js";
 import type { Note, NoteKind } from "./commands";
-import { formatMonthLine, parseIsoDate } from "./day-labels";
+import { formatMonthLine } from "./day-labels";
 import { t } from "./i18n";
 import { parseScrawlEntry } from "./parse-scrawl";
 import { isPreservedEmptyLine } from "./preserved-empty-line";
@@ -204,20 +204,6 @@ export function neighborOf(items: readonly { id: string }[], id: string): string
 /** The groups of a list, where the heading is the only date said: a month each. */
 export function groupNotesByMonth(items: NoteItem[], today: Date): ItemGroup[] {
   return groupBy(items, (item) => formatMonthLine(item.date, today));
-}
-
-/**
- * The creation datetime shown right under the title, like `2026年9月5日 21:14`.
- * The filename is the immutable ID that sync and the widgets point at, not
- * something to show a person. This is what a person reads.
- */
-export function noteCreatedLabel(item: NoteItem): string {
-  const date = parseIsoDate(item.date);
-  if (!date) {
-    return item.time;
-  }
-  const day = t().day.fullDate(date.getFullYear(), date.getMonth() + 1, date.getDate());
-  return [day, item.time].filter(Boolean).join(" ");
 }
 
 /**

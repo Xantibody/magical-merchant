@@ -31,7 +31,6 @@ import { createAside } from "../lib/aside";
 import { createCodexHistory } from "../lib/codex-history";
 import { isStaleSave, typedInvoke } from "../lib/commands";
 import { resolveEditedTime } from "../lib/note-meta";
-import { parseTags } from "../lib/tags";
 import type { TagCount } from "../lib/tags";
 import { refusedForGood } from "../lib/save-refusal";
 import { createNoteBuffer } from "../lib/note-buffer";
@@ -47,13 +46,7 @@ import { glyphs } from "../lib/glyphs";
 import { sameEntries } from "../lib/same-entries";
 import { examplesShown, extractExamples, setExamplesShown } from "../lib/template-examples";
 import { useShell } from "../lib/shell";
-import {
-  groupNotesByMonth,
-  neighborOf,
-  noteCreatedLabel,
-  stepNote,
-  toNoteItems,
-} from "../lib/items";
+import { groupNotesByMonth, neighborOf, stepNote, toNoteItems } from "../lib/items";
 import type { ItemGroup, NoteItem } from "../lib/items";
 import { readNoteContent, viewToFrontmatter } from "../lib/note-view";
 import type { NoteView } from "../lib/note-view";
@@ -181,21 +174,6 @@ function NoteMap(props: { source: () => string }): JSX.Element {
 interface WorkspaceProps {
   /** Which surface. The same screen serves both `/notes` and `/codex`. */
   kind?: NoteKind;
-}
-
-/**
- * What the meta line shows. Nothing in it can be pressed or edited. A tag written in the body
- * is told apart by its outline alone.
- */
-function metaLine(item: NoteItem, bodyTags: ReadonlySet<string>): JSX.Element {
-  return (
-    <>
-      <span>{noteCreatedLabel(item)}</span>
-      <For each={item.tags}>
-        {(tag) => <span class={["meta-tag", { "meta-tag--body": bodyTags.has(tag) }]}>#{tag}</span>}
-      </For>
-    </>
-  );
 }
 
 export default function Workspace(props: WorkspaceProps): JSX.Element {
@@ -360,12 +338,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * map up: a phone swaps the body for the map, and the title would go with it.
    */
   const headInBody = (): boolean => !twoPane() && !writing() && !mapShown();
-
-  /**
-   * The tags written in the body as `#tag`. The meta line tells them from the frontmatter's
-   * by an outline alone: they are edited where they are written, not in the panel.
-   */
-  const bodyTags = createMemo<ReadonlySet<string>>(() => new Set(parseTags(fullBody())));
 
   /**
    * The table that resolves `[[ID]]` to a title. The preview looks it up every time it draws.
@@ -1099,6 +1071,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       const compared = historyOpen() ? compareLine().join(" · ") : "";
       return {
         title: noteTitle() || t().notes.untitled,
+        kind: kind(),
+        writing: writing(),
         version: status ? versionStatusLabel(status) : undefined,
         comparing: compared || undefined,
         map: mapShown(),
@@ -1115,6 +1089,13 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         openHistory: () => {
           void openHistory();
         },
+        write: startWriting,
+        done: stopWriting,
+        toggleMap: () => {
+          void toggleMap(item);
+        },
+        togglePanel,
+        toggleHistory,
       };
     },
     (state) => {
@@ -1772,28 +1753,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                   <h1 class="note-title-view">{noteTitle() || t().notes.untitled}</h1>
                 </Show>
 
-                {/* Created time and tags, in the viewer only. The filename is the ID that sync
-                    and widgets point at, not something to show a person. A phone keeps them in
-                    the note's sheet: what is read there is the title and the words */}
-                <Show when={!writing() && twoPane()}>
-                  <div class="detail-meta-line">
-                    {metaLine(item(), bodyTags())}
-                    {/* A Codex always shows how far it has moved from the newest version */}
-                    <Show when={kind() === "codex" && versionStatus()}>
-                      {(status) => (
-                        <span
-                          class={[
-                            "detail-version-status",
-                            { "detail-version-status--moved": status().dirty },
-                          ]}
-                        >
-                          {versionStatusLabel(status())}
-                        </span>
-                      )}
-                    </Show>
-                  </div>
-                </Show>
-
                 {/* A save that went well is not said on a phone. One that failed is, here, since
                     the writing screen has no word at its foot to carry the mark; a wide window's
                     status dot says it */}
@@ -1815,7 +1774,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                   writing={writing()}
                   mapOpen={mapOpen()}
                   historyOpen={historyOpen()}
-                  slim={shell.slim()}
                   onToggleMap={() => {
                     void toggleMap(item());
                   }}

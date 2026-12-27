@@ -10,11 +10,10 @@
    page's own (⌘A, Android's "Select all"), and with these left out it highlights and
    copies only the note: its title and its body.
    AIDEV-NOTE: the viewer's ⌘A is not answered with a script-made range from the title to
-   the body. In Chromium such a range is cut short at the first of these it crosses (the
-   meta line), so only the title came out; the page's own select-all skips them instead */
+   the body. In Chromium such a range is cut short at the first of these it crosses, so only
+   the title came out; the page's own select-all skips them instead */
 .list-pane,
 .note-strip,
-.detail-meta-line,
 .backlinks {
   user-select: none;
 }
@@ -218,30 +217,6 @@
   display: none;
 }
 
-/* The date line under the title. The gap separates; a "·" would be one more thing to read */
-.detail-meta-line {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--app-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* A tag on the meta line. It only shows; the panel edits (ADR 0007) */
-.meta-tag {
-  color: var(--app-accent);
-}
-
-/* Written in the body as #tag: told apart by its outline alone (ADR 0007) */
-.meta-tag--body {
-  padding: 1px 6px;
-  border: 1px solid var(--app-border);
-  border-radius: 4px;
-}
-
 /* A phone's failed save, the one state its note says over the words */
 .detail-save-failed {
   margin: 8px 0 0;
@@ -253,10 +228,6 @@
   display: inline-flex;
   align-items: baseline;
   gap: 4px;
-}
-
-.detail-version-status--moved {
-  color: var(--app-text-muted);
 }
 
 .detail-action-pill {
@@ -679,21 +650,20 @@
 
 /* ---------------- the palm's parts of a note ---------------- */
 
-/* Reading down a note on a wide window, the strip steps back until the page turns up or the
-   pointer comes near it (63): the page is what is read */
-@media (min-width: 768px) {
+/* What the strip offers is on the board ⌘ calls (KeyPanel.tsx), so over a page being read it is
+   an empty row until the pointer or the keyboard comes to it. It stays while the note panel is
+   open, whose way back is its last button, and on a screen with no pointer to come near with */
+@media (min-width: 768px) and (hover: hover) {
   .note-strip {
+    opacity: 0;
     transition:
       width 220ms var(--app-ease),
       opacity 200ms var(--app-ease);
   }
 
-  .note-strip--slim {
-    opacity: 0.2;
-  }
-
-  .note-strip--slim:hover,
-  .note-strip--slim:focus-within {
+  .note-strip:hover,
+  .note-strip:focus-within,
+  .note-strip:has(.note-panel-toggle[aria-expanded="true"]) {
     opacity: 1;
   }
 }

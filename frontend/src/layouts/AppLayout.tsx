@@ -35,13 +35,12 @@ import { createHints } from "../lib/hints";
 import {
   isTypingTarget,
   matchesShortcut,
-  modifierLabel,
   SHORTCUT_LIST_KEY,
   startsTypedSearch,
 } from "../lib/shortcuts";
 import { ROUTES, routeLabel, settingsPage } from "../lib/routes";
 import { footPlaces } from "../lib/foot-places";
-import { placeRows } from "../lib/key-rows";
+import { pageRows, placeRows } from "../lib/key-rows";
 import type { KeyRow } from "../lib/key-rows";
 import { ringChoices } from "../lib/ring";
 import { toTop } from "../lib/scrawl-scroll";
@@ -57,7 +56,7 @@ import { applyStartFullscreen } from "../lib/fullscreen";
 import { loadGlyphs } from "../lib/glyphs";
 import { createWide } from "../lib/media";
 import { attachGestures } from "../lib/palm-gestures";
-import { watchSlim } from "../lib/slim";
+import { watchScrolled } from "../lib/scrolled";
 import { systemBackStep } from "../lib/system-back";
 
 /** A screen set to system switches the moment the device setting changes. */
@@ -93,15 +92,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const sync = createSyncState(() => shell.refreshData());
   const hints = createHints();
 
-  // Badges add no DOM; they are drawn as pseudo-elements. A mark on html reaches the whole screen
-  createEffect(hints.visible, (visible) => {
-    if (visible) {
-      document.documentElement.dataset.hints = "";
-    } else {
-      delete document.documentElement.dataset.hints;
-    }
-  });
-
   const media = globalThis.matchMedia("(prefers-color-scheme: dark)");
   media.addEventListener("change", onSchemeChange);
   onCleanup(() => media.removeEventListener("change", onSchemeChange));
@@ -126,11 +116,9 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     () => !wide() && (isActive(ROUTES.SCRAWL) || shell.quickJot() || shell.searchSeed() !== null),
   );
 
-  // A move brings a note's strip back whole: the new screen has not been read yet
   createEffect(
     () => location.pathname,
     () => {
-      shell.setSlim(false);
       shell.setQuickJot(false);
     },
     { defer: true },
@@ -184,6 +172,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
   const closeAnd = (run: () => void) => (): void => {
     shell.closePopovers();
+    hints.hide();
     run();
   };
   /** The state's details, called by a row that goes away as it is pressed. */
@@ -444,7 +433,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             page: () => root.querySelector<HTMLElement>(".workspace .detail-pane"),
           },
         }),
-        watchSlim(root, (slim) => shell.setSlim(slim)),
+        watchScrolled(root),
       );
     }
 
@@ -602,6 +591,24 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       }),
     ),
   );
+  const pageBoard = createMemo(() => {
+    const list = beside();
+    return thenClose(
+      pageRows({
+        note: shell.noteState(),
+        list: list && { tucked: list.tucked(), toggle: () => list.tuck(!list.tucked()) },
+      }),
+    );
+  });
+  /** ⌘ held is the question the boards answer. Whatever is already open has been asked for first. */
+  const boardsHeld = (): boolean =>
+    hints.visible() &&
+    !shell.popover() &&
+    !shell.searchSeed() &&
+    !shell.paletteOpen() &&
+    !shell.quickJot() &&
+    !shell.paper() &&
+    !standIn();
 
   return (
     <div
@@ -726,11 +733,17 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         </SyncPopover>
       </Popover>
 
-      {/* The badges alone do not say why they appeared or how to dismiss them. This is the one explanation */}
-      <Show when={hints.visible()}>
-        <div class="hint-pill" aria-hidden="true">
-          {t().hints.pill(modifierLabel())}
-        </div>
+      {/* Both boards while ⌘ is held: everywhere else over the foot, and what the page itself
+          can be asked at its corner. They are read, so nothing takes the keys from the page */}
+      <Show when={boardsHeld()}>
+        <section class="popover-anchor popover-anchor--places" aria-label={t().library.places}>
+          <KeyPanel groups={placeBoard()} />
+        </section>
+        <Show when={pageBoard().length > 0}>
+          <section class="popover-anchor popover-anchor--page" aria-label={t().library.page}>
+            <KeyPanel groups={pageBoard()} />
+          </section>
+        </Show>
       </Show>
 
       <UndoToast />

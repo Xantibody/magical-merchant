@@ -11,6 +11,13 @@
   width: 280px;
 }
 
+/* What the open page can be asked, over the corner its own buttons stand in */
+.popover-anchor--page {
+  top: 10px;
+  right: 10px;
+  width: 240px;
+}
+
 .key-panel {
   display: flex;
   flex-direction: column;

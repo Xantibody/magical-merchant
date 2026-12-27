@@ -13,8 +13,6 @@ interface NoteStripProps {
   mapOpen: boolean;
   /** Whether a version is being compared. The body is read-only then, so writing is not offered. */
   historyOpen: boolean;
-  /** Reading down: the strip steps back until the page turns up or the pointer comes near (63). */
-  slim?: boolean;
   /** The page alone (85): every pane and bar but the paper, until Esc or the same button. */
   onPaper: () => void;
 
@@ -35,12 +33,7 @@ export default function NoteStrip(props: NoteStripProps): JSX.Element {
   const panelLabel = (): string => (props.kind === "codex" ? t().codex.panel : t().notes.panel);
 
   return (
-    <div
-      class={[
-        "note-strip",
-        { "note-strip--slim": props.slim === true, "note-strip--writing": props.writing },
-      ]}
-    >
+    <div class={["note-strip", { "note-strip--writing": props.writing }]}>
       <Show
         when={props.writing}
         fallback={
@@ -98,7 +91,6 @@ export default function NoteStrip(props: NoteStripProps): JSX.Element {
           aria-expanded={shell.notePanelPinned() ? "true" : "false"}
           title={`${t().viewer.tidy} ${shortcutLabel("noteActions")}`}
           aria-label={panelLabel()}
-          data-hint-key={shortcutLabel("noteActions")}
           onClick={() => props.onTogglePanel()}
         >
           <Icon name="dots-three" size={18} />
