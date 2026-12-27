@@ -21,7 +21,11 @@
 
   // config:recommended (:ignoreModulesAndTests) は **/tests/** を見ない。tests/screens は
   // 自前の依存を持つので外す。ignorePaths は足し算ではなく置き換えなので、残りは書き写す
+  //
+  // backend/gen/android の Gradle と androidx の版は Tauri の雛形が決めたもの。wry の Kotlin と
+  // 組で試された版なので 1 つずつ進めず、Tauri を上げた時に雛形ごと取り込む (docs/development.md)
   ignorePaths: [
+    "backend/gen/android/**",
     "**/node_modules/**",
     "**/bower_components/**",
     "**/vendor/**",

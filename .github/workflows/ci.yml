@@ -65,10 +65,13 @@ jobs:
             # .github/actions/** はここにだけ入れる。setup-nix は全 nix ジョブが
             # 使うが、7 つ全部の filter に入れると action の 1 行直しが 45 分の
             # APK ビルドを連れてくる。rust はそれを使うジョブの中で一番安い
+            #
+            # backend/gen は Android のプロジェクト。Rust はそこに無いので、Kotlin を
+            # 直しただけの PR で rust と desktop-package を回さないように除く
             rust:
               - '.github/actions/**'
               - 'core/**'
-              - 'backend/**'
+              - 'backend/!(gen)/**'
               - 'cli/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
@@ -115,7 +118,7 @@ jobs:
               - 'tests/bucket/**'
               - 'tests/screens/app/**'
               - 'frontend/src/**'
-              - 'backend/**'
+              - 'backend/!(gen)/**'
               - 'frontend/index.html'
               - 'frontend/capture.html'
               - 'frontend/package.json'
