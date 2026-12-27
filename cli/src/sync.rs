@@ -12,7 +12,7 @@ use magical_merchant_core::SyncError;
 use magical_merchant_core::domain::sync::SyncResult;
 use magical_merchant_core::domain::sync::login;
 use magical_merchant_core::domain::sync::run::{RoundProgress, run_with_progress};
-use magical_merchant_core::services::worker::desktop_http_client;
+use magical_merchant_core::services::s3::desktop_http_client;
 
 /// Where the CLI's refusals send the reader: signing in happens in the app.
 const SETTINGS_PLACE: &str = "the app's Settings";
