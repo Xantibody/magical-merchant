@@ -117,7 +117,7 @@ async function shoot(
   await stopMotion(browser);
   await scene.act?.(browser, width);
   const ready = typeof scene.ready === "string" ? scene.ready : scene.ready(width);
-  await browser.$(ready).waitForExist({
+  await browser.$(ready, { strict: false }).waitForExist({
     timeout: 10_000,
     timeoutMsg: `${scene.name} (${width}) never showed ${ready}`,
   });

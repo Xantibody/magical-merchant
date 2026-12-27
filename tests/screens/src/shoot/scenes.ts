@@ -14,7 +14,7 @@ export interface Scene {
   storage?: Record<string, string | null>;
   /** What is done once the page is up. */
   act?: (browser: WebdriverIO.Browser, width: Width) => Promise<void>;
-  /** Present once the scene is reached. */
+  /** Present once the scene is reached, once or many times over (a list's rows). */
   ready: string | ((width: Width) => string);
 }
 
@@ -66,8 +66,13 @@ async function clickOn(
   }, element);
 }
 
-async function click(browser: WebdriverIO.Browser, selector: string): Promise<void> {
-  const element = await browser.$(selector);
+/** Refuses a selector that names several elements, unless `strict: false` asks for the first. */
+async function click(
+  browser: WebdriverIO.Browser,
+  selector: string,
+  options: { strict?: boolean } = {},
+): Promise<void> {
+  const element = await browser.$(selector, options);
   await element.waitForExist({ timeout: 10_000 });
   await clickOn(browser, element);
 }
@@ -102,7 +107,7 @@ export const scenes: Scene[] = [
     widths: both,
     url: "/",
     // The newest line, so that nothing is scrolled to reach it
-    act: (browser) => click(browser, "[data-entry] .entry-text"),
+    act: (browser) => click(browser, "[data-entry] .entry-text", { strict: false }),
     ready: ".entry-open",
   },
   {
