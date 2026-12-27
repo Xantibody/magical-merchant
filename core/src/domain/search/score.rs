@@ -7,9 +7,16 @@
 //! may be spelled another way in the record. Each is looked for three times over: as it was
 //! typed, by the words in it, and by pairs of characters. `引っ越し費用` finds `引っ越しの費用`
 //! by the second and `引越しの費用` by the third, each with less to its score.
+//!
+//! What a text means and says in other words is for whoever asks to know. Synonyms joined by a
+//! bar (`引っ越し|転居`) are one thing asked for, however many of them the text has.
 // AIDEV-NOTE: tantivy over pairs of characters was measured against this, on several hundred
 // records. It is a little ahead on a word of the title and far behind on a whole sentence (the
 // record in the first five 52 % of the time, 88 % here), for an index and a hundred crates.
+// AIDEV-NOTE: two embedding models that run on the device were measured beside this as well.
+// At best they found the record 10 % of the time for a synonym in place of the word (3 %
+// here) and 90 % for a sentence said another way (80 %), at 130 MB. The synonyms given
+// together, which an agent can do, find it 84 %.
 
 use std::collections::BTreeSet;
 
@@ -22,6 +29,12 @@ use crate::utils::text::lowercase;
 const SATURATION: f64 = 1.2;
 /// How much the length of a text counts, from not at all (0) to in full (1).
 const LENGTH: f64 = 0.75;
+
+/// One thing a query asks for, in the words that say it: `引っ越し|転居`.
+#[derive(Debug)]
+struct Meaning {
+    words: Vec<Word>,
+}
 
 /// One word of a query as it was typed.
 #[derive(Debug)]
@@ -43,7 +56,7 @@ struct Part {
 /// The words of a query, in the order they were typed.
 #[derive(Debug, Default)]
 pub(crate) struct Words {
-    words: Vec<Word>,
+    meanings: Vec<Meaning>,
     /// Every text to look for, once each. The rest of this names them by their place here.
     terms: Vec<String>,
 }
@@ -52,6 +65,8 @@ pub(crate) struct Words {
 #[derive(Debug, Clone)]
 pub(crate) struct Counts {
     terms: Vec<usize>,
+    /// How often each meaning is said, in whichever of its words.
+    meanings: Vec<usize>,
     /// In characters.
     length: usize,
 }
@@ -62,6 +77,8 @@ pub(crate) struct Seen {
     records: usize,
     /// How many records have each term.
     with: Vec<usize>,
+    /// How many records say each meaning.
+    saying: Vec<usize>,
     length: usize,
 }
 
@@ -77,22 +94,34 @@ impl Words {
     pub(crate) fn parse(query: &str) -> Self {
         let mut words = Self::default();
         let mut seen = BTreeSet::new();
-        for typed in query.split_whitespace() {
-            let lowered = lowercase(typed);
-            if !seen.insert(lowered.clone()) {
-                continue;
+        for joined in query.split_whitespace() {
+            let meaning: Vec<Word> = joined
+                .split(['|', '｜'])
+                .filter(|typed| !typed.is_empty() && seen.insert(lowercase(typed)))
+                .map(|typed| words.word(typed))
+                .collect();
+            if !meaning.is_empty() {
+                words.meanings.push(Meaning { words: meaning });
             }
-            let word = Word {
-                typed: typed.to_string(),
-                whole: words.term(&lowered),
-                parts: match parts(&lowered).as_slice() {
-                    [alone] => vec![words.part(alone, with_ending(&lowered, alone))],
-                    several => several.iter().map(|part| words.part(part, part)).collect(),
-                },
-            };
-            words.words.push(word);
         }
         words
+    }
+
+    fn word(&mut self, typed: &str) -> Word {
+        let lowered = lowercase(typed);
+        Word {
+            typed: typed.to_string(),
+            whole: self.term(&lowered),
+            parts: match parts(&lowered).as_slice() {
+                [alone] => vec![self.part(alone, with_ending(&lowered, alone))],
+                several => several.iter().map(|part| self.part(part, part)).collect(),
+            },
+        }
+    }
+
+    /// Every word, whichever meaning it is for.
+    fn all(&self) -> impl Iterator<Item = &Word> {
+        self.meanings.iter().flat_map(|meaning| &meaning.words)
     }
 
     fn part(&mut self, whole: &str, spelled: &str) -> Part {
@@ -113,17 +142,23 @@ impl Words {
     }
 
     pub(crate) const fn is_empty(&self) -> bool {
-        self.words.is_empty()
+        self.meanings.is_empty()
     }
 
     /// `lowered` is a text through [`lowercase`].
     pub(crate) fn count(&self, lowered: &str) -> Counts {
+        let terms: Vec<usize> = self
+            .terms
+            .iter()
+            .map(|term| lowered.matches(term.as_str()).count())
+            .collect();
         Counts {
-            terms: self
-                .terms
+            meanings: self
+                .meanings
                 .iter()
-                .map(|term| lowered.matches(term.as_str()).count())
+                .map(|meaning| meaning.words.iter().map(|word| terms[word.whole]).sum())
                 .collect(),
+            terms,
             length: lowered.chars().count(),
         }
     }
@@ -131,13 +166,13 @@ impl Words {
     /// Where to look in a text to see why it fits: the rarest word it has as it was typed, or
     /// else the rarest part, or else the rarest pair.
     pub(crate) fn telling(&self, counts: &Counts, seen: &Seen) -> Option<&str> {
-        let parts = || self.words.iter().flat_map(|word| &word.parts);
+        let parts = || self.all().flat_map(|word| &word.parts);
         let rarest = |terms: &mut dyn Iterator<Item = usize>| {
             terms
                 .filter(|term| counts.terms[*term] > 0)
-                .max_by(|a, b| seen.rarity(*a).total_cmp(&seen.rarity(*b)))
+                .max_by(|a, b| seen.of_term(*a).total_cmp(&seen.of_term(*b)))
         };
-        rarest(&mut self.words.iter().map(|word| word.whole))
+        rarest(&mut self.all().map(|word| word.whole))
             .or_else(|| rarest(&mut parts().map(|part| part.whole)))
             .or_else(|| rarest(&mut parts().flat_map(|part| part.pairs.iter().copied())))
             .map(|term| self.terms[term].as_str())
@@ -151,9 +186,8 @@ impl Counts {
 
     /// Says the same words once more without making the text longer: a title, a tag.
     pub(crate) fn add(&mut self, other: &Self) {
-        for (mine, theirs) in self.terms.iter_mut().zip(&other.terms) {
-            *mine += theirs;
-        }
+        add(&mut self.terms, other.terms.iter().copied());
+        add(&mut self.meanings, other.meanings.iter().copied());
     }
 }
 
@@ -162,14 +196,18 @@ impl Seen {
         self.records += 1;
         self.length += counts.length;
         self.with.resize(counts.terms.len(), 0);
-        for (with, count) in self.with.iter_mut().zip(&counts.terms) {
-            *with += usize::from(*count > 0);
-        }
+        self.saying.resize(counts.meanings.len(), 0);
+        let there = |count: &usize| usize::from(*count > 0);
+        add(&mut self.with, counts.terms.iter().map(there));
+        add(&mut self.saying, counts.meanings.iter().map(there));
+    }
+
+    fn of_term(&self, term: usize) -> f64 {
+        self.rarity(self.with.get(term).copied().unwrap_or(0))
     }
 
     /// Never negative, so a word every record has still counts for a little.
-    fn rarity(&self, term: usize) -> f64 {
-        let with = self.with.get(term).copied().unwrap_or(0);
+    fn rarity(&self, with: usize) -> f64 {
         let without = self.records.saturating_sub(with);
         ((float(without) + 0.5) / (float(with) + 0.5)).ln_1p()
     }
@@ -178,30 +216,41 @@ impl Seen {
     pub(crate) fn fit(&self, words: &Words, counts: &Counts) -> Option<Fit> {
         let average = float(self.length) / float(self.records.max(1));
         let long = 1.0 - LENGTH + LENGTH * float(counts.length) / average.max(1.0);
-        let weigh = |term: usize| {
-            let count = float(counts.terms[term]);
-            self.rarity(term) * count * (SATURATION + 1.0) / SATURATION.mul_add(long, count)
+        let weigh = |count: usize, rarity: f64| {
+            let count = float(count);
+            rarity * count * (SATURATION + 1.0) / SATURATION.mul_add(long, count)
         };
+        let term = |term: usize| weigh(counts.terms[term], self.of_term(term));
         let part = |part: &Part| {
             let there = part.pairs.iter().filter(|p| counts.terms[**p] > 0).count();
             // One pair alone is in half of all texts
             let spelled_nearly_so = there > 0 && there * 2 >= part.pairs.len();
             let pairs = if spelled_nearly_so {
-                mean(part.pairs.iter().map(|pair| weigh(*pair)))
+                mean(part.pairs.iter().map(|pair| term(*pair)))
             } else {
                 0.0
             };
-            weigh(part.whole) + pairs
+            term(part.whole) + pairs
         };
 
         let score = words
-            .words
+            .meanings
             .iter()
-            .map(|word| weigh(word.whole) + mean(word.parts.iter().map(part)))
+            .zip(counts.meanings.iter().zip(&self.saying))
+            .map(|(meaning, (count, saying))| {
+                if *count > 0 {
+                    // Once as it was typed and once for its parts, which are there with it
+                    return 2.0 * weigh(*count, self.rarity(*saying));
+                }
+                meaning
+                    .words
+                    .iter()
+                    .map(|word| mean(word.parts.iter().map(part)))
+                    .fold(0.0, f64::max)
+            })
             .sum();
         let matched = words
-            .words
-            .iter()
+            .all()
             .filter(|word| counts.terms[word.whole] > 0)
             .map(|word| word.typed.clone())
             .collect();
@@ -252,6 +301,12 @@ fn pairs(part: &str) -> Vec<String> {
     }
     let chars: Vec<char> = part.chars().collect();
     chars.windows(2).map(|pair| pair.iter().collect()).collect()
+}
+
+fn add<I: Iterator<Item = usize>>(to: &mut [usize], counts: I) {
+    for (sum, count) in to.iter_mut().zip(counts) {
+        *sum += count;
+    }
 }
 
 fn mean<I: ExactSizeIterator<Item = f64>>(values: I) -> f64 {
@@ -314,6 +369,41 @@ mod tests {
                 ("転居の届け", vec!["転居".to_string()]),
             ]
         );
+    }
+
+    /// Three ways to say one thing are not three things.
+    #[test]
+    fn synonyms_joined_by_a_bar_count_as_one_word() {
+        let texts = [
+            "転居、引っ越し、引越",
+            "転居の費用",
+            "走った記録です",
+            "昼はカレー",
+        ];
+
+        assert_eq!(order("引っ越し 転居 引越 費用", &texts)[0], texts[0]);
+        assert_eq!(
+            ranked("引っ越し|転居|引越 費用｜料金", &texts),
+            vec![
+                ("転居の費用", vec!["転居".to_string(), "費用".to_string()]),
+                (
+                    "転居、引っ越し、引越",
+                    vec![
+                        "引っ越し".to_string(),
+                        "転居".to_string(),
+                        "引越".to_string()
+                    ]
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_bar_with_nothing_beside_it_is_nothing() {
+        let texts = ["歯医者 | 内科", "走った"];
+
+        assert!(Words::parse("| || ｜").is_empty());
+        assert_eq!(order("|歯医者||", &texts), ["歯医者 | 内科"]);
     }
 
     #[test]
