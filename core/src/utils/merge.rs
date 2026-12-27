@@ -78,6 +78,8 @@ mod tests {
             // Only one side gave the text its final newline, or took it away
             ("a\nb\nc", "a\nb\nc\n", "A\nb\nc", "A\nb\nc\n"),
             ("a\nb\nc\n", "a\nb\nc", "A\nb\nc\n", "A\nb\nc"),
+            // One side did only that, right where the other goes on writing
+            ("a\nb", "a\nb\n", "a\nb\nc", "a\nb\nc\n"),
         ];
 
         for (base, ours, theirs, merged) in rows {

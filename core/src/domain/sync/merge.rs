@@ -143,6 +143,21 @@ mod tests {
         );
     }
 
+    /// Beside the days, so the text is not known to be records: taking it apart as such
+    /// could drop what is none.
+    #[test]
+    fn a_file_beside_the_days_is_not_read_as_one() {
+        assert_eq!(
+            settled(
+                "scrawl/ideas.md",
+                Some("- [08:00:00] a\n"),
+                Some("- [08:00:00] a\n- [10:00:00] c\n"),
+                Some("- [08:00:00] a\n- [09:00:00] b\n"),
+            ),
+            Outcome::Conflict
+        );
+    }
+
     /// Deleting a day's last record deletes its file, so "gone" is a set of deletions here
     /// and not the edit-against-deletion of the other kinds.
     #[test]

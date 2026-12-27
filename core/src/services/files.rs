@@ -682,6 +682,21 @@ mod tests {
         assert!(!to.exists());
     }
 
+    /// Nothing is taken in a directory that is not there. Read as "taken", the failure would
+    /// come out a hundred names later as a wrong one.
+    #[test]
+    fn rename_without_clobber_says_why_it_could_not_move() {
+        let tmp = seed(&["a.md"]);
+
+        let failed = rename_without_clobber(&tmp.path().join("a.md"), &tmp.path().join("no/b.md"));
+
+        assert!(
+            matches!(&failed, Err(CoreError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound),
+            "{failed:?}"
+        );
+        assert!(tmp.path().join("a.md").exists());
+    }
+
     #[test]
     fn rename_no_replace_moves_to_a_free_name() {
         let tmp = seed(&["a.md"]);
