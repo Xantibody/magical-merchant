@@ -63,6 +63,7 @@ async fn run_over<S: Storage + Sync, P: FnMut(SyncProgress) + Send>(
         base: Base::open(base_dir, storage.url())?,
         snapshot_every,
         on_progress,
+        read: 0,
         result: SyncResult::default(),
     };
     sync.settle_up().await?;
@@ -76,6 +77,9 @@ struct LogSync<'a, S, P> {
     base: Base,
     snapshot_every: u64,
     on_progress: P,
+    /// Entries reported as read so far. Others go on writing during a sync, and reading
+    /// theirs as well goes on from here instead of starting the count again.
+    read: usize,
     result: SyncResult,
 }
 
@@ -152,12 +156,15 @@ impl<S: Storage + Sync, P: FnMut(SyncProgress) + Send> LogSync<'_, S, P> {
     /// A file changed in several entries is settled once, with what the last one says:
     /// step by step, twenty edits of a note also edited here would leave twenty copies.
     async fn receive(&mut self) -> Result<bool, SyncError> {
-        let missed = missed(
-            self.storage,
-            &self.base,
-            self.snapshot_every,
-            &mut self.on_progress,
-        );
+        let before = self.read;
+        let mut report = |SyncProgress { done, total }| {
+            self.read = before + total;
+            (self.on_progress)(SyncProgress {
+                done: before + done,
+                total: self.read,
+            });
+        };
+        let missed = missed(self.storage, &self.base, self.snapshot_every, &mut report);
         let Some(Missed { number, files }) = missed.await? else {
             return Ok(false);
         };
@@ -322,6 +329,7 @@ mod tests {
     use std::collections::BTreeMap;
     use std::fs;
     use std::future::Future;
+    use std::ops::RangeInclusive;
     use std::sync::Mutex;
     use tempfile::TempDir;
 
@@ -982,12 +990,9 @@ mod tests {
         assert_eq!(one.files("data"), other.files("data"));
     }
 
-    /// Nothing the device does itself: the log is all there is, and it is enough.
-    #[tokio::test]
-    async fn a_long_absence_reports_how_far_it_has_come() {
-        let server = TestBucket::start().await;
-        let (_, other) = Device::pair(&server).await;
-        for number in 2..=301 {
+    /// One new note per entry, from devices that are not there to run.
+    fn others_write(server: &TestBucket, numbers: RangeInclusive<u64>) {
+        for number in numbers {
             let change = Change {
                 key: format!("notes/20261226_{number:06}.md"),
                 content: Some(b"new\n".to_vec()),
@@ -998,6 +1003,14 @@ mod tests {
             let path = server.objects().as_ref().join(name_of(LOG, number));
             fs::write(path, entry.render().unwrap()).unwrap();
         }
+    }
+
+    /// Nothing the device does itself: the log is all there is, and it is enough.
+    #[tokio::test]
+    async fn a_long_absence_reports_how_far_it_has_come() {
+        let server = TestBucket::start().await;
+        let (_, other) = Device::pair(&server).await;
+        others_write(&server, 2..=301);
 
         let mut heard = Vec::new();
         run(&other.bucket, other.dir.path(), |progress| {
@@ -1011,6 +1024,32 @@ mod tests {
             .collect();
         assert_eq!(heard, expected);
         assert_eq!(other.files("data").len(), 301);
+    }
+
+    /// The others do not wait: what they write in the meantime is more to read, and not a
+    /// reason to start counting again.
+    #[tokio::test]
+    async fn a_report_never_goes_back_when_more_arrives_in_the_meantime() {
+        let server = TestBucket::start().await;
+        let (_, other) = Device::pair(&server).await;
+        others_write(&server, 2..=4);
+
+        let mut heard = Vec::new();
+        run(
+            &other.bucket,
+            other.dir.path(),
+            |SyncProgress { done, total }| {
+                if heard.len() == 2 {
+                    others_write(&server, 5..=7);
+                }
+                heard.push((done, total));
+            },
+        )
+        .await
+        .unwrap();
+
+        assert_eq!(heard, [(0, 2), (1, 2), (2, 2), (2, 4), (3, 4), (4, 4)]);
+        assert_eq!(other.files("data").len(), 7);
     }
 
     #[tokio::test]

@@ -11,8 +11,8 @@ pub struct SyncResult {
     pub errors: Vec<SyncIssue>,
 }
 
-/// How far a device is in reading what it missed. `total` stays the same from the first
-/// report to the last, and `done` only grows.
+/// How far a device is in reading what it missed. Neither number ever goes back within one
+/// sync; `total` grows when others write while this device reads.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct SyncProgress {
     pub done: usize,
