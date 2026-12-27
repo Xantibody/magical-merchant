@@ -83,8 +83,8 @@ core/src/
                    + place_names, current_context, visits
     sync/          connection, diff, entry, merge, rounds, conflict_copy, token,
                    result
-                   + run, log, catch_up, base, storage, login, settings,
-                   scan, state
+                   + run, log, catch_up, base, storage, connect, key, login,
+                   settings, scan, state
   services/        files.rs  worker.rs  s3.rs  keyring.rs  os.rs
   utils/           clock/  diff.rs  error.rs  frontmatter.rs  merge.rs  text.rs
 ```
@@ -134,7 +134,9 @@ Imports between things inside `domain/`:
   and which nothing calls yet. The second is `log.rs` (one sync: send the
   next entry, or bring in what was missed and try again), `catch_up.rs`
   (reading what was missed, from a snapshot when it is long), `base.rs` (what
-  was last agreed on, in `.sync-base/`), `storage.rs` (what these ask of the
+  was last agreed on, in `.sync-base/`), `connect.rs` (trying a bucket and
+  keeping it, opening it, leaving it), `key.rs` (the secret half of the key,
+  in the keyring), `storage.rs` (what these ask of the
   bucket, and the names in it), and the rule files `entry.rs` (one entry
   of the log), `merge.rs` (what a file becomes when both sides wrote it) and
   `connection.rs` (what a device needs to reach the bucket, and the one line

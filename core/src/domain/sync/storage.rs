@@ -46,6 +46,9 @@ impl Storage for Bucket {
 
 pub(crate) const LOG: &str = "log/";
 pub(crate) const SNAPSHOTS: &str = "snapshot/";
+/// Written to find out what the storage does with a name that is taken. It is empty, and it
+/// stays: the next device that asks gets its answer from it.
+pub(crate) const PROBE: &str = "probe";
 
 /// Padded, so that the order of the names is the order of the numbers.
 pub(crate) fn name_of(place: &str, number: u64) -> String {

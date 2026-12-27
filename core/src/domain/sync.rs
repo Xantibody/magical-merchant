@@ -17,9 +17,13 @@ pub mod base;
 #[cfg(feature = "sync-client")]
 pub mod catch_up;
 #[cfg(feature = "sync-client")]
+pub mod connect;
+#[cfg(feature = "sync-client")]
 pub mod connection;
 #[cfg(feature = "sync-client")]
 pub mod entry;
+#[cfg(feature = "sync-client")]
+pub mod key;
 #[cfg(feature = "sync-client")]
 pub mod log;
 #[cfg(feature = "sync-client")]

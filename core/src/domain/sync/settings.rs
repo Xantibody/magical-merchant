@@ -15,6 +15,14 @@ const SYNC_CONFIG_FILENAME: &str = "sync-config.json";
 pub struct SyncConfig {
     #[serde(default)]
     pub workers_url: String,
+    /// The bucket, its region and the public half of this device's key. The secret half is
+    /// not here: this file may come from a Nix store that everyone can read (`key.rs`).
+    #[serde(default)]
+    pub bucket_url: String,
+    #[serde(default)]
+    pub region: String,
+    #[serde(default)]
+    pub key_id: String,
     /// Whether to sync automatically after a successful save. Existing config files lack
     /// it, so default.
     #[serde(default)]
@@ -65,6 +73,12 @@ impl SyncConfig {
     #[must_use]
     pub const fn is_configured(&self) -> bool {
         !self.workers_url.is_empty()
+    }
+
+    /// Whether it says where to sync. Two of the three are as good as none.
+    #[must_use]
+    pub const fn has_bucket(&self) -> bool {
+        !self.bucket_url.is_empty() && !self.region.is_empty() && !self.key_id.is_empty()
     }
 }
 
