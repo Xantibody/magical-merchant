@@ -183,84 +183,6 @@
   font-size: 13px;
 }
 
-/* ---------------- Picker menu / sheet ---------------- */
-
-/* On a wide window it stands on the list's foot, over the + whose ring's template choice opened
-   it. .list-pane is its positioning reference */
-.template-picker {
-  bottom: var(--foot-h);
-  right: 14px;
-  width: 236px;
-  padding: 6px;
-  display: flex;
-  flex-direction: column;
-}
-
-/* The grab handle and the heading exist for the sheet that rises from the
-   bottom. Desktop does not need them */
-.template-picker-handle,
-.template-picker-title {
-  display: none;
-}
-
-.template-picker-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 8px;
-  border: none;
-  border-radius: var(--radius-2);
-  background: none;
-  color: var(--app-text);
-  font-size: 13px;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.template-picker-row:hover {
-  background: var(--app-hairline);
-}
-
-.template-picker-name {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.template-picker-row .icon {
-  color: var(--app-text-faint);
-  flex-shrink: 0;
-}
-
-.template-picker-section {
-  padding: 8px 8px 4px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--app-text-faint);
-}
-
-.template-picker-divider {
-  height: 1px;
-  margin: 6px 0;
-  background: var(--app-hairline);
-}
-
-.template-picker-manage {
-  font-size: 12px;
-  color: var(--app-text-muted);
-}
-
-/* Only the sheet darkens what is behind it. The dropdown does not cover the
-   screen */
-.template-picker-backdrop {
-  display: none;
-}
-
 /* ---------------- Management screen ---------------- */
 
 /* No month over them, so the first name starts where a list's first month does */
@@ -902,62 +824,6 @@
     display: flex;
   }
 
-  /* The sheet that rises from the bottom. The pressable height and the safe
-     area are secured here */
-  .template-picker {
-    position: fixed;
-    inset: auto 0 0 0;
-    width: auto;
-    border-radius: 18px 18px 0 0;
-    border-bottom: none;
-    padding: 6px 12px calc(12px + var(--safe-bottom));
-    z-index: 130;
-  }
-
-  .template-picker-handle {
-    display: block;
-    width: 36px;
-    height: 4px;
-    margin: 6px auto 10px;
-    border-radius: 999px;
-    background: var(--app-border);
-  }
-
-  .template-picker-title {
-    display: block;
-    padding: 0 8px 6px;
-    font-size: 12px;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--app-text-faint);
-  }
-
-  .template-picker-row {
-    min-height: 48px;
-    border-radius: 12px;
-    font-size: 15px;
-  }
-
-  /* The sheet rises from the +'s template choice, under the two empty kinds it already
-     offered: it does not offer them a second time, nor head the templates with a section */
-  .template-picker-row--empty,
-  .template-picker-section {
-    display: none;
-  }
-
-  .template-picker-manage {
-    min-height: 44px;
-    font-size: 13px;
-  }
-
-  .template-picker-backdrop {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 129;
-    background: rgb(20 20 25 / 28%);
-  }
-
   .templates-name-error,
   .templates-tags,
   .templates-body-bar,
@@ -977,6 +843,15 @@
     padding: 0 12px;
     border-radius: 999px;
     font-size: 13px;
+  }
+
+  /* The template open in its editor is a form: its way back, its name, its save and its menu stand
+     at the form's foot like every page's controls, and the fields read from the top. Android's
+     WebView shrinks the page for the keyboard, so the bar then sits right over the keys, under the
+     row of variables */
+  .templates .detail-pane > .detail-meta-bar {
+    order: 1;
+    border-top: 1px solid var(--app-rule);
   }
 
   /* The note at the foot of the list takes space. At the width where panes are

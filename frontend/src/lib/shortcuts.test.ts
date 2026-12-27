@@ -40,7 +40,7 @@ describe("shortcutLabel", () => {
     expect(shortcutLabel("noteNext")).toBe("⌘↓");
   });
 
-  // The two keys of a Codex, on the board ⌘ calls and spelled out in the note's panel
+  // The two keys of a Codex, on the sheet ⌘ calls and spelled out in the note's panel
   it("prints the keys the Codex answers to", () => {
     setUserAgent(MAC);
 

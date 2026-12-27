@@ -129,8 +129,8 @@ export function createArmed(): [Accessor<boolean>, (row: HTMLElement) => void] {
 }
 
 /**
- * Said by a control that has taken the finger for a drag of its own after it landed (the ring,
- * which opens on a press held still): whatever stroke the rule was still weighing ends here, so
+ * Said by a control that has taken the finger for a drag of its own after it landed (the word at
+ * the foot, held still): whatever stroke the rule was still weighing ends here, so
  * the same finger is never also a back or a raised sheet.
  */
 const CLAIM_EVENT = "palm:claim";

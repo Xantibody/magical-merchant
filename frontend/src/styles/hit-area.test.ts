@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import { page } from "vitest/browser";
 
 /**
- * A finger needs 44px. On a phone the chips are 34px and the way back from the page alone 32px.
+ * A finger needs 44px. On a phone the chips are 34px and the shortest word at the foot 15px wide.
  * They keep the size they are drawn at; what grows is where a tap lands. So this taps around
  * each control, the way a thumb lands a little off, and asks what was hit: that also catches a
  * hit area cut off by a scrolling row, or covered by the next control's.
@@ -54,9 +54,6 @@ function missedTaps(control: Element): string[] {
 
 const ICON = `<span class="icon" style="display: inline-flex; width: 18px; height: 18px"></span>`;
 
-/** The strip's map and pencil are a pixel smaller than its other icons. */
-const SMALL_ICON = `<span class="icon" style="display: inline-flex; width: 17px; height: 17px"></span>`;
-
 /** The app's frame around one screen, as AppLayout draws it on a phone. */
 function shell(screen: string, word: string, slot = ""): string {
   return `
@@ -64,8 +61,8 @@ function shell(screen: string, word: string, slot = ""): string {
       <div class="app-column">
         <main class="app-main">
           ${screen}
-          <div class="foot-line">
-            <button class="foot-word">${word}</button>
+          <div class="foot-line foot-row">
+            <button class="foot-word foot-word--first foot-place">${word}</button>
             <div class="foot-slot">${slot}</div>
           </div>
         </main>
@@ -77,11 +74,9 @@ function shell(screen: string, word: string, slot = ""): string {
 const SCRAWL = shell(
   `<div class="scrawl"><div class="scrawl-scroll"><div class="scrawl-column"></div></div></div>`,
   "Scrawl",
-  `<div class="scrawl-dock">
-    <div class="capture-bar">
-      <textarea class="capture-input" rows="1" placeholder="いま何を記録する？"></textarea>
-      <button class="capture-send" aria-label="記録する">${ICON}</button>
-    </div>
+  `<div class="capture-bar">
+    <button class="foot-word foot-word--first capture-send">記録する</button>
+    <textarea class="capture-input" rows="1" placeholder="いま何を記録する？"></textarea>
   </div>`,
 );
 
@@ -96,29 +91,25 @@ const NOTE_LIST = shell(
         <div class="list-group-label">9月</div>
         <button class="list-row"><span class="list-row-title">短いメモ</span></button>
       </div>
-      <div class="list-pane-foot"><button class="new-note" aria-label="新規">${SMALL_ICON}</button></div>
-      <button class="compose-fab" aria-label="Note を作る">${ICON}</button>
     </div>
   </div>`,
   "Note",
+  `<button class="foot-word">作る</button>`,
 );
 
-/** A note being read: the sheet's button and the pencil low on the right (63), no strip on top. */
+/** A note being read: what can be done with it after the way back, no strip on top. */
 const NOTE = shell(
   `
   <div class="workspace workspace--detail">
     <div class="detail-pane">
       <div class="note-strip">
         <span class="note-strip-fill"></span>
-        <button class="icon-button" aria-label="マップ">${SMALL_ICON}</button>
-      </div>
-      <div class="palm-actions">
-        <button class="palm-action-more" aria-label="この Note">${ICON}</button>
-        <button class="compose-fab" aria-label="書く">${ICON}</button>
+        <button class="icon-button" aria-label="マップ">${ICON}</button>
       </div>
     </div>
   </div>`,
   "‹ Note",
+  `<button class="foot-word">書く</button><button class="foot-word" aria-label="この Note">…</button>`,
 );
 
 const BROWSE = shell(
@@ -164,10 +155,10 @@ describe("the small controls on a phone", () => {
   });
 
   it.each([
-    ["the word at the foot, and Scrawl's send beside it", SCRAWL, ".foot-word, .capture-send"],
-    ["the shortest word at the foot, and the list's +", NOTE_LIST, ".foot-word, .compose-fab"],
+    ["the word that sends, where the place was", SCRAWL, ".capture-send"],
+    ["the word at the foot, and what makes one", NOTE_LIST, ".foot-word"],
     ["the rows of the note list", NOTE_LIST, ".list-row"],
-    ["the way back and the note's two marks", NOTE, ".foot-word, .palm-actions button"],
+    ["the way back and what can be done with a note", NOTE, ".foot-word"],
     ["the way back from the page alone", PAPER, ".paper-back"],
     ["Browse's chips", BROWSE, ".browse-chip, .browse-clear"],
   ])("takes a tap anywhere within 44px of %s", async (_place, html, selector) => {
@@ -218,13 +209,6 @@ describe("the small controls on a phone", () => {
     document.body.innerHTML = html;
 
     expect(element(selector).getBoundingClientRect().height).toBeLessThan(44);
-  });
-
-  // The + at the foot of a wide window's list gives way to the one on the foot's line (R2)
-  it("leaves the list's own + to the one on the foot's line", () => {
-    document.body.innerHTML = NOTE_LIST;
-
-    expect(element(".new-note").getBoundingClientRect().height).toBe(0);
   });
 
   // A phone reads a note from the veil and the foot; the strip on top has nothing left to carry

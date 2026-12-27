@@ -1,0 +1,57 @@
+/* A record and the day over it, wherever records are listed: Scrawl's days (scrawl.css), what a
+   search found (search.css) */
+
+/* As quiet as what is under it, so a line after it is what parts one day from the next. On the
+   name's own row: it adds no height */
+.day-heading {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 32px;
+}
+
+.day-heading-label {
+  margin: 0;
+  color: var(--app-text-muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0;
+}
+
+.day-heading::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--app-rule);
+}
+
+/* The words alone, as high as a finger is, so the row itself is what is pressed */
+.record {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 43px;
+  margin: 0;
+  padding: 8px 0;
+  border: none;
+  background: none;
+  color: var(--app-text);
+  font: inherit;
+  font-size: 16px;
+  line-height: 27px;
+  text-align: start;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+button.record {
+  cursor: pointer;
+}
+
+/* Which surface it opens on, said after its words. A line of Scrawl says nothing */
+.record-kind {
+  margin-left: 8px;
+  color: var(--app-text-muted);
+  font-size: 14px;
+}

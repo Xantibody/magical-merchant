@@ -3,7 +3,7 @@ import { systemBackStep } from "./system-back";
 import type { BackLayers } from "./system-back";
 
 const bare: BackLayers = {
-  ringOpen: false,
+  sheetOpen: false,
   jotOpen: false,
   searchOpen: false,
   paletteOpen: false,
@@ -15,7 +15,7 @@ const bare: BackLayers = {
 describe("systemBackStep", () => {
   // A ring left standing for a tap is the topmost thing, even over the line it bloomed beside
   it("folds a standing ring first", () => {
-    expect(systemBackStep({ ...bare, ringOpen: true, jotOpen: true, level: true })).toBe("ring");
+    expect(systemBackStep({ ...bare, sheetOpen: true, jotOpen: true, level: true })).toBe("sheet");
   });
 
   it("puts away what floats before anything else", () => {

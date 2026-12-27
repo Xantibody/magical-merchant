@@ -117,11 +117,17 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* A wide window's measures that more than one sheet has to agree on: the column at the left of
-   every screen that has one, and the row along its foot (foot.css) */
+/* The measures more than one sheet has to agree on: the edge every word starts from, on the page
+   and on what rises over it, and a wide window's column for a list */
 :root {
+  --gutter: 20px;
   --list-w: 300px;
-  --foot-h: 52px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --gutter: 28px;
+  }
 }
 
 html {
@@ -255,17 +261,6 @@ body {
   background: var(--app-text);
 }
 
-/* The key spelled out at the right edge of a row or a field. Distinct from the
-   boards shown by holding the modifier (key-panel.css); this one is always visible */
-.key-badge {
-  margin-left: auto;
-  font-size: 12px;
-  border: 1px solid var(--app-border);
-  border-radius: var(--radius-1);
-  padding: 1px 5px;
-  color: var(--app-text-faint);
-}
-
 /* ---------------- Shared buttons ---------------- */
 
 .button-primary,
@@ -311,8 +306,8 @@ body {
 
 /* Used in the shape
    `<label><span>label text</span><input type="checkbox"><span class="switch"></label>`.
-   Hiding the input is the caller's job (sync-popover-toggle /
-   settings-toggle); this is only the appearance */
+   Hiding the input is the caller's job (settings-toggle); this is only the
+   appearance */
 .switch {
   width: 34px;
   height: 20px;

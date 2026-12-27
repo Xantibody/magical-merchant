@@ -15,9 +15,8 @@
  */
 
 import type { HitKind, SearchHit } from "./commands";
-import { toIsoDate } from "./day-labels";
+import { toIsoDate, weekStart } from "./day-labels";
 import { countTagLists, normalizeTag, sameTag } from "./tags";
-import { digestWeekKey } from "./weekly-digest";
 
 /** The period axis. Three choices; the default is "all". */
 export type BrowsePeriod = "all" | "month" | "week";
@@ -66,7 +65,7 @@ export function periodStart(period: BrowsePeriod, today: Date): string | null {
     return null;
   }
   if (period === "week") {
-    return digestWeekKey(today);
+    return weekStart(today);
   }
   return toIsoDate(new Date(today.getFullYear(), today.getMonth(), 1));
 }

@@ -10,6 +10,7 @@ import { createLeaveHandlers } from "./leave";
 import type { LeaveHandlers } from "./leave";
 import type { SaveStatus } from "./note-session";
 import type { BackStage } from "./palm-gestures";
+import type { DropAt } from "./pick";
 
 /** The save state, for the mark and the details, and the time of the last successful save. */
 interface SaveState {
@@ -79,8 +80,6 @@ interface PageLevels {
 /** What the search field opens with. */
 interface SearchSeed {
   tags?: string[];
-  /** Called to go somewhere rather than to type: a phone's keyboard stays down. */
-  places?: boolean;
 }
 
 /**
@@ -93,8 +92,8 @@ interface Kept {
   notes?: NoteItem[];
 }
 
-/** Only one popover can be open at a time. */
-type PopoverName = "places" | "sync" | "new-note-menu" | null;
+/** What the foot can be asked (`components/FootSheet.tsx`), one at a time. */
+type SheetName = "places" | "make" | "templates" | "sync";
 
 interface Toast {
   message: string;
@@ -133,16 +132,10 @@ function rememberListTucked(tucked: boolean): void {
 }
 
 export interface Shell {
-  popover: Accessor<PopoverName>;
-  /**
-   * Passing the button that opened it stops a press on that button from counting as
-   * "outside" (`components/Popover.tsx`). Closing first would let the click that follows
-   * open it again, and the same button could not fold it away.
-   */
-  togglePopover: (name: Exclude<PopoverName, null>, trigger?: HTMLElement) => void;
-  /** The button that opened the popover currently open. */
-  popoverTrigger: Accessor<HTMLElement | undefined>;
-  closePopovers: () => void;
+  /** The sheet risen from the foot, whoever called it. */
+  sheet: Accessor<SheetName | null>;
+  openSheet: (name: SheetName) => void;
+  closeSheet: () => void;
   paletteOpen: Accessor<boolean>;
   /** The scope carried over when it was opened. Without one, everything is searched. */
   paletteScope: Accessor<PaletteScope | null>;
@@ -169,6 +162,12 @@ export interface Shell {
    */
   placesSlot: Accessor<HTMLElement | undefined>;
   setPlacesSlot: (slot?: HTMLElement) => void;
+  /**
+   * Where the foot's "make", carried off its sheet, lands on this screen (a list's rows). The
+   * word is the shell's and the rows are the surface's.
+   */
+  dropAt: Accessor<DropAt | null>;
+  setDropAt: (at: DropAt | null) => void;
   /** A surface sends the line away while a bar of its own stands there (Scrawl's select mode). */
   placesAway: Accessor<boolean>;
   setPlacesAway: (away: boolean) => void;
@@ -241,13 +240,13 @@ export function useShell(): Shell {
 
 export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const leaveHandlers = createLeaveHandlers();
-  const [popover, setPopover] = createSignal<PopoverName>(null);
-  const [popoverTrigger, setPopoverTrigger] = createSignal<HTMLElement | undefined>();
+  const [sheet, setSheet] = createSignal<SheetName | null>(null);
   const [paletteOpen, setPaletteOpen] = createSignal(false);
   const [paletteScope, setPaletteScope] = createSignal<PaletteScope | null>(null);
   const [searchSeed, setSearchSeed] = createSignal<SearchSeed | null>(null);
   const [headerBack, setHeaderBack] = createSignal<(() => void) | null>(null);
   const [placesSlot, setPlacesSlot] = createSignal<HTMLElement | undefined>();
+  const [dropAt, setDropAt] = createSignal<DropAt | null>(null);
   const [placesAway, setPlacesAway] = createSignal(false);
   const [paper, setPaper] = createSignal(false);
   const [backStage, setBackStage] = createSignal<(() => BackStage | null) | null>(null);
@@ -272,17 +271,13 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   onCleanup(clearToastTimer);
 
   const shell: Shell = {
-    popover,
-    togglePopover: (name, trigger) => {
-      setPopoverTrigger(trigger);
-      setPopover((current) => (current === name ? null : name));
-    },
-    popoverTrigger,
-    closePopovers: () => setPopover(null),
+    sheet,
+    openSheet: setSheet,
+    closeSheet: () => setSheet(null),
     paletteOpen,
     paletteScope,
     openPalette: (scope) => {
-      setPopover(null);
+      setSheet(null);
       setPaletteScope(scope ?? null);
       setSearchSeed(null);
       setPaletteOpen(true);
@@ -290,7 +285,7 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
     closePalette: () => setPaletteOpen(false),
     searchSeed,
     openSearch: (seed) => {
-      setPopover(null);
+      setSheet(null);
       setPaletteOpen(false);
       setSearchSeed((open) => seed ?? open ?? {});
     },
@@ -300,6 +295,9 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
     setHeaderBack: (back) => setHeaderBack(() => back),
     placesSlot,
     setPlacesSlot,
+    dropAt,
+    // Wrapped, like `headerBack`
+    setDropAt: (at) => setDropAt(() => at),
     placesAway,
     setPlacesAway,
     paper,

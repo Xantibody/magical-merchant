@@ -18,15 +18,17 @@
   position: relative;
 }
 
+/* The page, and the row at the foot under it (foot.css): the page ends where that row begins, so
+   nothing it holds is ever under it */
 .app-main {
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
+  flex-direction: column;
 }
 
-/* Holds the route and the phone's controls that float over it; it draws no box, so the
-   route still lays out as app-main's own child */
+/* Holds the route and the foot; it draws no box, so both lay out as app-main's own children */
 .app-route {
   display: contents;
 }
@@ -43,17 +45,15 @@
   flex: 1;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-start;
   gap: 8px;
-  padding: var(--size-3);
-  text-align: center;
+  padding: 28px var(--gutter);
 }
 
 .page-error-title {
   margin: 0;
-  font-size: 15px;
-  font-weight: 600;
+  font-size: 16px;
+  line-height: 27px;
 }
 
 /* A reason can be a path, which has nowhere to break of its own */
@@ -63,19 +63,6 @@
   font-size: 13px;
   color: var(--app-text-muted);
   overflow-wrap: anywhere;
-}
-
-.page-error-retry {
-  min-height: 44px;
-  margin-top: 8px;
-  padding: 0 20px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: var(--app-input-bg);
-  color: var(--app-text);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
 }
 
 /* ---------------- hit areas on a phone ---------------- */
@@ -107,51 +94,4 @@
     position: absolute;
     inset: min(0px, (100% - 44px) / 2);
   }
-}
-
-/* ---------------- compose button (phone) ---------------- */
-
-/* The page's one mark on the line at the foot (foot.css), low on the right where a thumb rests
-   (R2): a list's + blooms the ring, a note's pencil opens it to write. In the tone of the word
-   opposite it, with no ground of its own. A wide window has the field and the list's own + instead,
-   so it is a phone's alone. It sits inside .app, which already ends above the system's bottom bar
-   (--safe-bottom is html's padding) */
-.compose-fab {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .compose-fab {
-    position: absolute;
-    /* The mark is 24px in its 48px: its edge lies on the line's 20px gutter */
-    right: 8px;
-    bottom: 18px;
-    z-index: 26;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    padding: 0;
-    border: none;
-    /* The focus ring's corners. A circle would take no tap at its own */
-    border-radius: 8px;
-    background: none;
-    color: var(--app-text-muted);
-    cursor: pointer;
-  }
-}
-
-/* A popover hangs from the bottom edge of its anchor */
-.popover-anchor {
-  position: absolute;
-  top: 100%;
-  z-index: 120;
-}
-
-/* AIDEV-NOTE: what hangs off the window itself (the board, the status details) stands over
-   the foot (foot.css, key-panel.css) instead. `.app` is the full height of the
-   window, so `top: 100%` of it is off screen, cropped by its overflow */
-.popover-anchor .popover {
-  position: static;
 }

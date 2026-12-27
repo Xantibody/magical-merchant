@@ -413,11 +413,7 @@ export default function SyncPage(props: { sync: SyncSettings }): JSX.Element {
           from. The switches in them are settings, and this is where those are looked for */}
       <Show when={!wide() && props.sync.connected()}>
         <Row label={t().settings.autoSync} desc={t().settings.autoSyncDesc}>
-          <button
-            type="button"
-            class="button-secondary"
-            onClick={(e) => shell.togglePopover("sync", e.currentTarget)}
-          >
+          <button type="button" class="button-secondary" onClick={() => shell.openSheet("sync")}>
             {t().settings.autoSyncOpen}
           </button>
         </Row>

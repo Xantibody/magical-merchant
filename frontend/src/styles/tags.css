@@ -2,25 +2,9 @@
 
 /* ---------------- tags inside the body ---------------- */
 
+/* A step quieter than the words it stands among, and nothing round it */
 .tag-inline {
   color: var(--app-text-muted);
-  background: var(--app-hairline);
-  border-radius: 5px;
-  padding: 1px 5px;
-  font-weight: 500;
-}
-
-/* ---------------- Scrawl's tag row ----------------
-   Pressing one opens Browse with that tag. Nothing is filtered here, so there is no
-   selected state */
-
-/* One line in Scrawl's band; the band is what scrolls sideways */
-.tag-filter,
-.tag-filter-chips {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: nowrap;
 }
 
 .tag-chip {

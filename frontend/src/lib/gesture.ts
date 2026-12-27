@@ -15,8 +15,8 @@
  * the left edge goes out. Up on the bar raises the sheet. A list at its foot only scrolls:
  * search has one way in, the field at the foot, and a pull past the list would be a second one
  * that nothing on the screen shows.
- * A press held still on the foot's controls is not a stroke at all: the ring takes it
- * (`Ring.tsx` claims the finger through `palm-gestures.ts`).
+ * A press held still on the word at the foot is not a stroke at all: the sheet it raises takes it
+ * (`SheetPress.tsx` claims the finger through `palm-gestures.ts`).
  *
  * Vertical is the default. A thumb scrolling a list rarely moves straight up: its first pixels
  * arc sideways. So a stroke only counts as sideways once it runs clearly wider than tall, and

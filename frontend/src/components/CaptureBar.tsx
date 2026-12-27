@@ -1,10 +1,8 @@
-import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import Icon from "./Icon";
-import { createRingPress } from "./Ring";
+import { createSheetPress } from "./SheetPress";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
-import { modifierLabel } from "../lib/shortcuts";
 import { matchTagPrefix, sameTag, tagDraftAt } from "../lib/tags";
 import type { TagCount } from "../lib/tags";
 
@@ -21,15 +19,6 @@ interface CaptureBarProps {
   onNewNote: () => void;
   /** A line taken back after sending comes back here, to be fixed and sent again (36). */
   refill?: { text: string } | null;
-  /**
-   * Empty, the field's round button searches instead of sending nothing: Scrawl's one way into
-   * search, under the thumb. Scrawl's field only.
-   */
-  searchWhenEmpty?: boolean;
-  /** A tag pressed beside the field while a line is typed (71): it joins the line at the caret. */
-  addTag?: { tag: string } | null;
-  /** Said when the field takes or loses the focus: the tags beside it turn into ones to add. */
-  onFocusChange?: (focused: boolean) => void;
 }
 
 interface MenuRow {
@@ -102,8 +91,10 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
       return;
     }
     el.style.height = "auto";
-    const line = Number.parseFloat(getComputedStyle(el).lineHeight) || 22;
-    el.style.height = `${Math.min(el.scrollHeight, line * MAX_ROWS)}px`;
+    const drawn = getComputedStyle(el);
+    const line = Number.parseFloat(drawn.lineHeight) || 24;
+    const edges = Number.parseFloat(drawn.paddingTop) + Number.parseFloat(drawn.paddingBottom);
+    el.style.height = `${Math.min(el.scrollHeight, line * MAX_ROWS + edges)}px`;
   };
 
   // A line taken back lands in the field as it was sent, caret at its end
@@ -123,36 +114,6 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
     },
     { defer: true },
   );
-
-  // A tag pressed beside the field joins the line where the caret is, set apart by spaces, and
-  // the caret goes on after it: the next word or tag follows without a tap
-  createEffect(
-    () => props.addTag,
-    (add) => {
-      const el = textareaRef;
-      if (!add || !el) {
-        return;
-      }
-      const value = untrack(text);
-      const at = Math.min(el.selectionStart, value.length);
-      const before = value.slice(0, at);
-      const gap = before === "" || /\s$/u.test(before) ? "" : " ";
-      const insert = `${gap}#${add.tag} `;
-      const next = `${before}${insert}${value.slice(at)}`;
-      setText(next);
-      rememberDraft(next);
-      setDismissed(true);
-      queueMicrotask(() => {
-        el.focus();
-        el.setSelectionRange(at + insert.length, at + insert.length);
-        autoGrow();
-      });
-    },
-    { defer: true },
-  );
-
-  /** Nothing typed and a search to offer: the round button is the search's (26). */
-  const searching = (): boolean => props.searchWhenEmpty === true && !text().trim();
 
   const draft = createMemo(() => (dismissed() ? null : tagDraftAt(text(), caret())));
 
@@ -269,28 +230,34 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
   };
 
   /**
-   * Send slid up (5): the ⌘Enter a phone has no key for, as one pill over the thumb. Letting go
+   * Send slid up (5): the ⌘Enter a phone has no key for, as one row over the thumb. Letting go
    * on send always records, however slow the press: it is the app's most frequent act, and a
    * firm tap must never hold a line back. A slide up, or a press held long enough to show the
-   * pill, offers the Note; letting go off both keeps the line in the field.
+   * row, offers the Note; letting go off both keeps the line in the field.
    */
-  const sendRing = createRingPress({
+  const sendPress = createSheetPress({
     holdMs: 320,
     slideOpens: true,
+    label: () => t().capture.send,
     tap: () => {
       void send();
     },
-    hint: (onSend) => (onSend ? t().reach.sendRelease : t().reach.sendKeep),
-    choices: () => [
+    rows: () => [
       {
         id: "note",
-        icon: "note-pencil",
         label: t().reach.asNote,
         run: () => {
           void submit(props.onPromote);
         },
       },
     ],
+    // The line it is about stays in sight under the row
+    foot: () => (
+      <>
+        <span class="foot-word foot-word--first">{t().capture.send}</span>
+        <span class="foot-said">{text()}</span>
+      </>
+    ),
   });
 
   const trackCaret = (el: HTMLTextAreaElement): void => {
@@ -341,14 +308,14 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
   return (
     <div class="capture-bar">
       <Show when={menu().length > 0}>
-        <div class="tag-suggest" role="listbox" aria-label={t().capture.menuLabel}>
+        <div class="field-rows" role="listbox" aria-label={t().capture.menuLabel}>
           <For each={menu()}>
             {(row, i) => (
               <button
                 type="button"
                 role="option"
                 aria-selected={cursor() === i() ? "true" : "false"}
-                class={["tag-suggest-row", { "tag-suggest-row--active": cursor() === i() }]}
+                class={["pick-row", { "pick-row--under": cursor() === i() }]}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   pick(row);
@@ -362,22 +329,20 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
       </Show>
 
       <Show when={menu().length === 0 && rows() > 0}>
-        <div class="tag-suggest" role="listbox" aria-label={t().capture.suggestLabel}>
-          <span class="tag-suggest-label">{t().common.tags}</span>
+        <div class="field-rows" role="listbox" aria-label={t().capture.suggestLabel}>
           <For each={suggestions()}>
             {(suggestion, i) => (
               <button
                 type="button"
                 role="option"
                 aria-selected={cursor() === i() ? "true" : "false"}
-                class={["tag-suggest-row", { "tag-suggest-row--active": cursor() === i() }]}
+                class={["pick-row", { "pick-row--under": cursor() === i() }]}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   complete(suggestion.tag);
                 }}
               >
-                <span>#{suggestion.tag}</span>
-                <span class="tag-suggest-count">{suggestion.count}</span>
+                #{suggestion.tag}
               </button>
             )}
           </For>
@@ -386,10 +351,7 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
               type="button"
               role="option"
               aria-selected={cursor() === suggestions().length ? "true" : "false"}
-              class={[
-                "tag-suggest-row tag-suggest-row--new",
-                { "tag-suggest-row--active": cursor() === suggestions().length },
-              ]}
+              class={["pick-row", { "pick-row--under": cursor() === suggestions().length }]}
               onMouseDown={(e) => {
                 e.preventDefault();
                 complete(draft() ?? "");
@@ -399,6 +361,28 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
             </button>
           </Show>
         </div>
+      </Show>
+
+      {/* It stands where the word at the foot does, for as long as there is a line to send
+          (foot.css): the thumb learns one place, and nothing is drawn at the right */}
+      <Show when={text().trim() !== ""}>
+        <button
+          type="button"
+          class="foot-word foot-word--first capture-send sheet-trigger"
+          disabled={sending()}
+          {...sendPress.handlers}
+          // The press must not take the focus: on a phone that drops the keyboard, and the
+          // field the next line goes into would have to be found again
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => {
+            if (sendPress.shouldClick()) {
+              void send();
+            }
+          }}
+        >
+          {t().capture.send}
+        </button>
+        {sendPress.view()}
       </Show>
 
       <textarea
@@ -418,46 +402,7 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
         onClick={(e) => trackCaret(e.currentTarget)}
         onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
         onKeyDown={onKeyDown}
-        onFocus={() => props.onFocusChange?.(true)}
-        onBlur={() => props.onFocusChange?.(false)}
       />
-      <Show
-        when={!searching()}
-        fallback={
-          <button
-            type="button"
-            class="capture-send capture-send--search"
-            title={t().palm.search}
-            aria-label={t().palm.search}
-            onClick={() => props.onSearch()}
-          >
-            <Icon name="magnifying-glass" size={18} />
-          </button>
-        }
-      >
-        <button
-          type="button"
-          class="capture-send ring-trigger"
-          aria-label={t().capture.send}
-          disabled={sending() || !text().trim()}
-          {...sendRing.handlers}
-          // The press must not take the focus: on a phone that drops the keyboard, and the
-          // field the next line goes into would have to be found again
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => {
-            if (sendRing.shouldClick()) {
-              void send();
-            }
-          }}
-        >
-          <Icon name="paper-plane-tilt" size={18} />
-        </button>
-        {sendRing.view()}
-      </Show>
-      {/* What the field also answers to. Only while writing, and only where there are keys */}
-      <span class="capture-hint" aria-hidden="true">
-        {t().capture.hint(modifierLabel())}
-      </span>
     </div>
   );
 }

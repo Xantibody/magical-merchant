@@ -12,8 +12,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  /* The foot is the row of the place's word (foot.css) */
-  padding: 30px 16px var(--foot-h);
+  padding: 30px 16px 16px;
   overflow-y: auto;
 }
 
@@ -455,10 +454,9 @@
 }
 
 @media (max-width: 767px) {
-  /* The page clears the line at the foot, and the list of pages too */
   .settings-nav,
   .settings-page {
-    padding-bottom: 96px;
+    padding-bottom: 24px;
   }
 
   .settings {

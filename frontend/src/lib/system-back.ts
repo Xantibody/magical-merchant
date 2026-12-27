@@ -6,8 +6,8 @@
  */
 
 export interface BackLayers {
-  /** A ring standing open for a tapped choice (`Ring.tsx`): the topmost of all. */
-  ringOpen: boolean;
+  /** A sheet risen from the foot (`FootSheet.tsx`): the topmost of all. */
+  sheetOpen: boolean;
   jotOpen: boolean;
   searchOpen: boolean;
   paletteOpen: boolean;
@@ -19,7 +19,7 @@ export interface BackLayers {
 }
 
 export type BackStep =
-  | "ring"
+  | "sheet"
   | "jot"
   | "search"
   | "palette"
@@ -30,8 +30,8 @@ export type BackStep =
 
 /** The layer one back peels: whatever floats first, then the screen's own level, then history. */
 export function systemBackStep(layers: BackLayers): BackStep {
-  if (layers.ringOpen) {
-    return "ring";
+  if (layers.sheetOpen) {
+    return "sheet";
   }
   if (layers.jotOpen) {
     return "jot";

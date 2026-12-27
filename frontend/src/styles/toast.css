@@ -1,7 +1,8 @@
-/* Placed at a height that does not overlap the capture bar */
+/* Clear above the foot's row whatever that holds: a draft of five lines, the keyboard under it
+   (FootLine measures --dock-top). With no row there it keeps its own height */
 .undo-toast {
   position: absolute;
-  bottom: 76px;
+  bottom: calc(var(--dock-top, 64px) + 12px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 130;

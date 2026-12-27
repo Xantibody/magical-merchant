@@ -10,6 +10,7 @@ import {
   refresh,
   Show,
 } from "solid-js";
+import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import Icon from "../components/Icon";
 import Popover from "../components/Popover";
@@ -707,33 +708,18 @@ export default function Templates(): JSX.Element {
         </div>
 
         <p class="templates-file-hint">{t().templates.fileHint}</p>
-
-        {/* No way back to Settings here: Templates is reached from the empty search field and
-            the palette on both widths, and a phone lists it with the places */}
-        <div class="list-pane-foot">
-          <button
-            type="button"
-            class="new-note"
-            title={t().templates.new}
-            aria-label={t().templates.new}
-            onClick={startNew}
-          >
-            <Icon name="plus" size={18} />
-          </button>
-        </div>
-
-        {/* A new template is made where the lists make theirs: low on the right, in the thumb's
-            reach (R2) */}
-        <button
-          type="button"
-          class="compose-fab templates-fab"
-          title={t().templates.new}
-          aria-label={t().templates.new}
-          onClick={startNew}
-        >
-          <Icon name="plus" size={24} />
-        </button>
       </div>
+
+      {/* A new template is made where the lists make theirs: beside the word at the foot */}
+      <Show when={shell.placesSlot()}>
+        {(slot) => (
+          <Portal mount={slot()}>
+            <button type="button" class="foot-word" onClick={startNew}>
+              {t().make.word}
+            </button>
+          </Portal>
+        )}
+      </Show>
 
       <div class="detail-pane" ref={detailRef}>
         <Show

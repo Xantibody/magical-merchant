@@ -2,12 +2,10 @@ import { createSignal, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { listen } from "@tauri-apps/api/event";
 import type { UnlistenFn } from "@tauri-apps/api/event";
-import CapturePill from "../components/CapturePill";
-import { captureKeyLabel, isCaptureKey } from "../lib/capture-window";
+import CaptureLine from "../components/CaptureLine";
+import { isCaptureKey } from "../lib/capture-window";
 import { getClientContext } from "../lib/client-context";
 import { typedInvoke } from "../lib/commands";
-import { formatClock } from "../lib/day-labels";
-import { t } from "../lib/i18n";
 
 /** Asks the app for something about this window. The browser harness has no window to ask. */
 async function tell(command: "capture_window_hide" | "capture_window_sent"): Promise<void> {
@@ -31,22 +29,19 @@ async function hear(event: string, run: () => void): Promise<UnlistenFn | null> 
 const TWICE_MS = 300;
 
 /**
- * The window the OS key floats over any app (38, 67): the one-line pill and nothing else. Enter
+ * The window the OS key floats over any app (38, 67): Scrawl's line and nothing else. Enter
  * records and the window goes; the same key pressed again does the same; Esc puts it away and
  * the half-typed line waits in it (and in the app's own field, which keeps the same draft) for
  * the next time. What it records the main window hears about (`capture_window_sent`), so a
  * Scrawl on screen there rereads.
  */
 export default function CaptureWindow(): JSX.Element {
-  /** When the last line went, said under the pill so a press is seen to have landed. */
-  const [last, setLast] = createSignal<string | null>(null);
-  /** Bumped when the window is shown: the pill is built again and reads the draft anew. */
+  /** Bumped when the window is shown: the line is built again and reads the draft anew. */
   const [shown, setShown] = createSignal(0);
   let sentAt = 0;
 
   const send = async (text: string): Promise<void> => {
     await typedInvoke("save_quick_capture", { text, client: await getClientContext() });
-    setLast(formatClock(new Date()));
     await tell("capture_window_sent");
     await tell("capture_window_hide");
   };
@@ -92,18 +87,15 @@ export default function CaptureWindow(): JSX.Element {
 
   return (
     <Show when={String(shown())} keyed>
-      <CapturePill
-        hint={
-          last() ? t().reach.captureLast(last() ?? "") : t().reach.captureHint(captureKeyLabel())
-        }
+      <CaptureLine
         onSend={send}
         // A window over another app has no Note to open into: ⌘↵ sends the line as well
         onPromote={send}
         onClose={() => {
           void tell("capture_window_hide");
         }}
-        // The pill says a failed send itself (the field keeps the line); there is no toast here
-        onError={() => setLast(null)}
+        // A failed send keeps the line in the field; there is no toast here to say it
+        onError={() => null}
       />
     </Show>
   );

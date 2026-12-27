@@ -10,7 +10,6 @@ import type { SearchHit } from "../lib/commands";
 import { formatMonthDay } from "../lib/day-labels";
 import { createDebouncedAccessor } from "../lib/debounce";
 import { createSearchHits } from "../lib/search-hits";
-import type { FootPlace } from "../lib/foot-places";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import { createWide } from "../lib/media";
@@ -39,11 +38,9 @@ export interface SearchFieldCommand {
 }
 
 interface SearchFieldProps {
-  /** What it opens with. A tag pressed somewhere arrives here, or a wish to go somewhere. */
-  seed: { tags?: string[]; places?: boolean };
+  /** What it opens with. A tag pressed somewhere arrives here. */
+  seed: { tags?: string[] };
   commands: SearchFieldCommand[];
-  /** A phone's empty field: every place, by its name (`lib/foot-places.ts`). */
-  places: FootPlace[];
   /** The one thing a result does. */
   onOpen: (hit: SearchHit) => void;
   onClose: () => void;
@@ -140,11 +137,6 @@ function HitExcerpt(props: { hit: SearchHit; word: string; brief: boolean }): JS
   );
 }
 
-/** A row that does something rather than opens a record: a command, or a phone's place. */
-type ActionRow = Pick<SearchFieldCommand, "id" | "label" | "run"> &
-  Partial<Pick<SearchFieldCommand, "icon" | "shortcut">> &
-  Pick<FootPlace, "here" | "fault">;
-
 /**
  * The search field: hidden until typing, ⌘K or `/ 探す` calls it, gone again on Esc. It
  * opens on the newest records and the chips; a condition changes the list on its own, and the
@@ -160,10 +152,6 @@ type ActionRow = Pick<SearchFieldCommand, "id" | "label" | "run"> &
  * The field lies at the bottom (the reach), over the keyboard where a phone has one, with the
  * chips over it. What it finds reads from the top as Scrawl does: the places, then the records,
  * newest first. The arrows follow the rows as drawn, so down is the next one.
- *
- * On a phone it is also where the word at the foot leads (`FootLine`), and it says less: the
- * places by name while nothing is asked, then the records in their own words. The kind, the
- * date, the count and the lit row are all still known here; they are not what was looked for.
  */
 export default function SearchField(props: SearchFieldProps): JSX.Element {
   const wide = createWide();
@@ -185,20 +173,20 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
 
   const hits = createSearchHits(() => {
     const asked = { text: word(), tags: tags(), kind: kind(), period: period() };
-    // A phone's empty field lists the places alone, so the newest records are not read for it
+    // A phone's empty field lists nothing, so the newest records are not read for it
     return wide() || hasCondition(asked) ? runSearch(asked) : Promise.resolve([]);
   });
   // An answer stands until the next one lands, and a phone's field just emptied lists none
   const found = (): SearchHit[] => (wide() || listing() ? hits.found() : []);
-  /** Whether what is on screen answers what is in the field. A phone's places ask nothing. */
+  /** Whether what is on screen answers what is in the field. */
   const settled = (): boolean => word() === text() && (hits.landed() || !(wide() || listing()));
 
   const searchWord = createMemo(() => searchRequest(word(), [])?.query ?? "");
 
-  const commands = createMemo((): ActionRow[] => {
+  const commands = createMemo((): SearchFieldCommand[] => {
     const needle = text().trim().toLowerCase();
     if (!listing()) {
-      return wide() ? props.commands.filter((command) => command.place) : props.places;
+      return wide() ? props.commands.filter((command) => command.place) : [];
     }
     if (!needle || tags().length > 0 || kind() !== "all" || period()) {
       return [];
@@ -212,22 +200,16 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
   /** Where Enter would land is lit for a hand on the keys; a phone's has none until an arrow. */
   const lit = (index: number): boolean => active() === index && (wide() || cursor() !== null);
 
-  let rootRef: HTMLDivElement | undefined;
   let inputRef: HTMLInputElement | undefined;
   let listRef: HTMLDivElement | undefined;
   const opener = document.activeElement;
 
-  // Focus moves inside the keydown that opened it, so that key's character lands in the input.
-  // Called for the places instead, it stays off the input: a phone's keyboard would cover them
+  // Focus moves inside the keydown that opened it, so that key's character lands in the input
   onSettled(() => {
-    (props.seed.places ? rootRef : inputRef)?.focus();
-    // On a short screen the nearest places are the ones kept in sight
-    if (props.seed.places && listRef) {
-      listRef.scrollTop = listRef.scrollHeight;
-    }
+    inputRef?.focus();
   });
 
-  // Only a row that is lit is followed: a phone's places rest on the foot, the nearest first
+  // Only a row that is lit is followed
   createEffect(
     () => (lit(active()) ? active() : undefined),
     (row) => {
@@ -284,12 +266,9 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
     } else if (e.key === "Backspace" && inInput && !text() && last !== undefined) {
       e.preventDefault();
       narrow(() => setTags((own) => own.slice(0, -1)));
-    } else if (e.key === "Enter" && (inInput || e.target === rootRef)) {
-      // The box itself has the focus when a phone lists the places. A button under the focus
-      // answers its own Enter
+    } else if (e.key === "Enter" && inInput) {
       e.preventDefault();
-      // Before the results land, the first row is not what Enter was aimed at. Nor is a place
-      // a phone lists without lighting it
+      // Before the results land, the first row is not what Enter was aimed at
       if (settled() && (wide() || listing() || cursor() !== null)) {
         runRow(active());
       }
@@ -318,7 +297,6 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
 
   return (
     <div
-      ref={rootRef}
       class="search"
       role="presentation"
       tabindex={-1}
@@ -436,12 +414,9 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                       "palette-row palette-row--action",
                       {
                         "palette-row--active": lit(i()),
-                        "palette-row--place": !listing(),
-                        "palette-row--fault": command().fault === true,
                       },
                     ]}
                     data-row={i()}
-                    aria-current={command().here ? "page" : undefined}
                     onClick={() => runRow(i())}
                   >
                     <Show when={wide() && command().icon}>

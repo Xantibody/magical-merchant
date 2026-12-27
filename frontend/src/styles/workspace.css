@@ -32,45 +32,16 @@
   min-height: 0;
 }
 
-/* The row the word at the foot stands on (foot.css), with the list's + at its other end */
-.list-pane-foot {
-  /* Over the word's own row, which lies across it */
-  z-index: 26;
-  display: flex;
-  flex: none;
-  align-items: center;
-  align-self: flex-end;
-  height: var(--foot-h);
-  padding-right: 18px;
-}
-
-/* A mark and no words: it is the only thing in the list that is not a title */
-.new-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-2);
-  background: none;
-  color: var(--app-text-muted);
-  cursor: pointer;
-}
-
-.new-note:hover {
-  color: var(--app-text);
-}
-
 .list-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  padding-bottom: 24px;
 }
 
 /* A month is a name over its titles, no louder than they are */
 .list-group-label {
-  padding: 16px 28px 0;
+  padding: 16px var(--gutter) 0;
   font-size: 12px;
   line-height: 24px;
   color: var(--app-text-muted);
@@ -87,7 +58,7 @@
   gap: 8px;
   width: 100%;
   min-height: 34px;
-  padding: 0 28px;
+  padding: 0 var(--gutter);
   text-align: start;
   background: none;
   border: none;
@@ -132,20 +103,13 @@
 .notes-empty {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 4px;
-  padding: 48px 20px;
-  text-align: center;
-}
-
-.notes-empty .icon {
-  color: var(--app-text-faint);
+  padding: 34px var(--gutter) 0;
 }
 
 .notes-empty-title {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: 15px;
-  font-weight: 600;
   color: var(--app-text-muted);
 }
 
@@ -448,21 +412,10 @@
 
   .list-pane {
     width: 100%;
-    /* Unless it fills the remaining height, the capture bar floats in mid-air */
     flex: 1;
   }
 
-  /* A phone's + is on the line at the foot (.compose-fab) */
-  .list-pane-foot {
-    display: none;
-  }
-
-  /* So the last row can scroll clear of the line at the foot */
-  .list-scroll {
-    padding-bottom: 96px;
-  }
-
-  /* Capture works while looking at the list too. Keep only the capture bar and fold the detail */
+  /* The list alone: the detail folds */
   .detail-pane {
     flex: 0 0 auto;
   }
@@ -668,12 +621,6 @@
   }
 }
 
-/* A phone's reading hand (63): the sheet's button and the pencil, low on the right on the line
-   that says where you are (foot.css), in the same tone */
-.palm-actions {
-  display: none;
-}
-
 @media (max-width: 767px) {
   /* Reading, the foot holds the way back, the sheet and the pencil, so a phone's strip has
      nothing left to carry: the map and the panel are in the sheet, writing is the pencil.
@@ -686,39 +633,11 @@
   .detail-body > .detail-head {
     padding: 0 0 20px;
   }
-
-  .palm-actions {
-    position: absolute;
-    right: 8px;
-    bottom: 18px;
-    z-index: 26;
-    display: flex;
-    align-items: center;
-  }
-
-  .palm-actions .compose-fab {
-    position: static;
-  }
-
-  .palm-action-more {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    padding: 0;
-    border: none;
-    border-radius: 8px;
-    background: none;
-    color: var(--app-text-muted);
-    cursor: pointer;
-  }
 }
 
 @media (max-width: 767px) {
-  /* The note's last lines scroll clear of the line at the foot */
   .workspace--detail .detail-body {
-    padding-bottom: 96px;
+    padding-bottom: 24px;
   }
 
   /* The page to be read under the one being written, while writing slides away (61) */

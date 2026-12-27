@@ -1,0 +1,189 @@
+/* What is called up (FootSheet.tsx): the row at the foot, risen as far as what was asked for
+   needs. The places, what can be made, the templates, the state, what an open note can be asked
+   and the search are all this one sheet with the same rows on it */
+
+/* Over everything but the toasts, which say what became of a press here */
+.foot-sheet-layer {
+  position: fixed;
+  inset: var(--safe-top) 0 calc(var(--safe-bottom) + var(--keyboard-lift, 0px));
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+}
+
+/* While the press that raised it is still held, or it is only being read, it takes no tap: what is
+   carried past it finds the page under it (elementFromPoint) */
+.foot-sheet-layer--held {
+  pointer-events: none;
+}
+
+/* The page fades under its own ground, so nothing on it competes with the words on the sheet. A
+   dark scrim left the rows legible in the dark theme */
+.foot-sheet-veil {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--app-surface) 64%, transparent);
+}
+
+.foot-sheet {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  border-top: 1px solid var(--app-rule);
+  background: var(--app-surface);
+  font-size: 15px;
+  animation: mm-rise 180ms var(--app-ease);
+}
+
+.foot-sheet-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px var(--gutter) 0;
+}
+
+/* A wide window's sheet is as wide as the list it stands under, and wider only for its keys */
+@media (min-width: 768px) {
+  .foot-sheet:not(.foot-sheet--full) {
+    width: max-content;
+    min-width: var(--list-w);
+    max-width: 480px;
+  }
+}
+
+/* ---------------- its rows ---------------- */
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 47px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--app-text);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* The one under a finger that has not let go yet, and the place you are on. Bold is "this one"
+   wherever something is chosen, and nothing else is */
+.pick-row--under,
+.pick-row[aria-current="page"] {
+  font-weight: 700;
+}
+
+.pick-row[data-tone="danger"] {
+  color: var(--app-danger);
+}
+
+.pick-row:disabled {
+  color: var(--app-text-muted);
+  cursor: default;
+}
+
+/* What belongs to the word follows it, a step quieter: its key, a tag, "on" */
+.pick-row-aside {
+  color: var(--app-text-muted);
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .pick-row:not(:disabled, [data-tone]):hover {
+    font-weight: 700;
+  }
+
+  .pick-row:not(:disabled):hover .pick-row-aside {
+    font-weight: 400;
+  }
+}
+
+/* Words among the rows that nothing happens to when they are pressed */
+.sheet-line {
+  margin: 0;
+  padding: 10px 0;
+  color: var(--app-text-muted);
+  font-size: 14px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.sheet-line[data-tone="danger"] {
+  color: var(--app-danger);
+}
+
+/* A returned message is shown as it came, so its line breaks follow the original */
+.sheet-reason {
+  max-height: 8lh;
+  padding-top: 0;
+  background: none;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-y: auto;
+}
+
+/* ---------------- a word carried into the page ---------------- */
+
+/* Past the sheet, what was pressed is carried: what it would land on is marked in the page, and
+   the row at the foot says what letting go does */
+.carry-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+}
+
+.carry-words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--safe-bottom);
+  align-items: center;
+  margin: 0;
+  border-top: 1px solid var(--app-rule);
+  background: var(--app-surface);
+  font-weight: 600;
+}
+
+.carry-box {
+  position: absolute;
+  box-sizing: border-box;
+  border-block: 2px solid var(--app-text);
+}
+
+.carry-line {
+  position: absolute;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--app-text);
+}
+
+/* ---------------- what a word being typed could be ---------------- */
+
+/* A tag, or a `/` command: the same rows on the same ground, risen from the field's own row */
+.foot-row .field-rows,
+.capture-line .field-rows {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  z-index: 1;
+  max-height: 60dvh;
+  overflow-y: auto;
+  padding: 10px var(--gutter) 0;
+  border-top: 1px solid var(--app-rule);
+  background: var(--app-surface);
+}

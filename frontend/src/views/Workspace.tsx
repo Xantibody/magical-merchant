@@ -14,6 +14,7 @@ import {
   untrack,
 } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { Portal } from "@solidjs/web";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { Editor } from "@milkdown/kit/core";
 import { Drawer } from "@kobalte/core/drawer";
@@ -52,7 +53,7 @@ import { readNoteContent, viewToFrontmatter } from "../lib/note-view";
 import type { NoteView } from "../lib/note-view";
 import { splitTitle } from "../lib/note-title";
 import { formatClock, formatMonthDay } from "../lib/day-labels";
-import { locale, t } from "../lib/i18n";
+import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import { isTypingTarget, matchesShortcut } from "../lib/shortcuts";
 import { versionStatusLabel } from "../lib/versions";
@@ -62,11 +63,11 @@ import { gapAt, placeCaret, placeCaretAfter, startsWriting, tapSpot } from "../l
 import { settleOpenedLine } from "../lib/opened-line";
 import type { OpenedLine } from "../lib/opened-line";
 import type { DropSpot, TapSpot } from "../lib/tap-to-write";
-import { createRingPress } from "../components/Ring";
-import type { DropTarget } from "../components/Ring";
+import { createSheetPress } from "../components/SheetPress";
+import type { DropTarget } from "../lib/pick";
 import type { NoteLinkTarget } from "../lib/note-link-plugin";
-import type { NoteKind, SearchHit, Template } from "../lib/commands";
-import { noteRoute, writeRoute } from "../lib/note-route";
+import type { NoteKind, SearchHit } from "../lib/commands";
+import { noteRoute } from "../lib/note-route";
 import { ROUTES } from "../lib/routes";
 import "../styles/workspace.css";
 
@@ -235,7 +236,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const refetchNotes = (): Promise<unknown> => refresh(notes);
   // It does not open until "new" is pressed, but starting the read at that moment draws an empty
   // menu once. There are only a few of them, so fetching them with the list costs nothing visible
-  const templates = createAside(() => typedInvoke("list_templates"));
 
   let detailBodyRef: HTMLDivElement | undefined;
   let workspaceRef: HTMLDivElement | undefined;
@@ -533,7 +533,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     // Switch without waiting for the write. The write can fail on a note with broken frontmatter,
     // and in that case only the display is put back
     setNoteView(next);
-    shell.closePopovers();
+    shell.closeSheet();
     try {
       await typedInvoke("set_note_view", {
         filename: item.filename,
@@ -585,7 +585,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     () => shell.dataVersion(),
     () => {
       void refetchNotes();
-      void refresh(templates);
       // Refetching the list alone leaves a note that stays open showing its old body. What came
       // down through sync is reread here. It only reads; it never writes back
       const item = untrack(selected);
@@ -618,7 +617,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   }
 
   const select = (item: NoteItem): void => {
-    shell.closePopovers();
+    shell.closeSheet();
     openInViewer();
     void switchTo(item.id);
   };
@@ -704,7 +703,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
 
   /**
    * Where the tap that opened the writing screen landed. `undefined` when the screen was opened
-   * another way (Enter, e, the pencil, a new note): the caret then goes where the editor puts it.
+   * another way (Enter, e, "write", a new note): the caret then goes where the editor puts it.
    */
   let tapped: TapSpot | null | undefined;
   /**
@@ -727,9 +726,9 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   };
 
   /**
-   * Where a carried pencil or + lands on the page being read (7): the gap between the two
-   * blocks it is let go between, drawn as a line across the column. Off the page, or while the
-   * page is not the viewer, nothing takes it.
+   * Where a carried "write" lands on the page being read (7): the gap between the two blocks it
+   * is let go between, drawn as a line across the column. Off the page, or while the page is not
+   * the viewer, nothing takes it.
    */
   const pageTargetAt = (x: number, y: number): DropTarget | null => {
     const body = detailBodyRef;
@@ -753,9 +752,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     };
   };
 
-  /** The + let go on a row (7): that note, open to write on a fresh last line. */
+  /** "Make" let go on a row (7): that note, open to write on a fresh last line. */
   const appendTo = async (item: NoteItem): Promise<void> => {
-    shell.closePopovers();
     openInViewer();
     // Settled first: the line must open in this note's editor, not the one being left
     await switchTo(item.id);
@@ -763,13 +761,14 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   };
 
   /**
-   * A phone's pencil (7): tapped it writes, as ever; pressed and slid, it is carried into the
-   * page and let go between two blocks to write from there.
+   * The foot's "write" (7): tapped it writes; pressed and slid, it is carried into the page and
+   * let go between two blocks to write from there.
    */
-  const pencil = createRingPress({
-    choices: () => [],
+  const write = createSheetPress({
+    rows: () => [],
+    label: () => t().viewer.write,
     holdMs: 0,
-    carry: () => ({ icon: "pencil", label: t().reach.dragPencil, targetAt: pageTargetAt }),
+    carry: () => ({ label: t().reach.carryWrite, targetAt: pageTargetAt }),
   });
 
   const onBodyClick = (e: MouseEvent): void => {
@@ -853,7 +852,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     const titled = splitTitle(backup);
     // Rebuild the editor itself. Inserting would not put the reverted body on screen
     showBody(item.id, titled.title, titled.body, noteView());
-    shell.closePopovers();
+    shell.closeSheet();
     if (written) {
       // A row's title is derived from the body's first line; with no write it has not changed.
       // On a deleted note the whole row goes here, and the backup just shown drops off the screen
@@ -867,7 +866,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     if (kind() !== "codex" || !loaded()) {
       return;
     }
-    shell.closePopovers();
+    shell.closeSheet();
     // The body on disk is committed. Unless the in-flight save lands, the last typing misses it
     await session.settleWrites();
     await codexHistory.commit(item);
@@ -882,7 +881,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * On a phone it is the panel screen's second tab.
    */
   const openHistory = async (): Promise<void> => {
-    shell.closePopovers();
+    shell.closeSheet();
     if (kind() !== "codex") {
       return;
     }
@@ -1343,49 +1342,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     void switchTo(id);
   };
 
-  const createNote = async (): Promise<void> => {
-    let path;
-    try {
-      path = await typedInvoke("create_draft", {
-        body: "",
-        tags: [],
-        kind: kind(),
-        client: await getDeviceSignals(),
-      });
-    } catch {
-      shell.showToast(kind() === "codex" ? t().codex.createFailed : t().notes.createFailed);
-      return;
-    }
-    await refetchNotes();
-    // Open the note just created. Leaving the selection where it was would make whoever types a
-    // title rewrite the title of the note they had open before
-    const filename = path.split("/").at(-1);
-    if (filename) {
-      await switchTo(filename);
-      startWriting();
-    }
-  };
-
-  /**
-   * Creates one note from a template and opens it to write.
-   */
-  const createFromTemplate = async (template: Template): Promise<void> => {
-    shell.closePopovers();
-    try {
-      const created = await typedInvoke("create_from_template", {
-        filename: template.filename,
-        // Only the names of the weekdays follow the device's language. Only this side knows it
-        locale: locale(),
-        client: await getDeviceSignals(),
-      });
-      await refetchNotes();
-      await openFile(created.filename);
-      startWriting();
-    } catch {
-      shell.showToast(t().templates.createFailed);
-    }
-  };
-
   /**
    * Moves a Note into Codex's store. Neither the ID nor the body changes, only the surface.
    * There is no way back, so it is not an Undo; the held press takes that role (96).
@@ -1393,7 +1349,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * work carries on with the neighbour rather than an empty body.
    */
   const promoteToCodex = async (item: NoteItem): Promise<void> => {
-    shell.closePopovers();
+    shell.closeSheet();
     await session.settleWrites();
     const neighbor = neighborOf(visibleItems(), item.id);
     try {
@@ -1414,25 +1370,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     shell.showToast(t().codex.promoted);
   };
 
-  /** A new note of either kind (65): this surface's here, the other's on its own surface. */
-  const createKind = async (wanted: NoteKind): Promise<void> => {
-    if (wanted === kind()) {
-      await createNote();
-      return;
-    }
-    try {
-      const path = await typedInvoke("create_draft", {
-        body: "",
-        tags: [],
-        kind: wanted,
-        client: await getDeviceSignals(),
-      });
-      navigate(writeRoute(wanted, path.split("/").at(-1)));
-    } catch {
-      shell.showToast(wanted === "codex" ? t().codex.createFailed : t().notes.createFailed);
-    }
-  };
-
   // ---- delete + Undo (a tombstone for 5 s, the real delete after that) ----
   const remove = async (item: NoteItem): Promise<void> => {
     // Fold the edit before choosing the neighbor. Same reasoning as switchTo, but a delete does
@@ -1442,7 +1379,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     // list, so doing nothing would throw you to the top row on every delete. A neighbor keeps the
     // eye still. detailOpen is left alone: as before, a narrow device keeps the neighbor open
     const neighbor = neighborOf(visibleItems(), item.id);
-    shell.closePopovers();
+    shell.closeSheet();
     setHidden((ids) => [...ids, item.id]);
     setSelectedId(neighbor);
 
@@ -1671,15 +1608,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         groups={groups()}
         items={visibleItems()}
         selectedId={selected()?.id}
-        templates={templates() ?? []}
         onSelect={select}
         onStep={stepTo}
-        onCreate={() => {
-          void createNote();
-        }}
-        onCreateKind={(wanted) => {
-          void createKind(wanted);
-        }}
         onWriteRow={(row) => {
           select(row);
           setSearchParams({ edit: "1" }, { replace: true });
@@ -1693,11 +1623,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         onAppendRow={(row) => {
           void appendTo(row);
         }}
-        pageTargetAt={(x, y) => (twoPane() ? pageTargetAt(x, y) : null)}
-        onCreateFromTemplate={(template) => {
-          void createFromTemplate(template);
-        }}
-        onManageTemplates={() => navigate(ROUTES.TEMPLATES)}
       />
 
       {/* The page to be read, under the one being written while a finger slides it away (61) */}
@@ -1933,44 +1858,44 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                   </div>
                 </Show>
 
-                {/* The phone's reading hand (63): the note's sheet and the pencil, low on the
-                  right on the line that says where you are */}
+                {/* What a note read on a phone can be asked, after the word that says where you
+                    are (FootLine) */}
                 <Show
                   when={
                     !twoPane() &&
                     detailOpen() &&
                     !writing() &&
                     !panelScreenShown() &&
-                    !compareBarOpen()
+                    !compareBarOpen() &&
+                    shell.placesSlot()
                   }
                 >
-                  <div class="palm-actions">
-                    <button
-                      type="button"
-                      class="palm-action-more"
-                      title={sheetLabel()}
-                      aria-label={sheetLabel()}
-                      onClick={() => togglePanel()}
-                    >
-                      <Icon name="dots-three" size={24} />
-                    </button>
-                    <button
-                      type="button"
-                      class="compose-fab ring-trigger"
-                      title={`${t().viewer.write} · ${t().reach.dragPencil}`}
-                      aria-label={t().viewer.write}
-                      data-no-gesture
-                      {...pencil.handlers}
-                      onClick={() => {
-                        if (pencil.shouldClick()) {
-                          startWriting();
-                        }
-                      }}
-                    >
-                      <Icon name="pencil" size={22} />
-                    </button>
-                  </div>
-                  {pencil.view()}
+                  {(slot) => (
+                    <Portal mount={slot()}>
+                      <button
+                        type="button"
+                        class="foot-word sheet-trigger"
+                        data-no-gesture
+                        {...write.handlers}
+                        onClick={() => {
+                          if (write.shouldClick()) {
+                            startWriting();
+                          }
+                        }}
+                      >
+                        {t().viewer.write}
+                      </button>
+                      <button
+                        type="button"
+                        class="foot-word"
+                        aria-label={sheetLabel()}
+                        onClick={() => togglePanel()}
+                      >
+                        …
+                      </button>
+                      {write.view()}
+                    </Portal>
+                  )}
                 </Show>
 
                 {/* A phone's panel is a sheet from the foot that stops a little, half way or all

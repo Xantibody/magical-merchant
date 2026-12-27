@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from "vitest";
 import { cdp } from "vitest/browser";
 import { render, fireEvent, cleanup, screen } from "@solidjs/testing-library";
-import { createSignal, flush } from "solid-js";
+import { flush } from "solid-js";
 import CaptureBar from "./CaptureBar";
 import { setLocale } from "../lib/i18n";
 import { landed } from "../test-landing";
@@ -11,22 +11,6 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
-}
-
-/**
- * Where a fan pill's round mark is meant to stand, read from the place the fan gave it: the
- * test page has no stylesheet to lay the fixed layer out, so its box is not where the slide reads
- * it. Which side the fan opens on follows where send lands, and unstyled that moves with the
- * font's width (left of the middle on macOS, right of it on the CI's Linux): the pill is given
- * its `left` on one side and its `right` on the other (Ring's `pillEdge`).
- */
-function markOf(pill: HTMLElement): { clientX: number; clientY: number } {
-  const half = 23;
-  const width = document.documentElement.clientWidth || globalThis.innerWidth;
-  const clientX = pill.style.left
-    ? Number.parseFloat(pill.style.left) + half
-    : width - Number.parseFloat(pill.style.right) - half;
-  return { clientX, clientY: Number.parseFloat(pill.style.top) + half };
 }
 
 function renderCaptureBar() {
@@ -52,6 +36,12 @@ function renderCaptureBar() {
   return { onSend, onPromote, onError, onSearch, onNewNote, textarea };
 }
 
+/** The middle of the row that makes the line a Note. */
+function noteRow(): { clientX: number; clientY: number } {
+  const box = screen.getByRole("button", { name: "Note にする" }).getBoundingClientRect();
+  return { clientX: box.left + 20, clientY: box.top + box.height / 2 };
+}
+
 describe("CaptureBar", () => {
   afterEach(() => {
     cleanup();
@@ -61,16 +51,20 @@ describe("CaptureBar", () => {
     flush();
   });
 
-  // The phone's send button is an icon, so this name is all a screen reader has. It was
-  // English on a Japanese screen
-  it("names the send button in the reader's language", () => {
-    renderCaptureBar();
+  // A word that would do nothing is one more thing on the screen: it comes with the first letter
+  it("offers to record only once there is something to", () => {
+    const { textarea } = renderCaptureBar();
+    expect(screen.queryByRole("button")).toBeNull();
 
-    expect(screen.getByRole("button", { name: "記録する", hidden: true })).toBeDefined();
+    fireEvent.input(textarea, { target: { value: " " } });
+    expect(screen.queryByRole("button")).toBeNull();
+
+    fireEvent.input(textarea, { target: { value: "買い物" } });
+    expect(screen.queryByRole("button", { name: "記録する" })).not.toBeNull();
 
     setLocale("en");
     flush();
-    expect(screen.getByRole("button", { name: "Send", hidden: true })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Send" })).not.toBeNull();
   });
 
   // An entry is written only on send, so a half-typed capture lived in a signal alone and
@@ -90,32 +84,6 @@ describe("CaptureBar", () => {
     const { textarea } = renderCaptureBar();
 
     expect(textarea.value).toBe("途中まで");
-  });
-
-  // 71: a tag pressed beside the field joins the line at the caret, set apart by spaces, and
-  // the caret goes on after it so the next word follows without a tap
-  it("adds a pressed tag at the caret and keeps the caret after it", async () => {
-    localStorage.setItem("scrawl-draft", "牛乳を買う");
-    const [add, setAdd] = createSignal<{ tag: string } | null>(null);
-    const { container } = render(() => (
-      <CaptureBar
-        onSend={vi.fn<(text: string) => Promise<void>>().mockResolvedValue()}
-        onPromote={vi.fn<(text: string) => Promise<void>>().mockResolvedValue()}
-        onError={vi.fn<() => void>()}
-        onSearch={vi.fn<() => void>()}
-        onNewNote={vi.fn<() => void>()}
-        addTag={add()}
-      />
-    ));
-    const textarea = container.querySelector<HTMLTextAreaElement>(".capture-input");
-    textarea?.setSelectionRange(5, 5);
-
-    setAdd({ tag: "家" });
-    await Promise.resolve();
-
-    expect(textarea?.value).toBe("牛乳を買う #家 ");
-    expect(textarea?.selectionStart).toBe("牛乳を買う #家 ".length);
-    expect(localStorage.getItem("scrawl-draft")).toBe("牛乳を買う #家 ");
   });
 
   it("forgets the text once it has been sent", async () => {
@@ -153,12 +121,16 @@ describe("CaptureBar", () => {
     },
   );
 
-  // 5: a phone has no ⌘Enter, so the same choice is send slid up (or held) onto a Note pill. A
-  // press let go on send records, however long it was held
+  // 5: a phone has no ⌘Enter, so the same choice is send slid up (or held) onto the row it
+  // raises. A press let go on send records, however long it was held
   describe("the slid send", () => {
     const base = { pointerType: "touch", bubbles: true, pointerId: 5, button: 0 };
 
-    /** Pressed on send at the foot, where the line sits on a phone; the pill opens above it. */
+    beforeAll(async () => {
+      await import("../index.css");
+    });
+
+    /** Pressed on send at the foot, where the line sits; the row rises above it. */
     function pressSend(): { send: HTMLElement; start: { clientX: number; clientY: number } } {
       const bar = document.querySelector<HTMLElement>(".capture-bar");
       bar?.style.setProperty("position", "fixed");
@@ -178,7 +150,7 @@ describe("CaptureBar", () => {
       fireEvent.click(send);
     }
 
-    it("makes a Note of the line when slid up onto the pill", async () => {
+    it("makes a Note of the line when slid up onto the row", async () => {
       const { onSend, onPromote, textarea } = renderCaptureBar();
       fireEvent.input(textarea, { target: { value: "週次の振り返り" } });
 
@@ -188,7 +160,7 @@ describe("CaptureBar", () => {
         send,
         new PointerEvent("pointermove", { ...base, ...start, clientY: start.clientY - 24 }),
       );
-      release(send, markOf(screen.getByRole("menuitem", { name: "Note にする" })));
+      release(send, noteRow());
 
       await expect.poll(() => onPromote.mock.calls).toStrictEqual([["週次の振り返り"]]);
       expect(onSend).not.toHaveBeenCalled();
@@ -200,16 +172,16 @@ describe("CaptureBar", () => {
 
       const { send, start } = pressSend();
       await pause(420);
-      // The hold has shown the Note pill, but letting go in place is still a send
-      expect(screen.getByRole("menuitem", { name: "Note にする" })).toBeDefined();
+      // The hold has raised the row, but letting go in place is still a send
+      expect(screen.getByRole("button", { name: "Note にする" })).toBeDefined();
       release(send, start);
 
       await expect.poll(() => onSend.mock.calls).toStrictEqual([["牛乳"]]);
       expect(onPromote).not.toHaveBeenCalled();
-      expect(screen.queryByRole("menuitem")).toBeNull();
+      expect(screen.queryByRole("dialog")).toBeNull();
     });
 
-    it("keeps the line when let go off both send and the pill", async () => {
+    it("keeps the line when let go off both send and the row", async () => {
       const { onSend, onPromote, textarea } = renderCaptureBar();
       fireEvent.input(textarea, { target: { value: "あとで書く" } });
 
@@ -218,7 +190,8 @@ describe("CaptureBar", () => {
         send,
         new PointerEvent("pointermove", { ...base, ...start, clientY: start.clientY - 24 }),
       );
-      release(send, { clientX: 20, clientY: start.clientY - 24 });
+      // Beside send, on the row the line itself is on
+      release(send, { clientX: start.clientX + 120, clientY: start.clientY });
       await pause(20);
 
       expect(onSend).not.toHaveBeenCalled();
@@ -234,14 +207,6 @@ describe("CaptureBar", () => {
     fireEvent.keyDown(textarea, { key: "Enter", metaKey: true, isComposing: true });
 
     expect(onPromote).not.toHaveBeenCalled();
-  });
-
-  // The placeholder is a short question; what else the field answers to goes in the hint
-  it("asks a short question and leaves the keys to the hint", () => {
-    const { textarea } = renderCaptureBar();
-
-    expect(textarea.placeholder).toBe("いま何を記録する？");
-    expect(document.querySelector(".capture-hint")?.textContent).toContain("# タグ");
   });
 
   // S2: the next line follows at once. On a phone a lost focus also drops the keyboard
@@ -494,7 +459,7 @@ describe.each([
 
     fireEvent.input(textarea, { target: { value: lines(10) } });
 
-    expect(height(textarea)).toBeCloseTo(5 * lineHeight(textarea), 0);
+    expect(height(textarea)).toBeCloseTo(5 * lineHeight(textarea) + 20, 0);
     expect(textarea.scrollHeight).toBeGreaterThan(textarea.clientHeight);
   });
 });

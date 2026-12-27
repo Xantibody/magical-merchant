@@ -11,6 +11,7 @@ import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import { setExamplesShown } from "../lib/template-examples";
 import { TestRouter } from "../test-router";
+import FootSlot from "../test/foot-slot";
 import Workspace from "./Workspace";
 
 // The real Milkdown drags in all of ProseMirror. What matters here is only the decision of
@@ -407,6 +408,7 @@ function renderWorkspace(): void {
   render(() => (
     <ShellProvider>
       <CaptureShell />
+      <FootSlot />
       <TestRouter screens={{ "/": WorkspaceRoute, "/codex": CodexRoute }} />
     </ShellProvider>
   ));
@@ -580,39 +582,6 @@ const backlinkRows = (): HTMLElement[] => [
 /** The history tab's body. It exists only while the tab is open. */
 const historyShown = (): boolean => document.querySelector(".history-panel") !== null;
 
-/** The curtain darkening behind the sheet. It has no role and no name, so class finds it. */
-function templateBackdrop(): Element {
-  const found = document.querySelector(".template-picker-backdrop");
-  if (!found) {
-    throw new Error("expected the sheet to have a backdrop");
-  }
-  return found;
-}
-
-/**
- * The + pressed and let go where it was: the ring blooms round it and stands for a tapped
- * choice (`Ring.tsx`), the same order as the real thing.
- */
-async function openRing(): Promise<HTMLElement> {
-  const plus = screen.getByRole("button", { name: /新規/u });
-  fireEvent.pointerDown(plus, { pointerType: "mouse", button: 0 });
-  fireEvent.pointerUp(plus, { pointerType: "mouse", button: 0 });
-  fireEvent.click(plus);
-  await screen.findByRole("menu", { name: "ここから" });
-  return plus;
-}
-
-/** The ring from the +, then its petal named `name`. */
-async function chooseFromRing(name: RegExp): Promise<void> {
-  await openRing();
-  fireEvent.click(await screen.findByRole("menuitem", { name }));
-}
-
-/** The +, then `Note を作る` from its ring. */
-async function createEmptyNote(): Promise<void> {
-  await chooseFromRing(/Note を作る/u);
-}
-
 const blockReads = (): void => {
   const gate = Promise.withResolvers<void>();
   readGate = gate.promise;
@@ -639,8 +608,7 @@ const releaseWrites = (): void => {
 
 /** Resets the disk, the IPC and the viewport width to the starting state for one test. */
 async function setupWorkspace(): Promise<void> {
-  // The width where the list and the detail sit side by side. Only in this shape can the
-  // new-note button be pressed mid-edit; at phone width the whole list pane is hidden
+  // The width where the list and the detail sit side by side
   await page.viewport(1280, 800);
   disk = new Map([[FILE_A, BODY_A]]);
   meta = new Map();
@@ -720,50 +688,6 @@ describe("Workspace › 一覧の行", () => {
     await waitFor(() => expect(here?.pathname).toBe("/"));
 
     expect(screen.getByRole("button", { name: new RegExp(TITLE_A, "u") })).toBeDefined();
-  });
-});
-
-describe("Workspace › 触る端末からのテンプレート", () => {
-  beforeEach(setupWorkspace);
-  afterEach(teardownWorkspace);
-
-  // The + blooms the ring on the press itself, and a finger slid onto a petal and let go
-  // chooses it in one stroke. A finger keeps jittering a few px while it presses; that jitter
-  // must neither cancel the ring nor make an empty note when it lifts (#253)
-  it("opens the template sheet from the ring a finger slides through", async () => {
-    renderWorkspace();
-    const plus = await screen.findByRole("button", { name: /新規/u });
-    const box = plus.getBoundingClientRect();
-    const [x0, y0] = [box.left + box.width / 2, box.top + box.height / 2];
-
-    fireEvent.pointerDown(plus, { pointerType: "touch", button: 0, clientX: x0, clientY: y0 });
-    fireEvent.pointerMove(plus, { pointerType: "touch", clientX: x0 + 3, clientY: y0 + 2 });
-    const petal = await screen.findByRole("menuitem", { name: /テンプレートから/u });
-    const x = Number.parseFloat(petal.style.left);
-    const y = Number.parseFloat(petal.style.top);
-    fireEvent.pointerMove(plus, { pointerType: "touch", clientX: x, clientY: y });
-    fireEvent.pointerUp(plus, { pointerType: "touch", clientX: x, clientY: y });
-    fireEvent.click(plus);
-
-    await screen.findByRole("menuitem", { name: /空の Note/u });
-    expect(countOf("create_draft")).toBe(0);
-  });
-
-  // The sheet has no cancel button, and the curtain covers the button that opened it. The
-  // curtain sits inside the container, so the component reads a press on it as an inside
-  // press; unless the curtain handles it itself, a finger cannot get out without choosing
-  // something
-  it("closes the template sheet when the finger taps the backdrop", async () => {
-    renderWorkspace();
-    await rowOf(TITLE_A);
-    await chooseFromRing(/テンプレートから/u);
-    await screen.findByRole("menuitem", { name: /空の Note/u });
-
-    fireEvent.click(templateBackdrop());
-
-    await waitFor(() => expect(screen.queryByRole("menuitem", { name: /空の Note/u })).toBeNull());
-    // Only got out. No note was added
-    expect(countOf("create_draft")).toBe(0);
   });
 });
 
@@ -1373,24 +1297,6 @@ describe("Workspace › 外から書き換わったノートの読み直し", ()
 describe("Workspace › 編集中に選択が差し替わる", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
-
-  // The new-note button can be pressed mid-edit. If only the selection moves at that moment,
-  // the next save writes the previous note's body into the new note
-  it("keeps the typed body in its own note when a new note takes the selection", async () => {
-    await openNoteA();
-    await startEditingBody();
-    typeInEditor?.(`${TEXT_A}\n\nもう一行`);
-
-    await createEmptyNote();
-    await waitFor(() => expect(titleInput().value).toBe(""));
-
-    // Leaving the screen flushes every save that is waiting
-    cleanup();
-    await waitFor(() => expect(countOf("update_draft")).toBe(1));
-    expect(writesTo(FILE_B)).toStrictEqual([]);
-    expect(disk.get(FILE_A)).toContain("もう一行");
-    expect(disk.get(FILE_B)).toBe("");
-  });
 
   // The path where a widget row opens another note through `?file=` is the same
   it("keeps the typed body in its own note when ?file= opens another note", async () => {
@@ -2088,18 +1994,6 @@ describe("Workspace › Codex の面", () => {
     within(panel).getByRole("switch", { name: "マップ" });
     expect(within(panel).queryByRole("button", { name: /^Codex にする/u })).toBeNull();
   });
-
-  it("creates a new document in the surface it is on", async () => {
-    addCodex();
-    renderWorkspace();
-    navigateTo?.("/codex");
-    await rowOf(TITLE_C);
-
-    await chooseFromRing(/Codex を作る/u);
-
-    await waitFor(() => expect(countOf("create_draft")).toBe(1));
-    expect(calls.find((c) => c.cmd === "create_draft")?.args.kind).toBe("codex");
-  });
 });
 
 describe("Workspace › Codex の版", () => {
@@ -2733,28 +2627,6 @@ describe("Workspace › 通らなかった操作", () => {
     await rowOf(TITLE_A);
     expect(viewerTitle()).toBe(TITLE_A);
   });
-
-  it("says so when a new note cannot be made", async () => {
-    refused.add("create_draft");
-    renderWorkspace();
-    await rowOf(TITLE_A);
-
-    await createEmptyNote();
-
-    await waitFor(() => expect(shell?.toast()?.message).toBe("Note を作れませんでした"));
-  });
-
-  // Codex is a proper noun of its own, so a new one that fails is not called a Note
-  it("names the surface it is on when a new document cannot be made", async () => {
-    refused.add("create_draft");
-    renderWorkspace();
-    navigateTo?.("/codex");
-    await screen.findByText("育てる文書がまだありません");
-
-    await chooseFromRing(/Codex を作る/u);
-
-    await waitFor(() => expect(shell?.toast()?.message).toBe("Codex を作れませんでした"));
-  });
 });
 
 describe("Workspace › リンク先の覗き見", () => {
@@ -2972,21 +2844,14 @@ async function gapBetweenParagraphs(): Promise<ScreenPoint> {
   return { x: top.left + top.width / 2, y: (top.bottom + bottom.top) / 2 };
 }
 
-/** The list's +: pressed it blooms the ring, slid past the ring it is carried. */
-const listPlus = (): HTMLElement => screen.getByRole("button", { name: /新規/u });
-
-/** Carries the list's + onto note B's row and lets go there. */
-async function dropPlusOnRowB(): Promise<void> {
+/** What the foot's "make" carries onto note B's row, let go there (SheetPress.test.tsx carries it). */
+async function dropOnRowB(): Promise<string | undefined> {
   disk.set(FILE_B, BODY_B);
-  // Older notes under it, so the row lies past the ring's reach from the + at the list's foot
-  for (const day of ["01", "02", "03", "04", "05", "06"]) {
-    disk.set(`202608${day}_120000.md`, `# 8月${day}日のメモ`);
-  }
   renderWorkspace();
   const at = middleOf(await rowOf(TITLE_B));
-  carryTo(listPlus(), at, "mouse");
-  await waitFor(() => expect(document.querySelector(".ring-drop-box")).not.toBeNull());
-  letGo(listPlus(), at, "mouse");
+  const target = shell?.dropAt()?.(at.x, at.y);
+  target?.drop();
+  return target?.label;
 }
 
 describe("Workspace › ドロップして書く", () => {
@@ -2996,35 +2861,18 @@ describe("Workspace › ドロップして書く", () => {
   /** Note A with two paragraphs, so the page has a gap between blocks to drop into. */
   const BODY_TWO = `${BODY_A}\n\n二段目`;
 
-  // 7: the + let go on a row opens that note to write on a fresh last line
-  it("opens the note a + is let go on, in the writing screen on a fresh line", async () => {
-    await dropPlusOnRowB();
+  // 7: "make" let go on a row opens that note to write on a fresh last line
+  it("opens the note it is let go on, in the writing screen on a fresh line", async () => {
+    await expect(dropOnRowB()).resolves.toBe(`「${TITLE_B}」の末尾に書く`);
 
     await waitFor(() => expect(titleInput().value).toBe(TITLE_B));
     await waitFor(() => expect(openedLines).toBe(1));
     expect(document.activeElement).toBe(editorBody());
   });
 
-  // A wide window's page takes the carried + too, at the gap it is let go in
-  it("writes from the gap between two paragraphs the + is let go in", async () => {
-    disk.set(FILE_A, BODY_TWO);
-    await viewNoteA();
-    const at = await gapBetweenParagraphs();
-
-    carryTo(listPlus(), at, "mouse");
-
-    await waitFor(() => expect(document.querySelector(".ring-drop-line")).not.toBeNull());
-    expect(document.querySelector(".ring-caption")?.textContent).toBe("ここから書く");
-
-    letGo(listPlus(), at, "mouse");
-
-    await waitFor(() => expect(document.querySelector(".note-title-input")).not.toBeNull());
-    await waitFor(() => expect(openedLines).toBe(1));
-  });
-
   // A line nothing has been typed on is not an edit: no save until its first character
   it("saves nothing for the opened line until its first character", async () => {
-    await dropPlusOnRowB();
+    await dropOnRowB();
     await waitFor(() => expect(openedLines).toBe(1));
     const empty = `${String(editorBody().textContent)}\n\n`;
 
@@ -3039,36 +2887,37 @@ describe("Workspace › ドロップして書く", () => {
     expect(writesTo(FILE_B)[0]?.body).toBe(`# ${TITLE_B}\n\n牛乳\n\n卵`);
   });
 
-  it("enters the writing screen on a tap of the phone's pencil", async () => {
+  it("enters the writing screen on a tap of the word that writes", async () => {
     await page.viewport(390, 844);
     await viewNoteA();
-    const pencil = screen.getByRole("button", { name: "書く" });
-    const at = middleOf(pencil);
+    const write = screen.getByRole("button", { name: "書く" });
+    const at = middleOf(write);
 
-    fireEvent.pointerDown(pencil, {
+    fireEvent.pointerDown(write, {
       pointerType: "touch",
       button: 0,
       clientX: at.x,
       clientY: at.y,
     });
-    letGo(pencil, at, "touch");
+    letGo(write, at, "touch");
 
     await waitFor(() => expect(document.querySelector(".note-title-input")).not.toBeNull());
     expect(openedLines).toBe(0);
   });
 
-  it("writes from the gap the phone's pencil is carried to", async () => {
+  it("writes from the gap that word is carried to", async () => {
     await page.viewport(390, 844);
     disk.set(FILE_A, BODY_TWO);
     await viewNoteA();
     const at = await gapBetweenParagraphs();
-    const pencil = screen.getByRole("button", { name: "書く" });
+    const write = screen.getByRole("button", { name: "書く" });
 
-    carryTo(pencil, at, "touch");
+    carryTo(write, at, "touch");
 
-    await waitFor(() => expect(document.querySelector(".ring-drop-line")).not.toBeNull());
+    await waitFor(() => expect(document.querySelector(".carry-line")).not.toBeNull());
+    expect(document.querySelector(".carry-words")?.textContent).toBe("ここから書く");
 
-    letGo(pencil, at, "touch");
+    letGo(write, at, "touch");
 
     await waitFor(() => expect(document.querySelector(".note-title-input")).not.toBeNull());
     await waitFor(() => expect(openedLines).toBe(1));
@@ -3250,44 +3099,6 @@ describe("Workspace › シェルに渡す段", () => {
   });
 });
 
-describe("Workspace › テンプレートから作る", () => {
-  beforeEach(setupWorkspace);
-  afterEach(teardownWorkspace);
-
-  /** The ring's template petal, then the template's row in the sheet. */
-  async function pickTemplate(): Promise<void> {
-    renderWorkspace();
-    await rowOf(TITLE_A);
-    await chooseFromRing(/テンプレートから/u);
-    fireEvent.click(await screen.findByRole("menuitem", { name: new RegExp(TEMPLATE.name, "u") }));
-  }
-
-  it("makes the note from the template and opens it to write", async () => {
-    await pickTemplate();
-
-    await waitFor(() => expect(titleInput().value).toBe(TITLE_T));
-    const made = calls.findIndex((c) => c.cmd === "create_from_template");
-    expect(calls[made]?.args.filename).toBe(TEMPLATE.filename);
-    expect(calls[made]?.args.locale).toBe("ja");
-    expect(calls[made]?.args.client).toBeTypeOf("object");
-    // The list is read again after it is made, so the new note has a row to open on
-    expect(calls.slice(made).some((c) => c.cmd === "list_notes")).toBe(true);
-    await rowOf(TITLE_T);
-    await waitFor(() => expect(editorBody().textContent).toBe("今日やったこと"));
-  });
-
-  it("says so when the template is refused", async () => {
-    templateRefused = true;
-
-    await pickTemplate();
-
-    await waitFor(() =>
-      expect(shell?.toast()?.message).toBe("テンプレートから Note を作れませんでした"),
-    );
-    expect(document.querySelector(".note-title-input")).toBeNull();
-  });
-});
-
 /** How many headings the editor board was handed template examples for. */
 const editorExamples = (): string | undefined => editorBody().dataset.examples;
 
@@ -3376,7 +3187,7 @@ describe("Workspace › 読む画面", () => {
   });
 
   // The board ⌘ calls stands in AppLayout, and what its rows do is this view's
-  it("hands the shell what the board can ask of the open note", async () => {
+  it("hands the shell what can be asked of the open note", async () => {
     await viewNoteA();
     await waitFor(() => expect(shell?.noteState()).toMatchObject({ kind: "note", writing: false }));
 
@@ -3391,52 +3202,54 @@ describe("Workspace › 読む画面", () => {
   });
 });
 
-/** The phone's reading hand: the sheet's … and the pencil, low on the right. */
-const palmActions = (): HTMLElement | null => document.querySelector(".palm-actions");
+/** What the foot says after the way back: what can be done with the note a phone reads. */
+const footWords = (): (string | null)[] =>
+  [...document.querySelectorAll(".foot-slot button")].map((word) => word.textContent);
+const footButton = (name: string): HTMLElement =>
+  within(document.querySelector(".foot-slot") as HTMLElement).getByRole("button", { name });
 
 describe("Workspace › スマホの読む手", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  // 63: the note's sheet and the pencil, opposite the word at the foot
-  it("offers the sheet's … and the pencil while a phone reads a note", async () => {
+  it("says write and … at the foot while a phone reads a note, and nothing over a list", async () => {
     await page.viewport(390, 844);
-    await viewNoteA();
+    renderWorkspace();
+    const row = await rowOf(TITLE_A);
+    expect(footWords()).toStrictEqual([]);
 
-    const hand = palmActions() as HTMLElement;
-    expect(hand).not.toBeNull();
-    expect(within(hand).getByRole("button", { name: "この Note" })).toBeDefined();
-    expect(within(hand).getByRole("button", { name: "書く" })).toBeDefined();
+    fireEvent.click(row);
+    await screen.findByText(TEXT_A);
+
+    expect(footWords()).toStrictEqual(["書く", "…"]);
   });
 
   it("raises the sheet from the …, and steps away while the sheet is up", async () => {
     await page.viewport(390, 844);
     await viewNoteA();
 
-    fireEvent.click(
-      within(palmActions() as HTMLElement).getByRole("button", { name: "この Note" }),
-    );
+    fireEvent.click(footButton("この Note"));
 
     await waitFor(() => expect(panelSheet()).not.toBeNull());
-    expect(palmActions()).toBeNull();
+    expect(footWords()).toStrictEqual([]);
 
     shell?.headerBack()?.();
 
-    await waitFor(() => expect(palmActions()).not.toBeNull());
+    await waitFor(() => expect(footWords()).toHaveLength(2));
   });
 
-  it("enters the writing screen from the pencil, and steps away while writing", async () => {
+  it("enters the writing screen from write, and steps away while writing", async () => {
     await page.viewport(390, 844);
     await viewNoteA();
 
-    fireEvent.click(within(palmActions() as HTMLElement).getByRole("button", { name: "書く" }));
+    fireEvent.click(footButton("書く"));
 
     await waitFor(() => expect(writingShown()).toBe(true));
-    expect(palmActions()).toBeNull();
+    expect(footWords()).toStrictEqual([]);
 
     shell?.headerBack()?.();
 
-    await waitFor(() => expect(palmActions()).not.toBeNull());
+    await waitFor(() => expect(footWords()).toHaveLength(2));
   });
 
   // The compare bar stands at the foot in its place, with its own ways back
@@ -3458,13 +3271,13 @@ describe("Workspace › スマホの読む手", () => {
     shell?.headerBack()?.();
 
     await waitFor(() => expect(document.querySelector(".compare-bar")).not.toBeNull());
-    expect(palmActions()).toBeNull();
+    expect(footWords()).toStrictEqual([]);
   });
 
-  it("has no reading hand on a wide window", async () => {
+  it("says nothing at a wide window's foot", async () => {
     await viewNoteA();
 
-    expect(palmActions()).toBeNull();
+    expect(footWords()).toStrictEqual([]);
   });
 });
 

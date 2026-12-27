@@ -56,17 +56,23 @@ const ja = {
     all: "すべて",
     tags: "タグ",
     pageFailed: "この画面を開けませんでした",
+    /** After a switch's name, and only while it is on. */
+    on: "オン",
+  },
+  /** What can be made, in the same words on every sheet that offers it. */
+  make: {
+    word: "作る",
+    fromTemplate: "テンプレートから作る",
+    codex: "Codex を作る",
+    note: "Note を作る",
+    jot: "Scrawl に 1 行",
   },
   header: {
     searchPlaceholder: "検索・コマンド…",
-    search: "検索",
     sync: "同期",
     settings: "設定",
   },
   status: {
-    keys: "キー",
-    ok: "保存・同期済み",
-    busy: "保存・同期中…",
     saveFailed: "保存できませんでした",
   },
   theme: {
@@ -76,11 +82,7 @@ const ja = {
   },
   library: {
     places: "場所",
-    /** The board of what the open page can be asked. */
-    page: "このページ",
     toggle: "一覧をしまう・出す",
-    /** The compose button on a list: what it makes is the surface's own proper noun. */
-    create: (name: string) => `${name} を作る`,
   },
   scrawl: {
     promote: "Note にする",
@@ -89,29 +91,21 @@ const ja = {
     promoteConfirmEnd: "。",
     promoteNo: "やめる",
     unlink: (title: string) => `「${title}」との関係を解除`,
+    unlinkWord: "外す",
     unlinked: "Note との関係を解除しました",
     unlinkFailed: "Note との関係を解除できませんでした",
     relinkFailed: "Note との関係を戻せませんでした",
     emptyToday: "今日はまだ何も記録していません。",
-    emptyHintBelow: "下の欄に書くと、時刻とともにここに並びます。",
     actions: "この記録の操作",
     copy: "コピー",
     copied: "コピーしました",
     copyFailed: "コピーできませんでした",
-    newest: "最新へ",
     deleted: (count: number) => `${count}件のエントリを削除しました`,
     /** The ones left, not the ones done: the reread list shows what went. */
     deleteFailed: (count: number) => `${count}件のエントリを削除できませんでした`,
-    digestTitle: "今週",
-    digestClose: "今週は閉じる",
-    digestSummary: (days: number, count: number) => `${days}日で${count}件`,
-    lastYear: "1年前の今日",
-    lastYearOpen: "1年前の今日の記録を見る",
     selectHint: "消すエントリを選んでください",
     select: "選択",
-    entryCount: (count: number) => `${count}件`,
     bulkDelete: "まとめて削除",
-    selectedCount: (count: number) => `${count}件選択中`,
     selectionCleared: "一覧を読み直したので選択を解除しました",
     deleteCount: (count: number) => `削除 (${count}件)`,
   },
@@ -119,7 +113,6 @@ const ja = {
     label: "書き留める",
     send: "記録する",
     placeholder: "いま何を記録する？",
-    hint: (modifier: string) => `# タグ · / 探す · ${modifier}↵ Note`,
     saveFailed: "記録を保存できませんでした。入力は残っています。",
     suggestLabel: "タグ候補",
     menuLabel: "メニュー",
@@ -145,7 +138,6 @@ const ja = {
   notes: {
     empty: "Note がありません",
     emptyHint: "新規から始めると、ここに並びます。",
-    new: "新規",
     noSelection: "項目がありません",
     readOnly: "読み取り専用",
     /** The right panel's name. */
@@ -302,11 +294,7 @@ const ja = {
   templates: {
     title: "テンプレート",
     manage: "テンプレートを管理",
-    manageLink: "テンプレートを管理…",
     manageHint: "Note を作るときのテンプレートの作成・編集",
-    fromTemplate: "テンプレートから",
-    emptyNote: "空の Note",
-    newNote: "新規 Note",
     new: "新規",
     empty: "テンプレートがありません",
     emptyHint: "新規から作ると、ここに並びます。",
@@ -650,10 +638,8 @@ const ja = {
     month: (month: number) => `${month + 1}月`,
   },
   palm: {
-    /** The way into search on a wide window: the board's row, the button on Scrawl's empty field. */
+    /** The way into search, wherever it is said. */
     search: "探す",
-    /** 68: one line into Scrawl over whatever is open, from the ring. */
-    jot: "Scrawl に 1 行",
     jotSent: "Scrawl に記録しました",
     /** 36: the line just sent can be taken back for a few seconds. */
     takeBack: "取り消す",
@@ -677,8 +663,6 @@ const ja = {
     peekMissing: "このリンク先は見つかりません",
     /** 22: the thumb at Scrawl's right edge. */
     scrub: "日付をたどる",
-    fromTemplate: "テンプレートから",
-    emptyCodex: "空の Codex",
     /** The sheet's grip (29). */
     grip: "引き上げると広がります",
     /** A wide window's grip on the note's left edge: the list tucked under it, or brought back. */
@@ -689,30 +673,15 @@ const ja = {
   reach: {
     /** The phone sheet's foot row: "back to before this edit" in one word. */
     revertShort: "戻す",
-    /** The ring a held word or + blooms into, as a screen reader names it. */
-    ring: "ここから",
-    ringHint: "押したまま滑らせて選ぶ",
-    /** The fan let go where it was pressed: it now waits for a tap. */
-    ringTap: "押して選ぶ · 外を押すと閉じる",
-    newNote: "Note を作る",
-    newCodex: "Codex を作る",
-    /** The line on Scrawl itself: the field is right there. */
-    writeHere: "ここに書く",
-    /** 7: the + carried onto a row, and the page. */
-    dragPlus: "引いて Note の上に置くと、その末尾に書き足す",
+    /** What the foot says while "make" or "write" is carried into the page. */
+    carryMake: "Note の上で離すと、その末尾に書き足す",
     dropOnNote: (title: string) => `「${title}」の末尾に書く`,
-    dragPencil: "引いて本文に置くと、その場所から書く",
+    carryWrite: "本文の上で離すと、その場所から書く",
     dropInPage: "ここから書く",
-    /** 71: the tags beside the field while a line is typed, pressed to add. */
-    addTag: (tag: string) => `#${tag} を足す`,
-    /** 5: send slid up or held. Letting go on send still sends; the pill over it makes a Note. */
+    /** 5: send slid up or held. Letting go on send still sends; the row over it makes a Note. */
     asNote: "Note にする",
-    sendRelease: "離すと送る · 上へ滑らせると Note に",
-    sendKeep: "ここで離すと送らずに残す",
     /** 38, 67: the window the OS key floats over any app. */
-    captureHint: (key: string) => `${key} で送る · Esc で閉じる（書きかけは残ります）`,
     captureStandIn: "OS の入力窓（ブラウザではここに浮かべて見せています）",
-    captureLast: (time: string) => `${time} に送りました`,
     /** A line that came in from outside the window, said by the window. */
     capturedWindow: "入力窓から 1 行 記録しました",
     capturedLink: "リンクから 1 行 記録しました",
@@ -769,17 +738,21 @@ const en: Messages = {
     all: "All",
     tags: "Tags",
     pageFailed: "This page could not be opened",
+    on: "On",
+  },
+  make: {
+    word: "New",
+    fromTemplate: "New from a template",
+    codex: "New Codex",
+    note: "New Note",
+    jot: "A line to Scrawl",
   },
   header: {
     searchPlaceholder: "Search or run a command…",
-    search: "Search",
     sync: "Sync",
     settings: "Settings",
   },
   status: {
-    keys: "Keys",
-    ok: "Saved and synced",
-    busy: "Saving and syncing…",
     saveFailed: "Could not save",
   },
   theme: {
@@ -789,9 +762,7 @@ const en: Messages = {
   },
   library: {
     places: "Places",
-    page: "This page",
     toggle: "Tuck the list away or bring it back",
-    create: (name: string) => `New ${name}`,
   },
   scrawl: {
     promote: "Make a Note",
@@ -800,30 +771,21 @@ const en: Messages = {
     promoteConfirmEnd: ".",
     promoteNo: "Not now",
     unlink: (title: string) => `Unlink “${title}”`,
+    unlinkWord: "Unlink",
     unlinked: "Note unlinked from this day",
     unlinkFailed: "Could not unlink the Note",
     relinkFailed: "Could not link the Note back",
     emptyToday: "Nothing recorded today yet.",
-    emptyHintBelow: "Write in the field below and it lands here with the time.",
     actions: "Actions for this record",
     copy: "Copy",
     copied: "Copied",
     copyFailed: "Could not copy",
-    newest: "Back to the newest",
     deleted: (count: number) => `Deleted ${count} ${count === 1 ? "entry" : "entries"}`,
     deleteFailed: (count: number) =>
       `Could not delete ${count} ${count === 1 ? "entry" : "entries"}`,
-    digestTitle: "This week",
-    digestClose: "Hide until next week",
-    digestSummary: (days: number, count: number) =>
-      `${count} ${count === 1 ? "record" : "records"} over ${days} ${days === 1 ? "day" : "days"}`,
-    lastYear: "A year ago today",
-    lastYearOpen: "See this day a year ago",
     selectHint: "Choose the entries to delete",
     select: "Select",
-    entryCount: (count: number) => `${count}`,
     bulkDelete: "Delete several",
-    selectedCount: (count: number) => `${count} selected`,
     selectionCleared: "The list was reloaded, so the selection was cleared",
     deleteCount: (count: number) => `Delete (${count})`,
   },
@@ -831,7 +793,6 @@ const en: Messages = {
     label: "Jot down",
     send: "Send",
     placeholder: "What's on your mind?",
-    hint: (modifier: string) => `# tag · / search · ${modifier}↵ Note`,
     saveFailed: "Could not save the entry. Your text is still here.",
     suggestLabel: "Tag suggestions",
     menuLabel: "Menu",
@@ -856,7 +817,6 @@ const en: Messages = {
   notes: {
     empty: "No Notes yet",
     emptyHint: "Start one with New and it lands here.",
-    new: "New",
     noSelection: "Nothing to show",
     readOnly: "Read-only",
     panel: "This Note",
@@ -972,11 +932,7 @@ const en: Messages = {
   templates: {
     title: "Templates",
     manage: "Manage templates",
-    manageLink: "Manage templates…",
     manageHint: "Create and edit the templates you start Notes from",
-    fromTemplate: "From a template",
-    emptyNote: "Empty Note",
-    newNote: "New Note",
     new: "New",
     empty: "No templates yet",
     emptyHint: "Create one with New and it lands here.",
@@ -1307,7 +1263,6 @@ const en: Messages = {
   },
   palm: {
     search: "Search",
-    jot: "A line to Scrawl",
     jotSent: "Written to Scrawl",
     takeBack: "Take back",
     takenBack: "Line taken back",
@@ -1324,31 +1279,18 @@ const en: Messages = {
     peekClose: "Close",
     peekMissing: "This link leads nowhere",
     scrub: "Travel through the days",
-    fromTemplate: "From a template",
-    emptyCodex: "Empty Codex",
     grip: "Pull up to see more",
     listTuck: "Tuck the list away",
     listOut: "Bring the list back",
   },
   reach: {
     revertShort: "Revert",
-    ring: "From here",
-    ringHint: "Hold and slide to choose",
-    ringTap: "Tap one · tap outside to close",
-    newNote: "New Note",
-    newCodex: "New Codex",
-    writeHere: "Write here",
-    dragPlus: "Drag onto a Note to add to its end",
+    carryMake: "Let go on a Note to add to its end",
     dropOnNote: (title: string) => `Add to the end of “${title}”`,
-    dragPencil: "Drag into the page to write from that spot",
+    carryWrite: "Let go in the page to write from that spot",
     dropInPage: "Write from here",
-    addTag: (tag: string) => `Add #${tag}`,
     asNote: "Make it a Note",
-    sendRelease: "Let go to send · slide up to make it a Note",
-    sendKeep: "Let go here to keep the line",
-    captureHint: (key: string) => `${key} sends · Esc closes (the draft stays)`,
     captureStandIn: "The OS window (the browser floats it here instead)",
-    captureLast: (time: string) => `Sent at ${time}`,
     capturedWindow: "A line came in from the floating window",
     capturedLink: "A line came in from a link",
     outsideTitle: "From outside the app",

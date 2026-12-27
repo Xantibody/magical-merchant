@@ -1,12 +1,11 @@
 import type { JSX } from "@solidjs/web";
-import CapturePill from "./CapturePill";
-import { captureKeyLabel } from "../lib/capture-window";
+import CaptureLine from "./CaptureLine";
 import { getClientContext } from "../lib/client-context";
 import { typedInvoke } from "../lib/commands";
 import { t } from "../lib/i18n";
 
 /**
- * The browser harness's stand-in for the OS window (38, 67): the same pill the real window
+ * The browser harness's stand-in for the OS window (38, 67): the same line the real window
  * shows (`views/CaptureWindow.tsx`), floated where the OS puts it, over a dimmed page that plays
  * "another app", and labelled for what it stands in for. It answers the same key, sends the
  * same way (`capture_window_sent`, which the harness turns into the same event the app hears),
@@ -30,8 +29,7 @@ export default function CaptureStandIn(props: { onClose: () => void }): JSX.Elem
       />
       <p class="capture-stand-in-label">{t().reach.captureStandIn}</p>
       <div class="capture-stand-in-window">
-        <CapturePill
-          hint={t().reach.captureHint(captureKeyLabel())}
+        <CaptureLine
           onSend={send}
           onPromote={send}
           onClose={() => props.onClose()}

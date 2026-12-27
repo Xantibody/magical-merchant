@@ -7,6 +7,7 @@ import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import UndoToast from "../components/UndoToast";
 import { TestRouter } from "../test-router";
+import FootSlot from "../test/foot-slot";
 import Templates from "./Templates";
 
 // The reason for mockIPC rather than vi.mock is written in commands.test.ts
@@ -123,6 +124,7 @@ function renderTemplates() {
   return render(() => (
     <ShellProvider>
       <CaptureShell />
+      <FootSlot />
       <TestRouter screens={{ "/": Templates }} />
       <UndoToast />
     </ShellProvider>
@@ -144,9 +146,9 @@ function saveButton(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", { name: "保存" });
 }
 
-/** The + at the list's foot. The phone's own + answers to the same name, after it. */
+/** The word at the foot that makes one, the same one a list of Notes has. */
 function newTemplate(): HTMLElement {
-  return screen.getAllByRole("button", { name: "新規" })[0];
+  return screen.getByRole("button", { name: "作る" });
 }
 
 function bodyInput(container: HTMLElement): HTMLTextAreaElement {

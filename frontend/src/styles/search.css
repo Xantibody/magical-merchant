@@ -5,6 +5,10 @@
   inset: 0;
   z-index: 100;
   display: flex;
+  /* The field lies at the bottom with the chips over it, where the thumb is; what it finds reads
+     from the top over them, as Scrawl does */
+  flex-direction: column-reverse;
+  padding-bottom: var(--keyboard-lift, 0px);
   background: var(--app-surface);
   animation: mm-rise 180ms var(--app-ease);
 }
@@ -20,13 +24,16 @@
 
 .search-head {
   display: flex;
+  flex-direction: column-reverse;
   gap: 6px;
+  padding-block: 8px 12px;
 }
 
 .search-input-row {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: 44px;
   color: var(--app-text-faint);
 }
 
@@ -94,10 +101,20 @@
   color: var(--app-text);
 }
 
+/* A short list rests on the chips, read from its top; a long one scrolls from its top. A margin,
+   not justify-content, so the top of a long list can still be scrolled to */
 .search-results {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
   overflow-y: auto;
+  padding-block: var(--size-5) 4px;
+}
+
+.search-column {
+  flex: none;
+  margin-top: auto;
 }
 
 .search-empty {

@@ -10,10 +10,9 @@
  */
 
 import type { HitKind, SearchFilter } from "./commands";
-import { toIsoDate } from "./day-labels";
+import { toIsoDate, weekStart, yearAgoDate } from "./day-labels";
 import { searchRequest } from "./search-scope";
 import { typedDays } from "./typed-day";
-import { digestWeekKey, yearAgoDate } from "./weekly-digest";
 
 export type SearchKind = HitKind | "all";
 export type SearchPeriod = "today" | "week" | "yearAgo";
@@ -50,7 +49,7 @@ export function periodRange(period: SearchPeriod, today: Date): { from: string; 
     return { from: now, to: now };
   }
   if (period === "week") {
-    return { from: digestWeekKey(today), to: now };
+    return { from: weekStart(today), to: now };
   }
   const yearAgo = yearAgoDate(today);
   return { from: yearAgo, to: yearAgo };

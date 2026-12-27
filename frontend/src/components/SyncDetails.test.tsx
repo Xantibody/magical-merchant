@@ -2,14 +2,14 @@ import { describe, it, expect, afterEach } from "vitest";
 import { createSignal } from "solid-js";
 import { render, screen, fireEvent, cleanup, waitFor } from "@solidjs/testing-library";
 import { memoryHistory } from "@solidjs/router";
-import SyncPopover from "./SyncPopover";
+import SyncDetails from "./SyncDetails";
 import type { SyncState, SyncStatus } from "../lib/sync";
 import type { SyncProgress } from "../lib/sync-status";
 import { t } from "../lib/i18n";
 import { TestRouter } from "../test-router";
 import type { TestHistory } from "../test-router";
 
-/** A sync state frozen at one status. The popover only reads; nothing here needs Tauri */
+/** A sync state frozen at one status. The details only read; nothing here needs Tauri */
 function frozen(
   status: SyncStatus,
   reason: string,
@@ -52,14 +52,14 @@ function mount(
     <TestRouter
       history={history}
       screens={{
-        "*": () => <SyncPopover sync={frozen(status, reason, read, fixed)} onClose={() => {}} />,
+        "*": () => <SyncDetails sync={frozen(status, reason, read, fixed)} onClose={() => {}} />,
       }}
     />
   ));
   return { history };
 }
 
-describe("SyncPopover", () => {
+describe("SyncDetails", () => {
   afterEach(() => {
     cleanup();
   });
@@ -79,7 +79,7 @@ describe("SyncPopover", () => {
     mount("success", "", null, true);
 
     for (const name of [t().sync.autoSync, t().sync.syncOnStart]) {
-      expect(screen.getByLabelText(name)).toHaveProperty("disabled", true);
+      expect(screen.getByRole("button", { name })).toHaveProperty("disabled", true);
     }
     expect(screen.getByText(t().sync.timingFixed)).toBeDefined();
   });
@@ -87,7 +87,10 @@ describe("SyncPopover", () => {
   it("leaves the two switches to the user everywhere else", () => {
     mount("success");
 
-    expect(screen.getByLabelText(t().sync.autoSync)).toHaveProperty("disabled", false);
+    expect(screen.getByRole("button", { name: t().sync.autoSync })).toHaveProperty(
+      "disabled",
+      false,
+    );
     expect(screen.queryByText(t().sync.timingFixed)).toBeNull();
   });
 
@@ -110,14 +113,14 @@ describe("SyncPopover", () => {
   });
 
   // A key that does not work is not "local only". The device was set up for sync and it has
-  // stopped, so the popover says so and the one action is to connect again
+  // stopped, so the details say so and the one action is to connect again
   it("says the key does not work and offers to connect again", async () => {
     const { history } = mount("no-key");
 
     expect(screen.getByText("同期の鍵が使えません")).toBeDefined();
     expect(screen.queryByText(/この端末の中だけに残ります/u)).toBeNull();
     // The settings are still the user's; the switches stay in reach
-    expect(screen.getByLabelText("保存時に自動同期")).toBeDefined();
+    expect(screen.getByRole("button", { name: "保存時に自動同期" })).toBeDefined();
 
     fireEvent.click(screen.getByRole("button", { name: "つなぎ直す" }));
 

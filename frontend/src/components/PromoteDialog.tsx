@@ -1,11 +1,8 @@
 import { onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import Icon from "./Icon";
-import type { IconName } from "./Icon";
 import "../styles/promote-dialog.css";
 
 interface ConfirmationProps {
-  icon: IconName;
   title: string;
   /** What is gained, then what it costs. A `<strong>` in it is drawn a little darker. */
   body: JSX.Element;
@@ -44,7 +41,6 @@ function Confirmation(props: ConfirmationProps): JSX.Element {
     >
       <div class="promote-dialog">
         <h2 id="promote-dialog-title" class="promote-dialog-title">
-          <Icon name={props.icon} size={18} />
           {props.title}
         </h2>
         <p id="promote-dialog-body" class="promote-dialog-body">
@@ -77,7 +73,6 @@ export default function PromoteDialog(props: ConfirmationProps & { open: boolean
   return (
     <Show when={props.open}>
       <Confirmation
-        icon={props.icon}
         title={props.title}
         body={props.body}
         yes={props.yes}

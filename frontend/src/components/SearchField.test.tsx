@@ -1,4 +1,3 @@
-import { createSignal, flush } from "solid-js";
 import { describe, it, expect, afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { render, fireEvent, cleanup, screen, waitFor } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
@@ -6,7 +5,6 @@ import { page } from "vitest/browser";
 import SearchField from "./SearchField";
 import type { SearchFieldCommand } from "./SearchField";
 import type { SearchHit } from "../lib/commands";
-import type { FootPlace } from "../lib/foot-places";
 import { loadGlyphs } from "../lib/glyphs";
 
 function hit(title: string, change: Partial<SearchHit> = {}): SearchHit {
@@ -42,13 +40,7 @@ function renderField(hits: SearchHit[], tags: string[] = [], commands: SearchFie
   const onOpen = vi.fn<(hit: SearchHit) => void>();
   const onClose = vi.fn<() => void>();
   render(() => (
-    <SearchField
-      seed={{ tags }}
-      commands={commands}
-      places={[]}
-      onOpen={onOpen}
-      onClose={onClose}
-    />
+    <SearchField seed={{ tags }} commands={commands} onOpen={onOpen} onClose={onClose} />
   ));
   const input = screen.getByRole<HTMLInputElement>("searchbox");
   return { searches, onOpen, onClose, input };
@@ -432,14 +424,6 @@ describe("SearchField", () => {
   });
 });
 
-function phonePlaces(): FootPlace[] {
-  return [
-    { id: "/settings", label: "設定", run: vi.fn<() => void>() },
-    { id: "/notes", label: "Note", run: vi.fn<() => void>() },
-    { id: "/", label: "Scrawl", here: true, run: vi.fn<() => void>() },
-  ];
-}
-
 /** Everything the field lists, each row as it reads. */
 const rowTexts = (): (string | null)[] =>
   [...document.querySelectorAll("[data-row]")].map((row) => row.textContent);
@@ -453,7 +437,7 @@ describe("SearchField on a phone", () => {
     run: vi.fn<() => void>(),
   };
 
-  function call(options: { hits?: SearchHit[]; listed?: FootPlace[]; places?: boolean } = {}) {
+  function call(options: { hits?: SearchHit[] } = {}) {
     const asked: string[] = [];
     mockIPC((cmd) => {
       asked.push(cmd);
@@ -461,15 +445,7 @@ describe("SearchField on a phone", () => {
     });
     const onOpen = vi.fn<(hit: SearchHit) => void>();
     const onClose = vi.fn<() => void>();
-    render(() => (
-      <SearchField
-        seed={{ places: options.places }}
-        commands={[settings]}
-        places={options.listed ?? phonePlaces()}
-        onOpen={onOpen}
-        onClose={onClose}
-      />
-    ));
+    render(() => <SearchField seed={{}} commands={[settings]} onOpen={onOpen} onClose={onClose} />);
     return { asked, onOpen, onClose, input: screen.getByRole<HTMLInputElement>("searchbox") };
   }
 
@@ -485,95 +461,13 @@ describe("SearchField on a phone", () => {
 
   afterAll(() => page.viewport(1280, 800));
 
-  // Asked where to go, it answers that alone: no records, no chips, no headings, no marks
-  it("lists the places by their names and nothing else", async () => {
-    const { asked } = call({ places: true });
-
-    expect(rowTexts()).toStrictEqual(["設定", "Note", "Scrawl"]);
-    expect(document.querySelector(".search .icon")).toBeNull();
-    expect(screen.queryByRole("group", { name: "種類" })).toBeNull();
-    expect(document.querySelector(".palette-section")).toBeNull();
-    expect(document.querySelector(".palette-row--active")).toBeNull();
-    expect(screen.getByText("Scrawl").closest("[aria-current=page]")).not.toBeNull();
-    // Nothing is shown, so nothing is read
-    await Promise.resolve();
-    expect(asked).toStrictEqual([]);
-  });
-
-  // A sync failing meanwhile adds its row on top. The place under the thumb is still that place
-  it("keeps the places standing when a failure joins them", () => {
-    mockIPC(() => []);
-    const [listed, setListed] = createSignal<FootPlace[]>(phonePlaces());
-    render(() => (
-      <SearchField
-        seed={{ places: true }}
-        commands={[]}
-        places={listed()}
-        onOpen={vi.fn<() => void>()}
-        onClose={vi.fn<() => void>()}
-      />
-    ));
-    const scrawl = screen.getByRole("button", { name: "Scrawl" });
-
-    setListed([
-      { id: "fault", label: "同期に失敗", fault: true, run: vi.fn<() => void>() },
-      ...phonePlaces(),
-    ]);
-    flush();
-
-    expect(rowTexts()).toStrictEqual(["同期に失敗", "設定", "Note", "Scrawl"]);
-    expect(screen.getByRole("button", { name: "Scrawl" })).toBe(scrawl);
-  });
-
-  // The word was pressed to go somewhere: a keyboard coming up would cover half the way
-  it("keeps the keyboard down when called for the places, and brings it for a search", () => {
-    const { input } = call({ places: true });
-    expect(document.activeElement).not.toBe(input);
-    expect(document.querySelector(".search")?.contains(document.activeElement)).toBe(true);
-    cleanup();
-
-    const search = call();
-    expect(document.activeElement).toBe(search.input);
-  });
-
-  it("goes to the place pressed, and closes", () => {
-    const listed = phonePlaces();
-    const { onClose } = call({ listed, places: true });
-
-    fireEvent.click(screen.getByRole("button", { name: "Note" }));
-
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(listed[1]?.run).toHaveBeenCalledTimes(1);
-  });
-
-  // A narrow window has a keyboard too. The focus is on the list then, not on the field
-  it("goes to the place the arrows lit on an Enter, and to none before they do", () => {
-    const listed = phonePlaces();
-    const { onClose } = call({ listed, places: true });
-    const list = document.activeElement as HTMLElement;
-
-    fireEvent.keyDown(list, { key: "Enter" });
-    expect(onClose).not.toHaveBeenCalled();
-
-    fireEvent.keyDown(list, { key: "ArrowDown" });
-    expect(document.querySelector(".palette-row--active")?.textContent).toBe("Note");
-    fireEvent.keyDown(list, { key: "Enter" });
-
-    expect(onClose).toHaveBeenCalledTimes(1);
-    expect(listed[1]?.run).toHaveBeenCalledTimes(1);
-  });
-
   // Nothing is lit on an empty field, so there is nothing Enter could have been aimed at
   it("does nothing on an Enter in the empty field", () => {
-    const listed = phonePlaces();
-    const { input, onClose } = call({ listed });
+    const { input, onClose } = call();
 
     fireEvent.keyDown(input, { key: "Enter" });
 
     expect(onClose).not.toHaveBeenCalled();
-    for (const place of listed) {
-      expect(place.run).not.toHaveBeenCalled();
-    }
   });
 
   it("finds by a word: the records in their own words, and the chips to narrow them", async () => {
@@ -612,13 +506,5 @@ describe("SearchField on a phone", () => {
     fireEvent.click(await screen.findByRole("button", { name: "今すぐ同期" }));
 
     expect(settings.run).toHaveBeenCalledTimes(1);
-  });
-
-  it("closes on the word that took the place of the screen's name", () => {
-    const { onClose } = call({ places: true });
-
-    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
-
-    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

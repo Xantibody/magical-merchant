@@ -462,7 +462,7 @@ describe("Settings › the three pages", () => {
     await page.viewport(390, 844);
     fireEvent.click(await screen.findByRole("button", { name: "開く" }));
 
-    expect(shellOf?.popover()).toBe("sync");
+    expect(shellOf?.sheet()).toBe("sync");
   });
 
   // Without a bucket the details only say so, and lead back to this page

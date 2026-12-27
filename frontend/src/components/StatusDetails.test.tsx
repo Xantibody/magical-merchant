@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import type { JSX } from "@solidjs/web";
 import { render, screen, fireEvent, cleanup } from "@solidjs/testing-library";
-import { StatusDetails, StatusLinks } from "./StatusDetails";
+import StatusDetails from "./StatusDetails";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import { noteState } from "../test/note-state";
@@ -24,38 +24,6 @@ function inShell(what: () => JSX.Element): Shell {
   }
   return landing(captured);
 }
-
-describe("StatusLinks", () => {
-  afterEach(() => {
-    cleanup();
-  });
-
-  it("offers the way around at the foot of the details", () => {
-    const onScrawl = vi.fn<() => void>();
-    const onSearch = vi.fn<() => void>();
-    const onSettings = vi.fn<() => void>();
-    const onKeys = vi.fn<() => void>();
-    inShell(() => (
-      <StatusLinks
-        onScrawl={onScrawl}
-        onSearch={onSearch}
-        onSettings={onSettings}
-        onKeys={onKeys}
-      />
-    ));
-
-    // Settings is not one of the three proper nouns, so it is translated like the palette's row
-    fireEvent.click(screen.getByRole("button", { name: "設定" }));
-    fireEvent.click(screen.getByRole("button", { name: "キー" }));
-    fireEvent.click(screen.getByRole("button", { name: "Scrawl" }));
-    fireEvent.click(screen.getByRole("button", { name: "検索" }));
-
-    expect(onSettings).toHaveBeenCalledTimes(1);
-    expect(onKeys).toHaveBeenCalledTimes(1);
-    expect(onScrawl).toHaveBeenCalledTimes(1);
-    expect(onSearch).toHaveBeenCalledTimes(1);
-  });
-});
 
 describe("StatusDetails", () => {
   afterEach(() => {
@@ -128,8 +96,8 @@ describe("StatusDetails", () => {
       }),
     );
     fireEvent.click(screen.getByRole("button", { name: "版 2 と比較中" }));
-    fireEvent.click(screen.getByRole("button", { name: "マップ" }));
-    fireEvent.click(screen.getByRole("button", { name: "記入例" }));
+    fireEvent.click(screen.getByRole("button", { name: "マップ オン" }));
+    fireEvent.click(screen.getByRole("button", { name: "記入例 オン" }));
 
     expect(openHistory).toHaveBeenCalledTimes(1);
     expect(openSettings).toHaveBeenCalledTimes(2);

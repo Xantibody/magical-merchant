@@ -12,10 +12,7 @@ import FootLine from "../components/FootLine";
 import { formatDayLine } from "../lib/day-labels";
 import Scrawl from "./Scrawl";
 
-/**
- * The dates move. "This week" and "a year ago today" are both places counted from today,
- * so a fixed date would make a test that fails depending on the calendar.
- */
+/** The dates move: which days are loaded at first is counted back from today. */
 const pad = (value: number): string => String(value).padStart(2, "0");
 const isoOf = (date: Date): string =>
   `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -32,23 +29,12 @@ const RECENT_DATES = Array.from({ length: 14 }, (_, back) =>
   isoOf(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - back)),
 );
 
-/**
- * The day used to look at tag spellings. It is put 10 days back, which is loaded from the
- * start and can never fall inside "this week" (Monday based): added to today it would move
- * the week summary's count, and put a year ago it would be a day not loaded at first.
- */
-const TAG_DAY = isoOf(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - 10));
+/** An older day that is loaded from the start. */
+const PAST_DAY = isoOf(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - 10));
 
 const DAYS: Record<string, string[]> = {
   [TODAY]: ["- [08:15:00] 朝ラン 5km #運動", "- [21:34:00] ベガのラッシュ止まらん #SF6"],
-  [TAG_DAY]: [
-    // A tag with only one spelling. Recording it in capitals later swaps the representative spelling
-    "- [11:00:00] 小文字だけで書いた #run",
-    // Two records writing the same tag in different case. The chips fold into one, so
-    // unless the filter folds the same way one of them drops out of the list
-    "- [12:30:00] 小文字で書いた #memo",
-    "- [12:40:00] 大文字で書いた #Memo",
-  ],
+  [PAST_DAY]: ["- [11:00:00] 坂道だけ走った #run", "- [12:30:00] 小文字で書いた #memo"],
   [YEAR_AGO]: ["- [12:00:00] 去年のきょう"],
 };
 
@@ -115,24 +101,19 @@ function ShellHandle(): null {
   return null;
 }
 
-/** The current location, used to see where pressing a chip leads. */
+/** The current location, used to see where a press leads. */
 let location: ReturnType<typeof useLocation>;
 let navigate: ReturnType<typeof useNavigate>;
-
-function RouterRoot(props: { children?: JSX.Element }): JSX.Element {
-  location = useLocation();
-  navigate = useNavigate();
-  return <>{props.children}</>;
-}
 
 /** The word at the foot, pressed: AppLayout's business, not this screen's. */
 function nowhere(): void {
   // AppLayout.test.tsx covers where it leads
 }
 
-/** The shell's line at the foot, as AppLayout mounts it on a phone; Scrawl's field goes into it. */
-function PhoneFoot(props: { children?: JSX.Element }): JSX.Element {
+/** The shell's line at the foot, as AppLayout mounts it; Scrawl's field goes into it. */
+function WithFoot(props: { children?: JSX.Element }): JSX.Element {
   location = useLocation();
+  navigate = useNavigate();
   const footShell = useShell();
   return (
     <>
@@ -150,12 +131,12 @@ function PhoneFoot(props: { children?: JSX.Element }): JSX.Element {
   );
 }
 
-function mountScrawl(phone: boolean): void {
+function mountScrawl(): void {
   render(() => (
     <ShellProvider>
       <ShellHandle />
       <TestRouter
-        root={phone ? PhoneFoot : RouterRoot}
+        root={WithFoot}
         screens={{
           "/": Scrawl,
           "/browse": () => <p>BROWSE</p>,
@@ -184,9 +165,20 @@ const noteOf = (title: string): Record<string, unknown> => ({
 });
 
 /** Wait until the list arrives. */
-async function openScrawl(phone = false): Promise<void> {
-  mountScrawl(phone);
+async function openScrawl(): Promise<void> {
+  mountScrawl();
   await screen.findByText("ベガのラッシュ止まらん");
+}
+
+/** Presses the record that reads `text`, which opens what can be done with it. */
+function press(text: string): HTMLElement {
+  fireEvent.click(screen.getByText(text));
+  return screen.getByRole("toolbar", { name: "この記録の操作" });
+}
+
+/** Starts choosing several, the record that reads `text` first. */
+function chooseFrom(text: string): void {
+  fireEvent.click(within(press(text)).getByRole("button", { name: "選択" }));
 }
 
 const dayHeadings = (): (string | null)[] =>
@@ -237,7 +229,7 @@ describe("Scrawl › 読み込み", () => {
   it("draws nothing until the records and the Notes are both here", async () => {
     const late = Promise.withResolvers<Record<string, unknown>[]>();
     listNotes = () => late.promise;
-    mountScrawl(true);
+    mountScrawl();
     await waitFor(() => expect(countOf("list_notes")).toBe(1));
     // The records have landed by now, and the page has had its turn to draw them
     await drawn();
@@ -254,7 +246,7 @@ describe("Scrawl › 読み込み", () => {
     listNotes = () => Promise.reject(new Error("unreadable"));
     await openScrawl();
 
-    expect(document.querySelector(".entry--note")).toBeNull();
+    expect(document.querySelector(".record-kind")).toBeNull();
   });
 
   it("comes back as it was left, before anything is read again", async () => {
@@ -317,27 +309,15 @@ describe("Scrawl › 入力行", () => {
   beforeEach(setupScrawl);
   afterEach(teardownScrawl);
 
-  // The field ends the sheet, under the days: it stays where the hand is while the list above
-  // reads newest first
-  it("stands at the foot of the sheet, after the days, on a wide window", async () => {
-    await openScrawl();
-    const today = document.querySelector(`[data-day="${TODAY}"]`);
-
-    expect(lineIn().closest(".scrawl-composer")).not.toBeNull();
-    expect(
-      Boolean(lineIn().compareDocumentPosition(today as Node) & Node.DOCUMENT_POSITION_PRECEDING),
-    ).toBe(true);
-  });
-
   // A feed, not a conversation: the newest line of the day is the first one read
   it("runs a day's lines newest first", async () => {
     await openScrawl();
-    const times = [...document.querySelectorAll(`[data-day="${TODAY}"] .entry-time`)].map(
+
+    const lines = [...document.querySelectorAll(`[data-day="${TODAY}"] .entry-text`)].map(
       (el) => el.textContent,
     );
 
-    expect(times.length).toBeGreaterThan(1);
-    expect(times).toStrictEqual(times.toSorted().toReversed());
+    expect(lines).toStrictEqual(["ベガのラッシュ止まらん #SF6", "朝ラン 5km #運動"]);
   });
 
   // Today is the first day on the page, the older ones below it
@@ -352,71 +332,44 @@ describe("Scrawl › 入力行", () => {
     expect(order).toStrictEqual(order.toSorted().toReversed());
   });
 
-  // A phone writes on the shell's own line, beside the word that names the screen
-  it("carries the field onto the line at the foot on a phone, and adds nothing else to it", async () => {
-    await page.viewport(390, 844);
-    await openScrawl(true);
+  // Written on the shell's own line, beside the word that names the screen, on either width
+  it.each([
+    ["a phone", 390],
+    ["a wide window", 1280],
+  ])(
+    "carries the field onto the line at the foot on %s, and adds nothing else",
+    async (_, width) => {
+      await page.viewport(width, 844);
+      await openScrawl();
 
-    const foot = lineIn().closest(".foot-line");
+      const foot = lineIn().closest(".foot-line") as HTMLElement;
 
-    expect(foot?.querySelector(".foot-word")?.textContent).toBe("Scrawl");
-    expect(lineIn().closest(".scrawl")).toBeNull();
-    // Nothing typed, nothing to press for it: the search is behind the word
-    expect(screen.queryByRole("button", { name: "探す" })).toBeNull();
-    expect(document.querySelector(".compose-fab")).toBeNull();
-  });
-
-  // The way back to the newest is the word, chosen again (AppLayout)
-  it("floats no way back to the newest over a phone's records", async () => {
-    await page.viewport(390, 844);
-    await openScrawl(true);
-    // No stylesheet here: the scroll area is given its scrolling by hand, a short one, and the
-    // records a height of their own, since what they take differs with the machine's font
-    const scroll = document.querySelector(".scrawl-scroll") as HTMLElement;
-    scroll.style.overflowY = "auto";
-    scroll.style.height = "100px";
-    const records = scroll.querySelector(".scrawl-column") as HTMLElement;
-    records.style.minHeight = "1000px";
-
-    scroll.scrollTop = 200;
-    fireEvent.scroll(scroll);
-
-    expect(scroll.scrollTop).toBe(200);
-    expect(screen.queryByRole("button", { name: "最新へ" })).toBeNull();
-  });
-
-  // The field lives on the shell's line but is still this screen's: a send keeps the element
-  it("keeps the line's field across a save on a phone", async () => {
-    await page.viewport(390, 844);
-    await openScrawl(true);
-    const before = lineIn();
-
-    fireEvent.input(before, { target: { value: "足元から残す" } });
-    fireEvent.keyDown(before, { key: "Enter" });
-    await screen.findByText("足元から残す");
-
-    expect(lineIn()).toBe(before);
-    await waitFor(() => expect(before.value).toBe(""));
-  });
+      expect(foot.querySelector(".foot-word")?.textContent).toBe("Scrawl");
+      expect(lineIn().closest(".scrawl")).toBeNull();
+      // Nothing typed, nothing to press for it: the search is behind the word
+      expect([...foot.querySelectorAll("button")].map((one) => one.textContent)).toStrictEqual([
+        "Scrawl",
+      ]);
+    },
+  );
 
   // The select bar stands where the line is, so the line steps away until it is done
-  it("sends the line away while selecting on a phone", async () => {
-    await page.viewport(390, 844);
-    await openScrawl(true);
+  it("sends the line away while selecting", async () => {
+    await openScrawl();
 
-    fireEvent.click(screen.getByText("ベガのラッシュ止まらん"));
-    fireEvent.click(screen.getByRole("button", { name: "選択" }));
+    chooseFrom("ベガのラッシュ止まらん");
 
     expect(shell.placesAway()).toBe(true);
-    expect(document.querySelector(".foot-line")).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "書き留める" })).toBeNull();
+    expect(document.querySelectorAll(".foot-line")).toHaveLength(1);
 
-    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
 
     expect(shell.placesAway()).toBe(false);
     expect(lineIn().closest(".foot-line")).not.toBeNull();
   });
 
-  it("turns only the record just left green", async () => {
+  it("raises only the record just left", async () => {
     await openScrawl();
 
     fireEvent.input(lineIn(), { target: { value: "今残した記録" } });
@@ -427,6 +380,7 @@ describe("Scrawl › 入力行", () => {
     expect(document.querySelectorAll(".entry--fresh")).toHaveLength(1);
   });
 
+  // The field lives on the shell's line but is still this screen's: a send keeps the element
   it("keeps the line on the same element across a save", async () => {
     await openScrawl();
     const before = lineIn();
@@ -436,6 +390,7 @@ describe("Scrawl › 入力行", () => {
     await screen.findByText("残す");
 
     expect(lineIn()).toBe(before);
+    await waitFor(() => expect(before.value).toBe(""));
   });
 
   it("makes a Note with the line as its title on the modifier and Enter", async () => {
@@ -454,92 +409,60 @@ describe("Scrawl › 入力行", () => {
     expect(location.search).toContain("edit=1");
     delete HANDLERS.create_draft;
   });
-
-  it("gives way to the delete bar while selecting", async () => {
-    await openScrawl();
-
-    fireEvent.click(screen.getByRole("button", { name: "選択" }));
-
-    expect(screen.queryByRole("textbox", { name: "書き留める" })).toBeNull();
-    expect(screen.getByRole("toolbar")).toBeDefined();
-  });
 });
 
 /** The element a record is drawn in. */
 const entryOf = (text: string): Element | null => screen.getByText(text).closest(".entry");
 
-/**
- * Every row carries icons parsed from SVG text, so a reread that rebuilt the whole page
- * would pay for 14 days of them to show one new line.
- */
-describe("Scrawl › スマホの一覧", () => {
-  beforeEach(async () => {
-    await setupScrawl();
-    await page.viewport(390, 844);
-  });
+describe("Scrawl › 一覧", () => {
+  beforeEach(setupScrawl);
+  afterEach(teardownScrawl);
 
-  afterEach(async () => {
-    teardownScrawl();
-    await page.viewport(1280, 800);
-  });
+  // The words written are what is read; the day is the one thing said besides them. No page
+  // name, no clock, no count, no tags and no word of the week: each was asked for by nobody
+  it.each([
+    ["a phone", 390],
+    ["a wide window", 1280],
+  ])("draws the days and the words, and nothing else, on %s", async (_, width) => {
+    await page.viewport(width, 844);
+    notes = [noteOf("混ざる Note")];
+    await openScrawl();
 
-  // The words written are what is read; the day is the one thing said besides them
-  it("draws the days and the words, and nothing else", async () => {
-    await openScrawl(true);
-
-    expect(dayHeadings()).toStrictEqual(["今日", formatDayLine(TAG_DAY, NOW)]);
-    expect(document.querySelector(".scrawl h1")).toBeNull();
-    expect(document.querySelector(".entry-time")).toBeNull();
-    expect(document.querySelector(".scrawl-head")).toBeNull();
+    expect(document.querySelector(".scrawl-scroll")?.textContent).toBe(
+      [
+        "今日",
+        "ベガのラッシュ止まらん #SF6",
+        "混ざる Note Note",
+        "朝ラン 5km #運動",
+        formatDayLine(PAST_DAY, NOW),
+        "小文字で書いた #memo",
+        "坂道だけ走った #run",
+      ].join(""),
+    );
   });
 
   it("leaves today's name out until something is written today", async () => {
     days[TODAY] = [];
-    days[TAG_DAY]?.push("- [13:00:00] ベガのラッシュ止まらん");
-    await openScrawl(true);
+    days[PAST_DAY]?.push("- [13:00:00] ベガのラッシュ止まらん");
+    await openScrawl();
 
-    expect(dayHeadings()).toStrictEqual([formatDayLine(TAG_DAY, NOW)]);
+    expect(dayHeadings()).toStrictEqual([formatDayLine(PAST_DAY, NOW)]);
   });
 
   // Where to write is under the thumb already; only the emptiness is said
   it("says one line when nothing was ever written", async () => {
     days[TODAY] = [];
-    days[TAG_DAY] = [];
-    mountScrawl(true);
+    days[PAST_DAY] = [];
+    mountScrawl();
     await screen.findByText("今日はまだ何も記録していません。");
 
-    expect(document.querySelector(".scrawl-empty-hint")).toBeNull();
-    expect(document.querySelector(".scrawl-empty-rail")).toBeNull();
-  });
-
-  it("draws a Note among the days by its title alone", async () => {
-    notes = [
-      {
-        kind: "note",
-        filename: "20260101_090000.md",
-        path: "",
-        time: `${TODAY}T09:30:00+09:00`,
-        preview: "# 混ざる Note",
-        tags: [],
-      },
-    ];
-    await openScrawl(true);
-
-    const title = await screen.findByText("混ざる Note");
-    expect(title.closest(".entry--note")?.textContent).toBe("混ざる Note");
-  });
-
-  it("starts choosing several with the pressed record already chosen", async () => {
-    await openScrawl(true);
-
-    fireEvent.click(screen.getByText("ベガのラッシュ止まらん"));
-    fireEvent.click(screen.getByRole("button", { name: "選択" }));
-
-    expect(screen.getByText("1件選択中")).not.toBeNull();
-    expect(shell.placesAway()).toBe(true);
+    expect(document.querySelector(".scrawl-scroll")?.textContent).toBe(
+      "今日はまだ何も記録していません。",
+    );
   });
 });
 
+/** A reread that rebuilt the whole page would lay out 14 days to show one new line. */
 describe("Scrawl › rows across a reread", () => {
   beforeEach(setupScrawl);
   afterEach(teardownScrawl);
@@ -572,7 +495,7 @@ describe("Scrawl › rows across a reread", () => {
     const today = entryOf("ベガのラッシュ止まらん");
     const past = entryOf("小文字で書いた");
 
-    days[TAG_DAY]?.push("- [13:00:00] 同期で届いた記録");
+    days[PAST_DAY]?.push("- [13:00:00] 同期で届いた記録");
     shell.refreshData();
     await screen.findByText("同期で届いた記録");
 
@@ -581,43 +504,9 @@ describe("Scrawl › rows across a reread", () => {
   });
 });
 
-describe("Scrawl › 週次ダイジェスト", () => {
-  beforeEach(setupScrawl);
-  afterEach(teardownScrawl);
-
-  // When it was a card it listed the top tags, but the same tags already appear in the chip
-  // row just above. Since that makes them read twice, the week summary folds into one line
-  it("says the week in one line, with the year-ago jump as its only link", async () => {
-    await openScrawl();
-
-    const digest = screen.getByRole("region", { name: "今週" });
-
-    expect(digest.textContent).toContain("1日で2件");
-    expect(
-      within(digest)
-        .getAllByRole("button")
-        .map((button) => button.getAttribute("aria-label")),
-    ).toStrictEqual(["1年前の今日の記録を見る", "今週は閉じる"]);
-  });
-
-  it("stays closed for the rest of the week", async () => {
-    await openScrawl();
-    expect(screen.getByRole("region", { name: "今週" })).toBeDefined();
-
-    fireEvent.click(screen.getByRole("button", { name: "今週は閉じる" }));
-
-    expect(screen.queryByRole("region", { name: "今週" })).toBeNull();
-  });
-});
-
-/** The hover action of the record that reads `text`. */
-const promoteButtonOf = (text: string): HTMLElement => {
-  const entry = screen.getByText(text).closest("article");
-  if (!entry) {
-    throw new Error(`no entry for ${text}`);
-  }
-  return within(entry).getByRole("button", { name: "Note にする" });
-};
+/** What makes a Note of the record that reads `text`, once it is pressed. */
+const promoteButtonOf = (text: string): HTMLElement =>
+  within(press(text)).getByRole("button", { name: "Note にする" });
 
 describe("Scrawl › Note にする", () => {
   beforeEach(setupScrawl);
@@ -695,14 +584,14 @@ describe("Scrawl › Note among the rows", () => {
     ];
     await openScrawl();
 
-    fireEvent.click(await screen.findByRole("button", { name: "Weekly review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Weekly review Note" }));
 
     await waitFor(() => expect(location.pathname).toBe("/notes"));
     expect(location.search).toBe("?file=20260903_091200.md");
   });
 });
 
-/** A Note promoted from this morning's run. Its chip sits under that record. */
+/** A Note promoted from this morning's run. It is listed under that record once pressed. */
 const PROMOTED = {
   kind: "note",
   path: "/data/notes/20260903_091200.md",
@@ -720,28 +609,30 @@ describe("Scrawl › Note との関係の解除", () => {
     teardownScrawl();
   });
 
-  it("keeps the chip and says so when the unlink is refused", async () => {
+  it("keeps the Note there and says so when the unlink is refused", async () => {
     notes = [PROMOTED];
     HANDLERS.set_note_origin = () => {
       throw new Error("disk full");
     };
     await openScrawl();
+    press("朝ラン 5km");
 
     fireEvent.click(await screen.findByRole("button", { name: "「Weekly review」との関係を解除" }));
 
     await waitFor(() => expect(shell.toast()?.message).toBe("Note との関係を解除できませんでした"));
     // Nothing offers an undo of an unlink that did not happen
     expect(shell.toast()?.undo).toBeUndefined();
-    expect(screen.getByRole("button", { name: "Weekly review" })).toBeDefined();
+    expect(screen.getByRole("button", { name: "Weekly review Note" })).toBeDefined();
   });
 
-  // The undo is a write of its own. When it is refused the chip stays away, and only words say why
+  // The undo is a write of its own. When it is refused the Note stays away, and only words say why
   it("says so when the undo cannot link the Note back", async () => {
     notes = [PROMOTED];
     HANDLERS.set_note_origin = () => {
       notes = [{ ...PROMOTED, origin: undefined }];
     };
     await openScrawl();
+    press("朝ラン 5km");
     fireEvent.click(await screen.findByRole("button", { name: "「Weekly review」との関係を解除" }));
     await waitFor(() => expect(shell.toast()?.undo).toBeInstanceOf(Function));
     // The disk starts refusing between the unlink and its undo
@@ -770,40 +661,12 @@ async function holdDown(button: HTMLElement): Promise<void> {
   button.dispatchEvent(new PointerEvent("pointerup", { pointerType: "mouse", bubbles: true }));
 }
 
-/** Selects the records that read these words, then holds delete down until it goes. */
-async function deleteSelected(...words: string[]): Promise<void> {
-  fireEvent.click(screen.getByRole("button", { name: "選択" }));
-  for (const word of words) {
-    fireEvent.click(screen.getByRole("button", { name: new RegExp(word, "u") }));
-  }
-  await holdDown(
-    screen.getByRole("button", { name: new RegExp(`^削除 \\(${words.length}件\\)`, "u") }),
-  );
+/** Selects both of today's records, then holds delete down until it goes. */
+async function deleteBoth(): Promise<void> {
+  chooseFrom("朝ラン 5km");
+  fireEvent.click(screen.getByRole("button", { name: /ベガ/u }));
+  await holdDown(screen.getByRole("button", { name: /^削除 \(2件\)/u }));
 }
-
-describe("Scrawl › 最新へ", () => {
-  beforeEach(setupScrawl);
-  afterEach(teardownScrawl);
-
-  // S6: once the newest are out of sight, one press brings them back to the top
-  it("offers the way back once scrolled away, and goes there", async () => {
-    await openScrawl();
-    // No stylesheet here: the scroll area is given its scrolling by hand, a short one
-    const scroll = document.querySelector(".scrawl-scroll") as HTMLElement;
-    scroll.style.overflowY = "auto";
-    scroll.style.height = "100px";
-    expect(screen.queryByRole("button", { name: "最新へ" })).toBeNull();
-
-    scroll.scrollTop = 200;
-    expect(scroll.scrollTop).toBe(200);
-    fireEvent.scroll(scroll);
-    fireEvent.click(await screen.findByRole("button", { name: "最新へ" }));
-
-    await expect.poll(() => scroll.scrollTop).toBe(0);
-    fireEvent.scroll(scroll);
-    await waitFor(() => expect(screen.queryByRole("button", { name: "最新へ" })).toBeNull());
-  });
-});
 
 describe("Scrawl › 記録を開く", () => {
   beforeEach(setupScrawl);
@@ -855,7 +718,7 @@ describe("Scrawl › まとめて削除", () => {
   it("deletes the chosen records and says how many", async () => {
     await openScrawl();
 
-    await deleteSelected("朝ラン", "ベガ");
+    await deleteBoth();
 
     await waitFor(() => expect(shell.toast()?.message).toBe("2件のエントリを削除しました"));
     expect(days[TODAY]).toStrictEqual([]);
@@ -873,52 +736,13 @@ describe("Scrawl › まとめて削除", () => {
     // Rewritten from another device after the screen read it. Index 0 goes second
     days[TODAY] = ["- [08:15:00] 別の端末で書き換えた", "- [21:34:00] ベガのラッシュ止まらん #SF6"];
 
-    await deleteSelected("朝ラン", "ベガ");
+    await deleteBoth();
 
     await waitFor(() => expect(shell.toast()?.message).toBe("1件のエントリを削除できませんでした"));
     expect(days[TODAY]).toStrictEqual(["- [08:15:00] 別の端末で書き換えた"]);
     await expect(screen.findByText("別の端末で書き換えた")).resolves.toBeDefined();
     expect(screen.queryByText("ベガのラッシュ止まらん")).toBeNull();
     expect(screen.queryByRole("toolbar", { name: "まとめて削除" })).toBeNull();
-    expect(screen.getByRole("button", { name: "選択" })).toBeDefined();
-  });
-});
-
-describe("Scrawl › タグのチップ", () => {
-  beforeEach(setupScrawl);
-  afterEach(teardownScrawl);
-
-  // The answer to a filter is not held in two places. Scrawl's list stays the records by
-  // day, and narrowing is the job of search
-  it("opens search with that tag instead of filtering here", async () => {
-    await openScrawl();
-
-    fireEvent.click(screen.getByRole("button", { name: "#Memo" }));
-
-    expect(shell.searchSeed()).toStrictEqual({ tags: ["Memo"] });
-    expect(location.pathname).toBe("/");
-  });
-
-  it("leaves the journal unfiltered when a chip is pressed", async () => {
-    await openScrawl();
-
-    fireEvent.click(screen.getByRole("button", { name: "#Memo" }));
-
-    // A record without #Memo still stands under its day as before
-    expect(screen.getByText("ベガのラッシュ止まらん")).toBeDefined();
-  });
-
-  // A chip shows one spelling, the one met first. Case differences fold into one
-  it("names a tag with the spelling it met first", async () => {
-    await openScrawl();
-
-    const chips = screen
-      .getAllByRole("button")
-      .filter((button) => button.classList.contains("tag-chip"))
-      .map((button) => button.textContent);
-
-    expect(chips).toContain("#Memo");
-    expect(chips).not.toContain("#memo");
   });
 });
 
@@ -926,27 +750,26 @@ describe("Scrawl › 選択の入り口", () => {
   beforeEach(setupScrawl);
   afterEach(teardownScrawl);
 
-  // No floating bar of its own is added; it sits as a word beside the count of the day being written
-  it("sits beside the first day's count and nowhere else", async () => {
+  it("starts with the pressed record already chosen, and says how many at the foot", async () => {
     await openScrawl();
 
-    const buttons = screen.getAllByRole("button", { name: "選択" });
+    chooseFrom("ベガのラッシュ止まらん");
 
-    expect(buttons).toHaveLength(1);
-    const heading = buttons[0]?.closest("header");
-    expect(heading?.textContent).toContain("今日");
-    expect(heading?.textContent).toContain("2件");
+    expect(screen.getByRole("button", { name: /ベガ/u }).getAttribute("aria-pressed")).toBe("true");
+    const bar = screen.getByRole("toolbar", { name: "まとめて削除" });
+    expect(bar.textContent).toBe("閉じる削除 (1件)");
+    // Once in, the foot takes over. The same role is not shown in two places
+    expect(screen.queryByRole("button", { name: "選択" })).toBeNull();
   });
 
-  // Once in, the bottom bar takes over. The same role is not shown in two places
-  it("hands over to the bottom bar once selecting", async () => {
+  it("says what to do while nothing is chosen", async () => {
     await openScrawl();
+    chooseFrom("ベガのラッシュ止まらん");
 
-    fireEvent.click(screen.getByRole("button", { name: "選択" }));
+    fireEvent.click(screen.getByRole("button", { name: /ベガ/u }));
 
-    expect(screen.queryByRole("button", { name: "選択" })).toBeNull();
-    expect(screen.getByRole("toolbar", { name: "まとめて削除" }).textContent).toContain(
-      "消すエントリを選んでください",
+    expect(screen.getByRole("toolbar", { name: "まとめて削除" }).textContent).toBe(
+      "閉じる消すエントリを選んでください",
     );
   });
 });
@@ -961,20 +784,18 @@ describe("Scrawl › 選択中の読み直し", () => {
    * day, the same index points at the neighbouring record. On a reload the selection is
    * dropped: after the neighbour is deleted it is too late.
    */
-  it("drops the selection when the list is reloaded under it", async () => {
+  it("drops the selection when the list is reloaded under it, and says why", async () => {
     await openScrawl();
-    fireEvent.click(screen.getByRole("button", { name: "選択" }));
-    fireEvent.click(screen.getByRole("button", { name: /朝ラン/u }));
-    expect(screen.getByRole("toolbar", { name: "まとめて削除" }).textContent).toContain(
-      "1件選択中",
-    );
+    chooseFrom("朝ラン 5km");
+    expect(screen.queryByRole("toolbar", { name: "まとめて削除" })).not.toBeNull();
 
     shell.refreshData();
 
     await waitFor(() => {
       expect(screen.queryByRole("toolbar", { name: "まとめて削除" })).toBeNull();
     });
-    expect(screen.getByRole("button", { name: "選択" })).toBeDefined();
+    // Vanishing silently can only look like the delete that was pressed did not take
+    expect(shell.toast()?.message).toBe("一覧を読み直したので選択を解除しました");
   });
 
   /**
@@ -985,43 +806,27 @@ describe("Scrawl › 選択中の読み直し", () => {
    */
   it("drops the selection when a jump to an unloaded day reloads the list", async () => {
     await openScrawl();
-    fireEvent.click(screen.getByRole("button", { name: "選択" }));
-    fireEvent.click(screen.getByRole("button", { name: /朝ラン/u }));
-    expect(screen.getByRole("toolbar", { name: "まとめて削除" })).toBeDefined();
+    chooseFrom("朝ラン 5km");
+    expect(screen.queryByRole("toolbar", { name: "まとめて削除" })).not.toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: "1年前の今日の記録を見る" }));
+    navigate(`/?day=${YEAR_AGO}`);
 
     await waitFor(() => {
       expect(screen.queryByRole("toolbar", { name: "まとめて削除" })).toBeNull();
     });
-    expect(screen.getByRole("button", { name: "選択" })).toBeDefined();
     expect(shell.toast()?.message).toBe("一覧を読み直したので選択を解除しました");
     // The day jumped to really was added (it did not stop at dropping the selection)
     await expect(screen.findByText("去年のきょう")).resolves.toBeDefined();
   });
 
-  // Vanishing silently can only look like the delete that was pressed did not take
-  it("says why the selection went away", async () => {
-    await openScrawl();
-    fireEvent.click(screen.getByRole("button", { name: "選択" }));
-    fireEvent.click(screen.getByRole("button", { name: /朝ラン/u }));
-
-    shell.refreshData();
-
-    await waitFor(() => {
-      expect(shell.toast()?.message).toBe("一覧を読み直したので選択を解除しました");
-    });
-  });
-
   // A reload with nothing selected is just a refetch. There is nothing to say
   it("stays quiet when nothing was selected", async () => {
     await openScrawl();
+    days[TODAY]?.push("- [22:30:00] 同期で届いた記録");
 
     shell.refreshData();
 
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "選択" })).toBeDefined();
-    });
+    await screen.findByText("同期で届いた記録");
     expect(shell.toast()).toBeNull();
   });
 });

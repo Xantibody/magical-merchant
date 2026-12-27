@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@solidjs/testing-library";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import TemplatePicker from "./TemplatePicker";
 import type { Template } from "../lib/commands";
 
@@ -14,75 +15,54 @@ const TEMPLATES: Template[] = [
 ];
 
 function renderPicker(templates: Template[] = TEMPLATES) {
-  const onPickEmpty = vi.fn<() => void>();
+  mockIPC((cmd) => (cmd === "list_templates" ? templates : null));
   const onPick = vi.fn<(template: Template) => void>();
   const onManage = vi.fn<() => void>();
-  const { container } = render(() => (
-    <TemplatePicker
-      templates={templates}
-      onPickEmpty={onPickEmpty}
-      onPick={onPick}
-      onManage={onManage}
-    />
-  ));
-  return { container, onPickEmpty, onPick, onManage };
+  const onClose = vi.fn<() => void>();
+  render(() => <TemplatePicker onPick={onPick} onManage={onManage} onClose={onClose} />);
+  return { onPick, onManage };
 }
 
 describe("TemplatePicker", () => {
   afterEach(() => {
     cleanup();
-    document.body.innerHTML = "";
-  });
-
-  it("lists every template by name", () => {
-    renderPicker();
-
-    expect(screen.getByText("daily")).toBeDefined();
-    expect(screen.getByText("meeting")).toBeDefined();
+    clearMocks();
   });
 
   // Pressing here makes a note right now. What the reader wants to know is what tag it
   // gets if created today, and `{{date:YYYY-MM}}` left as it is says nothing.
-  it("resolves the leading tag so it reads as today's value", () => {
+  it("lists every template by name, and says the tag it gives today after it", async () => {
     const now = new Date();
     const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-    const { container } = renderPicker();
+    renderPicker();
 
-    const badge = container.querySelector(".tag-badge");
+    await screen.findByRole("button", { name: `daily #${month}` });
 
-    expect(badge?.textContent).toBe(`#${month}`);
+    expect(screen.queryByRole("button", { name: "meeting" })).not.toBeNull();
   });
 
-  it("hands back the template that was chosen", () => {
+  it("hands back the template that was chosen", async () => {
     const { onPick } = renderPicker();
 
-    fireEvent.click(screen.getByText("daily"));
+    fireEvent.click(await screen.findByRole("button", { name: /daily/u }));
 
     expect(onPick).toHaveBeenCalledExactlyOnceWith(TEMPLATES[0]);
   });
 
-  // One tap to an empty Note stays open no matter how many templates there are
-  it("keeps the empty note as its own row", () => {
-    const { onPickEmpty } = renderPicker();
-
-    fireEvent.click(screen.getByText("空の Note"));
-
-    expect(onPickEmpty).toHaveBeenCalledTimes(1);
-  });
-
-  it("offers the way to the management screen", () => {
+  it("offers the way to the management screen beside close", async () => {
     const { onManage } = renderPicker();
 
-    fireEvent.click(screen.getByText("テンプレートを管理…"));
+    fireEvent.click(await screen.findByRole("button", { name: "テンプレートを管理" }));
 
     expect(onManage).toHaveBeenCalledTimes(1);
   });
 
-  // A heading standing alone with not one entry under it looks broken
-  it("drops the section label when there is no template", () => {
+  it("says so when there is no template", async () => {
     renderPicker([]);
 
-    expect(screen.queryByText("テンプレートから")).toBeNull();
-    expect(screen.getByText("空の Note")).toBeDefined();
+    await screen.findByRole("dialog");
+
+    expect(document.querySelector(".sheet-line")).not.toBeNull();
+    expect(document.querySelector(".pick-row")).toBeNull();
   });
 });

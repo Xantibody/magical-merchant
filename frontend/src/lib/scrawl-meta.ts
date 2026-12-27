@@ -65,29 +65,11 @@ function sourceSegment(ctx: DeviceContext): MetaSegment | null {
   return ctx.s ? { icon: "pencil", label: sourceLabel(ctx.s) } : null;
 }
 
-/**
- * Lists only what could be recorded, in the order device, place, network, battery, source.
- * Source goes last because it was added to the record later than device and place, so older
- * entries never look ordered differently.
- */
-export function entryMeta(context: DeviceContext | null, nameOf?: PlaceLookup): MetaSegment[] {
-  if (!context) {
-    return [];
-  }
-  return [
-    deviceSegment(context),
-    locationSegment(context, nameOf),
-    networkSegment(context),
-    batterySegment(context),
-    sourceSegment(context),
-  ].filter((segment): segment is MetaSegment => segment !== null);
-}
-
 /** `12:34:56` is how it is kept; a person reads the minutes. */
 const CLOCK_LENGTH = 5;
 
 /**
- * Everything a record kept besides its words, in one line for a phone that shows none of it
+ * Everything a record kept besides its words, in one line for a list that shows none of it
  * until the record is pressed. What tells records apart when reading back comes first (when,
  * where, how it came in); the state the phone was in follows.
  */
@@ -108,20 +90,4 @@ export function openedMeta(
   return [time.slice(0, CLOCK_LENGTH), ...kept.map((segment) => segment?.label)]
     .filter(Boolean)
     .join(" · ");
-}
-
-/**
- * The one quiet line under a record in the list: where it was written, and how it came in when
- * that was not the app itself. Those two tell records apart when reading back ("on the train",
- * "from the widget"); the device, network and battery describe the phone rather than the record,
- * were the long ones that wrapped a row onto a second line, and wait for the record to be opened.
- */
-export function briefMeta(context: DeviceContext | null, nameOf?: PlaceLookup): MetaSegment[] {
-  if (!context) {
-    return [];
-  }
-  return [
-    locationSegment(context, nameOf),
-    context.s === "app" ? null : sourceSegment(context),
-  ].filter((segment): segment is MetaSegment => segment !== null);
 }
