@@ -1,9 +1,7 @@
-import { createMemo, Show } from "solid-js";
+import { createMemo } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import FootSheet from "./FootSheet";
-import MarkdownPreview from "./MarkdownPreview";
+import NotePeek from "./NotePeek";
 import { typedInvoke } from "../lib/commands";
-import { glyphs } from "../lib/glyphs";
 import { t } from "../lib/i18n";
 import { splitTitle } from "../lib/note-title";
 
@@ -37,25 +35,14 @@ export default function LinkPeek(props: LinkPeekProps): JSX.Element {
     { loadingValue: undefined },
   );
 
-  const title = (): string => note()?.title || props.title || t().notes.untitled;
-
   return (
-    <FootSheet
-      label={title()}
-      full
+    <NotePeek
+      title={note()?.title || props.title || ""}
+      source={note()?.body ?? ""}
+      missing={note() === null ? t().palm.peekMissing : undefined}
+      noteTitles={props.noteTitles}
       words={[{ id: "open", label: t().palm.peekOpen, run: () => props.onOpen() }]}
       onClose={() => props.onClose()}
-    >
-      <article class="link-peek">
-        <h2 class="link-peek-title">{title()}</h2>
-        <Show when={note() !== null} fallback={<p class="sheet-line">{t().palm.peekMissing}</p>}>
-          <MarkdownPreview
-            source={note()?.body ?? ""}
-            noteTitles={props.noteTitles}
-            glyphs={glyphs()}
-          />
-        </Show>
-      </article>
-    </FootSheet>
+    />
   );
 }

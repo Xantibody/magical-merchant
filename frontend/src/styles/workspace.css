@@ -488,7 +488,7 @@
 /* ---------------- a linked note raised over this one (88) ---------------- */
 
 /* The column its text will have when it is opened, on the sheet every called-up thing is on */
-.link-peek {
+.note-peek {
   box-sizing: border-box;
   width: 100%;
   max-width: 640px;
@@ -497,7 +497,7 @@
   padding: 14px 0 24px;
 }
 
-.link-peek-title {
+.note-peek-title {
   margin: 0 0 14px;
   font-size: 20px;
   font-weight: 700;

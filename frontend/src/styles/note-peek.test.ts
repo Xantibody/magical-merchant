@@ -22,8 +22,8 @@ const NOTE_WITH_PEEK = `
           <div class="foot-sheet-layer">
             <section class="foot-sheet foot-sheet--full">
               <div class="foot-sheet-body">
-                <article class="link-peek">
-                  <h2 class="link-peek-title">短いメモ</h2>
+                <article class="note-peek">
+                  <h2 class="note-peek-title">短いメモ</h2>
                   <div class="markdown-preview peeked">${LONG}</div>
                 </article>
               </div>
@@ -66,7 +66,7 @@ describe.each([
     await mount();
 
     expect(box(".peeked").left).toBeCloseTo(box(".detail-body .markdown-preview").left, 0);
-    expect(box(".link-peek-title").left).toBeCloseTo(box(".peeked").left, 0);
+    expect(box(".note-peek-title").left).toBeCloseTo(box(".peeked").left, 0);
   });
 
   it("leaves a third of the page in sight, and its way out", async () => {
