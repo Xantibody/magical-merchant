@@ -12,6 +12,7 @@
 import type { HitKind, SearchFilter } from "./commands";
 import { toIsoDate } from "./day-labels";
 import { searchRequest } from "./search-scope";
+import { typedDays } from "./typed-day";
 import { digestWeekKey, yearAgoDate } from "./weekly-digest";
 
 export type SearchKind = HitKind | "all";
@@ -55,7 +56,7 @@ export function periodRange(period: SearchPeriod, today: Date): { from: string; 
   return { from: yearAgo, to: yearAgo };
 }
 
-interface SearchArgs {
+export interface SearchArgs {
   query: string;
   tags: string[];
   filter: SearchFilter;
@@ -77,4 +78,15 @@ export function searchArgs(condition: SearchCondition, today: Date): SearchArgs 
       to: range?.to ?? null,
     },
   };
+}
+
+/**
+ * The records of the days the words name, when they are a date (`8/3`, `0803`). They are asked
+ * for beside the words, not instead of them: a number can also be what was written.
+ */
+export function dayArgs(condition: SearchCondition, today: Date): SearchArgs | null {
+  const args = searchArgs(condition, today);
+  // A chosen period has said which days already
+  const days = args && condition.period === null ? typedDays(args.query, today) : null;
+  return args && days ? { ...args, query: "", filter: { ...args.filter, ...days } } : null;
 }

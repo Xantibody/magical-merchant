@@ -16,6 +16,7 @@ import { isImeComposing } from "../lib/ime";
 import { createWide } from "../lib/media";
 import { HIT_ROUTES, MODE_LABELS } from "../lib/routes";
 import {
+  dayArgs,
   hasCondition,
   RECENT_ROWS,
   SEARCH_CAP,
@@ -71,11 +72,23 @@ function periodLabel(period: SearchPeriod): string {
  * With nothing asked yet the field shows the newest records, so it can be browsed by hand.
  * Only those rows cross the IPC: the whole list is thousands of records on a year of use.
  */
-function runSearch(condition: SearchCondition): Promise<SearchHit[]> {
-  const args = searchArgs(condition, new Date());
-  return args
-    ? typedInvoke("search_records", args)
-    : typedInvoke("recent_records", { limit: RECENT_ROWS });
+async function runSearch(condition: SearchCondition): Promise<SearchHit[]> {
+  const today = new Date();
+  const args = searchArgs(condition, today);
+  if (!args) {
+    return typedInvoke("recent_records", { limit: RECENT_ROWS });
+  }
+  const onTheDay = dayArgs(condition, today);
+  if (!onTheDay) {
+    return typedInvoke("search_records", args);
+  }
+  // The day first: a number typed here is a date far more often than a word in a record
+  const [there, said] = await Promise.all([
+    typedInvoke("search_records", onTheDay),
+    typedInvoke("search_records", args),
+  ]);
+  const ids = new Set(there.map((hit) => hitId(hit)));
+  return [...there, ...said.filter((hit) => !ids.has(hitId(hit)))];
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { hasCondition, periodRange, searchArgs } from "./search-condition";
+import { dayArgs, hasCondition, periodRange, searchArgs } from "./search-condition";
 import type { SearchCondition } from "./search-condition";
 
 // A Monday would hide a week counted from the wrong day, so this is a Wednesday
@@ -65,5 +65,21 @@ describe("searchArgs", () => {
       tags: [],
       filter: { kind: "note", from: "2025-11-04", to: "2025-11-04" },
     });
+  });
+});
+
+describe("dayArgs", () => {
+  it("asks for the day a number names, with the other conditions kept", () => {
+    expect(dayArgs({ ...NO_CONDITION, text: "0803 #sf6", kind: "scrawl" }, TODAY)).toStrictEqual({
+      query: "",
+      tags: ["sf6"],
+      filter: { kind: "scrawl", from: "2026-08-03", to: "2026-08-03" },
+    });
+  });
+
+  it("asks nothing for a word, or once a period is chosen", () => {
+    expect(dayArgs({ ...NO_CONDITION, text: "retry" }, TODAY)).toBeNull();
+    expect(dayArgs({ ...NO_CONDITION, text: "8/3", period: "week" }, TODAY)).toBeNull();
+    expect(dayArgs(NO_CONDITION, TODAY)).toBeNull();
   });
 });

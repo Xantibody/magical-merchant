@@ -111,6 +111,27 @@ describe("SearchField", () => {
     expect(screen.queryByText("記録20")).toBeNull();
   });
 
+  it("lists the day a number names, then the records that say the number", async () => {
+    const { input } = renderField([]);
+    const day = `${String(new Date().getFullYear())}-01-01`;
+    const both = hit("0101 号室", { date: day });
+    const answers: { asked: string; found: SearchHit[] }[] = [
+      { asked: `/${day}/${day}`, found: [hit("元日の散歩", { date: day }), both] },
+      { asked: "0101/null/null", found: [hit("電話 0101"), both] },
+    ];
+    mockIPC((_cmd, args) => {
+      const { query, filter } = args as unknown as Search;
+      const wanted = `${query}/${String(filter.from)}/${String(filter.to)}`;
+      return answers.filter(({ asked }) => asked === wanted).flatMap(({ found }) => found);
+    });
+
+    typed(input, "0101");
+
+    await screen.findByText("元日の散歩");
+    const rows = [...document.querySelectorAll(".palette-row-label")].map((el) => el.textContent);
+    expect(rows).toStrictEqual(["元日の散歩", "0101 号室", "電話 0101"]);
+  });
+
   it("says nothing is found only when something was asked", async () => {
     const { input } = renderField([]);
 
