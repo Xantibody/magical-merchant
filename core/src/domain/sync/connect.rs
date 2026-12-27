@@ -9,15 +9,15 @@ use super::storage::{PROBE, Storage};
 use crate::services::s3::{Address, Bucket};
 use crate::utils::error::SyncError;
 
-/// The secret this device holds for a key. Where a file gives the connection, `given`, that is
-/// the only one there is: the keyring may still have one from another connection.
+/// The secret this device holds for a key. Where a file gives the connection, `given`, it is
+/// the one in there: the keyring may still have one from another connection.
 fn held_secret<K: Secrets>(
     given: Option<Connection>,
     key_id: &str,
     secrets: &K,
 ) -> Result<Option<String>, SyncError> {
     match given {
-        Some(connection) => Ok((connection.key_id == key_id).then_some(connection.secret)),
+        Some(connection) => Ok(Some(connection.secret)),
         None => secrets.read(key_id).map_err(SyncError::other),
     }
 }
@@ -25,7 +25,9 @@ fn held_secret<K: Secrets>(
 /// The connection as it was typed, with the secret this device holds for that key where none
 /// was.
 ///
-/// The secret is never shown again once it is kept, so a field left empty means that one.
+/// The secret is never shown again once it is kept, so a field left empty means that one. A
+/// file gives its secret to its own connection and to no other: it may have been replaced
+/// since the page read the one before.
 pub fn completed<K: Secrets>(
     base_dir: &Path,
     typed: &Connection,
@@ -34,6 +36,18 @@ pub fn completed<K: Secrets>(
     let mut connection = typed.cleaned();
     if connection.secret.is_empty() {
         let (_, given) = SyncConfig::load_given(base_dir)?.unwrap_or_default();
+        if let Some(given) = &given {
+            let shown = Connection {
+                secret: String::new(),
+                ..given.cleaned()
+            };
+            if shown != connection {
+                return Err(SyncError::new(
+                    "connectionFileChanged",
+                    "This is not the connection the file gives now. Open this page again.",
+                ));
+            }
+        }
         let held = held_secret(given, &connection.key_id, secrets)?;
         connection.secret = held.ok_or_else(|| {
             SyncError::new(
@@ -620,10 +634,11 @@ mod tests {
         assert_eq!(bucket.url(), "https://r2.example.com/before/");
     }
 
-    /// Left from a time the device was connected by hand. Its bucket is not the one the
-    /// file names now.
+    /// The settings page still shows the connection before when the file is replaced. The
+    /// secret of the one there now is not put to it, and neither is one the keyring has from
+    /// a time the device was connected by hand.
     #[test]
-    fn the_keyring_is_not_asked_where_a_file_gives_the_connection() {
+    fn a_page_opened_before_the_file_changed_gets_no_secret() {
         let device = Device::new();
         let given = Connection {
             bucket_url: "https://r2.example.com/notes".to_string(),
@@ -633,15 +648,27 @@ mod tests {
         };
         give_file(&device, &given.code());
         device.secrets.keep("key-before", "secret-before").unwrap();
-        let shown_before = Connection {
-            key_id: "key-before".to_string(),
+        let shown = Connection {
             secret: String::new(),
             ..given
         };
+        let another_key = Connection {
+            key_id: "key-before".to_string(),
+            ..shown.clone()
+        };
+        let another_bucket = Connection {
+            bucket_url: "https://r2.example.com/notes-before".to_string(),
+            ..shown.clone()
+        };
+        let another_region = Connection {
+            region: "us-east-1".to_string(),
+            ..shown
+        };
 
-        let refused = completed(device.dir.path(), &shown_before, &device.secrets).unwrap_err();
-
-        assert_eq!(refused.kind, "notAuthenticated");
+        for before in [another_key, another_bucket, another_region] {
+            let refused = completed(device.dir.path(), &before, &device.secrets);
+            assert_eq!(refused.unwrap_err().kind, "connectionFileChanged");
+        }
     }
 
     /// A phone has no such file. It is connected with the code made here.
