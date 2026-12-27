@@ -233,6 +233,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const [tagEditing, setTagEditing] = createSignal(false);
   /** What a touch device's toolbar acts on. undefined while no note is open. */
   const [markdownEditor, setMarkdownEditor] = createSignal<Editor | undefined>();
+  let reportTyped: (() => void) | undefined;
 
   const notes = createDeferred<NoteItem[] | undefined>(loadNotes, { loadingValue: undefined });
   const refetchNotes = (): Promise<unknown> => refresh(notes);
@@ -474,6 +475,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     body: () => buffer.written().body,
     bodyEpoch: () => buffer.written().epoch,
     bodyHasFocus: () => Boolean(detailBodyRef?.contains(document.activeElement)),
+    takeTyped: () => reportTyped?.(),
     store: localStorage,
     read: (filename) =>
       readNoteContent(
@@ -1894,35 +1896,41 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                         It is not stood up until the body arrives: characters typed into an
                         editor stood up with the previous note's body go to the next note */}
                         <Show when={bodyVisible() && loaded() && bodyEpoch()} keyed>
-                          <Loading>
-                            <MilkdownEditor
-                              placeholder={t().notes.bodyPlaceholder}
-                              noteLinks={linkTargets}
-                              glyphs={glyphs}
-                              examples={examples}
-                              defaultValue={noteBody()}
-                              onChange={(markdown) => {
-                                if (!loaded()) {
-                                  return;
-                                }
-                                // A dropped line nothing has been typed on is not an edit yet
-                                // (7): the body and its save wait for the first word
-                                const settled = settleOpenedLine(
-                                  openedLine,
-                                  selected()?.id,
-                                  markdown,
-                                );
-                                openedLine = settled.line;
-                                if (settled.skip) {
-                                  return;
-                                }
-                                session.ensure();
-                                setNoteBody(markdown);
-                                session.schedule();
-                              }}
-                              onEditorReady={setMarkdownEditor}
-                            />
-                          </Loading>
+                          {(epoch) => (
+                            <Loading>
+                              <MilkdownEditor
+                                placeholder={t().notes.bodyPlaceholder}
+                                noteLinks={linkTargets}
+                                glyphs={glyphs}
+                                examples={examples}
+                                defaultValue={noteBody()}
+                                onChange={(markdown) => {
+                                  // The last report of an editor whose body was replaced since
+                                  if (!loaded() || epoch !== buffer.written().epoch) {
+                                    return;
+                                  }
+                                  // A dropped line nothing has been typed on is not an edit yet
+                                  // (7): the body and its save wait for the first word
+                                  const settled = settleOpenedLine(
+                                    openedLine,
+                                    selected()?.id,
+                                    markdown,
+                                  );
+                                  openedLine = settled.line;
+                                  if (settled.skip) {
+                                    return;
+                                  }
+                                  session.ensure();
+                                  setNoteBody(markdown);
+                                  session.schedule();
+                                }}
+                                onEditorReady={(editor, report) => {
+                                  setMarkdownEditor(editor);
+                                  reportTyped = report;
+                                }}
+                              />
+                            </Loading>
+                          )}
                         </Show>
                       </Show>
                     </Show>

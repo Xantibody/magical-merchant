@@ -57,6 +57,8 @@ code-block component (CodeMirror ~150KB), indent/upload/image-\*/table-block
   Enter-to-commit with `isImeComposing(e)` (see #102, CommandPalette)
 - Autosave: 1s debounce + serialized save chain (`update_draft`); don't refetch
   the note list on every save — once, when editing ends
+- Milkdown reports typing 200 ms late. Whatever reads the body as the person leaves
+  it goes through `session.settleEdit`, which has the editor report first
 - Touch devices get `MarkdownToolbar` (lazy, only while an editor exists) for
   hard-to-type syntax. List buttons are toggles (`lib/list-commands.ts`): the
   `- ` / `1. ` input rules do not fire reliably through a mobile IME

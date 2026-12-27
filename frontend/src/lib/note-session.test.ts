@@ -63,6 +63,8 @@ interface Harness {
   refuse: { error: unknown };
   /** While set, writes wait on it: the save stays in flight until the test lets it land. */
   gate: { write: Promise<void> | null };
+  /** What the editor was typed into and has not reported yet. */
+  held: { body: string | null };
 }
 
 function harness(options: { store?: ReturnType<typeof memoryStore> } = {}): Harness {
@@ -88,6 +90,7 @@ function harness(options: { store?: ReturnType<typeof memoryStore> } = {}): Harn
   };
   const refuse: Harness["refuse"] = { error: null };
   const gate: Harness["gate"] = { write: null };
+  const held: Harness["held"] = { body: null };
   const counts = { refreshes: 0, saved: 0 };
 
   const session = createNoteSession({
@@ -96,6 +99,15 @@ function harness(options: { store?: ReturnType<typeof memoryStore> } = {}): Harn
     body: () => view.body,
     bodyEpoch: () => view.bodyEpoch,
     bodyHasFocus: () => view.focus,
+    // The real one calls the editor's onChange, which goes through these three
+    takeTyped: () => {
+      if (held.body !== null) {
+        session.ensure();
+        view.body = held.body;
+        session.schedule();
+        held.body = null;
+      }
+    },
     store,
     read: (filename) =>
       disk.content
@@ -143,6 +155,7 @@ function harness(options: { store?: ReturnType<typeof memoryStore> } = {}): Harn
     disk,
     refuse,
     gate,
+    held,
     get refreshes() {
       return counts.refreshes;
     },
@@ -413,6 +426,18 @@ describe("外からの書き換えに譲る", () => {
     expect(h.store.items.get(`note-backup:${NOTE.filename}`)).toBe("打った、さらに打った");
   });
 
+  it("keeps what the editor has not reported yet", async () => {
+    const h = harness();
+    typed(h, "打った");
+    h.refuse.error = stale;
+    h.held.body = "打った、さらに打った";
+
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(h.store.items.get(`note-backup:${NOTE.filename}`)).toBe("打った、さらに打った");
+    expect(h.writes).toStrictEqual([]);
+  });
+
   // If the screen body has been replaced, the snapshot is what gets backed up
   it("backs up the snapshot once the screen body has been replaced", async () => {
     const h = harness();
@@ -504,6 +529,17 @@ describe("離れる手前", () => {
 
     expect(h.writes.map((write) => write.body)).toStrictEqual(["打った"]);
     expect(h.refreshes).toBe(1);
+  });
+
+  // The editor reports typing in batches, so a quick Esc comes before the last batch
+  it("writes what the editor has not reported yet", async () => {
+    const h = harness();
+    typed(h, "打っ");
+    h.held.body = "打った";
+
+    await h.session.settleEdit();
+
+    expect(h.writes.map((write) => write.body)).toStrictEqual(["打った"]);
   });
 
   // If nothing was saved, the title shown in the row has not changed either

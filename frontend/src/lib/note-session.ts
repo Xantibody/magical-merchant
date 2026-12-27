@@ -82,6 +82,11 @@ export interface NoteSessionDeps {
   bodyEpoch: () => number;
   /** Whether the cursor is in the body. The body is not replaced while someone is writing. */
   bodyHasFocus: () => boolean;
+  /**
+   * Has the editor report what it was just typed into. It reports in batches, so the last
+   * characters may still be with it when the person leaves.
+   */
+  takeTyped: () => void;
   /** Where the backup lives. Tests inject a memory implementation. */
   store: BackupStore;
   /** Reads the body, the mode and the fingerprint from disk. */
@@ -379,6 +384,8 @@ export function createNoteSession(deps: NoteSessionDeps): NoteSession {
    * save is decided by `refusalToast` alone.
    */
   const yieldToOutsideEdit = async (pending: PendingSave, error: unknown): Promise<void> => {
+    // First, for reporting it writes a draft and sets the timer that are both cleared below
+    deps.takeTyped();
     // The refused keystrokes are set aside here, in full. The draft slot holds an older
     // copy of them, and left there the reload below would park it over this one
     clearDraft(deps.store, pending.item.filename);
@@ -510,6 +517,7 @@ export function createNoteSession(deps: NoteSessionDeps): NoteSession {
    * updated `revisions`, so Stale does not stop it either.
    */
   const settleEdit = async (): Promise<void> => {
+    deps.takeTyped();
     // The next write starts a new session. The restore point advances one step at a time
     drop();
     await drainScheduled();
