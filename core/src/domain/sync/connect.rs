@@ -9,16 +9,16 @@ use super::storage::{PROBE, Storage};
 use crate::services::s3::{Address, Bucket};
 use crate::utils::error::SyncError;
 
-/// The secret this device holds for a key: the one in the connection file where the settings
-/// name such a file, and the one in the keyring otherwise.
+/// The secret this device holds for a key. Where a file gives the connection, `given`, that is
+/// the only one there is: the keyring may still have one from another connection.
 fn held_secret<K: Secrets>(
-    config: &SyncConfig,
+    given: Option<Connection>,
     key_id: &str,
     secrets: &K,
 ) -> Result<Option<String>, SyncError> {
-    match config.connection_in_file()? {
-        Some(connection) if connection.key_id == key_id => Ok(Some(connection.secret)),
-        _ => secrets.read(key_id).map_err(SyncError::other),
+    match given {
+        Some(connection) => Ok((connection.key_id == key_id).then_some(connection.secret)),
+        None => secrets.read(key_id).map_err(SyncError::other),
     }
 }
 
@@ -33,8 +33,8 @@ pub fn completed<K: Secrets>(
 ) -> Result<Connection, SyncError> {
     let mut connection = typed.cleaned();
     if connection.secret.is_empty() {
-        let config = SyncConfig::load(base_dir)?.unwrap_or_default();
-        let held = held_secret(&config, &connection.key_id, secrets)?;
+        let (_, given) = SyncConfig::load_given(base_dir)?.unwrap_or_default();
+        let held = held_secret(given, &connection.key_id, secrets)?;
         connection.secret = held.ok_or_else(|| {
             SyncError::new(
                 "notAuthenticated",
@@ -125,14 +125,14 @@ where
     H: FnOnce() -> Result<reqwest::Client, SyncError>,
     K: Secrets,
 {
-    let config = SyncConfig::load(base_dir)?.unwrap_or_default();
+    let (config, given) = SyncConfig::load_given(base_dir)?.unwrap_or_default();
     if !config.has_bucket() {
         return Err(SyncError::new(
             "notConfigured",
             format!("Sync is not set up. Connect a bucket in {settings_place}."),
         ));
     }
-    let held = held_secret(&config, &config.key_id, secrets)?;
+    let held = held_secret(given, &config.key_id, secrets)?;
     let secret = held.ok_or_else(|| {
         SyncError::new(
             "notAuthenticated",
@@ -152,11 +152,11 @@ where
 /// Whether this device holds the secret for the key its settings name. That it still works
 /// only the bucket can say.
 pub fn holds_secret<K: Secrets>(base_dir: &Path, secrets: &K) -> Result<bool, SyncError> {
-    let config = SyncConfig::load(base_dir)?.unwrap_or_default();
+    let (config, given) = SyncConfig::load_given(base_dir)?.unwrap_or_default();
     if !config.has_bucket() {
         return Ok(false);
     }
-    Ok(held_secret(&config, &config.key_id, secrets)?.is_some())
+    Ok(held_secret(given, &config.key_id, secrets)?.is_some())
 }
 
 /// Forgets the bucket, the key and when to sync: the device is as if it was never set up.
@@ -580,6 +580,68 @@ mod tests {
             );
             assert!(!refused.message.contains("mm1-"), "{refused:?}");
         }
+    }
+
+    /// The file is a pipe here, so what was read once is gone from it. A second reading would
+    /// wait for the next code, and it gets one only after the device had its time to open.
+    #[test]
+    fn a_connection_is_never_put_together_from_two_readings() {
+        let code = |bucket: &str| {
+            let connection = Connection {
+                bucket_url: format!("https://r2.example.com/{bucket}"),
+                region: "auto".to_string(),
+                key_id: "one-key-for-both".to_string(),
+                secret: "secret".to_string(),
+            };
+            connection.code()
+        };
+        let device = Device::new();
+        let file = give_file(&device, "");
+        std::fs::remove_file(&file).unwrap();
+        let made = std::process::Command::new("mkfifo").arg(&file).status();
+        assert!(made.unwrap().success());
+        let (opened, wait_for_opened) = std::sync::mpsc::channel();
+        let (before, after) = (code("before"), code("after"));
+        let replacing = std::thread::spawn(move || {
+            std::fs::write(&file, before).unwrap();
+            let read_again = wait_for_opened
+                .recv_timeout(std::time::Duration::from_secs(10))
+                .is_err();
+            if read_again {
+                std::fs::write(&file, after).unwrap();
+            }
+            read_again
+        });
+
+        let bucket = device.open().unwrap();
+        opened.send(()).ok();
+
+        assert!(!replacing.join().unwrap(), "the file was read twice");
+        assert_eq!(bucket.url(), "https://r2.example.com/before/");
+    }
+
+    /// Left from a time the device was connected by hand. Its bucket is not the one the
+    /// file names now.
+    #[test]
+    fn the_keyring_is_not_asked_where_a_file_gives_the_connection() {
+        let device = Device::new();
+        let given = Connection {
+            bucket_url: "https://r2.example.com/notes".to_string(),
+            region: "auto".to_string(),
+            key_id: "key-now".to_string(),
+            secret: "secret".to_string(),
+        };
+        give_file(&device, &given.code());
+        device.secrets.keep("key-before", "secret-before").unwrap();
+        let shown_before = Connection {
+            key_id: "key-before".to_string(),
+            secret: String::new(),
+            ..given
+        };
+
+        let refused = completed(device.dir.path(), &shown_before, &device.secrets).unwrap_err();
+
+        assert_eq!(refused.kind, "notAuthenticated");
     }
 
     /// A phone has no such file. It is connected with the code made here.

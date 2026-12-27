@@ -40,6 +40,16 @@ impl SyncConfig {
     /// treated as "not configured", the settings screen opens blank, and the moment the
     /// user connects again, a config that was merely corrupt gets overwritten.
     pub fn load(base_dir: &Path) -> Result<Option<Self>, SyncError> {
+        Ok(Self::load_given(base_dir)?.map(|(config, _)| config))
+    }
+
+    /// The same, with the connection a file gives where the settings name one.
+    ///
+    /// Both come out of one reading of that file. It can be replaced at any moment, and the
+    /// URL of one connection with the secret of another would reach the wrong bucket.
+    pub(super) fn load_given(
+        base_dir: &Path,
+    ) -> Result<Option<(Self, Option<Connection>)>, SyncError> {
         let corrupt = |e: &dyn std::fmt::Display| {
             SyncError::new(
                 "configCorrupt",
@@ -52,17 +62,18 @@ impl SyncConfig {
             return Ok(None);
         };
         let mut config: Self = serde_json::from_str(&content).map_err(|e| corrupt(&e))?;
-        if let Some(connection) = config.connection_in_file()? {
-            config.bucket_url = connection.bucket_url;
-            config.region = connection.region;
-            config.key_id = connection.key_id;
+        let given = config.connection_in_file()?;
+        if let Some(connection) = &given {
+            config.bucket_url.clone_from(&connection.bucket_url);
+            config.region.clone_from(&connection.region);
+            config.key_id.clone_from(&connection.key_id);
         }
-        Ok(Some(config))
+        Ok(Some((config, given)))
     }
 
     /// The whole connection, for settings that name a file with one. `None` for those that do
     /// not. A file that is not there is an error: it was named, so somebody meant to sync.
-    pub(super) fn connection_in_file(&self) -> Result<Option<Connection>, SyncError> {
+    fn connection_in_file(&self) -> Result<Option<Connection>, SyncError> {
         if self.connection_file.is_empty() {
             return Ok(None);
         }
