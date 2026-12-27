@@ -556,13 +556,9 @@ time", and `total` says how many there are past the limit of 20. The app's own
 search field is another thing: it looks for one run of text and lists the
 newest first, as every screen does.
 
-An agent can read a Codex's history but not make it: no launch offers a
-tool to commit, delete or restore a version, `--allow-write` included.
-Committing is a person saying "this far", which is not a decision to hand
-to a model, and restoring commits a version as a side effect. Reading the
-versions needs no flag because they are part of the document; the local
-`history/` copies are the opposite case; their tools sit behind
-`--allow-write` because they exist to undo what those tools wrote.
+Reading a Codex's versions needs no flag because they are part of the
+document; the local `history/` copies are the opposite case; their tools sit
+behind `--allow-write` because they exist to undo what those tools wrote.
 
 With `--allow-write` the server also offers writing tools, and its
 instructions say so instead of claiming to be read-only. Notes are
@@ -577,7 +573,17 @@ document that keeps versions without having to know it is one, and
 `list_note_history` / `restore_note` reach it too. `create_note` only ever
 writes into `data/notes/`; `create_codex` makes a Codex, and
 `promote_to_codex` turns a Note into one, for good. A Codex made this way
-starts with no version until a person commits one.
+starts with no version.
+
+A version is its owner saying "this far", so `commit_codex_version` is there
+for when they say it to the agent; the instructions tell it never to commit
+as a step after an edit, and a body that has not changed since the latest
+version is refused. No tool deletes a version, or anything else.
+
+`sync` is the only tool that reaches the network. It is the same sync the app
+and `magical-merchant sync` run, over the bucket the app was connected to; an
+agent calls it to see what was written on a phone a minute ago, and to send
+what it wrote itself.
 
 Every overwrite first saves a full copy of the previous version under
 `<data-dir>/history/` (outside the synced `data/`), so any change an
@@ -588,19 +594,22 @@ of the body; pass it to `update_note` and the write is refused if the note
 changed in between (in the app, from the CLI) instead of overwriting that
 edit:
 
-| Tool                  | Description                                                                                                         |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `create_note`         | Create a note from a Markdown body (first line `# Title`), at the `time` it was written if that was not now         |
-| `create_codex`        | Create a Codex from a Markdown body                                                                                 |
-| `promote_to_codex`    | Turn a note into a Codex, keeping its ID and body; there is no way back                                             |
-| `add_scrawl`          | Append an entry to today's Scrawl; it cannot be edited or removed from here                                         |
-| `edit_note`           | Change one place in a note's body, named by the text that is there now                                              |
-| `update_note`         | Replace a note's whole body, optionally only if its `revision` still holds                                          |
-| `update_note_details` | Correct a note's creation time, add and remove tags; the body and the filename stay                                 |
-| `list_note_history`   | List the saved copies of a note, newest first                                                                       |
-| `read_note_history`   | Read one saved copy, with the note's current `revision`                                                             |
-| `restore_note`        | Bring a note back to a saved copy, optionally only if its `revision` still holds (the current version is saved too) |
-| `save_glyph`          | Register or replace a glyph image (png/svg, base64, up to 256 KiB)                                                  |
+| Tool                    | Description                                                                                                         |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `create_note`           | Create a note from a Markdown body (first line `# Title`), at the `time` it was written if that was not now         |
+| `create_codex`          | Create a Codex from a Markdown body                                                                                 |
+| `promote_to_codex`      | Turn a note into a Codex, keeping its ID and body; there is no way back                                             |
+| `add_scrawl`            | Append an entry to today's Scrawl; it cannot be edited or removed from here                                         |
+| `edit_note`             | Change one place in a note's body, named by the text that is there now                                              |
+| `update_note`           | Replace a note's whole body, optionally only if its `revision` still holds                                          |
+| `update_note_details`   | Correct a note's creation time, add and remove tags; the body and the filename stay                                 |
+| `list_note_history`     | List the saved copies of a note, newest first                                                                       |
+| `read_note_history`     | Read one saved copy, with the note's current `revision`                                                             |
+| `restore_note`          | Bring a note back to a saved copy, optionally only if its `revision` still holds (the current version is saved too) |
+| `commit_codex_version`  | Commit a Codex's body as a version, with an optional message                                                        |
+| `restore_codex_version` | Make a version the draft again; the draft it replaces is committed first                                            |
+| `sync`                  | Bring in what other devices wrote and send what was written here                                                    |
+| `save_glyph`            | Register or replace a glyph image (png/svg, base64, up to 256 KiB)                                                  |
 
 | Flag / variable                                  | Description                                                         |
 | ------------------------------------------------ | ------------------------------------------------------------------- |
@@ -610,4 +619,4 @@ edit:
 
 Scrawl times are the recording device's local wall-clock time without a
 UTC offset; note times are RFC 3339 with the offset. Place names come from
-the app's own geocoding cache — the server never calls a network service.
+the app's own geocoding cache, never from a network service.

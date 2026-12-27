@@ -1,4 +1,4 @@
-//! `magical-merchant sync`: syncs with the bucket without opening the app.
+//! `magical-merchant sync` and the MCP server's `sync`: syncing without opening the app.
 //!
 //! The syncing itself is one engine in core (`log::run`), and so is opening the bucket
 //! (`connect::open`); what this does is turn progress into lines. Connecting a bucket is
@@ -45,21 +45,31 @@ fn summary(result: &SyncResult) -> String {
     )
 }
 
-pub(crate) async fn run(data_dir: &Path) -> anyhow::Result<()> {
+/// One sync with the bucket this device was connected to. A failure comes back in words
+/// for whoever asked.
+pub(crate) async fn once<P>(data_dir: &Path, on_progress: P) -> Result<SyncResult, String>
+where
+    P: FnMut(SyncProgress) + Send,
+{
     // The repair that runs before the scan is inside the engine, inside the sync lock.
     // Doing it here first would rewrite the tree while the app is syncing
     let secrets = DeviceSecrets::new(data_dir);
     let bucket = connect::open(data_dir, desktop_http_client, SETTINGS_PLACE, &secrets)
         .map_err(|e| describe_failure(&e))?;
+    log::run(&bucket, data_dir, on_progress)
+        .await
+        .map_err(|e| describe_failure(&e))
+}
 
+pub(crate) async fn run(data_dir: &Path) -> anyhow::Result<()> {
     let mut pace = Pace::new(PROGRESS_EVERY);
-    let result = log::run(&bucket, data_dir, |progress| {
+    let result = once(data_dir, |progress| {
         if pace.lets_through(progress, Instant::now()) {
             eprintln!("{}", progress_line(progress));
         }
     })
     .await
-    .map_err(|e| describe_failure(&e))?;
+    .map_err(anyhow::Error::msg)?;
 
     println!("{}", summary(&result));
     // Do not end in success if even one file was missed. The import is checked by the
@@ -77,11 +87,11 @@ pub(crate) async fn run(data_dir: &Path) -> anyhow::Result<()> {
 ///
 /// `busy` is the one case that goes the other way from the app UI. It is not quietly
 /// turned into a success: it says that waiting is all it takes, and ends.
-fn describe_failure(err: &SyncError) -> anyhow::Error {
+fn describe_failure(err: &SyncError) -> String {
     if err.kind == "busy" {
-        return anyhow::anyhow!("the app is syncing right now; wait for it to finish");
+        return "the app is syncing right now; wait for it to finish".to_string();
     }
-    anyhow::anyhow!("{}", err.message)
+    err.message.clone()
 }
 
 #[cfg(test)]
@@ -134,13 +144,13 @@ mod tests {
     fn a_busy_app_is_explained_rather_than_ignored() {
         let err = describe_failure(&SyncError::new("busy", "Sync already in progress"));
 
-        assert!(err.to_string().contains("wait"), "{err}");
+        assert!(err.contains("wait"), "{err}");
     }
 
     #[test]
     fn other_failures_keep_the_engines_own_words() {
         let err = describe_failure(&SyncError::new("stalled", "Sync stopped making progress"));
 
-        assert_eq!(err.to_string(), "Sync stopped making progress");
+        assert_eq!(err, "Sync stopped making progress");
     }
 }

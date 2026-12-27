@@ -3243,6 +3243,7 @@ dependencies = [
  "clap",
  "dirs",
  "magical-merchant-core",
+ "magical-merchant-test-bucket",
  "rmcp",
  "schemars 1.2.3",
  "serde",

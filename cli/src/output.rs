@@ -6,6 +6,7 @@
 
 use magical_merchant_core::domain::device::{Context, NetworkType};
 use magical_merchant_core::domain::search::ScoredHits;
+use magical_merchant_core::domain::sync::SyncResult;
 use magical_merchant_core::{
     GlyphSummary, NoteSummary, ScrawlEntry, SearchHit, Snapshot, TemplateSummary, Version,
 };
@@ -494,6 +495,45 @@ impl From<Version> for CodexVersionInfo {
             time: v.time.rfc3339(),
             message: v.message,
             bytes: v.bytes,
+        }
+    }
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct RestoredVersionOutput {
+    pub(crate) filename: String,
+    /// Fingerprint of the body now on disk; the `revision` for a further
+    /// `update_note`. The draft it replaced is the newest version now.
+    pub(crate) revision: String,
+}
+
+/// How many files moved in one sync.
+#[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct SyncOutput {
+    /// Written here, now on the other devices' way.
+    pub(crate) uploaded: usize,
+    /// Written on other devices, now here.
+    pub(crate) downloaded: usize,
+    /// Deleted here, now deleted in the bucket too.
+    pub(crate) deleted_remote: usize,
+    /// Deleted on another device, now deleted here too.
+    pub(crate) deleted_local: usize,
+    /// Notes changed in two places at once. Both texts are kept; the person
+    /// chooses between them in the app.
+    pub(crate) conflicts: usize,
+    /// Files that were passed over, and why.
+    pub(crate) errors: Vec<String>,
+}
+
+impl From<SyncResult> for SyncOutput {
+    fn from(result: SyncResult) -> Self {
+        Self {
+            uploaded: result.uploaded,
+            downloaded: result.downloaded,
+            deleted_remote: result.deleted_remote,
+            deleted_local: result.deleted_local,
+            conflicts: result.conflicts,
+            errors: result.errors.iter().map(ToString::to_string).collect(),
         }
     }
 }

@@ -25,11 +25,11 @@ use crate::output::{
     AddedScrawlOutput, CodexDiffOutput, CodexVersionInfo, CodexVersionOutput, CodexVersionsOutput,
     ContextInfo, CreatedNoteOutput, EntryInfo, GlyphListOutput, HistoryOutput,
     HistoryVersionOutput, NoteDetailsOutput, NoteListOutput, NoteOutput, NoteSectionOutput,
-    PlaceInfo, PlacesOutput, PromotedOutput, SavedGlyphOutput, ScoredSearchOutput,
-    ScrawlDatesOutput, ScrawlOutput, SearchOutput, TagInfo, TagsOutput, TemplateListOutput,
-    TemplateOutput, UpdatedNoteOutput,
+    PlaceInfo, PlacesOutput, PromotedOutput, RestoredVersionOutput, SavedGlyphOutput,
+    ScoredSearchOutput, ScrawlDatesOutput, ScrawlOutput, SearchOutput, SyncOutput, TagInfo,
+    TagsOutput, TemplateListOutput, TemplateOutput, UpdatedNoteOutput,
 };
-use crate::{notes, scrawl};
+use crate::{notes, scrawl, sync};
 
 /// Cap on how many entries one range read returns.
 ///
@@ -52,8 +52,8 @@ const WRITABLE_OPENING: &str = "Read and write access to";
 
 const INSTRUCTIONS_BODY: &str = " a Magical Merchant journal: \
 a Scrawl of timestamped entries (one file per day), Notes (Markdown \
-files) and Codexes (Notes that grow and keep versions; only a person commits \
-a version, so no tool does). Every record carries the device state at the moment it was written: \
+files) and Codexes (Notes that grow and keep the versions committed on \
+them). Every record carries the device state at the moment it was written: \
 local time, GPS coordinates when available, battery, network, and which \
 device wrote it. Use `read_scrawl_range` to pull entries for a period, \
 `list_places` to see where records were written, and `search` to find records \
@@ -71,7 +71,9 @@ its committed versions.";
 /// The closing of a writable launch. It names write tools, so a read-only launch must not
 /// send it: the instructions are read first, and a client would go looking for them.
 const WRITABLE_CLOSING: &str = " Every overwrite first saves a copy that `restore_note` \
-can bring back; the newest 20 copies of each note are kept.";
+can bring back; the newest 20 copies of each note are kept. A version of a Codex is \
+its owner's mark of 'this far': commit one only when asked to, never as a step after \
+an edit. What was written on another device is here only after a `sync`.";
 
 /// Write tools are listed only when they are asked for.
 ///
@@ -79,10 +81,8 @@ can bring back; the newest 20 copies of each note are kept.";
 /// rewrite the journal.
 // AIDEV-NOTE: the two history tools only read, and stay here on purpose. Those copies are a
 // local undo for writes made through this server, so they mean nothing without it. Codex
-// versions are part of the document and are read-only tools. commit_note_version and
-// restore_note_version are not offered at all: committing is a person's decision (see
-// docs/features.md), and a restore commits a version as a side effect.
-const WRITE_TOOLS: [&str; 11] = [
+// versions are part of the document, so reading them needs no flag. No tool deletes one.
+const WRITE_TOOLS: [&str; 14] = [
     "create_note",
     "create_codex",
     "promote_to_codex",
@@ -93,7 +93,10 @@ const WRITE_TOOLS: [&str; 11] = [
     "list_note_history",
     "read_note_history",
     "restore_note",
+    "commit_codex_version",
+    "restore_codex_version",
     "save_glyph",
+    "sync",
 ];
 
 pub(crate) struct McpServer {
@@ -393,6 +396,26 @@ pub(crate) struct VersionParam {
     filename: String,
     /// A version id from `list_codex_versions`
     id: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct CommitVersionParam {
+    /// The Codex filename, e.g. `20260320_143045.md`
+    filename: String,
+    /// One line on what this version is, shown beside it in the history. May be
+    /// left out.
+    message: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct RestoreVersionParam {
+    /// The Codex filename, e.g. `20260320_143045.md`
+    filename: String,
+    /// A version id from `list_codex_versions`
+    id: String,
+    /// The `revision` that `read_note` returned. When given, the restore is
+    /// refused if the draft changed since that read.
+    revision: Option<String>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -706,7 +729,7 @@ impl McpServer {
 
     #[tool(
         name = "create_codex",
-        description = "Create a new Codex, a document that grows and keeps versions, from a Markdown body (first line `# Title`); returns its filename. It starts with no version: only a person commits one. For a document written earlier, use create_note with its `time`, then promote_to_codex"
+        description = "Create a new Codex, a document that grows and keeps versions, from a Markdown body (first line `# Title`); returns its filename. It starts with no version. For a document written earlier, use create_note with its `time`, then promote_to_codex"
     )]
     fn create_codex(
         &self,
@@ -944,6 +967,65 @@ impl McpServer {
     }
 
     #[tool(
+        name = "commit_codex_version",
+        description = "Commit the current body of a Codex as a version. A version is the person's mark of 'this far', so do it only when they ask, never as a step after editing. Refused for a plain note, and when nothing changed since the latest version"
+    )]
+    fn commit_codex_version(
+        &self,
+        Parameters(param): Parameters<CommitVersionParam>,
+    ) -> Result<Json<CodexVersionInfo>, String> {
+        let filename = parse_filename(&param.filename)?;
+        let versions =
+            magical_merchant_core::list_note_versions(&self.data_dir, &filename).map_err(err)?;
+        let status =
+            magical_merchant_core::note_version_status(&self.data_dir, &filename).map_err(err)?;
+        if let Some(latest) = versions.first().filter(|_| !status.dirty) {
+            return Err(format!("nothing changed since the version {}", latest.id));
+        }
+        let message = param.message.as_deref().map(str::trim);
+        let version = magical_merchant_core::commit_note_version(
+            &self.data_dir,
+            &filename,
+            message.filter(|text| !text.is_empty()),
+        )
+        .map_err(err)?;
+        Ok(Json(version.into()))
+    }
+
+    #[tool(
+        name = "restore_codex_version",
+        description = "Make a committed version of a Codex its draft again. The draft as it stands is committed first as a version of its own, so this can be undone the same way. Pass the revision you last read so an edit made in the meantime is not thrown away"
+    )]
+    fn restore_codex_version(
+        &self,
+        Parameters(param): Parameters<RestoreVersionParam>,
+    ) -> Result<Json<RestoredVersionOutput>, String> {
+        let filename = parse_filename(&param.filename)?;
+        let expected = param.revision.map(Revision::from);
+        let revision = magical_merchant_core::restore_note_version(
+            &self.data_dir,
+            &filename,
+            &param.id,
+            &notes::context(),
+            expected.as_ref(),
+        )
+        .map_err(err)?;
+        Ok(Json(RestoredVersionOutput {
+            filename: filename.as_str().to_string(),
+            revision: revision.to_string(),
+        }))
+    }
+
+    #[tool(
+        name = "sync",
+        description = "Bring in what was written on other devices and send what was written here, through the bucket the app was connected to. Call it before looking for something recent, and after writing when it should reach the other devices"
+    )]
+    async fn sync(&self) -> Result<Json<SyncOutput>, String> {
+        let result = sync::once(&self.data_dir, |_| {}).await?;
+        Ok(Json(result.into()))
+    }
+
+    #[tool(
         name = "list_templates",
         description = "List the note templates with their tags and first line"
     )]
@@ -1046,7 +1128,10 @@ mod tests {
     use magical_merchant_core::domain::device::cache_key;
     use magical_merchant_core::domain::device::{Context, Location};
     use magical_merchant_core::domain::scrawl::entry::format_scrawl_line;
+    use magical_merchant_core::domain::sync::connection::Connection;
+    use magical_merchant_core::domain::sync::settings::SyncConfig;
     use magical_merchant_core::utils::clock::WallClock;
+    use magical_merchant_test_bucket::{KEY_ID, REGION, SECRET, TestBucket};
     use std::collections::BTreeMap;
     use std::fs;
     use tempfile::TempDir;
@@ -1533,15 +1618,175 @@ mod tests {
 
     /// An agent must not take "keeps versions" as a job it should do after editing.
     #[test]
-    fn both_launches_say_that_no_tool_commits_a_version() {
+    fn the_writable_instructions_say_to_commit_a_version_only_when_asked() {
         let tmp = TempDir::new().unwrap();
 
-        for instructions in [
-            server(tmp.path()).get_info().instructions.unwrap(),
-            writable(tmp.path()).get_info().instructions.unwrap(),
-        ] {
-            assert!(instructions.contains("only a person commits"));
+        let instructions = writable(tmp.path()).get_info().instructions.unwrap();
+
+        assert!(instructions.contains("only when asked"), "{instructions}");
+    }
+
+    #[test]
+    fn a_version_is_committed_with_its_message() {
+        let tmp = TempDir::new().unwrap();
+        let filename = a_codex(tmp.path(), "# 題\n一");
+        let commit = |message: &str| {
+            writable(tmp.path()).commit_codex_version(Parameters(CommitVersionParam {
+                filename: filename.clone(),
+                message: Some(message.to_string()),
+            }))
+        };
+
+        let first = commit(" 最初の形\n").unwrap().0;
+
+        assert_eq!(first.message.as_deref(), Some("最初の形"));
+        let listed = server(tmp.path())
+            .list_codex_versions(Parameters(FilenameParam {
+                filename: filename.clone(),
+            }))
+            .unwrap()
+            .0;
+        assert_eq!(listed.versions.len(), 1);
+        assert_eq!(listed.versions[0].id, first.id);
+        assert!(!listed.dirty);
+
+        // The same body again marks nothing
+        let refused = commit("もう一度").err().unwrap();
+        assert!(refused.contains(&first.id), "{refused}");
+
+        writable(tmp.path())
+            .edit_note(Parameters(EditNoteParam {
+                filename: filename.clone(),
+                old_text: "一".to_string(),
+                new_text: "二".to_string(),
+            }))
+            .unwrap();
+        assert_eq!(commit("  ").unwrap().0.message, None);
+    }
+
+    #[test]
+    fn a_plain_note_has_no_version_to_commit() {
+        let tmp = TempDir::new().unwrap();
+        note_at(
+            tmp.path(),
+            "20260101_090000.md",
+            "2026-01-01T09:00:00+09:00",
+            "本文",
+        );
+
+        let refused = writable(tmp.path()).commit_codex_version(Parameters(CommitVersionParam {
+            filename: "20260101_090000.md".to_string(),
+            message: None,
+        }));
+
+        assert!(refused.is_err());
+    }
+
+    /// The draft it replaces becomes a version, so nothing that was written is lost.
+    #[test]
+    fn a_restored_version_becomes_the_draft_and_the_draft_a_version() {
+        let tmp = TempDir::new().unwrap();
+        let filename = a_codex(tmp.path(), "# 題\n一");
+        let first = commit(tmp.path(), &filename, "first");
+        let edited = writable(tmp.path())
+            .edit_note(Parameters(EditNoteParam {
+                filename: filename.clone(),
+                old_text: "一".to_string(),
+                new_text: "二".to_string(),
+            }))
+            .unwrap()
+            .0;
+        let restore = |revision: Option<String>| {
+            writable(tmp.path()).restore_codex_version(Parameters(RestoreVersionParam {
+                filename: filename.clone(),
+                id: first.clone(),
+                revision,
+            }))
+        };
+
+        assert!(restore(Some("stale".to_string())).is_err());
+        let restored = restore(edited.revision).unwrap().0;
+
+        let read = server(tmp.path())
+            .read_note(Parameters(FilenameParam {
+                filename: filename.clone(),
+            }))
+            .unwrap()
+            .0;
+        assert_eq!(read.body, "# 題\n一");
+        assert_eq!(read.revision, restored.revision);
+        let versions = server(tmp.path())
+            .list_codex_versions(Parameters(FilenameParam {
+                filename: filename.clone(),
+            }))
+            .unwrap()
+            .0
+            .versions;
+        assert_eq!(versions.len(), 2);
+        let kept = server(tmp.path())
+            .read_codex_version(Parameters(VersionParam {
+                filename,
+                id: versions[0].id.clone(),
+            }))
+            .unwrap()
+            .0;
+        assert_eq!(kept.body, "# 題\n二");
+    }
+
+    /// A device connected by a file, as Nix sets one up.
+    fn a_device(bucket: &TestBucket) -> TempDir {
+        let tmp = TempDir::new().unwrap();
+        let file = tmp.path().join("connection");
+        let connection = Connection {
+            bucket_url: bucket.url.clone(),
+            region: REGION.to_string(),
+            key_id: KEY_ID.to_string(),
+            secret: SECRET.to_string(),
+        };
+        fs::write(&file, connection.code()).unwrap();
+        SyncConfig {
+            connection_file: file.to_str().unwrap().to_string(),
+            ..SyncConfig::default()
         }
+        .save(tmp.path())
+        .unwrap();
+        tmp
+    }
+
+    #[tokio::test]
+    async fn a_sync_brings_in_what_another_device_wrote() {
+        let bucket = TestBucket::start().await;
+        let (phone, computer) = (a_device(&bucket), a_device(&bucket));
+        note_at(
+            phone.path(),
+            "20260101_090000.md",
+            "2026-01-01T09:00:00+09:00",
+            "電話で書いた",
+        );
+        let sent = writable(phone.path()).sync().await.unwrap().0;
+        assert_eq!((sent.uploaded, sent.downloaded), (1, 0));
+
+        let received = writable(computer.path()).sync().await.unwrap().0;
+
+        assert_eq!((received.uploaded, received.downloaded), (0, 1));
+        assert!(received.errors.is_empty());
+        let read = server(computer.path())
+            .read_note(Parameters(FilenameParam {
+                filename: "20260101_090000.md".to_string(),
+            }))
+            .unwrap()
+            .0;
+        assert!(read.body.contains("電話で書いた"));
+    }
+
+    /// Connecting is the app's job, so the answer says where to go.
+    #[tokio::test]
+    async fn a_device_never_connected_says_where_to_connect_it() {
+        let tmp = TempDir::new().unwrap();
+
+        let refused = writable(tmp.path()).sync().await.err().unwrap();
+
+        assert!(refused.contains("the app's Settings"), "{refused}");
     }
 
     #[test]
@@ -2262,20 +2507,15 @@ mod tests {
         assert_eq!(tree(tmp.path()), before);
     }
 
-    /// Committing is a person saying "this far", and deleting a version only exists for
-    /// the app's undo toast. Neither is one more write tool waiting for a flag.
+    /// Deleting a version only exists for the app's undo toast, and a note's deletion is a
+    /// person's. Neither is one more write tool waiting for a flag.
     #[test]
-    fn no_launch_can_commit_or_delete_a_version() {
+    fn no_launch_can_delete_anything() {
         let tmp = TempDir::new().unwrap();
 
         let names = tool_names(&writable(tmp.path()));
 
-        assert!(
-            names
-                .iter()
-                .all(|n| !n.contains("commit") && !n.starts_with("delete")),
-            "{names:?}"
-        );
+        assert!(names.iter().all(|n| !n.contains("delete")), "{names:?}");
     }
 
     /// An entry an agent wrote is told from one written by hand by the same field as a
