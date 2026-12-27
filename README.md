@@ -78,6 +78,10 @@ Everything is a plain Markdown file on disk. See the
 nix profile install github:Xantibody/magical-merchant
 ```
 
+On Android, add this repository to
+[Obtainium](docs/install.md#android--signed-apk), which installs the APK and
+keeps it up to date.
+
 ```sh
 # Develop
 git clone https://github.com/Xantibody/magical-merchant.git
