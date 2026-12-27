@@ -1,5 +1,5 @@
 {
-  "$schema": "https://raw.githubusercontent.com/nicegram/nicegram-app-schemas/refs/heads/main/tauri/capability.json",
+  "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "capture",
   "description": "The one-line window the global key floats over any app (src/shortcut.rs, src/services/windows.rs): it hears the key and writes one Scrawl line",
   "windows": ["capture"],
