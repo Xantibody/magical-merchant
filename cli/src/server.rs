@@ -57,8 +57,8 @@ them). Every record carries the device state at the moment it was written: \
 local time, GPS coordinates when available, battery, network, and which \
 device wrote it. Use `read_scrawl_range` to pull entries for a period, \
 `list_places` to see where records were written, and `search` to find records \
-by words, the best match first: it knows no synonyms, so give every way the \
-thing may have been written. Where a hit names a `heading`, \
+by words, the best match first: it knows no synonyms, so join every way the \
+thing may have been written by `|`. Where a hit names a `heading`, \
 `read_note_section` reads that part alone. \
 Scrawl times are the device's local wall-clock time without a UTC offset; \
 note times are RFC 3339 with the offset. Bodies may contain `:name:` \
@@ -241,7 +241,8 @@ impl From<OrderParam> for HitOrder {
 #[derive(Default, Deserialize, schemars::JsonSchema)]
 pub(crate) struct QueryParam {
     /// Words separated by blanks. A record needs only one of them, and more of them rank it
-    /// higher, so give synonyms and other spellings together: `引っ越し 転居 引越`. Case is
+    /// higher. It is a match of words, not of meaning, so join synonyms and other spellings of
+    /// one thing by `|`, which counts them as one word: `引っ越し|転居|引越 費用|料金`. Case is
     /// ignored. May be empty when any of `tags`, `kind`, `from` or `to` is given
     query: String,
     /// Only records carrying every one of these `#tags` (with or without the `#`,
@@ -557,7 +558,7 @@ impl McpServer {
 
     #[tool(
         name = "search",
-        description = "Find notes, codexes and scrawl entries by words, best match first, each with an excerpt and the heading it is under. Any one of the words is enough, so pass synonyms and other spellings together (`引っ越し 転居 引越`). Narrow by `tags`, `kind` and a period; with an empty query those alone list the records, newest first"
+        description = "Find notes, codexes and scrawl entries by words, best match first, each with an excerpt and the heading it is under. Any one of the words is enough. It matches words, not meaning, so give every word its synonyms and other spellings, joined by `|` (`引っ越し|転居|引越 費用|料金`). Narrow by `tags`, `kind` and a period; with an empty query those alone list the records, newest first"
     )]
     fn search(
         &self,

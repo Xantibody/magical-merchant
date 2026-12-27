@@ -548,8 +548,9 @@ can line the journal up with other time- or location-based data.
 best first. Any one of the words is enough. Japanese puts no blank between its
 words, so a word is also looked for by the words inside it and by pairs of
 characters: `引っ越し費用` finds `引っ越しの費用` and `引越しの費用` below a record with
-the very word. It knows no synonyms; the agent does, and is told to send
-`引っ越し 転居 引越` together. A hit carries its score, the words it has exactly, an
+the very word. It knows no synonyms; the agent does, and is told to send them
+joined by a bar, `引っ越し|転居|引越 費用|料金`, which counts as two things asked
+for and not five. A hit carries its score, the words it has exactly, an
 excerpt and the heading it is under, which `read_note_section` takes. `tags`,
 `kind`, `from` and `to` narrow it, `order: newest` answers "when was the last
 time", and `total` says how many there are past the limit of 20. The app's own

@@ -95,7 +95,8 @@ the network. New core read APIs should be considered for MCP exposure.
 `search` is core's `search_by_score` (`core/src/domain/search/`: the rule in
 `score.rs`, the operation in `by_score.rs`, both behind the `search-by-score`
 feature that only the CLI turns on), not the search field's `search_records`.
-It is BM25 over whole records; the hit then names the section that fits best
+It is BM25 over whole records, with the synonyms an agent joins by `|` counted as one
+word; the hit then names the section that fits best
 (`note/section.rs`). A wrapper around this server reads the hits, so their
 fields are only ever added to.
 
