@@ -27,6 +27,8 @@ pub mod run;
 #[cfg(feature = "sync-client")]
 pub mod settings;
 #[cfg(feature = "sync-client")]
+pub mod storage;
+#[cfg(feature = "sync-client")]
 pub mod token;
 
 pub use result::{SyncIssue, SyncResult};

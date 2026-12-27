@@ -6,60 +6,29 @@
 //! bring both sides together and try the number after that.
 
 use std::collections::{BTreeMap, HashMap, HashSet};
-use std::future::Future;
 use std::path::{Path, PathBuf};
 
 use super::base::{BASE_DIR, Base};
 use super::conflict_copy::{conflict_copy_path, conflict_filename};
-use super::entry::{Change, Entry, EntryError};
+use super::entry::{Change, Entry};
 use super::merge::{Outcome, Versions, settle};
 use super::run::{
     STALE_TMP_AGE, SyncLock, WHOLESALE_DELETION_THRESHOLD, is_safe_key, repair_tree, stalled,
     sweep_stale_temp_files, write_under,
 };
 use super::scan;
+use super::storage::{Storage, log_name, read_entry, unreadable};
 use super::{SyncIssue, SyncResult};
 use crate::domain::data;
 use crate::domain::note::NoteFilename;
 use crate::domain::note::conflicts::conflicts_dir;
 use crate::domain::note::kind::{CODEX_DIR, NOTES_DIR};
 use crate::services::files;
-use crate::services::s3::Bucket;
 use crate::utils::clock::UtcStamp;
 use crate::utils::error::{CoreError, SyncError};
 
 /// How often another device may take the number this one was about to write.
 const MAX_TURNS: usize = 20;
-
-/// What a sync asks of the bucket.
-///
-/// Spelled as `impl Future + Send` rather than `async fn`: the sync is spawned on Tauri's
-/// multi-threaded runtime, and the return of an `async fn` is not `Send` by default.
-pub trait Storage {
-    /// Tells this bucket from another one.
-    fn url(&self) -> &str;
-    fn get(&self, name: &str) -> impl Future<Output = Result<Option<Vec<u8>>, SyncError>> + Send;
-    /// `false` when the name is taken; what is there is then untouched.
-    fn create(
-        &self,
-        name: &str,
-        content: Vec<u8>,
-    ) -> impl Future<Output = Result<bool, SyncError>> + Send;
-}
-
-impl Storage for Bucket {
-    fn url(&self) -> &str {
-        self.url()
-    }
-
-    async fn get(&self, name: &str) -> Result<Option<Vec<u8>>, SyncError> {
-        self.get(name).await
-    }
-
-    async fn create(&self, name: &str, content: Vec<u8>) -> Result<bool, SyncError> {
-        self.create(name, content).await
-    }
-}
 
 pub async fn run<S: Storage + Sync>(storage: &S, base_dir: &Path) -> Result<SyncResult, SyncError> {
     // Bind it to a name: `let _ = ` would release it immediately
@@ -123,11 +92,13 @@ impl<S: Storage + Sync> LogSync<'_, S> {
     /// Writes `entry` as the next number. `false` when another device was first.
     async fn send(&mut self, entry: &Entry) -> Result<bool, SyncError> {
         let number = self.base.applied() + 1;
-        let written = entry.render().map_err(|e| unreadable(number, &e))?;
+        let written = entry
+            .render()
+            .map_err(|e| unreadable(&log_name(number), &e))?;
         self.base.hold(entry)?;
 
         let landed = self.storage.create(&log_name(number), written).await?
-            || self.read_entry(number).await?.as_ref() == Some(entry);
+            || read_entry(self.storage, &log_name(number)).await?.as_ref() == Some(entry);
         if !landed {
             self.base.let_go()?;
             return Ok(false);
@@ -153,7 +124,7 @@ impl<S: Storage + Sync> LogSync<'_, S> {
     async fn receive(&mut self) -> Result<bool, SyncError> {
         let mut theirs: BTreeMap<String, Option<Vec<u8>>> = BTreeMap::new();
         let mut number = self.base.applied();
-        while let Some(entry) = self.read_entry(number + 1).await? {
+        while let Some(entry) = read_entry(self.storage, &log_name(number + 1)).await? {
             theirs.extend(entry.changes.into_iter().map(|c| (c.key, c.content)));
             number += 1;
         }
@@ -178,13 +149,6 @@ impl<S: Storage + Sync> LogSync<'_, S> {
 
         self.base.advance(number)?;
         Ok(true)
-    }
-
-    async fn read_entry(&self, number: u64) -> Result<Option<Entry>, SyncError> {
-        let content = self.storage.get(&log_name(number)).await?;
-        content
-            .map(|content| Entry::parse(&content).map_err(|e| unreadable(number, &e)))
-            .transpose()
     }
 
     /// Brings one file to what both sides did to it. The file is read here and not in a
@@ -319,26 +283,13 @@ impl<S: Storage + Sync> LogSync<'_, S> {
     }
 }
 
-fn log_name(number: u64) -> String {
-    format!("log/{number:010}")
-}
-
-fn unreadable(number: u64, e: &EntryError) -> SyncError {
-    match e {
-        EntryError::TooNew(_) => SyncError::new(
-            "tooOld",
-            "A newer version of the app wrote to this bucket. Update the app on this device.",
-        ),
-        EntryError::Malformed(_) => SyncError::other(format!("Entry {number} of the log: {e}")),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::services::s3::Address;
+    use crate::services::s3::{Address, Bucket};
     use magical_merchant_test_bucket::{KEY_ID, NAME, REGION, SECRET, TestBucket};
     use std::fs;
+    use std::future::Future;
     use std::sync::Mutex;
     use tempfile::TempDir;
 
