@@ -373,6 +373,7 @@ function ConnectRows(props: { sync: SyncSettings }): JSX.Element {
             <button
               type="button"
               class="button-secondary"
+              disabled={props.sync.busy()}
               onClick={() => {
                 void props.sync.cancelChange();
               }}

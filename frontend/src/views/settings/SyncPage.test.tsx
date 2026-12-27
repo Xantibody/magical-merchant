@@ -15,6 +15,8 @@ let editable: boolean;
 /** What each command was called with, the reads left out. */
 let sent: [cmd: string, args: unknown][];
 let refusal: { kind: string } | null;
+/** What a command that changes the connection waits for before it is over. */
+let pending: Promise<null> | null;
 
 function mockCommands(): void {
   mockIPC((cmd, args) => {
@@ -39,7 +41,7 @@ function mockCommands(): void {
         // What the command leaves behind on the device
         hasKey = cmd !== "disconnect_sync";
         config = hasKey ? BUCKET : NO_BUCKET;
-        return null;
+        return pending;
       }
     }
   });
@@ -82,6 +84,7 @@ describe("SyncPage", () => {
     editable = true;
     sent = [];
     refusal = null;
+    pending = null;
     mockCommands();
   });
 
@@ -166,6 +169,24 @@ describe("SyncPage", () => {
 
     await waitFor(() => expect(screen.getByText(BUCKET.bucket_url)).toBeDefined());
     expect(sent).toStrictEqual([]);
+  });
+
+  // Calling it off would show the old connection while the new one is still being tried, and
+  // a try that works is kept
+  it("cannot be called off while the bucket is being tried", async () => {
+    config = BUCKET;
+    hasKey = true;
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "変更" }));
+    const answer = Promise.withResolvers<null>();
+    pending = answer.promise;
+
+    fireEvent.click(connectButton());
+
+    const cancel = screen.getByRole("button", { name: "キャンセル" });
+    await waitFor(() => expect(cancel).toHaveProperty("disabled", true));
+    answer.resolve(null);
+    await waitFor(() => expect(screen.getByText(t().settings.connectedMessage)).toBeDefined());
   });
 
   // Nix writes the settings of such a device. The one thing it must not write is the secret

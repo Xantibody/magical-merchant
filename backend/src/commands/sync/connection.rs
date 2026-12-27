@@ -6,10 +6,15 @@ use magical_merchant_core::domain::sync::connect::{completed, connect, disconnec
 use magical_merchant_core::domain::sync::connection::Connection;
 use magical_merchant_core::domain::sync::key::DeviceSecrets;
 use tauri::{AppHandle, Emitter, Runtime};
+use tokio::sync::Mutex;
 
 use super::run::http_client;
 use crate::commands::error::CommandError;
 use crate::services::tauri::app_base_dir;
+
+/// Held while the connection is being changed, so that what was asked for last is what
+/// stays.
+static CHANGING: Mutex<()> = Mutex::const_new(());
 
 /// The screen that connects is not the one that syncs, so it is told with an event.
 const EVENT_CONNECTION_CHANGED: &str = "sync-connection-changed";
@@ -26,6 +31,7 @@ pub(crate) async fn connect_sync<R: Runtime>(
     handle: AppHandle<R>,
     connection: Connection,
 ) -> Result<(), CommandError> {
+    let _changing = CHANGING.lock().await;
     let base_dir = app_base_dir(&handle)?;
     let secrets = DeviceSecrets::new(&base_dir);
     let connection = completed(&connection, &secrets)?;
@@ -55,7 +61,8 @@ pub(crate) fn sync_connection_code<R: Runtime>(
 }
 
 #[tauri::command]
-pub(crate) fn disconnect_sync<R: Runtime>(handle: AppHandle<R>) -> Result<(), CommandError> {
+pub(crate) async fn disconnect_sync<R: Runtime>(handle: AppHandle<R>) -> Result<(), CommandError> {
+    let _changing = CHANGING.lock().await;
     let base_dir = app_base_dir(&handle)?;
     disconnect(&base_dir, &DeviceSecrets::new(&base_dir))?;
     tell_connection_changed(&handle);
@@ -78,6 +85,8 @@ pub(crate) fn has_sync_key<R: Runtime>(handle: AppHandle<R>) -> Result<bool, Com
 mod tests {
     use super::*;
     use crate::test_app::test_app;
+    use std::future::Future as _;
+    use std::task::Poll;
     use tauri::async_runtime::block_on;
 
     fn typed(bucket_url: &str) -> Connection {
@@ -112,6 +121,23 @@ mod tests {
         let code = sync_connection_code(app.handle(), typed.clone()).unwrap();
 
         assert_eq!(Connection::from_code(&code).unwrap(), typed.cleaned());
+    }
+
+    /// A try lasts as long as the bucket takes to answer. Run beside it, a disconnection
+    /// would be over first and the try would then connect the device again.
+    #[test]
+    fn a_disconnection_waits_for_a_try_that_is_under_way() {
+        let app = test_app();
+
+        block_on(async {
+            let under_way = CHANGING.lock().await;
+            let mut asked = std::pin::pin!(disconnect_sync(app.handle()));
+            let early = std::future::poll_fn(|cx| Poll::Ready(asked.as_mut().poll(cx))).await;
+            assert!(early.is_pending());
+
+            drop(under_way);
+            asked.await.unwrap();
+        });
     }
 
     #[test]
