@@ -12,6 +12,12 @@ pub trait Storage {
     /// Tells this bucket from another one.
     fn url(&self) -> &str;
     fn get(&self, name: &str) -> impl Future<Output = Result<Option<Vec<u8>>, SyncError>> + Send;
+    /// Every name under `prefix` that sorts after `after`, in order.
+    fn list(
+        &self,
+        prefix: &str,
+        after: &str,
+    ) -> impl Future<Output = Result<Vec<String>, SyncError>> + Send;
     /// `false` when the name is taken; what is there is then untouched.
     fn create(
         &self,
@@ -29,13 +35,21 @@ impl Storage for Bucket {
         self.get(name).await
     }
 
+    async fn list(&self, prefix: &str, after: &str) -> Result<Vec<String>, SyncError> {
+        self.list(prefix, after).await
+    }
+
     async fn create(&self, name: &str, content: Vec<u8>) -> Result<bool, SyncError> {
         self.create(name, content).await
     }
 }
 
-pub(crate) fn log_name(number: u64) -> String {
-    format!("log/{number:010}")
+pub(crate) const LOG: &str = "log/";
+pub(crate) const SNAPSHOTS: &str = "snapshot/";
+
+/// Padded, so that the order of the names is the order of the numbers.
+pub(crate) fn name_of(place: &str, number: u64) -> String {
+    format!("{place}{number:010}")
 }
 
 pub(crate) async fn read_entry<S: Storage + Sync>(

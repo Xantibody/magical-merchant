@@ -43,7 +43,7 @@ utils  <-  services  <-  domain  <-  backend, cli
   is named after the party, never after the role it plays for us:
   `files.rs` (the local file system: reads, atomic and owner-only writes,
   walks, renames, locks), `worker.rs` (the sync Worker over HTTP),
-  `s3.rs` (an S3-compatible bucket: read an object, create one),
+  `s3.rs` (an S3-compatible bucket: read an object, list them, create one),
   `keyring.rs` (the OS keyring), `os.rs` (the device probe and decoding what
   the OS answers).
 - **`utils/`** knows nothing about this app; a file could be carried to
@@ -82,7 +82,8 @@ core/src/
     device/        context, place
                    + place_names, current_context, visits
     sync/          diff, entry, merge, rounds, conflict_copy, token, result
-                   + run, log, base, login, settings, scan, state
+                   + run, log, catch_up, base, storage, login, settings,
+                   scan, state
   services/        files.rs  worker.rs  s3.rs  keyring.rs  os.rs
   utils/           clock/  diff.rs  error.rs  frontmatter.rs  merge.rs  text.rs
 ```
@@ -130,8 +131,10 @@ Imports between things inside `domain/`:
 - `sync/` holds two syncs for now: the one with the Worker, which the app and
   the CLI run, and the one over a change log in a bucket, which replaces it
   and which nothing calls yet. The second is `log.rs` (one sync: send the
-  next entry, or read what was missed and try again), `base.rs` (what was
-  last agreed on, in `.sync-base/`), and the rule files `entry.rs` (one entry
+  next entry, or bring in what was missed and try again), `catch_up.rs`
+  (reading what was missed, from a snapshot when it is long), `base.rs` (what
+  was last agreed on, in `.sync-base/`), `storage.rs` (what these ask of the
+  bucket, and the names in it), and the rule files `entry.rs` (one entry
   of the log) and `merge.rs` (what a file becomes when both sides wrote it).
   The rule files of the first are `diff.rs` (what to
   upload, download, delete or keep as a conflict, and the records it

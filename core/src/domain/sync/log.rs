@@ -5,10 +5,11 @@
 //! only when the number turns out to be taken does the device read what it has missed,
 //! bring both sides together and try the number after that.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use super::base::{BASE_DIR, Base};
+use super::catch_up::{Missed, SNAPSHOT_EVERY, leave_snapshot, missed};
 use super::conflict_copy::{conflict_copy_path, conflict_filename};
 use super::entry::{Change, Entry};
 use super::merge::{Outcome, Versions, settle};
@@ -17,8 +18,8 @@ use super::run::{
     sweep_stale_temp_files, write_under,
 };
 use super::scan;
-use super::storage::{Storage, log_name, read_entry, unreadable};
-use super::{SyncIssue, SyncResult};
+use super::storage::{LOG, Storage, name_of, read_entry, unreadable};
+use super::{SyncIssue, SyncProgress, SyncResult};
 use crate::domain::data;
 use crate::domain::note::NoteFilename;
 use crate::domain::note::conflicts::conflicts_dir;
@@ -30,7 +31,24 @@ use crate::utils::error::{CoreError, SyncError};
 /// How often another device may take the number this one was about to write.
 const MAX_TURNS: usize = 20;
 
-pub async fn run<S: Storage + Sync>(storage: &S, base_dir: &Path) -> Result<SyncResult, SyncError> {
+/// One sync. `on_progress` hears how far reading has come when there is more than one entry
+/// to read, so a device that was away for long does not look stuck.
+pub async fn run<S: Storage + Sync, P: FnMut(SyncProgress) + Send>(
+    storage: &S,
+    base_dir: &Path,
+    on_progress: P,
+) -> Result<SyncResult, SyncError> {
+    run_over(storage, base_dir, SNAPSHOT_EVERY, on_progress).await
+}
+
+/// The body. The distance between snapshots is an argument for the tests alone: devices
+/// that disagree on it still understand each other, but there is no reason to have any.
+async fn run_over<S: Storage + Sync, P: FnMut(SyncProgress) + Send>(
+    storage: &S,
+    base_dir: &Path,
+    snapshot_every: u64,
+    on_progress: P,
+) -> Result<SyncResult, SyncError> {
     // Bind it to a name: `let _ = ` would release it immediately
     let _lock = SyncLock::acquire(base_dir)?;
 
@@ -43,21 +61,25 @@ pub async fn run<S: Storage + Sync>(storage: &S, base_dir: &Path) -> Result<Sync
         base_dir,
         data_dir: data::data_dir(base_dir),
         base: Base::open(base_dir, storage.url())?,
+        snapshot_every,
+        on_progress,
         result: SyncResult::default(),
     };
     sync.settle_up().await?;
     Ok(sync.result)
 }
 
-struct LogSync<'a, S> {
+struct LogSync<'a, S, P> {
     storage: &'a S,
     base_dir: &'a Path,
     data_dir: PathBuf,
     base: Base,
+    snapshot_every: u64,
+    on_progress: P,
     result: SyncResult,
 }
 
-impl<S: Storage + Sync> LogSync<'_, S> {
+impl<S: Storage + Sync, P: FnMut(SyncProgress) + Send> LogSync<'_, S, P> {
     /// Until nothing is left to send and nothing to receive.
     async fn settle_up(&mut self) -> Result<(), SyncError> {
         if let Some(entry) = self.base.sending()? {
@@ -94,11 +116,14 @@ impl<S: Storage + Sync> LogSync<'_, S> {
         let number = self.base.applied() + 1;
         let written = entry
             .render()
-            .map_err(|e| unreadable(&log_name(number), &e))?;
+            .map_err(|e| unreadable(&name_of(LOG, number), &e))?;
         self.base.hold(entry)?;
 
-        let landed = self.storage.create(&log_name(number), written).await?
-            || read_entry(self.storage, &log_name(number)).await?.as_ref() == Some(entry);
+        let landed = self.storage.create(&name_of(LOG, number), written).await?
+            || read_entry(self.storage, &name_of(LOG, number))
+                .await?
+                .as_ref()
+                == Some(entry);
         if !landed {
             self.base.let_go()?;
             return Ok(false);
@@ -113,6 +138,11 @@ impl<S: Storage + Sync> LogSync<'_, S> {
             }
         }
         self.base.advance(number)?;
+        if number.is_multiple_of(self.snapshot_every) {
+            // The sync is done as it is. A snapshot that did not get through leaves more
+            // entries to read, until the next one is due
+            let _ = leave_snapshot(self.storage, &self.base).await;
+        }
         Ok(true)
     }
 
@@ -122,19 +152,19 @@ impl<S: Storage + Sync> LogSync<'_, S> {
     /// A file changed in several entries is settled once, with what the last one says:
     /// step by step, twenty edits of a note also edited here would leave twenty copies.
     async fn receive(&mut self) -> Result<bool, SyncError> {
-        let mut theirs: BTreeMap<String, Option<Vec<u8>>> = BTreeMap::new();
-        let mut number = self.base.applied();
-        while let Some(entry) = read_entry(self.storage, &log_name(number + 1)).await? {
-            theirs.extend(entry.changes.into_iter().map(|c| (c.key, c.content)));
-            number += 1;
-        }
-        if number == self.base.applied() {
+        let missed = missed(
+            self.storage,
+            &self.base,
+            self.snapshot_every,
+            &mut self.on_progress,
+        );
+        let Some(Missed { number, files }) = missed.await? else {
             return Ok(false);
-        }
+        };
 
         // A file that moved is a new one and a deleted one. The new one first, so it is
         // never nowhere
-        let (arriving, leaving): (Vec<_>, Vec<_>) = theirs
+        let (arriving, leaving): (Vec<_>, Vec<_>) = files
             .into_iter()
             .partition(|(_, content)| content.is_some());
         for (key, content) in arriving.into_iter().chain(leaving) {
@@ -285,9 +315,11 @@ impl<S: Storage + Sync> LogSync<'_, S> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::storage::SNAPSHOTS;
     use super::*;
     use crate::services::s3::{Address, Bucket};
     use magical_merchant_test_bucket::{KEY_ID, NAME, REGION, SECRET, TestBucket};
+    use std::collections::BTreeMap;
     use std::fs;
     use std::future::Future;
     use std::sync::Mutex;
@@ -342,7 +374,7 @@ mod tests {
         }
 
         async fn sync(&self) -> SyncResult {
-            let result = run(&self.bucket, self.dir.path()).await.unwrap();
+            let result = sync_over(&self.bucket, self).await.unwrap();
             assert_eq!(result.errors, []);
             result
         }
@@ -364,6 +396,13 @@ mod tests {
         }
     }
 
+    async fn sync_over<S: Storage + Sync>(
+        storage: &S,
+        device: &Device,
+    ) -> Result<SyncResult, SyncError> {
+        run(storage, device.dir.path(), |_| {}).await
+    }
+
     /// The bucket behind a line that fails, with every request it was asked for.
     struct Line<'a> {
         bucket: &'a Bucket,
@@ -380,6 +419,8 @@ mod tests {
         LoseWrite,
         /// Every write is told that the name is taken.
         Refuse,
+        /// Snapshots do not get through, everything else does.
+        LoseSnapshots,
     }
 
     impl<'a> Line<'a> {
@@ -406,11 +447,20 @@ mod tests {
             self.bucket.get(name).await
         }
 
+        async fn list(&self, prefix: &str, after: &str) -> Result<Vec<String>, SyncError> {
+            let request = format!("list {prefix} after {after}");
+            self.requests.lock().unwrap().push(request);
+            self.bucket.list(prefix, after).await
+        }
+
         async fn create(&self, name: &str, content: Vec<u8>) -> Result<bool, SyncError> {
             self.requests.lock().unwrap().push(format!("create {name}"));
             let fault = *self.fault.lock().unwrap();
             if fault == Fault::Refuse {
                 return Ok(false);
+            }
+            if fault == Fault::LoseSnapshots && !name.starts_with(SNAPSHOTS) {
+                return self.bucket.create(name, content).await;
             }
             *self.fault.lock().unwrap() = Fault::None;
             if fault != Fault::LoseWrite {
@@ -437,7 +487,7 @@ mod tests {
             KEY_ID,
             SECRET,
         );
-        spawnable(&run(&bucket.unwrap(), Path::new("")));
+        spawnable(&run(&bucket.unwrap(), Path::new(""), |_| {}));
     }
 
     #[tokio::test]
@@ -462,13 +512,13 @@ mod tests {
         fresh.write("notes/20261226_120000.md", "mine\n");
         let line = Line::new(&fresh, Fault::None);
 
-        run(&line, fresh.dir.path()).await.unwrap();
+        sync_over(&line, &fresh).await.unwrap();
 
         assert_eq!(
             line.requests(),
             [
                 "get log/0000000001",
-                "get log/0000000002",
+                "list log/ after log/0000000001",
                 "create log/0000000002"
             ]
         );
@@ -494,10 +544,10 @@ mod tests {
         let line = Line::new(&one, Fault::None);
 
         one.write(NOTE, "# Title\n\nedited\n");
-        run(&line, one.dir.path()).await.unwrap();
+        sync_over(&line, &one).await.unwrap();
         assert_eq!(line.requests(), ["create log/0000000002"]);
 
-        run(&line, one.dir.path()).await.unwrap();
+        sync_over(&line, &one).await.unwrap();
         assert_eq!(line.requests(), ["get log/0000000003"]);
     }
 
@@ -612,10 +662,7 @@ mod tests {
         let (one, other) = Device::pair(&server).await;
         one.write(NOTE, "# Title\n\none\n\nsecond\n");
         let line = Line::new(&one, Fault::LoseAnswer);
-        assert_eq!(
-            run(&line, one.dir.path()).await.unwrap_err().kind,
-            "network"
-        );
+        assert_eq!(sync_over(&line, &one).await.unwrap_err().kind, "network");
 
         one.write(NOTE, "# Title\n\none, continued\n\nsecond\n");
         let result = one.sync().await;
@@ -636,7 +683,7 @@ mod tests {
         let (one, other) = Device::pair(&server).await;
         one.write(NOTE, "# Title\n\nFIRST\n\nsecond\n");
         let line = Line::new(&one, Fault::LoseWrite);
-        run(&line, one.dir.path()).await.unwrap_err();
+        sync_over(&line, &one).await.unwrap_err();
         other.write(NOTE, "# Title\n\nfirst\n\nSECOND\n");
         other.sync().await;
 
@@ -677,10 +724,7 @@ mod tests {
 
         let line = Line::new(&one, Fault::Refuse);
 
-        assert_eq!(
-            run(&line, one.dir.path()).await.unwrap_err().kind,
-            "stalled"
-        );
+        assert_eq!(sync_over(&line, &one).await.unwrap_err().kind, "stalled");
     }
 
     /// Stopped halfway through what came in, the next sync ends up where an undisturbed
@@ -698,7 +742,7 @@ mod tests {
         let blocked = other.path("notes/20261226_120000.md");
         fs::create_dir_all(blocked.join("in the way")).unwrap();
 
-        let stopped = run(&other.bucket, other.dir.path()).await.unwrap_err();
+        let stopped = sync_over(&other.bucket, &other).await.unwrap_err();
         assert!(stopped.message.contains("20261226_120000"), "{stopped}");
         fs::remove_dir_all(&blocked).unwrap();
         other.sync().await;
@@ -727,10 +771,10 @@ mod tests {
             device.write(NOTE, "# Title\n\nother\n\nsecond\n");
             fs::create_dir_all(blocked(device)).unwrap();
 
-            run(&device.bucket, device.dir.path()).await.unwrap_err();
+            sync_over(&device.bucket, device).await.unwrap_err();
             // The copy of what was agreed on did not get written either
             fs::remove_dir_all(device.dir.path().join(BASE_DIR).join("files")).unwrap();
-            run(&device.bucket, device.dir.path()).await.unwrap_err();
+            sync_over(&device.bucket, device).await.unwrap_err();
 
             assert_eq!(device.conflict_copies(), ["# Title\n\none\n\nsecond\n"]);
         }
@@ -747,7 +791,7 @@ mod tests {
         one.sync().await;
         fs::create_dir_all(other.path(&codex).join("in the way")).unwrap();
 
-        run(&other.bucket, other.dir.path()).await.unwrap_err();
+        sync_over(&other.bucket, &other).await.unwrap_err();
 
         assert_eq!(other.read(NOTE).as_deref(), Some(BODY));
     }
@@ -766,7 +810,7 @@ mod tests {
         let before = other.files("data");
 
         for _ in 0..2 {
-            let refused = run(&other.bucket, other.dir.path()).await.unwrap_err();
+            let refused = sync_over(&other.bucket, &other).await.unwrap_err();
             assert_eq!(refused.kind, "tooOld");
         }
 
@@ -825,7 +869,7 @@ mod tests {
         let whole = one.files("data");
         fs::remove_dir_all(data::data_dir(one.dir.path())).unwrap();
 
-        let refused = run(&one.bucket, one.dir.path()).await.unwrap_err();
+        let refused = sync_over(&one.bucket, &one).await.unwrap_err();
         assert_eq!(refused.kind, "unsafeDeletion");
 
         // What the message tells the reader to do
@@ -853,7 +897,7 @@ mod tests {
         let written = entry.render().unwrap();
         assert!(one.bucket.create("log/0000000001", written).await.unwrap());
 
-        let result = run(&one.bucket, one.dir.path()).await.unwrap();
+        let result = sync_over(&one.bucket, &one).await.unwrap();
 
         assert!(
             matches!(&result.errors[..], [SyncIssue::UnsafeKey { key }] if key == "../outside.md")
@@ -885,6 +929,124 @@ mod tests {
         assert_eq!(one.conflict_copies(), Vec::<String>::new());
     }
 
+    /// Away for longer than from one snapshot to the next. A file deleted meanwhile is not
+    /// named in anything this device reads.
+    #[tokio::test]
+    async fn a_device_far_behind_starts_from_the_newest_snapshot() {
+        let server = TestBucket::start().await;
+        let (one, other) = Device::pair(&server).await;
+        let step = |n: usize| format!("notes/20261226_1200{n:02}.md");
+        one.write(&step(0), "soon deleted\n");
+        one.sync().await;
+        other.sync().await;
+        one.delete(&step(0));
+        for n in 1..=10 {
+            one.write(&step(n), "new\n");
+            run_over(&one.bucket, one.dir.path(), 5, |_| {})
+                .await
+                .unwrap();
+        }
+        one.write(NOTE, "# Title\n\nFIRST\n\nsecond\n");
+        one.sync().await;
+        other.write(NOTE, "# Title\n\nfirst\n\nSECOND\n");
+        other.write(&step(99), "never sent\n");
+
+        let line = Line::new(&other, Fault::None);
+        run_over(&line, other.dir.path(), 5, |_| {}).await.unwrap();
+        one.sync().await;
+
+        let mut requests = line.requests();
+        // Read at once, so in no fixed order
+        requests[5..9].sort();
+        assert_eq!(
+            requests,
+            [
+                "create log/0000000003",
+                "get log/0000000003",
+                "get log/0000000003",
+                "list log/ after log/0000000003",
+                "list snapshot/ after snapshot/0000000002",
+                "get log/0000000011",
+                "get log/0000000012",
+                "get log/0000000013",
+                "get snapshot/0000000010",
+                "create log/0000000014",
+            ]
+        );
+        assert_eq!(other.read(&step(0)), None);
+        assert_eq!(other.read(&step(99)).as_deref(), Some("never sent\n"));
+        assert_eq!(
+            other.read(NOTE).as_deref(),
+            Some("# Title\n\nFIRST\n\nSECOND\n")
+        );
+        assert_eq!(one.files("data"), other.files("data"));
+    }
+
+    /// Nothing the device does itself: the log is all there is, and it is enough.
+    #[tokio::test]
+    async fn a_long_absence_reports_how_far_it_has_come() {
+        let server = TestBucket::start().await;
+        let (_, other) = Device::pair(&server).await;
+        for number in 2..=301 {
+            let change = Change {
+                key: format!("notes/20261226_{number:06}.md"),
+                content: Some(b"new\n".to_vec()),
+            };
+            let entry = Entry {
+                changes: vec![change],
+            };
+            let path = server.objects().as_ref().join(name_of(LOG, number));
+            fs::write(path, entry.render().unwrap()).unwrap();
+        }
+
+        let mut heard = Vec::new();
+        run(&other.bucket, other.dir.path(), |progress| {
+            heard.push(progress);
+        })
+        .await
+        .unwrap();
+
+        let expected: Vec<SyncProgress> = (0..=299)
+            .map(|done| SyncProgress { done, total: 299 })
+            .collect();
+        assert_eq!(heard, expected);
+        assert_eq!(other.files("data").len(), 301);
+    }
+
+    #[tokio::test]
+    async fn one_new_entry_is_not_worth_a_report() {
+        let server = TestBucket::start().await;
+        let (one, other) = Device::pair(&server).await;
+        one.write(NOTE, "# Title\n\nedited\n");
+        one.sync().await;
+
+        let mut heard = Vec::new();
+        let result = run(&other.bucket, other.dir.path(), |p| heard.push(p)).await;
+
+        assert_eq!(result.unwrap().downloaded, 1);
+        assert_eq!(heard, []);
+    }
+
+    /// It is made for others, after this device's own change is safe.
+    #[tokio::test]
+    async fn a_snapshot_that_does_not_get_through_is_no_failure() {
+        let server = TestBucket::start().await;
+        let (one, other) = Device::pair(&server).await;
+        one.write(NOTE, "# Title\n\nedited\n");
+        let line = Line::new(&one, Fault::LoseSnapshots);
+
+        run_over(&line, one.dir.path(), 2, |_| {}).await.unwrap();
+        run_over(&other.bucket, other.dir.path(), 2, |_| {})
+            .await
+            .unwrap();
+
+        assert_eq!(
+            line.requests(),
+            ["create log/0000000002", "create snapshot/0000000002"]
+        );
+        assert_eq!(other.read(NOTE).as_deref(), Some("# Title\n\nedited\n"));
+    }
+
     /// Numbers that come out the same on every run of one seed (xorshift).
     struct Dice(u64);
 
@@ -897,7 +1059,8 @@ mod tests {
         }
     }
 
-    /// Three devices write, delete and sync in any order over a line that drops requests.
+    /// Three devices write, delete and sync in any order over a line that drops requests,
+    /// with a snapshot every few entries.
     /// Once the line is good again they all hold the same files, and every Scrawl record
     /// is there exactly once.
     #[tokio::test]
@@ -933,7 +1096,7 @@ mod tests {
                     _ => {
                         let faults = [Fault::None, Fault::LoseAnswer, Fault::LoseWrite];
                         let line = Line::new(device, faults[dice.roll(3)]);
-                        if let Err(e) = run(&line, device.dir.path()).await {
+                        if let Err(e) = run_over(&line, device.dir.path(), 4, |_| {}).await {
                             assert_eq!(e.kind, "network", "seed {seed}, step {step}: {e}");
                         }
                     }

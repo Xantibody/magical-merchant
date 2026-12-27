@@ -15,6 +15,8 @@ pub mod state;
 #[cfg(feature = "sync-client")]
 pub mod base;
 #[cfg(feature = "sync-client")]
+pub mod catch_up;
+#[cfg(feature = "sync-client")]
 pub mod entry;
 #[cfg(feature = "sync-client")]
 pub mod log;
@@ -31,4 +33,4 @@ pub mod storage;
 #[cfg(feature = "sync-client")]
 pub mod token;
 
-pub use result::{SyncIssue, SyncResult};
+pub use result::{SyncIssue, SyncProgress, SyncResult};

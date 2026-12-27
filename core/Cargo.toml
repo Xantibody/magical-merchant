@@ -21,6 +21,7 @@ device-probe = ["dep:battery", "dep:hostname"]
 # 既定では外している。
 sync-client = [
   "dep:base64",
+  "dep:futures-util",
   "dep:jsonwebtoken",
   "dep:keyring",
   "dep:reqwest",
@@ -70,6 +71,10 @@ keyring = { version = "4", optional = true }
 reqwest = { version = "0.13", default-features = false, features = [
   "json",
   "rustls",
+], optional = true }
+# Reads several entries of the log at once; reqwest already brings it in
+futures-util = { version = "0.3", default-features = false, features = [
+  "alloc",
 ], optional = true }
 # Signs requests for an S3-compatible bucket and sends none, so the `reqwest::Client` that
 # Android has to build its own way serves here too. `rustcrypto` is the sha2 already here

@@ -11,6 +11,14 @@ pub struct SyncResult {
     pub errors: Vec<SyncIssue>,
 }
 
+/// How far a device is in reading what it missed. `total` stays the same from the first
+/// report to the last, and `done` only grows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub struct SyncProgress {
+    pub done: usize,
+    pub total: usize,
+}
+
 /// A record of one key that failed while the sync itself went on.
 ///
 /// core composes no sentences: the callers are split across the app (a UI that can be
