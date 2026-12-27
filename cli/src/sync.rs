@@ -72,15 +72,19 @@ pub(crate) async fn run(data_dir: &Path) -> anyhow::Result<()> {
     .map_err(anyhow::Error::msg)?;
 
     println!("{}", summary(&result));
-    // Do not end in success if even one file was missed. The import is checked by the
-    // exit code, so returning 0 with the counts off is no good
-    if !result.errors.is_empty() {
-        for issue in &result.errors {
-            eprintln!("{issue}");
-        }
-        anyhow::bail!("{} file(s) could not be synced", result.errors.len());
+    all_synced(&result)
+}
+
+/// Do not end in success if even one file was missed. The import is checked by the exit
+/// code, so returning 0 with the counts off is no good.
+fn all_synced(result: &SyncResult) -> anyhow::Result<()> {
+    if result.errors.is_empty() {
+        return Ok(());
     }
-    Ok(())
+    for issue in &result.errors {
+        eprintln!("{issue}");
+    }
+    anyhow::bail!("{} file(s) could not be synced", result.errors.len());
 }
 
 /// Turns an engine failure into words the CLI can use.
