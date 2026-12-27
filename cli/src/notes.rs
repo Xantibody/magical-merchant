@@ -9,6 +9,7 @@
 use std::path::Path;
 
 use magical_merchant_core::domain::device::Context;
+use magical_merchant_core::domain::tags::tag;
 use magical_merchant_core::utils::clock::Stamp;
 use magical_merchant_core::{CoreError, NoteFilename, NoteKind, Provenance, Revision, Snapshot};
 
@@ -118,6 +119,48 @@ pub(crate) fn overwrite(
             Err(e) => return Err(e.into()),
         };
     Ok(Written { snapshot, revision })
+}
+
+/// A note's time and tags after [`edit_details`].
+#[derive(Debug)]
+pub(crate) struct Details {
+    pub(crate) snapshot: Snapshot,
+    pub(crate) time: Stamp,
+    /// Every tag it shows, those written in the body too.
+    pub(crate) tags: Vec<String>,
+}
+
+/// Changes the creation time, takes tags off and adds others. `None` leaves the time as it is.
+///
+/// The filename stays: it is the ID other notes link to. The copy holds the frontmatter as
+/// well, so a restore undoes this as it undoes a rewrite of the body.
+pub(crate) fn edit_details(
+    data_dir: &Path,
+    filename: &NoteFilename,
+    time: Option<Stamp>,
+    add: &[String],
+    remove: &[String],
+) -> Result<Details, CoreError> {
+    // Before the copy, so that a note whose record cannot be read is refused without one
+    let meta = magical_merchant_core::read_note_meta(data_dir, filename)?;
+    let snapshot = magical_merchant_core::snapshot_note(data_dir, filename)?
+        .ok_or_else(|| CoreError::NotFound(filename.as_str().to_string()))?;
+    let removed: Vec<String> = remove.iter().map(|t| tag::normalize(t)).collect();
+    let mut tags = meta.tags;
+    tags.retain(|own| !removed.iter().any(|gone| tag::same_tag(own, gone)));
+    for new in add.iter().map(|t| tag::normalize(t)) {
+        if !new.is_empty() && !tags.iter().any(|own| tag::same_tag(own, &new)) {
+            tags.push(new);
+        }
+    }
+    let time = time.unwrap_or(meta.time);
+    magical_merchant_core::update_note_meta(data_dir, filename, time, &tags)?;
+    let body = magical_merchant_core::read_note_by_filename(data_dir, filename)?;
+    Ok(Details {
+        snapshot,
+        time,
+        tags: tag::merge(tags, &body),
+    })
 }
 
 #[cfg(test)]
