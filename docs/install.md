@@ -54,9 +54,9 @@ carries the GSettings schemas and the GIO TLS module WebKitGTK needs, so it
 does not depend on what your desktop happens to export. The `.desktop` entry
 also registers the `magical-merchant://` scheme, which your launcher and
 browser see once the profile's `share/applications` is on `XDG_DATA_DIRS`
-(NixOS and home-manager put it there). Signing in stores the token through the
-Secret Service, so a keyring daemon (GNOME Keyring, KWallet, KeePassXC) must
-be running.
+(NixOS and home-manager put it there). Connecting a bucket for
+[sync](sync.md) stores its key's secret through the Secret Service, so a
+keyring daemon (GNOME Keyring, KWallet, KeePassXC) must be running.
 
 ## macOS / Linux — CLI
 
@@ -72,14 +72,14 @@ magical-merchant sync
 
 It reads the same data directory and `sync-config.json` the app uses, so
 `magical-merchant sync` runs the sync the app's own button runs — there is no
-Workers URL to repeat here, and both surfaces take the same `.sync.lock`, so
+bucket to repeat here, and both surfaces take the same `.sync.lock`, so
 whichever one arrives second gives up (`busy`) instead of overwriting the
 other's state.
 
-Signing in stays in the app. The CLI reads the token the app saved (the
-Keychain on macOS, the Secret Service on Linux) and never opens a browser of its own; once that login has
-expired it stops before touching the network and tells you to log in again
-from the app's Settings.
+Connecting a bucket stays in the app ([Setting up sync](sync.md#setting-up)).
+The CLI reads the secret the app saved (the Keychain on macOS, the Secret
+Service on Linux) and never asks for one; without it, it stops before touching
+the network and sends you to the app's Settings.
 
 ## macOS — nix-darwin module
 
@@ -99,7 +99,8 @@ Add the flake input and enable the module in your nix-darwin configuration:
             enable = true;
             desktop.enable = true; # the app in /Applications/Nix Apps (default)
             cli.enable = true; # `magical-merchant` on the PATH
-            workersUrl = "https://your-worker.example.workers.dev"; # R2 sync URL; must not end with a trailing slash, or sync requests may become `//files`
+            bucketUrl = "https://<account id>.r2.cloudflarestorage.com/<bucket>"; # the bucket to sync through
+            accessKeyId = "<access key id>"; # its secret is entered once in the app
             autoSync = true; # sync after every successful save
           };
         }
@@ -112,7 +113,11 @@ Add the flake input and enable the module in your nix-darwin configuration:
 The module installs whichever of the desktop app and the CLI are enabled
 and writes a read-only `sync-config.json` from the options above. Both
 read that one file, so the app hides the Settings fields it no longer owns
-and the CLI needs no configuration of its own.
+and the CLI needs no configuration of its own. `region` defaults to `auto`,
+which is what R2 uses. There is no option for the key's secret, because the
+Nix store is readable by every user of the machine: open Settings → Sync once
+and paste it there. See [Setting up sync](sync.md#setting-up) for the bucket
+and the key.
 
 Do not add `inputs.magical-merchant.inputs.nixpkgs.follows` to that input: the
 packages would then be built against your `nixpkgs`, which is not what CI built,
@@ -138,8 +143,9 @@ single console user to guess, so name the one whose data directory gets
             enable = true;
             desktop.enable = true; # the app and its .desktop entry (default)
             cli.enable = true; # `magical-merchant` on the PATH
-            user = "alice"; # required once workersUrl is set
-            workersUrl = "https://your-worker.example.workers.dev";
+            user = "alice"; # required once bucketUrl is set
+            bucketUrl = "https://<account id>.r2.cloudflarestorage.com/<bucket>";
+            accessKeyId = "<access key id>";
             autoSync = true;
           };
         }
@@ -168,7 +174,8 @@ home-manager module takes the same options under `programs`:
   programs.magical-merchant = {
     enable = true;
     cli.enable = true;
-    workersUrl = "https://your-worker.example.workers.dev";
+    bucketUrl = "https://<account id>.r2.cloudflarestorage.com/<bucket>";
+    accessKeyId = "<access key id>";
     autoSync = true;
   };
 }

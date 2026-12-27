@@ -7,7 +7,7 @@ decisions behind them.
 
 Other guides: [Feature tour](features.md) ·
 [Development](development.md) · [Install](install.md) ·
-[Sync backend](sync.md)
+[Sync](sync.md)
 
 ## System overview
 
@@ -25,23 +25,16 @@ flowchart LR
 
     CLI["cli/<br/>terminal client + MCP server"] --> Core
 
-    subgraph Cloud["Cloudflare (optional sync)"]
-        Worker["Worker<br/>worker/"]
-        R2[("R2 bucket")]
-        Worker --> R2
-    end
-
-    Shell -- "HTTPS: /sync-state, /sync/bulk" --> Worker
-    CLI -- "HTTPS: the same sync<br/>(magical-merchant sync)" --> Worker
-    Login["Sign-in webview<br/>(in-app on desktop,<br/>system browser on Android)"] -- "Google OAuth" --> Worker
-    Worker -- "JWT via loopback / deep link<br/>magical-merchant://auth" --> Shell
+    Bucket[("Your own bucket<br/>(R2 or any S3, optional)")]
+    Core -- "HTTPS: the change log" --> Bucket
+    Other["Your other devices"] -- "the same" --> Bucket
 ```
 
 Three consumers share the same core crate: the desktop/mobile app, the
 `cli/` binary (a terminal client that opens notes in `$EDITOR`, and the MCP
 server behind `magical-merchant mcp`), and the benchmarks. The core knows
-nothing about Tauri, HTTP, or the UI — it takes a base directory and works
-on files.
+nothing about Tauri or the UI — it takes a base directory and works on files.
+Only sync reaches the network, over an HTTP client the caller hands in.
 
 Because three writers can touch the same note, every body write goes
 through one core function that takes the revision the writer read. A write
@@ -59,10 +52,12 @@ the typed text behind Revert, the CLI keeps it in a scratch file.
 - **Framework-independent core.** All business logic (scrawl, notes,
   search, sync diffing) lives in `core/` so the Tauri shell stays a thin
   command layer and the same logic serves the MCP server.
-- **Server-authoritative sync state.** The client never constructs the sync
-  state it sends back; it stores what the server confirmed. Conflicts are
-  resolved local-wins, with the losing side kept under `conflicts/` so no
-  edit is ever silently dropped.
+- **Sync without a server.** Devices share a numbered change log in a storage
+  bucket. A number is written once, by whichever device is first, so the
+  devices need nobody to decide between them. What each file becomes is
+  worked out on the device, from its own version, theirs and the last one both
+  agreed on. Where the two do not fit together this device's version stays and
+  the other goes to `conflicts/`.
 
 ## On-disk layout
 
@@ -82,9 +77,9 @@ the typed text behind Revert, the CLI keeps it in a scratch file.
 │   └── notes/
 │       └── 20260809_143000/
 │           └── 20260511-031336.md
-├── .sync-state.json           # what the server last confirmed
+├── .sync-base/                # every file as this device and the bucket last agreed on it
 ├── .sync.lock                 # held for one sync; app and CLI share it
-└── sync-config.json           # Workers URL, auto-sync flag (shared with the CLI)
+└── sync-config.json           # bucket, key ID, when to sync (shared with the CLI)
 ```
 
 A Scrawl day file lists the devices used that day once in its
@@ -149,9 +144,10 @@ sequenceDiagram
     UI--)Sync: local mutation event
     Note over Sync: 5s debounce, only if auto-sync is on
     Sync->>Rust: sync_start
-    Rust->>Core: scan local files + diff against server state
-    Rust->>Rust: POST /sync/bulk (uploads, downloads, conflicts)
-    Note over Rust: repeated in rounds of at most 40 operations<br/>until nothing is left over for the next one
+    Rust->>Core: domain::sync::log::run
+    Core->>Core: compare data/ with .sync-base/
+    Core->>Core: write the next entry of the log in the bucket
+    Note over Core: if another device was first:<br/>read what it wrote, merge, try the next number
 ```
 
 The save path never blocks on the network or on a GPS fix: coordinates come
@@ -176,15 +172,15 @@ the entry is already on disk.
 | [`core/src/domain/browse.rs`](../core/src/domain/browse.rs)                 | Every record newest first, for Browse and the search field's first rows                                                                                                          |
 | [`core/src/domain/backlinks.rs`](../core/src/domain/backlinks.rs)           | The records that link a note by `[[ID]]`                                                                                                                                         |
 | [`core/src/domain/tags/`](../core/src/domain/tags)                          | The `#tag` rules (`tag.rs`, the pair of `frontend/src/lib/tags.ts`) and the count of records per tag (`usage.rs`)                                                                |
-| [`core/src/domain/sync/`](../core/src/domain/sync)                          | One sync (`run.rs`, with its lock), local scan + hashing, diff against server state, the 40-operation rounds, conflict naming, the sync settings, and the login with its expiry  |
+| [`core/src/domain/sync/`](../core/src/domain/sync)                          | One sync over the change log (`log.rs`), catching up, merging, the connection and its key, local scan + hashing, conflict naming and the settings; see [sync.md](sync.md)        |
 | [`core/src/domain/templates/`](../core/src/domain/templates)                | Template files and their variables, drafts, and making a Note from one                                                                                                           |
 | [`core/src/domain/glyphs/`](../core/src/domain/glyphs)                      | Glyph images: the format and size check, registering, and looking one up by `:name:`                                                                                             |
 | [`core/src/domain/device/`](../core/src/domain/device)                      | Where and with what a record was written: the device block, place keys and the cached place names                                                                                |
-| [`core/src/services/`](../core/src/services)                                | One outside party each: the file system (`files.rs`), the sync Worker (`worker.rs`), the OS keyring (`keyring.rs`), the device probe (`os.rs`)                                   |
+| [`core/src/services/`](../core/src/services)                                | One outside party each: the file system (`files.rs`), the bucket (`s3.rs`), the OS keyring (`keyring.rs`), the device probe (`os.rs`)                                            |
 | [`core/src/utils/`](../core/src/utils)                                      | Code that knows nothing of this app: `clock/`, line `diff.rs`, `error.rs`, generic `frontmatter.rs`, `text.rs`                                                                   |
-| [`backend/`](../backend/src)                                                | Tauri commands, sync HTTP client, OAuth deep-link handling, device context                                                                                                       |
+| [`backend/`](../backend/src)                                                | Tauri commands, deep links, device context, the Android HTTP client for sync                                                                                                     |
 | [`frontend/src/`](../frontend/src)                                          | SolidJS views, Milkdown editor integration, client-side device signals                                                                                                           |
-| [`worker/`](../worker/src)                                                  | Cloudflare Worker: Google OAuth, JWT, R2-backed bulk sync with ETag CAS                                                                                                          |
+| [`worker/`](../worker/src)                                                  | The server earlier versions synced through. Nothing here calls it any more                                                                                                       |
 | [`cli/`](../cli/src)                                                        | Terminal client (`list` / `show` / `edit` / `new` / `import` / `scrawl` / `sync`) and the MCP server (`mcp`)                                                                     |
 
 > [!NOTE]

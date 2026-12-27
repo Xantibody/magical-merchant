@@ -33,7 +33,7 @@ ready to record the moment it opens (widgets exist for exactly this).
 | Icons      | Phosphor Icons (SVG files, `components/Icon.tsx`)         |
 | Editor     | Milkdown (headless) + custom plugins                      |
 | Markdown   | markdown-it + Shiki; Mermaid / markmap lazy               |
-| Sync       | Cloudflare Workers + R2 (`worker/`)                       |
+| Sync       | A change log in an S3-compatible bucket (R2), no server   |
 | CLI / AI   | `cli/`: `$EDITOR` editing + MCP server (`.#cli`, `.#mcp`) |
 
 ## UI Architecture (current)
@@ -175,7 +175,9 @@ ready to record the moment it opens (widgets exist for exactly this).
   `NoteFrontmatter` in Rust core (unknown keys are dropped on save)
 - The **editor/preview only ever see the body**, never frontmatter (and never
   the title line — that lives in the title field, `note-title.ts`)
-- Sync clients **never upload their own state**; the Worker owns it
+- A device **only ever adds to the log in the bucket**: the next number, written with
+  `If-None-Match: *`, holding what differs from `.sync-base/`. An entry is never
+  overwritten or deleted
 - Every **body write goes through core `update_note` with the revision the
   writer read**; a mismatch is refused (`Stale`), never resolved by overwriting
 - Every new Tauri command gets a handler in `frontend/dev/ipc-mock.js`

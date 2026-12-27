@@ -58,9 +58,11 @@
   and only those. The note-scoped keys the panel has a row for are printed
   beside those rows; `⌘↑` / `⌘↓`, which step through the list, are printed
   nowhere
-- **Optional sync** — Cloudflare Workers + R2, conflict-safe, with Android
-  home-screen widgets and an MCP server for AI assistants — read-only unless
-  you start it with `--allow-write`
+- **Optional sync** — through a storage bucket of your own (Cloudflare R2 or
+  anything else that speaks S3), with no server to run. Edits made on two
+  devices are merged, and where they cannot be, both versions are kept
+- **Widgets and MCP** — Android home-screen widgets, and an MCP server for AI
+  assistants — read-only unless you start it with `--allow-write`
 - **Your own editor** — a CLI lists notes and opens one in `$EDITOR`; edits
   go back through the same guarded path as the app, so nothing gets
   overwritten silently. `import` takes in notes written elsewhere, each
@@ -98,13 +100,13 @@ More options (nix-darwin module, manual build, Android APK) are in
 | [Architecture](docs/introduction.md) | System overview, design decisions, data flow                                                |
 | [Development](docs/development.md)   | DevShell, task runner, browser harness, formatting                                          |
 | [Install](docs/install.md)           | macOS (Nix / nix-darwin / manual), Linux (Nix / NixOS / home-manager), Android APK, widgets |
-| [Sync backend](docs/sync.md)         | Worker + R2 deployment and the sync protocol                                                |
+| [Sync](docs/sync.md)                 | Setting up a bucket, and how devices stay the same                                          |
 
 ## Tech Stack
 
 Rust core (`core/`) shared by the Tauri 2 app, a CLI + MCP server (`cli/`),
 and benchmarks · SolidJS + Milkdown frontend · Open Props design tokens ·
-Cloudflare Workers + R2 sync (`worker/`) · Nix flake for dev/CI/packaging.
+sync through an S3-compatible bucket · Nix flake for dev/CI/packaging.
 
 ```
 magical-merchant/
@@ -113,7 +115,7 @@ magical-merchant/
 ├── frontend/       # SolidJS frontend (TypeScript)
 ├── backend/        # Tauri 2 backend (Rust)
 ├── android/        # Patchers for the generated Android project (widgets, TLS, signing)
-├── worker/         # Cloudflare Workers (R2 sync backend)
+├── worker/         # The sync server of earlier versions (no longer used)
 ├── fixtures/       # Sample data: one of every surface, read by the core's tests
 ├── xtask/          # `cargo xtask sandbox …`, the app over a copy of fixtures/
 ├── docs/           # Documentation
