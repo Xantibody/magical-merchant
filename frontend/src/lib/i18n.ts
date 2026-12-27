@@ -435,6 +435,10 @@ const ja = {
   },
   editor: {
     table: "表",
+    /** What the lines of the table's sheet are about, as a screen reader announces them */
+    rows: "行",
+    columns: "列",
+    alignment: "揃え",
     insertTable: "表を挿入",
     rowBefore: "上に行を追加",
     rowAfter: "下に行を追加",
@@ -918,6 +922,9 @@ const en: Messages = {
   },
   editor: {
     table: "Table",
+    rows: "Rows",
+    columns: "Columns",
+    alignment: "Alignment",
     insertTable: "Insert table",
     rowBefore: "Insert row above",
     rowAfter: "Insert row below",

@@ -78,6 +78,7 @@ type SheetName =
   | "versions"
   | "backlinks"
   | "link"
+  | "table"
   | "today"
   | "promote"
   | "language"

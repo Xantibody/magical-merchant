@@ -1,7 +1,7 @@
 import { createEffect, createSignal, Show } from "solid-js";
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
-import type { Editor } from "@milkdown/kit/core";
+import type { CmdKey, Editor } from "@milkdown/kit/core";
 import { commandsCtx, editorViewCtx, rootCtx } from "@milkdown/kit/core";
 import { listenerCtx } from "@milkdown/kit/plugin/listener";
 import {
@@ -25,6 +25,8 @@ interface MarkdownToolbarProps {
   editor: Editor | undefined;
   /** Done writing, back to reading. */
   onDone: () => void;
+  /** Asks the table the caret is in (TableSheet): one is not put inside another. */
+  onTable: () => void;
   /**
    * The row at the foot, where a pointer comes to it. Without one it is a bar of its own on the
    * body, over the keyboard.
@@ -50,7 +52,7 @@ interface ToolbarButton {
 
 /** Fire a command registered with Milkdown. */
 const milkdown =
-  (key: typeof sinkListItemCommand.key) =>
+  <T,>(key: CmdKey<T>) =>
   (editor: Editor): void => {
     editor.action((ctx) => ctx.get(commandsCtx).call(key));
   };
@@ -87,8 +89,8 @@ function closeKeyboard(editor: Editor): void {
  * that ends the writing, then the notation. Same order as the mobile versions of Slack, Notion and
  * Obsidian, hardest syntax to
  * type first: list kinds (`- `, `1. ` and `- [ ]` input rules rarely fire through an IME),
- * indentation, a link to a note, code, a table. Inside a table its own controls stand beside
- * the row (TableMenu).
+ * indentation, a link to a note, code, a table. Inside a table the last of them raises what that
+ * table can be asked instead.
  *
  * Kept to 8 buttons plus close (the exit-block button shows only inside a code
  * block). One row above the keyboard runs out of width just lining up 44px hit
@@ -102,15 +104,15 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
   // A table goes only on an empty caret in a plain paragraph: never over selected prose, never
   // into a code fragment, never into another table
   const [canInsertTable, setCanInsertTable] = createSignal(false);
+  const [inTable, setInTable] = createSignal(false);
   const readCaret = (state: EditorState): void => {
     const { selection } = state;
     const { $from, $to } = selection;
     setInCodeBlock(isInCodeBlock(selection));
+    const inside = isInTable(state);
+    setInTable(inside);
     setCanInsertTable(
-      selection.empty &&
-        $from.sameParent($to) &&
-        $from.parent.type.name === "paragraph" &&
-        !isInTable(state),
+      selection.empty && $from.sameParent($to) && $from.parent.type.name === "paragraph" && !inside,
     );
   };
 
@@ -137,6 +139,7 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
       if (!editor) {
         setInCodeBlock(false);
         setCanInsertTable(false);
+        setInTable(false);
         return;
       }
       let live = true;
@@ -183,9 +186,15 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
     },
     {
       icon: "table",
-      label: () => t().editor.insertTable,
-      run: (editor) => editor.action((ctx) => ctx.get(commandsCtx).call(insertTableCommand.key)),
-      enabled: canInsertTable,
+      label: () => (inTable() ? t().editor.table : t().editor.insertTable),
+      run: (editor) => {
+        if (inTable()) {
+          props.onTable();
+        } else {
+          milkdown(insertTableCommand.key)(editor);
+        }
+      },
+      enabled: () => inTable() || canInsertTable(),
     },
     // A phone has no Mod-Enter, so inside a code block this is the only way out
     {

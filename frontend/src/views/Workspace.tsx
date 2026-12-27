@@ -76,6 +76,7 @@ import "../styles/workspace.css";
 // stays clear of that weight (on a narrow device list and detail swap, so it waits for an open)
 const MilkdownEditor = lazy(() => import("../components/MilkdownEditor"));
 const MarkdownToolbar = lazy(() => import("../components/MarkdownToolbar"));
+const TableSheet = lazy(() => import("../components/TableSheet"));
 // markmap-view drags d3 along. It is not loaded until a note turned into a mindmap is opened
 const MindmapView = lazy(() => import("../components/MindmapView"));
 
@@ -335,8 +336,10 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
 
   /** Whether the note's sheet has its details (created, updated, surroundings) unfolded. */
   const [detailsOpen, setDetailsOpen] = createSignal(false);
-  /** Lifts the note's sheet over the keyboard its tags are typed on. */
-  const keyboard = createKeyboardInset(() => !twoPane() && shell.sheet() === "note");
+  /** Lifts a sheet over the keyboard: the note's tags are typed on it, a table is being written. */
+  const keyboard = createKeyboardInset(
+    () => shell.sheet() === "table" || (!twoPane() && shell.sheet() === "note"),
+  );
 
   /** The frontmatter the sheet edits: own tags, created time (`lib/note-meta-editor.ts`). */
   const {
@@ -1705,8 +1708,12 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
             <MarkdownToolbar
               editor={editor()}
               onDone={stopWriting}
+              onTable={() => shell.openSheet("table")}
               row={matchMedia("(hover: hover)").matches ? shell.placesSlot() : undefined}
             />
+            <Show when={shell.sheet() === "table"}>
+              <TableSheet editor={editor()} lift={keyboard()} onClose={shell.closeSheet} />
+            </Show>
           </Loading>
         )}
       </Show>

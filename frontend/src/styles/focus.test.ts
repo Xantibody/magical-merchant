@@ -204,7 +204,7 @@ describe("the focus ring on screen", () => {
 
   it.each(THEMES)("rings a button in --app-focus, 2px out, in the %s theme", async (theme) => {
     document.documentElement.dataset.theme = theme;
-    const style = await tabTo(mount(`<button class="icon-button" data-target>x</button>`));
+    const style = await tabTo(mount(`<button class="foot-word" data-target>x</button>`));
 
     expect(style.outlineStyle).toBe("solid");
     expect(style.outlineWidth).toBe("2px");
@@ -236,7 +236,7 @@ describe("the focus ring on screen", () => {
 
   // The ring answers the keyboard. A click already shows where it landed
   it("draws no ring where a click put the focus", async () => {
-    const button = mount(`<button class="icon-button" data-target>x</button>`);
+    const button = mount(`<button class="foot-word" data-target>x</button>`);
 
     await userEvent.click(button);
 

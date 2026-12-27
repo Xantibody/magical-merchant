@@ -71,7 +71,8 @@
   bottom: var(--safe-bottom, 0px);
   left: 0;
   right: 0;
-  z-index: 150;
+  /* Under a sheet: what the bar called up rises over it, from the same edge */
+  z-index: 100;
   padding-inline-end: 8px;
   background: var(--app-surface);
   border-top: 1px solid var(--app-rule);
@@ -94,7 +95,7 @@
 /* The bar floats, so the body would run on underneath it and the last lines, the ones being
    typed, would sit behind the buttons. The column gives up the bar's height instead, so the
    body's scroll box ends at its top edge and the browser's own scroll-to-caret keeps the caret
-   above it */
+   above it. A sheet the bar called up takes its own height instead (TableSheet.tsx) */
 body.md-toolbar-open .app-column {
-  padding-bottom: var(--markdown-toolbar-h);
+  padding-bottom: var(--foot-taken, var(--markdown-toolbar-h));
 }

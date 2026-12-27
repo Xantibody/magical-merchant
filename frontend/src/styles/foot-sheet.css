@@ -222,6 +222,11 @@ button.sheet-word {
   cursor: pointer;
 }
 
+.sheet-word:disabled {
+  color: var(--app-text-faint);
+  cursor: default;
+}
+
 /* A word that can be taken off the line, and the × that does it */
 .sheet-own {
   display: inline-flex;

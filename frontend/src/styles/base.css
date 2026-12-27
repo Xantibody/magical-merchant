@@ -167,15 +167,6 @@ body {
   transition: none;
 }
 
-/* The base shared by popovers and toasts */
-.popover {
-  position: absolute;
-  z-index: 120;
-  background: var(--app-surface);
-  border-radius: 8px;
-  box-shadow: var(--shadow-pop);
-}
-
 /* How something floating enters. Only transform and opacity move */
 @keyframes mm-rise {
   from {
@@ -214,21 +205,4 @@ body {
      feedback */
   /* AIDEV-NOTE: manipulation, not none. With none, Scrawl cannot scroll once a finger rests on .entry-text */
   touch-action: manipulation;
-}
-
-.icon-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--size-1);
-  background: none;
-  border: none;
-  border-radius: var(--radius-2);
-  color: var(--app-text);
-  cursor: pointer;
-}
-
-.icon-button:hover,
-.icon-button[aria-expanded="true"] {
-  background: var(--app-surface-2);
 }

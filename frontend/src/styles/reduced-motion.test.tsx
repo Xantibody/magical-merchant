@@ -3,7 +3,6 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { cleanup, render, screen, waitFor } from "@solidjs/testing-library";
 import { createSignal, Show } from "solid-js";
 import FootSheet from "../components/FootSheet";
-import Popover from "../components/Popover";
 
 function element(root: ParentNode, selector: string): HTMLElement {
   const found = root.querySelector<HTMLElement>(selector);
@@ -86,27 +85,5 @@ describe("reduced motion in the browser", () => {
     await userEvent.click(screen.getByRole("button", { name: "閉じる" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).toBeNull());
-  });
-
-  it("unmounts a popover on an outside press and opens it again", async () => {
-    await motion("reduce");
-    const [open, setOpen] = createSignal(false);
-    render(() => (
-      <>
-        <button type="button" onClick={() => setOpen(true)}>
-          Open
-        </button>
-        <button type="button">Outside</button>
-        <Popover open={open()} onClose={() => setOpen(false)} label="Sync">
-          <div class="popover">Sync status</div>
-        </Popover>
-      </>
-    ));
-    await userEvent.click(screen.getByRole("button", { name: "Open" }));
-    await screen.findByRole("dialog", { name: "Sync" });
-    await userEvent.click(screen.getByRole("button", { name: "Outside" }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).toBeNull());
-    await userEvent.click(screen.getByRole("button", { name: "Open" }));
-    await screen.findByRole("dialog", { name: "Sync" });
   });
 });

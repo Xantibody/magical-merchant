@@ -3,24 +3,25 @@ import { Plugin, PluginKey } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
 import { isInTable, selectedRect } from "@milkdown/kit/prose/tables";
 
-export const tableMenuKey = new PluginKey<boolean>("table-menu");
+export const tableTargetKey = new PluginKey<boolean>("table-target");
 export const TABLE_SELECTION_UPDATED = "table-selection-updated";
 
-export const tableMenuPlugin = $prose(
+/** Marks the row and the column the table's sheet would act on, for as long as it is up. */
+export const tableTargetPlugin = $prose(
   () =>
     new Plugin({
-      key: tableMenuKey,
+      key: tableTargetKey,
       state: {
         init: () => false,
-        apply: (tr, open) => tr.getMeta(tableMenuKey) ?? open,
+        apply: (tr, open) => tr.getMeta(tableTargetKey) ?? open,
       },
-      // Position controls after ProseMirror has applied both state and DOM updates.
+      // Told after ProseMirror has applied both state and DOM updates.
       view: () => ({
         update: (view) => view.dom.dispatchEvent(new Event(TABLE_SELECTION_UPDATED)),
       }),
       props: {
         decorations(state) {
-          if (!tableMenuKey.getState(state) || !isInTable(state)) {
+          if (!tableTargetKey.getState(state) || !isInTable(state)) {
             return DecorationSet.empty;
           }
           const rect = selectedRect(state);
@@ -35,9 +36,7 @@ export const tableMenuPlugin = $prose(
             const from = rect.tableStart + offset;
             return [
               Decoration.node(from, from + cell.nodeSize, {
-                class: selected.has(offset)
-                  ? "table-menu-target table-menu-cell"
-                  : "table-menu-target",
+                class: selected.has(offset) ? "table-target table-target-cell" : "table-target",
               }),
             ];
           });
