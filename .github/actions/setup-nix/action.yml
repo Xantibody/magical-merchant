@@ -1,8 +1,9 @@
 name: "Set up Nix with a cached store"
 description: >
-  nix-quick-install と cache-nix-action の組。7 つのジョブが同じ 10 行を名前と
-  サイズだけ変えて持っていたので、ここに 1 回だけ置く。キャッシュを main でだけ
-  保存する理由と purge の意味は ci.yml 冒頭のコメントにある。
+  nix-quick-install and cache-nix-action, for the jobs whose store takes
+  longer to fill from the outside than from a cache: the Android SDK and what
+  the macOS package is built from. Saved on main only (the reason is at the top
+  of ci.yml), and saving removes the older copies of the same name.
 
 inputs:
   name:
@@ -16,7 +17,10 @@ inputs:
       知らないので、hashFiles() は呼び出し側で評価して渡す
     required: true
   max-store-size:
-    description: 保存前に gc する上限
+    description: >
+      The size the store is garbage collected down to before it is saved. Of
+      what no gc root holds, the collector drops anything until it fits, so a
+      job that knows what it needs gives that a root and passes 1M
     required: false
     default: "3G"
   restore-only:
