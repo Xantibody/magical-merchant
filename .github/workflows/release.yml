@@ -1,7 +1,8 @@
 name: Release
 
-# 個人利用のテスト配信。Play Store には出さず、署名済み APK を
-# GitHub Release に添付する（端末側で「提供元不明のアプリ」を許可して入れる）。
+# Play Store には出さず、署名済み APK を GitHub Release に添付する。
+# 端末では Obtainium がこの Release を見て更新する（docs/install.md）。
+# APK は 1 つだけ添付する。増えると、どれを入れるか端末ごとに選ぶ設定が要る
 # macOS and Linux ship through Nix, so they are not built here (see Install in the README).
 on:
   push:
@@ -106,8 +107,9 @@ jobs:
           files: ${{ steps.apk.outputs.path }}
           fail_on_unmatched_files: true
           body: |
-            テスト配信ビルドです。Play Store 経由ではないので、端末側で
-            「提供元不明のアプリのインストール」を許可してから APK を開いてください。
+            Android は、[Obtainium に追加](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Xantibody/magical-merchant)
+            しておくと次の版から知らせが届きます。手で入れるときは下の APK を開いてください。
+            手順は [docs/install.md](https://github.com/Xantibody/magical-merchant/blob/main/docs/install.md#android--signed-apk) にあります。
 
             macOS / Linux は Nix から入れてください:
 

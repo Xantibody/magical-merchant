@@ -199,13 +199,52 @@ cp -r "target/release/bundle/macos/Magical Merchant.app" /Applications/
 xattr -cr "/Applications/Magical Merchant.app"
 ```
 
-## Android — signed test APK
+## Android — signed APK
 
-Releases are side-loaded, not published to the Play Store. Grab the APK from
-[Releases](https://github.com/Xantibody/magical-merchant/releases), allow
-"install from unknown sources" on the device, and open it. Because every
-release is signed with the same key, a new APK installs over the previous one
-as an update.
+Every release carries one APK, for 64-bit ARM phones on Android 7 or newer. It
+is not on the Play Store.
+
+### With Obtainium (updates itself)
+
+[Obtainium](https://github.com/ImranR98/Obtainium) installs an app from its
+GitHub releases and tells you when there is a newer one.
+
+1. Install Obtainium from
+   [its releases](https://github.com/ImranR98/Obtainium/releases/latest) or
+   F-Droid.
+2. On the phone, open
+   [Add Magical Merchant to Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/Xantibody/magical-merchant),
+   or press **Add App** in Obtainium and paste
+   `https://github.com/Xantibody/magical-merchant`.
+3. Press **Install**, and allow Obtainium to install apps when Android asks.
+
+If the app is already on the phone, do the same: every release is signed with
+the same key, so it installs over what is there and the notes stay. From then on
+Obtainium is the one that installed it, and on Android 12 or newer it can update
+the app in the background.
+
+### By hand
+
+Open the APK from the
+[latest release](https://github.com/Xantibody/magical-merchant/releases/latest)
+on the phone and allow "install from unknown sources".
+
+### Google's developer verification
+
+From 2027 Google is taking
+[developer verification](https://developer.android.com/developer-verification)
+to all countries. Where it applies, a phone refuses an app whose developer has
+not registered it, updates included, unless its owner has turned on the
+[advanced flow](https://developer.android.com/developer-verification/guides/faq)
+once. This app is not registered yet. To check that an APK is this one, or to
+register it, these are its name and the fingerprint of its key:
+
+| What                | Value                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------- |
+| Package name        | `com.magical_merchant.app`                                                                        |
+| Certificate SHA-256 | `ED:1A:DA:EC:C1:A0:71:3E:CC:A7:2F:08:49:2B:28:D0:55:F3:06:F6:97:E3:A8:14:0F:6C:A0:3F:72:25:51:98` |
+
+### Making a release
 
 Tagging `vX.Y.Z` (matching `version` in
 `backend/tauri.conf.json`) runs
