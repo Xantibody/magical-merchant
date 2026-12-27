@@ -150,14 +150,8 @@ function token(name: string): string {
   return color;
 }
 
-/** What a ring can sit on: the page, a panel, a field, a chosen row. */
-const GROUNDS = [
-  "--app-surface",
-  "--app-surface-2",
-  "--app-sidebar",
-  "--app-input-bg",
-  "--app-accent-soft",
-];
+/** What a ring can sit on: the page, a code block, what is chosen. */
+const GROUNDS = ["--app-surface", "--app-surface-2", "--app-accent-soft"];
 
 const THEMES = ["light", "dark"];
 

@@ -48,10 +48,7 @@ function isUndersized(rule: Rule): boolean {
 }
 
 function usesLineColourForWords(rule: Rule): boolean {
-  return (
-    /(?:^|[\s;])color:\s*var\(--app-text-hint\)/u.test(rule.body) &&
-    !HINT_TEXT_EXCEPTIONS.has(name(rule))
-  );
+  return /(?:^|[\s;])color:\s*var\(--app-(?:border|hairline|rule)\)/u.test(rule.body);
 }
 
 function hasOtherShadow(rule: Rule): boolean {
@@ -98,8 +95,8 @@ describe("helper text", () => {
     expect(caught(isUndersized)).toStrictEqual([]);
   });
 
-  // The step that is left for lines reads 1.5:1 as text
-  it("does not use the line colour for words", () => {
+  // They stop at about 1.5:1 as text
+  it("does not use a line's colour for words", () => {
     expect(caught(usesLineColourForWords)).toStrictEqual([]);
   });
 });
