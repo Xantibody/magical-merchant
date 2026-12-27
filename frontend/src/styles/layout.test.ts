@@ -38,9 +38,6 @@ const LIST = `
 /** A note as a wide window shows it: the page alone. Its list is called (LIST, on a sheet). */
 const NOTE_PAGE = `<div class="workspace"><div class="detail-pane"></div></div>`;
 
-const SETTINGS_PAGE = `
-  <div class="settings"><nav class="settings-nav"></nav><div class="settings-page"></div></div>`;
-
 /** The shell as AppLayout builds it, on either width: the page, and the row at its foot. */
 function mountShell(route = `<div class="view"></div>`, words = ""): HTMLElement {
   document.body.innerHTML = `
@@ -244,7 +241,6 @@ describe("the shell on a wide window", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
-    await import("./settings.css");
     await page.viewport(1280, 800);
   });
 
@@ -267,18 +263,6 @@ describe("the shell on a wide window", () => {
       "none",
       "none",
     ]);
-  });
-
-  it("keeps the line where it is on Settings", () => {
-    mountShell(SETTINGS_PAGE);
-    const box = element(".settings-nav").getBoundingClientRect();
-
-    expect([box.left, box.right, box.bottom]).toStrictEqual([
-      0,
-      300,
-      element(".foot-line").getBoundingClientRect().top,
-    ]);
-    expect(getComputedStyle(element(".settings-nav")).borderRightColor).toBe(token("--app-rule"));
   });
 
   it("lines the word up with the titles over it", () => {

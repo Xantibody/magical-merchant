@@ -151,14 +151,14 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
         </span>
       }
     >
-      <span class="tag-editor-own">
+      <span class="sheet-own">
         <button type="button" class="sheet-word" onMouseDown={keepFocus} onClick={start}>
           #{tag}
         </button>
         <Show when={props.editing}>
           <button
             type="button"
-            class="tag-editor-remove"
+            class="sheet-own-remove"
             aria-label={t().meta.removeTag(tag)}
             onMouseDown={keepFocus}
             onClick={() => remove(tag)}

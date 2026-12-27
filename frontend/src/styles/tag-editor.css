@@ -6,30 +6,6 @@
   contain: inline-size;
 }
 
-.tag-editor-own {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-}
-
-/* A small mark in a finger's box. The box takes the gap before the next tag as well */
-.tag-editor-remove {
-  display: inline-flex;
-  align-items: center;
-  width: 44px;
-  height: 47px;
-  margin-right: -9px;
-  padding: 0 4px;
-  border: none;
-  background: none;
-  color: var(--app-text-muted);
-  cursor: pointer;
-}
-
-.tag-editor-remove:hover {
-  color: var(--app-text);
-}
-
 /* A field with no box: the caret says where to type, as on the line at the foot */
 .tag-editor-input {
   flex: 1 0 9em;

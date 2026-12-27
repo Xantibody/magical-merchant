@@ -184,7 +184,6 @@ function mount(html: string): HTMLElement {
 describe("the focus ring on screen", () => {
   beforeAll(async () => {
     await import("../index.css");
-    await import("./settings.css");
     await import("./workspace.css");
   });
 
@@ -213,22 +212,23 @@ describe("the focus ring on screen", () => {
     expect(style.outlineOffset).toBe("2px");
   });
 
-  it("draws the same ring on the edge of a settings-input", async () => {
-    const style = await tabTo(mount(`<input class="settings-input" data-target>`));
+  // A field has no edge to ring: the caret in it is where the focus is
+  it.each(["sheet-field", "capture-input", "note-title-input"])(
+    "leaves a %s to its caret",
+    async (name) => {
+      const style = await tabTo(mount(`<input type="text" class="${name}" data-target>`));
 
-    expect(style.outlineStyle).toBe("solid");
-    expect(style.outlineWidth).toBe("2px");
-    expect(style.outlineColor).toBe(token("--app-focus"));
-    expect(style.outlineOffset).toBe("-2px");
-    expect(style.boxShadow).toBe("none");
-  });
+      expect([style.outlineStyle, style.boxShadow, style.caretColor]).toStrictEqual([
+        "none",
+        "none",
+        token("--app-text"),
+      ]);
+    },
+  );
 
   // A ring 2px out would spill onto the next row's fill, or be cut off by the column
-  it.each([
-    ["the note list", `<button class="list-row" data-target>a</button>`],
-    ["the settings menu", `<button class="settings-nav-row" data-target>a</button>`],
-  ])("draws the ring inside a row of %s", async (_place, html) => {
-    const style = await tabTo(mount(html));
+  it("draws the ring inside a row of the note list", async () => {
+    const style = await tabTo(mount(`<button class="list-row" data-target>a</button>`));
 
     expect(style.outlineColor).toBe(token("--app-focus"));
     expect(style.outlineOffset).toBe("-2px");

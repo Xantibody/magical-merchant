@@ -42,7 +42,7 @@ const ja = {
     save: "保存",
     saving: "保存中…",
     delete: "削除",
-    cancel: "キャンセル",
+    cancel: "やめる",
     back: "戻る",
     close: "閉じる",
     undo: "元に戻す",
@@ -237,7 +237,6 @@ const ja = {
   templates: {
     title: "テンプレート",
     manage: "テンプレートを管理",
-    manageHint: "Note を作るときのテンプレートの作成・編集",
     empty: "テンプレートがありません",
     emptyHint: "足もとの「作る」から始めると、ここに並びます。",
     /** The name of the sheet an open template's … calls up. */
@@ -275,7 +274,6 @@ const ja = {
     discardDraft: "保存していない変更を破棄",
     saveFailed: "テンプレートを保存できませんでした",
     createFailed: "テンプレートから Note を作れませんでした",
-    count: (count: number) => `${count}件`,
   },
   tags: {
     /** The label over the suggestions. */
@@ -329,7 +327,6 @@ const ja = {
     syncOnStart: "起動時に同期",
     timingFixed: "この 2 つは設定ファイルが決めています。変えるときは Nix の設定などで",
     now: "今すぐ同期",
-    openSettings: "設定を開く",
     notConfigured: "同期は未設定です。設定でバケットにつないでください",
     configCorrupt: "同期設定のファイルが壊れています。上書きしないよう保存を止めました",
     // By the kind core refuses with. Only what the reader can do something about: any other
@@ -342,7 +339,7 @@ const ja = {
       connectionFileUnread:
         "接続コードのファイルを読めません。Nix の設定が指す場所に、sops などがコードを置いているか確かめてください",
       connectionFileChanged:
-        "接続コードのファイルが、表示している接続とは別のものになっています。この画面を開き直してください",
+        "接続コードのファイルが、表示している接続とは別のものになっています。閉じてから開き直してください",
       notAuthenticated:
         "バケットが鍵を断りました。アクセスキー ID とシークレット、このバケットに書ける鍵かを確かめてください",
       noBucket: "その名前のバケットがありません。URL を確かめてください",
@@ -369,30 +366,11 @@ const ja = {
   },
   settings: {
     title: "設定",
-    // The three page titles, the nav subtitles and the page leads. A nav row becomes the page's head
-    pages: {
-      general: {
-        title: "一般",
-        hint: "言語 · テーマ",
-        lead: "この端末だけの設定。",
-      },
-      records: {
-        title: "記録",
-        hint: "テンプレート · 特殊文字",
-        lead: "Note の雛形と、本文に出る画像。",
-      },
-      sync: {
-        title: "同期",
-        // The page has only two rows, so the title alone is enough
-        hint: "",
-        lead: "自分のバケットに記録を置いて、端末どうしを揃える。Cloudflare R2 など、S3 互換のもの。",
-      },
-    },
-
     connectionCode: "接続コード",
-    connectionCodeDesc: "2 台目から。つないである端末のこの画面で作った 1 行",
+    connectionCodeDesc:
+      "自分のバケットに記録を置いて、端末どうしをそろえます。もうつないである端末があるなら、その端末で作った接続コードを貼ってください。",
     bucket: "バケット",
-    bucketDesc: "1 台目はこちら。R2 の画面に出る値を貼る",
+    bucketDesc: "Cloudflare R2 など、S3 互換の保存先の画面に出る値を貼ってください。",
     bucketFixedDesc: "行き先は設定ファイルが決めている。この端末に足すのは鍵だけ",
     bucketGivenDesc: "行き先も鍵も設定ファイルが決めている。変えるときは Nix の設定などで",
     bucketUrl: "バケットの URL",
@@ -416,22 +394,18 @@ const ja = {
     disconnectedMessage: "切断しました。記録はこの端末にもバケットにも残っています",
     disconnectFailed: (reason: string) => `切断できませんでした: ${reason}`,
     theme: "テーマ",
-    themeDesc: "システムは端末の設定に従う",
     language: "言語",
-    languageDesc: "表示に使う言語",
     languageSystem: "システム",
     languageJa: "日本語",
     languageEn: "English",
     startFullscreen: "起動時に全画面",
-    startFullscreenHint: "次回の起動から反映されます",
     glyphs: "特殊文字",
     glyphsHint:
-      "画像を登録すると、本文に :名前: と書いた場所にその画像が出ます。PNG か SVG、256 KB まで。",
-    glyphsEmpty: "まだ登録がありません",
+      "画像を登録すると、本文に :名前: と書いた場所にその画像が出ます。PNG か SVG、256 KB まで。フォルダからは、ファイル名がそのまま名前になり、同じ名前は上書きされます。",
+    /** What the image just picked is called for a screen reader, before it has a name. */
+    glyphImage: "選んだ画像",
     addGlyph: "画像を追加",
     addGlyphsFolder: "フォルダから追加",
-    glyphsFolderHint:
-      "フォルダを選ぶと、中の PNG と SVG をファイル名の名前で登録します。同じ名前は上書きされます。data/glyphs/ に直接置いたファイルも読み込まれます。",
     glyphsImported: (saved: number, skipped: number) =>
       skipped > 0 ? `${saved} 件を登録(${skipped} 件はスキップ)` : `${saved} 件を登録しました`,
     glyphName: "名前",
@@ -441,10 +415,6 @@ const ja = {
     glyphDeleted: "特殊文字を削除しました",
     glyphSaved: (name: string) => `:${name}: を登録しました`,
     glyphSaveFailed: (reason: string) => `登録できませんでした: ${reason}`,
-    // A phone's row only: a wide window opens the same details from the last row of its board
-    autoSync: "自動同期",
-    autoSyncDesc: "保存時と起動時の切り替え、最終同期、今すぐ同期",
-    autoSyncOpen: "開く",
     // The only place that names the build on the device. The number is the tauri.conf.json
     // value `getVersion()` returns, and it matches the release tag
     versionLine: (version: string) => `Magical Merchant ${version}`,
@@ -574,9 +544,7 @@ const ja = {
     /** Settings: the ways in from outside the app. */
     outsideTitle: "アプリの外から",
     outsideKey: "どこからでも 1 行",
-    outsideKeySub: (key: string) => `${key} で入力窓、もう一度押すと送る`,
-    outsideTry: "試す",
-    outsideLink: "Spotlight・ショートカット",
+    outsideKeySub: "入力窓が出る。もう一度押すと送る",
     outsideLinkSub: "ショートカットの「URL を開く」に渡すと、開かずに 1 行",
     copyLink: "リンクをコピー",
     linkCopied: "リンクをコピーしました",
@@ -585,7 +553,6 @@ const ja = {
     tryLinkText: "Spotlight から試しに 1 行",
     phoneOnly: "Android ではアイコンの長押しと「共有」から",
     phoneOnlySub: "Scrawl に 1 行・新しい Note、ほかのアプリの文字を Scrawl へ",
-    mock: "ブラウザでは模擬",
   },
 };
 
@@ -772,7 +739,6 @@ const en: Messages = {
   templates: {
     title: "Templates",
     manage: "Manage templates",
-    manageHint: "Create and edit the templates you start Notes from",
     empty: "No templates yet",
     emptyHint: "Start one with New at the foot and it lands here.",
     panel: "This template",
@@ -809,7 +775,6 @@ const en: Messages = {
     discardDraft: "Discard the unsaved changes",
     saveFailed: "Could not save the template",
     createFailed: "Could not create a Note from this template",
-    count: (count: number) => `${count}`,
   },
   tags: {
     suggestLabel: "Tags you have used",
@@ -860,7 +825,6 @@ const en: Messages = {
     syncOnStart: "Sync when the app opens",
     timingFixed: "The settings file decides these two. Change them there, such as in Nix",
     now: "Sync now",
-    openSettings: "Open settings",
     notConfigured: "Sync is not set up. Connect a bucket in settings",
     configCorrupt: "The sync settings file is damaged. Saving is blocked so it is not overwritten",
     reasons: {
@@ -871,7 +835,7 @@ const en: Messages = {
       connectionFileUnread:
         "The file with the connection code cannot be read. Check that sops, or whatever writes it, has put the code where your Nix configuration says",
       connectionFileChanged:
-        "The file with the connection code now gives another connection than the one shown here. Open this page again",
+        "The file with the connection code now gives another connection than the one shown here. Close this and open it again",
       notAuthenticated:
         "The bucket refused the key. Check the access key ID, the secret, and that the key may write to this bucket",
       noBucket: "There is no bucket with that name. Check the URL",
@@ -896,28 +860,12 @@ const en: Messages = {
   },
   settings: {
     title: "Settings",
-    pages: {
-      general: {
-        title: "General",
-        hint: "Language · Theme",
-        lead: "Settings for this device alone.",
-      },
-      records: {
-        title: "Records",
-        hint: "Templates · Glyphs",
-        lead: "Note templates, and the images a body can show.",
-      },
-      sync: {
-        title: "Sync",
-        hint: "",
-        lead: "Keep your records in a bucket of your own, and your devices match. Cloudflare R2 or anything else that speaks S3.",
-      },
-    },
-
     connectionCode: "Connection code",
-    connectionCodeDesc: "From the second device on: the line made here on a connected one",
+    connectionCodeDesc:
+      "Keep your records in a bucket of your own, and your devices match. If one is connected already, paste the connection code made on it.",
     bucket: "Bucket",
-    bucketDesc: "For the first device: the values R2 shows you",
+    bucketDesc:
+      "Paste the values your storage shows you: Cloudflare R2, or anything else that speaks S3.",
     bucketFixedDesc: "The settings file says where to sync. Only the key is added on this device",
     bucketGivenDesc:
       "The settings file decides the bucket and the key. Change them there, such as in Nix",
@@ -942,22 +890,17 @@ const en: Messages = {
     disconnectedMessage: "Disconnected. Your records stay on this device and in the bucket",
     disconnectFailed: (reason: string) => `Could not disconnect: ${reason}`,
     theme: "Theme",
-    themeDesc: "System follows the device setting",
     language: "Language",
-    languageDesc: "The language the app is shown in",
     languageSystem: "System",
     languageJa: "日本語",
     languageEn: "English",
     startFullscreen: "Start in fullscreen",
-    startFullscreenHint: "Applies from the next launch",
     glyphs: "Glyphs",
     glyphsHint:
-      "Register an image and write :name: in a Note or a Scrawl entry to show it there. PNG or SVG, up to 256 KB.",
-    glyphsEmpty: "Nothing registered yet",
+      "Register an image and write :name: in a Note or a Scrawl entry to show it there. PNG or SVG, up to 256 KB. A folder's images take their file names, and an existing name is overwritten.",
+    glyphImage: "The image chosen",
     addGlyph: "Add an image",
     addGlyphsFolder: "Add a folder",
-    glyphsFolderHint:
-      "Choosing a folder registers every PNG and SVG in it under its file name; an existing name is overwritten. Files placed straight into data/glyphs/ are picked up too.",
     glyphsImported: (saved: number, skipped: number) =>
       skipped > 0 ? `Registered ${saved} (skipped ${skipped})` : `Registered ${saved}`,
     glyphName: "Name",
@@ -967,9 +910,6 @@ const en: Messages = {
     glyphDeleted: "Glyph deleted",
     glyphSaved: (name: string) => `Registered :${name}:`,
     glyphSaveFailed: (reason: string) => `Could not register it: ${reason}`,
-    autoSync: "Auto-sync",
-    autoSyncDesc: "On save and on start, the last sync, and sync now",
-    autoSyncOpen: "Open",
     versionLine: (version: string) => `Magical Merchant ${version}`,
   },
   search: {
@@ -1077,9 +1017,7 @@ const en: Messages = {
     capturedLink: "A line came in from a link",
     outsideTitle: "From outside the app",
     outsideKey: "A line from anywhere",
-    outsideKeySub: (key: string) => `${key} floats the window; press it again to send`,
-    outsideTry: "Try it",
-    outsideLink: "Spotlight and Shortcuts",
+    outsideKeySub: "Floats a window to write in; the same key sends it",
     outsideLinkSub: "Give it to a Shortcut's Open URL to write a line without opening the app",
     copyLink: "Copy the link",
     linkCopied: "Link copied",
@@ -1088,7 +1026,6 @@ const en: Messages = {
     tryLinkText: "A line from Spotlight, to try",
     phoneOnly: "On Android: hold the icon, or Share",
     phoneOnlySub: "A line to Scrawl, a new Note, or another app's text into Scrawl",
-    mock: "Simulated in the browser",
   },
 };
 

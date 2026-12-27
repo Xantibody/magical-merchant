@@ -163,17 +163,8 @@
 
 /* ---------------- a wide window: one page, parted by one line ---------------- */
 
-/* The list and the page are one ground, and the line between them is all that parts them. It
-   stands where a called-up list has it (foot-sheet.css), so a move between them moves nothing
-   but the words */
+/* What is slid over the list carries the page's ground with it */
 @media (min-width: 768px) {
-  .settings-nav {
-    box-sizing: border-box;
-    width: var(--list-w);
-    border-right: 1px solid var(--app-rule);
-  }
-
-  /* What is slid over the list carries the page's ground with it */
   .workspace > .detail-pane {
     background: var(--app-surface);
   }

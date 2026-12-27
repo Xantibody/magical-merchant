@@ -216,6 +216,35 @@ button.sheet-word {
   cursor: pointer;
 }
 
+/* A word that can be taken off the line, and the × that does it */
+.sheet-own {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sheet-own .sheet-word {
+  gap: 8px;
+}
+
+/* A small mark in a finger's box. The box takes the gap before the next word as well */
+.sheet-own-remove {
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 47px;
+  margin-right: -9px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.sheet-own-remove:hover {
+  color: var(--app-text);
+}
+
 /* It asks for something that is not there yet */
 .sheet-word--ask {
   color: var(--app-text-muted);

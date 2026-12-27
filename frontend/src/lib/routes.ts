@@ -11,17 +11,11 @@ export const ROUTES = {
 
 export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES];
 
-/** The three pages of Settings. The order is the nav order. */
-export type SettingsPage = "general" | "records" | "sync";
-export const SETTINGS_PAGES: readonly SettingsPage[] = ["general", "records", "sync"] as const;
+/** What `?ask=` says to Settings to have the bucket's sheet raised as soon as it is there. */
+export const CONNECTION_ASKED = "connection";
 
-/** The query key Settings reads to open on a page. One place, so the link and the reader agree */
-export const SETTINGS_PAGE_PARAM = "page";
-
-/** The route to Settings opened on one page, e.g. `/settings?page=sync`. */
-export function settingsPage(id: SettingsPage): string {
-  return `${ROUTES.SETTINGS}?${SETTINGS_PAGE_PARAM}=${id}`;
-}
+/** Where a bucket is connected, from whichever screen found that there is none. */
+export const CONNECTION_ROUTE = `${ROUTES.SETTINGS}?ask=${CONNECTION_ASKED}`;
 
 /** The three surfaces, the only screens whose name is a proper noun. */
 type SurfaceRoute = typeof ROUTES.SCRAWL | typeof ROUTES.NOTES | typeof ROUTES.CODEX;

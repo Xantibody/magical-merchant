@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { page } from "vitest/browser";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, mockWindows, clearMocks } from "@tauri-apps/api/mocks";
 import { memoryHistory } from "@solidjs/router";
@@ -41,7 +40,6 @@ const HANDLERS: Record<string, (args: unknown) => unknown> = {
   delete_glyph: (args) => {
     deleted.push((args as { name: string }).name);
   },
-  list_templates: () => [],
   get_sync_config: () =>
     connected
       ? { bucket_url: "https://r2.example/notes", region: "auto", key_id: "key-id" }
@@ -82,12 +80,7 @@ function pretendUserAgent(userAgent: string): void {
   Object.defineProperty(navigator, "userAgent", { value: userAgent, configurable: true });
 }
 
-/** A nav row. A row's name is "title + subtitle", so it is matched at the head. */
-function navRow(title: string): HTMLElement {
-  return screen.getByRole("button", { name: new RegExp(`^${title}`, "u") });
-}
-
-/** The shell the screen under test talks to: the round way out at the foot reads its back from here. */
+/** The shell the screen under test talks to: which sheet is up is read from here. */
 let shellOf: Shell | undefined;
 
 function ShellProbe(): null {
@@ -95,26 +88,40 @@ function ShellProbe(): null {
   return null;
 }
 
+/** A row of the page or of a sheet. Its name is its word and what follows it, as "Theme Dark". */
+function row(word: string): HTMLElement {
+  return screen.getByRole("button", { name: new RegExp(`^${word}`, "u") });
+}
+
+/** The words down the page, as they are read. */
+function rowsOnPage(): string[] {
+  return within(screen.getByRole("region", { name: "設定" }))
+    .getAllByRole("button")
+    .map((one) => one.textContent);
+}
+
 /**
  * Waits until the screen has read the sync settings. If a test ends part way, clearMocks takes
  * the commands away and the later one fails.
- *
- * The width is set explicitly. Settings shows one page at a time at 767px and below, and
- * at the default width the page under test is folded away
  */
-async function renderSettings(open?: string, url = "/"): Promise<void> {
-  await page.viewport(1280, 800);
+async function renderSettings(url = "/"): Promise<void> {
   render(() => (
     <ShellProvider>
       <ShellProbe />
-      <TestRouter history={memoryHistory(url)} screens={{ "/": Settings }} />
+      <TestRouter
+        history={memoryHistory(url)}
+        screens={{ "/": Settings, "/templates": () => {} }}
+      />
       <UndoToast />
     </ShellProvider>
   ));
   await waitFor(() => expect(keyChecks).toBe(1));
-  if (open) {
-    fireEvent.click(navRow(open));
-  }
+}
+
+/** The sheet a row raises. */
+function raise(word: string): Promise<HTMLElement> {
+  fireEvent.click(row(word));
+  return screen.findByRole("dialog");
 }
 
 function fileInput(): HTMLInputElement {
@@ -125,40 +132,240 @@ function folderInput(): HTMLInputElement {
   return screen.getByLabelText<HTMLInputElement>("フォルダから追加", { selector: "input" });
 }
 
-/**
- * "System" exists on the language side too. Only the theme group is looked at.
- * A ToggleGroup's selection is `aria-pressed`, not `radio`.
- */
-function themeChoice(name: string): HTMLElement {
-  return within(screen.getByRole("group", { name: "テーマ" })).getByRole("button", { name });
+function setup(): void {
+  localStorage.clear();
+  saved.length = 0;
+  deleted.length = 0;
+  fullscreenCalls.length = 0;
+  keyChecks = 0;
+  shellOf = undefined;
+  mockCommands();
 }
 
-describe("Settings › GLYPHS", () => {
-  beforeEach(() => {
-    saved.length = 0;
-    deleted.length = 0;
-    keyChecks = 0;
-    mockCommands();
+function teardown(): void {
+  vi.useRealTimers();
+  Reflect.deleteProperty(navigator, "userAgent");
+  // The unlisten on teardown uses the mocks, so they are cleared after it
+  cleanup();
+  clearMocks();
+  localStorage.clear();
+  document.body.innerHTML = "";
+}
+
+describe("Settings › the page", () => {
+  beforeEach(setup);
+  afterEach(teardown);
+
+  // The words and what they are set to. What each is for, and how it is changed, is behind the word
+  it("lists what can be set, a word to a line, with nothing raised", async () => {
+    pretendUserAgent(MAC);
+
+    await renderSettings();
+
+    expect(rowsOnPage()).toStrictEqual([
+      "言語 システム",
+      "テーマ システム",
+      "起動時に全画面",
+      "テンプレート",
+      "特殊文字",
+      "アプリの外から",
+      "同期",
+    ]);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  // The only place that names the build on the device. Without it, Android gives no clue at
+  // all that an old build is still installed
+  it("names the build under them", async () => {
+    await renderSettings();
+
+    await expect(screen.findByText("Magical Merchant 1.2.3")).resolves.toBeDefined();
+  });
+
+  // A device without the permission must not fail here. Settings is the screen one comes to
+  // in order to fix sync, and failing to open is worse trouble than an unreadable version
+  it("says nothing of the build when it cannot be read", async () => {
+    appVersion = null;
+
+    await renderSettings();
+
+    expect(row("同期")).toBeDefined();
+    await waitFor(() => expect(screen.queryByText(/Magical Merchant/u)).toBeNull());
+  });
+});
+
+describe("Settings › the sync", () => {
+  beforeEach(setup);
+  afterEach(teardown);
+
+  it("raises the sheet that connects a bucket where there is none", async () => {
+    await renderSettings();
+
+    const sheet = await raise("同期");
+
+    expect(within(sheet).getByLabelText("接続コード")).toBeDefined();
+  });
+
+  // The same sheet a failure at the foot raises: the sync says of itself one thing in one place
+  it("raises the sync's own sheet once one is connected", async () => {
+    connected = true;
+    await renderSettings();
+    await screen.findByRole("button", { name: "同期 オン" });
+
+    fireEvent.click(row("同期"));
+
+    await waitFor(() => expect(shellOf?.sheet()).toBe("sync"));
+  });
+
+  // The sync's own sheet leads here. Landing on the page left the user one press short of what it
+  // was talking about
+  it("raises the bucket's sheet for a link that asks for it, once", async () => {
+    await renderSettings("/?ask=connection");
+    await screen.findByLabelText("接続コード");
+
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  // A press on the page puts the sheet away. A URL typed and not tried yet must not go with it
+  it("keeps a bucket's URL typed but not tried while the sheet is away", async () => {
+    await renderSettings();
+    await raise("同期");
+    fireEvent.click(row("1 台目を設定する"));
+    const typed = "https://r2.example/notes";
+    fireEvent.input(await screen.findByLabelText("バケットの URL"), { target: { value: typed } });
+
+    fireEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await raise("同期");
+
+    expect(screen.getByLabelText<HTMLInputElement>("バケットの URL").value).toBe(typed);
+  });
+});
+
+describe("Settings › start in fullscreen", () => {
+  beforeEach(setup);
+  afterEach(teardown);
+
+  it("is off on a Mac until it is asked for", async () => {
+    pretendUserAgent(MAC);
+
+    await renderSettings();
+
+    expect(row("起動時に全画面").ariaPressed).toBe("false");
+  });
+
+  // Only a Mac has a window that can go fullscreen. On Android pressing it would do nothing
+  it("is not offered off a Mac", async () => {
+    pretendUserAgent(ANDROID);
+
+    await renderSettings();
+
+    expect(rowsOnPage()).not.toContain("起動時に全画面");
+  });
+
+  it("is remembered and goes fullscreen right away", async () => {
+    pretendUserAgent(MAC);
+    await renderSettings();
+
+    fireEvent.click(row("起動時に全画面"));
+
+    await waitFor(() => expect(row("起動時に全画面").textContent).toBe("起動時に全画面 オン"));
+    expect(readStartFullscreen()).toBe(true);
+    await waitFor(() => expect(fullscreenCalls).toHaveLength(1));
+  });
+
+  // Switching it off leaves the window alone. A setting must not undo a fullscreen in use
+  it("leaves the window alone when switched off", async () => {
+    pretendUserAgent(MAC);
+    await renderSettings();
+    fireEvent.click(row("起動時に全画面"));
+    await waitFor(() => expect(fullscreenCalls).toHaveLength(1));
+
+    fireEvent.click(row("起動時に全画面"));
+
+    expect(readStartFullscreen()).toBe(false);
+    expect(fullscreenCalls).toHaveLength(1);
+  });
+});
+
+// The theme is chosen here and nowhere else. There is no reason to keep something touched
+// a few times a year in a place seen every time
+describe("Settings › the language and the theme", () => {
+  beforeEach(setup);
   afterEach(() => {
-    cleanup();
-    clearMocks();
-    vi.useRealTimers();
-    document.body.innerHTML = "";
+    teardown();
+    // The choice stays in the module. It is reset so it does not carry into the next test
+    chooseTheme("system");
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
   });
 
-  it("lists every registered glyph as its shortcode", async () => {
-    await renderSettings("記録");
+  it("offers the themes in one line, the one in use marked", async () => {
+    await renderSettings();
 
-    await waitFor(() => expect(screen.getByText(":236p:")).toBeDefined());
+    const sheet = await raise("テーマ");
+
+    const offered = within(within(sheet).getByRole("group", { name: "テーマ" }));
+    expect(
+      offered.getAllByRole("button").map((one) => [one.textContent, one.ariaPressed]),
+    ).toStrictEqual([
+      ["システム", "true"],
+      ["ライト", "false"],
+      ["ダーク", "false"],
+    ]);
+  });
+
+  // The sheet stays: what a theme looks like is seen on the page, and the next is one press away
+  it("paints the app, remembers the choice and stays up", async () => {
+    await renderSettings();
+    const sheet = await raise("テーマ");
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "ダーク" }));
+
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    expect(localStorage.getItem("theme")).toBe("dark");
+    await waitFor(() =>
+      expect(within(sheet).getByRole("button", { name: "ダーク" }).ariaPressed).toBe("true"),
+    );
+    expect(row("テーマ").textContent).toBe("テーマ ダーク");
+  });
+
+  it("writes the languages in themselves", async () => {
+    await renderSettings();
+
+    const sheet = await raise("言語");
+
+    const offered = within(within(sheet).getByRole("group", { name: "言語" }));
+    expect(offered.getAllByRole("button").map((one) => one.textContent)).toStrictEqual([
+      "システム",
+      "日本語",
+      "English",
+    ]);
+  });
+});
+
+describe("Settings › glyphs", () => {
+  beforeEach(setup);
+  afterEach(teardown);
+
+  /** The sheet, once what is registered is on it. */
+  const openGlyphs = async (): Promise<void> => {
+    await renderSettings();
+    await raise("特殊文字");
+    await screen.findByText(":236p:");
+  };
+
+  it("says each registered glyph as it is written in a body", async () => {
+    await openGlyphs();
+
+    expect(screen.getByRole("group", { name: "特殊文字" }).textContent).toBe(":236p:");
   });
 
   // The name is made from the file name. It can be retyped, but usually it is fine as is
   it("prefills the name from the chosen file and registers it", async () => {
-    await renderSettings("記録");
-    await waitFor(() => expect(screen.getByText(":236p:")).toBeDefined());
-
+    await openGlyphs();
     const file = new File(["<svg/>"], "623K.svg", { type: "image/svg+xml" });
     fireEvent.change(fileInput(), { target: { files: [file] } });
 
@@ -170,12 +377,11 @@ describe("Settings › GLYPHS", () => {
     expect(saved[0].name).toBe("623k");
     expect(saved[0].format).toBe("svg");
     expect(atob(saved[0].dataBase64)).toBe("<svg/>");
+    await expect(screen.findByText(":623k: を登録しました")).resolves.toBeDefined();
   });
 
   it("refuses an image that is neither png nor svg", async () => {
-    await renderSettings("記録");
-    await waitFor(() => expect(screen.getByText(":236p:")).toBeDefined());
-
+    await openGlyphs();
     const file = new File(["GIF89a"], "anim.gif", { type: "image/gif" });
     fireEvent.change(fileInput(), { target: { files: [file] } });
 
@@ -186,9 +392,7 @@ describe("Settings › GLYPHS", () => {
   // Choosing a whole folder registers everything at once under the file names, without
   // asking for a name. A README mixed in is dropped, and only the count is reported
   it("registers every png and svg in a chosen folder under its file name", async () => {
-    await renderSettings("記録");
-    await waitFor(() => expect(screen.getByText(":236p:")).toBeDefined());
-
+    await openGlyphs();
     const files = [
       new File(["<svg/>"], "623K.svg", { type: "image/svg+xml" }),
       new File(["png"], "214p.png", { type: "image/png" }),
@@ -206,9 +410,7 @@ describe("Settings › GLYPHS", () => {
 
   // For a WebView that cannot offer folder picking, a multi-selection takes the same path
   it("registers several files picked at once the same way", async () => {
-    await renderSettings("記録");
-    await waitFor(() => expect(screen.getByText(":236p:")).toBeDefined());
-
+    await openGlyphs();
     const files = [
       new File(["<svg/>"], "623K.svg", { type: "image/svg+xml" }),
       new File(["png"], "214p.png", { type: "image/png" }),
@@ -221,9 +423,7 @@ describe("Settings › GLYPHS", () => {
 
   // With only one image, picking from a folder still confirms the name
   it("still asks for the name when the folder holds one image", async () => {
-    await renderSettings("記録");
-    await waitFor(() => expect(screen.getByText(":236p:")).toBeDefined());
-
+    await openGlyphs();
     const file = new File(["<svg/>"], "623K.svg", { type: "image/svg+xml" });
     fireEvent.change(folderInput(), { target: { files: [file] } });
 
@@ -232,23 +432,25 @@ describe("Settings › GLYPHS", () => {
     expect(saved).toHaveLength(0);
   });
 
-  it("will not save a name that breaks the rule", async () => {
-    await renderSettings("記録");
-    await waitFor(() => expect(screen.getByText(":236p:")).toBeDefined());
+  it("offers no save for a name that breaks the rule, and lets go of the image", async () => {
+    await openGlyphs();
     const file = new File(["<svg/>"], "x.svg", { type: "image/svg+xml" });
     fireEvent.change(fileInput(), { target: { files: [file] } });
     const name = await screen.findByLabelText<HTMLInputElement>("名前");
 
     fireEvent.input(name, { target: { value: "Bad Name" } });
+    await waitFor(() => expect(screen.queryByRole("button", { name: "保存" })).toBeNull());
+    fireEvent.keyDown(name, { key: "Enter" });
+    fireEvent.click(screen.getByRole("button", { name: "やめる" }));
 
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "保存" }).disabled).toBe(true);
+    await expect(screen.findByText(":236p:")).resolves.toBeDefined();
+    expect(saved).toHaveLength(0);
   });
 
   // A deletion can be undone at once. Five seconds is a tombstone; it really goes after that
   it("deletes after the undo window", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    await renderSettings("記録");
-    await waitFor(() => expect(screen.getByText(":236p:")).toBeDefined());
+    await openGlyphs();
 
     fireEvent.click(screen.getByRole("button", { name: ":236p: を削除" }));
 
@@ -260,288 +462,14 @@ describe("Settings › GLYPHS", () => {
 
   it("keeps the glyph when undo is pressed in time", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
-    await renderSettings("記録");
-    await waitFor(() => expect(screen.getByText(":236p:")).toBeDefined());
+    await openGlyphs();
 
     fireEvent.click(screen.getByRole("button", { name: ":236p: を削除" }));
     await waitFor(() => expect(screen.queryByText(":236p:")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
 
-    await waitFor(() => expect(screen.getByText(":236p:")).toBeDefined());
+    await expect(screen.findByText(":236p:")).resolves.toBeDefined();
     await vi.advanceTimersByTimeAsync(5000);
     expect(deleted).toHaveLength(0);
-  });
-});
-
-describe("Settings › start in fullscreen", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    fullscreenCalls.length = 0;
-    keyChecks = 0;
-    mockCommands();
-  });
-
-  afterEach(() => {
-    Reflect.deleteProperty(navigator, "userAgent");
-    // The unlisten on teardown uses the mocks, so they are cleared after it
-    cleanup();
-    clearMocks();
-    localStorage.clear();
-  });
-
-  it("offers the switch on a Mac", async () => {
-    pretendUserAgent(MAC);
-
-    await renderSettings();
-
-    expect(screen.getByLabelText<HTMLInputElement>("起動時に全画面").checked).toBe(false);
-  });
-
-  // Only a Mac has a window that can go fullscreen. On Android pressing it would do nothing
-  it("hides the switch off a Mac", async () => {
-    pretendUserAgent(ANDROID);
-
-    await renderSettings();
-
-    expect(screen.queryByLabelText("起動時に全画面")).toBeNull();
-  });
-
-  it("remembers the switch and goes fullscreen right away", async () => {
-    pretendUserAgent(MAC);
-    await renderSettings();
-
-    fireEvent.click(screen.getByLabelText("起動時に全画面"));
-
-    expect(readStartFullscreen()).toBe(true);
-    await waitFor(() => expect(fullscreenCalls).toHaveLength(1));
-  });
-
-  // Switching it off leaves the window alone. A setting must not undo a fullscreen in use
-  it("leaves the window alone when switched off", async () => {
-    pretendUserAgent(MAC);
-    await renderSettings();
-    const toggle = screen.getByLabelText("起動時に全画面");
-    fireEvent.click(toggle);
-    await waitFor(() => expect(fullscreenCalls).toHaveLength(1));
-
-    fireEvent.click(toggle);
-
-    expect(readStartFullscreen()).toBe(false);
-    expect(fullscreenCalls).toHaveLength(1);
-  });
-});
-
-// The theme is chosen here and nowhere else. There is no reason to keep something touched
-// a few times a year in a place seen every time
-describe("Settings › THEME", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    keyChecks = 0;
-    mockCommands();
-  });
-
-  afterEach(() => {
-    cleanup();
-    clearMocks();
-    // The choice stays in the module. It is reset so it does not carry into the next test
-    chooseTheme("system");
-    localStorage.clear();
-    delete document.documentElement.dataset.theme;
-  });
-
-  it("starts on the remembered choice", async () => {
-    await renderSettings();
-
-    expect(themeChoice("システム").ariaPressed).toBe("true");
-  });
-
-  it("paints the app and remembers the choice", async () => {
-    await renderSettings();
-
-    fireEvent.click(themeChoice("ダーク"));
-
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(localStorage.getItem("theme")).toBe("dark");
-    expect(themeChoice("ダーク").ariaPressed).toBe("true");
-    expect(themeChoice("システム").ariaPressed).toBe("false");
-  });
-
-  // Pressing the selected item again makes a ToggleGroup report "nothing is selected".
-  // Settings has no such state, so pressing does not move the choice
-  it("keeps the choice when the selected one is pressed again", async () => {
-    await renderSettings();
-    fireEvent.click(themeChoice("ダーク"));
-
-    fireEvent.click(themeChoice("ダーク"));
-
-    expect(document.documentElement.dataset.theme).toBe("dark");
-    expect(themeChoice("ダーク").ariaPressed).toBe("true");
-  });
-});
-
-// The only place that names the build on the device. Without it, Android gives no clue at
-// all that an old build is still installed
-describe("Settings › the build", () => {
-  beforeEach(() => {
-    keyChecks = 0;
-    mockCommands();
-  });
-
-  afterEach(() => {
-    cleanup();
-    clearMocks();
-  });
-
-  it("names the build at the foot of the nav", async () => {
-    await renderSettings();
-
-    await expect(screen.findByText("Magical Merchant 1.2.3")).resolves.toBeDefined();
-  });
-
-  // A device without the permission must not fail here. Settings is the screen one comes to
-  // in order to fix sync, and failing to open is worse trouble than an unreadable version
-  it("says nothing when the version cannot be read", async () => {
-    appVersion = null;
-
-    await renderSettings();
-
-    expect(screen.getByRole("navigation", { name: "設定" })).toBeDefined();
-    await waitFor(() => expect(screen.queryByText(/Magical Merchant/u)).toBeNull());
-  });
-});
-
-// One long screen was split into three pages. These three tests decide which setting is on which page
-describe("Settings › the three pages", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    keyChecks = 0;
-    mockCommands();
-  });
-
-  afterEach(() => {
-    Reflect.deleteProperty(navigator, "userAgent");
-    cleanup();
-    clearMocks();
-    localStorage.clear();
-  });
-
-  it("opens on 一般 and holds the language, the theme and the window", async () => {
-    // The fullscreen row is Mac only. The host device's UA must not change the result
-    pretendUserAgent(MAC);
-
-    await renderSettings();
-
-    expect(navRow("一般").ariaCurrent).toBe("page");
-    expect(screen.getByRole("group", { name: "言語" })).toBeDefined();
-    expect(screen.getByRole("group", { name: "テーマ" })).toBeDefined();
-    expect(screen.getByLabelText("起動時に全画面")).toBeDefined();
-  });
-
-  it("holds the templates and the glyphs on 記録", async () => {
-    await renderSettings("記録");
-
-    expect(screen.getByRole("link", { name: "テンプレートを管理" })).toBeDefined();
-    await waitFor(() => expect(screen.getByLabelText("特殊文字")).toBeDefined());
-    // Changing the page leaves none of the previous page's controls behind
-    expect(screen.queryByRole("group", { name: "言語" })).toBeNull();
-  });
-
-  it("holds the connection code and the bucket on 同期", async () => {
-    await renderSettings("同期");
-
-    expect(screen.getByLabelText("接続コード")).toBeDefined();
-    expect(screen.getByLabelText("バケットの URL")).toBeDefined();
-  });
-
-  // Nothing on a phone shows the sync while it is well, so its switches are asked for here
-  it("opens the sync's details from its page on a phone", async () => {
-    connected = true;
-    await renderSettings("同期");
-    expect(screen.queryByText("自動同期")).toBeNull();
-
-    await page.viewport(390, 844);
-    fireEvent.click(await screen.findByRole("button", { name: "開く" }));
-
-    expect(shellOf?.sheet()).toBe("sync");
-  });
-
-  // Without a bucket the details only say so, and lead back to this page
-  it("offers no details of a sync that is not set up", async () => {
-    await renderSettings("同期");
-    await page.viewport(390, 844);
-
-    await waitFor(() => expect(screen.getByLabelText("接続コード")).toBeDefined());
-    expect(screen.queryByText("自動同期")).toBeNull();
-  });
-
-  // A page is rebuilt on every switch, but the sync state belongs to Settings. A URL typed
-  // and not tried yet is still there after a look at another page
-  it("keeps a bucket's URL typed but not tried across a page switch", async () => {
-    await renderSettings("同期");
-    const typed = "https://r2.example/notes";
-    fireEvent.input(screen.getByLabelText("バケットの URL"), { target: { value: typed } });
-
-    fireEvent.click(navRow("一般"));
-    fireEvent.click(navRow("同期"));
-
-    expect(screen.getByLabelText<HTMLInputElement>("バケットの URL").value).toBe(typed);
-  });
-
-  // The sync popover's "open Settings" is about the sync page. Landing on the general page left the
-  // user one tap short of the thing it was talking about
-  it("opens on the page the link names", async () => {
-    await renderSettings(undefined, "/?page=sync");
-
-    expect(navRow("同期").ariaCurrent).toBe("page");
-    expect(screen.getByLabelText("バケットの URL")).toBeDefined();
-  });
-
-  it("falls back to 一般 when the link names no page it has", async () => {
-    await renderSettings(undefined, "/?page=bogus");
-
-    expect(navRow("一般").ariaCurrent).toBe("page");
-  });
-});
-
-// Mobile is too narrow to show the list and a page at once, so they are sent one at a time
-describe("Settings › on a phone", () => {
-  beforeEach(() => {
-    localStorage.clear();
-    keyChecks = 0;
-    mockCommands();
-  });
-
-  afterEach(async () => {
-    cleanup();
-    clearMocks();
-    localStorage.clear();
-    await page.viewport(1280, 800);
-  });
-
-  it("shows the list first, then one page, and comes back", async () => {
-    await renderSettings();
-    await page.viewport(414, 896);
-
-    expect(screen.queryByRole("group", { name: "言語" })).toBeNull();
-
-    fireEvent.click(navRow("一般"));
-    expect(screen.getByRole("group", { name: "言語" })).toBeDefined();
-
-    // The way back is the round button at the foot (and a stroke to the right), which runs
-    // this. The page hands it over in an effect once the narrow width is known, so it is
-    // waited for rather than assumed
-    await waitFor(() => expect(shellOf?.headerBack()).toBeTypeOf("function"));
-    shellOf?.headerBack()?.();
-    await waitFor(() => expect(screen.queryByRole("group", { name: "言語" })).toBeNull());
-    expect(navRow("一般")).toBeDefined();
-  });
-
-  // A link that names a page has already chosen; showing the list first would undo that
-  it("skips the list when the link names a page", async () => {
-    await renderSettings(undefined, "/?page=sync");
-    await page.viewport(414, 896);
-
-    expect(screen.getByLabelText("バケットの URL")).toBeDefined();
-    await waitFor(() => expect(shellOf?.headerBack()).toBeTypeOf("function"));
   });
 });

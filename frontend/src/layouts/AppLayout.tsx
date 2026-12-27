@@ -46,7 +46,7 @@ import {
   startsTypedSearch,
 } from "../lib/shortcuts";
 import type { ShortcutName } from "../lib/shortcuts";
-import { ROUTES, routeLabel, settingsPage } from "../lib/routes";
+import { CONNECTION_ROUTE, ROUTES, routeLabel } from "../lib/routes";
 import { footPlaces } from "../lib/foot-places";
 import { pageRows } from "../lib/key-rows";
 import { makeRows } from "../lib/make-rows";
@@ -109,8 +109,8 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   media.addEventListener("change", onSchemeChange);
   onCleanup(() => media.removeEventListener("change", onSchemeChange));
 
-  // A failure is the one thing that interrupts (ADR 0011). A toast passes on its own where the
-  // popover stood over the page; the mark at the foot stays. Only an alert speaks, not every status
+  // A failure is the one thing that interrupts (ADR 0011), and it interrupts with a toast, which
+  // passes on its own; the mark at the foot stays. Only an alert speaks, not every status
   createEffect(sync.alertVersion, (version) => {
     if (version > 0) {
       shell.showToast(syncAlertText(sync.status()));
@@ -701,7 +701,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             lift={keyboard()}
             onFirstDevice={() => {
               shell.closeSheet();
-              navigate(settingsPage("sync"));
+              navigate(CONNECTION_ROUTE);
             }}
             onClose={shell.closeSheet}
           />

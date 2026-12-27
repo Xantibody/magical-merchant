@@ -86,13 +86,13 @@ const NOTE_SHEET = `
     <div class="foot-sheet">
       <div class="foot-sheet-body">
         <div class="sheet-words tag-editor">
-          <span class="tag-editor-own">
+          <span class="sheet-own">
             <button class="sheet-word">#daily</button>
-            <button class="tag-editor-remove">${ICON}</button>
+            <button class="sheet-own-remove">${ICON}</button>
           </span>
-          <span class="tag-editor-own">
+          <span class="sheet-own">
             <button class="sheet-word">#2026-08</button>
-            <button class="tag-editor-remove">${ICON}</button>
+            <button class="sheet-own-remove">${ICON}</button>
           </span>
           <input class="tag-editor-input" />
           <div class="sheet-words tag-editor-offered">
@@ -182,7 +182,7 @@ describe("the small controls on a phone", () => {
     ["the word at the foot, and what makes one", NOTE_LIST, ".foot-word"],
     ["the rows of the note list", NOTE_LIST, ".list-row"],
     ["the way back and what can be done with a note", NOTE, ".foot-word"],
-    ["a tag's × and the tags in use", NOTE_SHEET, ".tag-editor-remove, .tag-editor-offered *"],
+    ["a tag's × and the tags in use", NOTE_SHEET, ".sheet-own-remove, .tag-editor-offered *"],
     ["the rows of an open note's sheet", NOTE_SHEET, ".pick-row"],
     ["what a search is narrowed by, and its field", SEARCH, ".sheet-word, .foot-word, input"],
   ])("takes a tap anywhere within 44px of %s", async (_place, html, selector) => {

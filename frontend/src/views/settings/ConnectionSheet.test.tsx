@@ -3,9 +3,8 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@solidjs/testing-li
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { createSignal } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import SyncPage, { createSyncSettings } from "./SyncPage";
+import ConnectionSheet, { createConnection } from "./ConnectionSheet";
 import { t } from "../../lib/i18n";
-import { ShellProvider } from "../../lib/shell";
 
 const BUCKET = { bucket_url: "https://r2.example/notes", region: "auto", key_id: "key-id" };
 const NO_BUCKET = { bucket_url: "", region: "", key_id: "" };
@@ -53,15 +52,15 @@ function mockCommands(): void {
   });
 }
 
-/** The page with the message line Settings puts under it. */
+/** The sheet, and what it has said in passing (a toast in the app). */
 function Page(): JSX.Element {
-  const [message, setMessage] = createSignal("");
-  const sync = createSyncSettings({ setMessage, flash: setMessage });
+  const [said, setSaid] = createSignal("");
+  const connection = createConnection(setSaid);
   return (
-    <ShellProvider>
-      <SyncPage sync={sync} />
-      <p>{message()}</p>
-    </ShellProvider>
+    <>
+      <ConnectionSheet connection={connection} onClose={() => {}} />
+      <p>{said()}</p>
+    </>
   );
 }
 
@@ -69,21 +68,25 @@ const field = (label: string): HTMLInputElement => screen.getByLabelText<HTMLInp
 const type = (label: string, value: string): void => {
   fireEvent.input(field(label), { target: { value } });
 };
-/** The button of the bucket's row: the connection code's row has one of the same name over it. */
-const connectButton = (): HTMLElement =>
-  screen.getAllByRole("button", { name: "つなぐ" }).at(-1) as HTMLElement;
+const press = (name: string): void => {
+  fireEvent.click(screen.getByRole("button", { name }));
+};
+const connectWord = (): Promise<HTMLElement> => screen.findByRole("button", { name: "つなぐ" });
 
-/** Opens the page and waits until the device has said whether it is connected. */
+/** Opens the sheet: it is not there until the device has said whether it is connected. */
 async function open(): Promise<void> {
   render(() => <Page />);
-  await waitFor(() =>
-    expect(
-      screen.queryByLabelText("バケットの URL") ?? screen.queryByText(t().settings.connected),
-    ).not.toBeNull(),
-  );
+  await screen.findByRole("dialog", { name: t().settings.bucket });
 }
 
-describe("SyncPage", () => {
+/** The same on a device without a bucket, on to the bucket's own values. */
+async function openValues(): Promise<void> {
+  await open();
+  press("1 台目を設定する");
+  await screen.findByLabelText("バケットの URL");
+}
+
+describe("ConnectionSheet", () => {
   beforeEach(() => {
     config = NO_BUCKET;
     hasKey = false;
@@ -102,29 +105,34 @@ describe("SyncPage", () => {
   });
 
   it("connects with the four values, and keeps no secret on the screen", async () => {
-    await open();
+    await openValues();
     expect(field("リージョン").value).toBe("auto");
     type("バケットの URL", BUCKET.bucket_url);
     type("アクセスキー ID", BUCKET.key_id);
     // Without a secret, and none on this device, there is nothing to try
-    expect(connectButton()).toHaveProperty("disabled", true);
+    await waitFor(() => expect(field("アクセスキー ID").value).toBe(BUCKET.key_id));
+    expect(screen.queryByRole("button", { name: "つなぐ" })).toBeNull();
     type("シークレットアクセスキー", "secret");
 
-    fireEvent.click(connectButton());
+    fireEvent.click(await connectWord());
 
     await waitFor(() => expect(screen.getByText(t().settings.connected)).toBeDefined());
     expect(sent).toStrictEqual([["connect_sync", { connection: { ...BUCKET, secret: "secret" } }]]);
     expect(screen.getByText(t().settings.connectedMessage)).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "変更" }));
+    press("変更");
+    await screen.findByLabelText("シークレットアクセスキー");
     expect(field("シークレットアクセスキー").value).toBe("");
   });
 
+  // A device that syncs already has said it all in one line, so the four values are not there
+  // until they are asked for
   it("connects with the code of another device", async () => {
     await open();
+    expect(screen.queryByLabelText("バケットの URL")).toBeNull();
     type("接続コード", "mm1-abc");
 
-    fireEvent.click(screen.getAllByRole("button", { name: "つなぐ" })[0] as HTMLElement);
+    fireEvent.click(await connectWord());
 
     await waitFor(() => expect(screen.getByText(t().settings.connected)).toBeDefined());
     expect(sent).toStrictEqual([["connect_sync_with_code", { code: "mm1-abc" }]]);
@@ -132,13 +140,13 @@ describe("SyncPage", () => {
 
   // What was typed is what has to be mended, so it stays
   it("says why a connection did not work and keeps what was typed", async () => {
-    await open();
+    await openValues();
     refusal = { kind: "noBucket" };
     type("バケットの URL", "https://r2.example/nots");
     type("アクセスキー ID", "key-id");
     type("シークレットアクセスキー", "secret");
 
-    fireEvent.click(connectButton());
+    fireEvent.click(await connectWord());
 
     await waitFor(() =>
       expect(screen.getByText(t().settings.connectFailed(t().sync.reasons.noBucket))).toBeDefined(),
@@ -168,11 +176,12 @@ describe("SyncPage", () => {
     config = BUCKET;
     hasKey = true;
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "変更" }));
+    press("変更");
+    await screen.findByLabelText("バケットの URL");
     type("バケットの URL", "https://r2.example/other");
-    expect(connectButton()).toHaveProperty("disabled", false);
+    await connectWord();
 
-    fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
+    press("やめる");
 
     await waitFor(() => expect(screen.getByText(BUCKET.bucket_url)).toBeDefined());
     expect(sent).toStrictEqual([]);
@@ -184,13 +193,13 @@ describe("SyncPage", () => {
     config = BUCKET;
     hasKey = true;
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "変更" }));
+    press("変更");
     const answer = Promise.withResolvers<null>();
     pending = answer.promise;
 
-    fireEvent.click(connectButton());
+    fireEvent.click(await connectWord());
 
-    const cancel = screen.getByRole("button", { name: "キャンセル" });
+    const cancel = screen.getByRole("button", { name: "やめる" });
     await waitFor(() => expect(cancel).toHaveProperty("disabled", true));
     answer.resolve(null);
     await waitFor(() => expect(screen.getByText(t().settings.connectedMessage)).toBeDefined());
@@ -205,7 +214,7 @@ describe("SyncPage", () => {
     await waitFor(() => expect(screen.getByText(BUCKET.bucket_url)).toBeDefined());
     expect(screen.queryByLabelText("バケットの URL")).toBeNull();
     type("シークレットアクセスキー", "secret");
-    fireEvent.click(connectButton());
+    fireEvent.click(await connectWord());
 
     await waitFor(() =>
       expect(sent).toStrictEqual([
@@ -254,6 +263,7 @@ describe("SyncPage", () => {
     fireEvent.pointerDown(button, { pointerType: "mouse" });
 
     await waitFor(() => expect(sent).toStrictEqual([["disconnect_sync", {}]]), { timeout: 3000 });
-    await waitFor(() => expect(field("バケットの URL").value).toBe(""));
+    await waitFor(() => expect(field("接続コード").value).toBe(""));
+    expect(screen.getByRole("button", { name: "1 台目を設定する" })).toBeDefined();
   });
 });

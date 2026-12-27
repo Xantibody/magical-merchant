@@ -64,14 +64,21 @@ describe("SyncDetails", () => {
     cleanup();
   });
 
-  // "Open Settings" is said about the sync page. Landing on the general page left the user
-  // one tap short of it, and on a phone looking at the list of pages
-  it("sends the unset device to the sync page of Settings", async () => {
+  // Landing on the list of settings would leave the user one press short of what they were told of
+  it("sends the unset device to where a bucket is connected", async () => {
     const { history } = mount("needs-setup");
 
-    fireEvent.click(screen.getByRole("button", { name: "設定を開く" }));
+    fireEvent.click(screen.getByRole("button", { name: "つなぐ" }));
 
-    await waitFor(() => expect(history.get()).toBe("/settings?page=sync"));
+    await waitFor(() => expect(history.get()).toBe("/settings?ask=connection"));
+  });
+
+  it("leads to the bucket from a sync that works", async () => {
+    const { history } = mount("success");
+
+    fireEvent.click(screen.getByRole("button", { name: "バケット" }));
+
+    await waitFor(() => expect(history.get()).toBe("/settings?ask=connection"));
   });
 
   // Pressed, they would only spring back: Nix writes the file they are kept in
@@ -124,6 +131,6 @@ describe("SyncDetails", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "つなぎ直す" }));
 
-    await waitFor(() => expect(history.get()).toBe("/settings?page=sync"));
+    await waitFor(() => expect(history.get()).toBe("/settings?ask=connection"));
   });
 });

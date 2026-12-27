@@ -1,5 +1,7 @@
-import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import Choices from "./Choices";
+import type { Choice } from "./Choices";
 import FootSheet from "./FootSheet";
 import RecordDays from "./RecordDays";
 import { typedInvoke } from "../lib/commands";
@@ -37,14 +39,6 @@ const SEARCH_DEBOUNCE_MS = 200;
 /** As many of the most used tags as fit on a phone's line or two. */
 const TAGS_OFFERED = 6;
 
-/** One word a search is narrowed by. */
-interface Choice {
-  id: string;
-  label: string;
-  on: boolean;
-  run: () => void;
-}
-
 function kindLabel(kind: SearchKind): string {
   return kind === "all" ? t().common.all : MODE_LABELS[HIT_ROUTES[kind]];
 }
@@ -73,25 +67,6 @@ async function findRecords(condition: SearchCondition): Promise<SearchHit[]> {
     asked.filter((args) => args !== null).map((args) => typedInvoke("search_records", args)),
   );
   return newestFirst(answers.flat());
-}
-
-function Choices(props: { label: string; choices: Choice[] }): JSX.Element {
-  return (
-    <div class="sheet-words" role="group" aria-label={props.label}>
-      <For each={props.choices} keyed={(choice) => choice.id}>
-        {(choice) => (
-          <button
-            type="button"
-            class="sheet-word"
-            aria-pressed={choice().on ? "true" : "false"}
-            onClick={() => choice().run()}
-          >
-            {choice().label}
-          </button>
-        )}
-      </For>
-    </div>
-  );
 }
 
 /**

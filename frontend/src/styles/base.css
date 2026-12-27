@@ -28,7 +28,7 @@
   /* What the browser draws itself (the date picker, a bare button) follows the app's theme.
      normalize sets this from the OS, so an app in light on a dark OS got dark controls.
      data-theme always holds the resolved theme, so "system" still follows the OS through it.
-     The scrollbar thumb and the caret do not: normalize colours them from the OS directly */
+     The scrollbar thumb does not: normalize colours it from the OS directly */
   color-scheme: light;
   --app-surface: var(--gray-0);
   --app-surface-2: var(--gray-1);
@@ -131,6 +131,8 @@
 }
 
 html {
+  /* A field is told by its caret alone, and normalize draws that in its indigo link colour */
+  caret-color: var(--app-text);
   padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
 }
@@ -228,45 +230,4 @@ body {
 .icon-button:hover,
 .icon-button[aria-expanded="true"] {
   background: var(--app-surface-2);
-}
-
-/* ---------------- Shared buttons ---------------- */
-
-.button-primary,
-.button-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 9px 18px;
-  border-radius: 9px;
-  font-size: 13px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.button-primary {
-  background: var(--app-accent);
-  color: var(--app-on-accent);
-  border: 1px solid var(--app-accent);
-}
-
-.button-primary:hover:not(:disabled) {
-  background: var(--app-text);
-  border-color: var(--app-text);
-}
-
-.button-secondary {
-  background: var(--app-input-bg);
-  color: var(--app-text-muted);
-  border: 1px solid var(--app-border);
-}
-
-.button-secondary:hover {
-  background: var(--app-surface-2);
-}
-
-.button-primary:disabled {
-  opacity: 0.4;
-  cursor: default;
 }

@@ -1,7 +1,7 @@
 import { flush } from "solid-js";
 import { describe, it, expect, afterEach } from "vitest";
 import { setLocale } from "./i18n";
-import { HIT_ROUTES, MODE_LABELS, ROUTES, routeLabel, settingsPage } from "./routes";
+import { HIT_ROUTES, MODE_LABELS, ROUTES, routeLabel } from "./routes";
 
 // The three surfaces are named in the order a record ripens: Scrawl (scribbled down) ->
 // Note (one document) -> Codex (a document that keeps being added to). They are proper
@@ -47,13 +47,5 @@ describe("routeLabel", () => {
 
   it("reads a path no route knows as Scrawl, where the app falls back to", () => {
     expect(routeLabel("/nowhere")).toBe("Scrawl");
-  });
-});
-
-// The sync popover's "open Settings" used to land on the general page, one tap short of
-// the sync page it was talking about. The page rides on the URL so a link can name it
-describe("settingsPage", () => {
-  it("names the page in the query so Settings opens on it", () => {
-    expect(settingsPage("sync")).toBe("/settings?page=sync");
   });
 });

@@ -4,7 +4,7 @@ import { useNavigate } from "@solidjs/router";
 import PickRows from "./PickRows";
 import { t } from "../lib/i18n";
 import type { PickRow } from "../lib/pick";
-import { settingsPage } from "../lib/routes";
+import { CONNECTION_ROUTE } from "../lib/routes";
 import { formatRelativeTime } from "../lib/sync";
 import type { SyncState, SyncStatus } from "../lib/sync";
 
@@ -73,14 +73,14 @@ export default function SyncDetails(props: SyncDetailsProps): JSX.Element {
   /** The last round did not get through, so there is a reason to show and a retry to offer. */
   const stopped = (): boolean => status() === "error" || status() === "offline";
 
-  const openSettings = (): void => {
+  const openConnection = (): void => {
     props.onClose();
-    navigate(settingsPage("sync"));
+    navigate(CONNECTION_ROUTE);
   };
 
   const rows = createMemo((): PickRow[] => {
     if (status() === "needs-setup") {
-      return [{ id: "settings", label: t().sync.openSettings, run: openSettings }];
+      return [{ id: "bucket", label: t().settings.connect, run: openConnection }];
     }
     const { sync } = props;
     return [
@@ -103,7 +103,7 @@ export default function SyncDetails(props: SyncDetailsProps): JSX.Element {
         },
       },
       status() === "no-key"
-        ? { id: "reconnect", label: t().sync.reconnect, run: openSettings }
+        ? { id: "bucket", label: t().sync.reconnect, run: openConnection }
         : {
             id: "now",
             label: stopped() ? t().common.retry : t().sync.now,
@@ -112,6 +112,9 @@ export default function SyncDetails(props: SyncDetailsProps): JSX.Element {
               void sync.syncNow();
             },
           },
+      ...(status() === "no-key"
+        ? []
+        : [{ id: "bucket", label: t().settings.bucket, run: openConnection }]),
     ];
   });
 

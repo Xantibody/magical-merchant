@@ -79,7 +79,12 @@ type SheetName =
   | "backlinks"
   | "link"
   | "today"
-  | "promote";
+  | "promote"
+  | "language"
+  | "theme"
+  | "glyphs"
+  | "outside"
+  | "connection";
 
 interface Toast {
   message: string;
@@ -98,7 +103,7 @@ export interface Shell {
   closeSheet: () => void;
   /**
    * One level out. A screen with a level of its own under the route (a note opened from the
-   * list, a Settings page) hands its "back" here, so the word at a phone's foot, the stroke to
+   * list, a template) hands its "back" here, so the word at a phone's foot, the stroke to
    * the right and Android's back all take the same step. Null at the top of a surface, where
    * there is nothing further out.
    */

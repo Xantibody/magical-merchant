@@ -32,8 +32,8 @@ function iconNames(): string[] {
 describe("Icon table", () => {
   it("reads the names out of the table", () => {
     // Both spellings of a key: quoted (with a hyphen) and bare
-    expect(iconNames()).toContain("map-pin");
-    expect(iconNames()).toContain("trash");
+    expect(iconNames()).toContain("list-checks");
+    expect(iconNames()).toContain("copy");
   });
 
   it("has no entry that no source names", () => {

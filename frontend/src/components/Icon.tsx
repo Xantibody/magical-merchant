@@ -4,15 +4,9 @@ import type { JSX } from "@solidjs/web";
 const ICONS = {
   table: () => import("@phosphor-icons/core/assets/regular/table.svg?raw"),
   list: () => import("@phosphor-icons/core/assets/regular/list.svg?raw"),
-  folder: () => import("@phosphor-icons/core/assets/regular/folder.svg?raw"),
-  "circle-half": () => import("@phosphor-icons/core/assets/regular/circle-half.svg?raw"),
-  "caret-right": () => import("@phosphor-icons/core/assets/regular/caret-right.svg?raw"),
   "caret-down": () => import("@phosphor-icons/core/assets/regular/caret-down.svg?raw"),
   "arrow-line-down": () => import("@phosphor-icons/core/assets/regular/arrow-line-down.svg?raw"),
   pencil: () => import("@phosphor-icons/core/assets/regular/pencil.svg?raw"),
-  trash: () => import("@phosphor-icons/core/assets/regular/trash.svg?raw"),
-  plus: () => import("@phosphor-icons/core/assets/regular/plus.svg?raw"),
-  "cloud-check": () => import("@phosphor-icons/core/assets/regular/cloud-check.svg?raw"),
   "battery-full": () => import("@phosphor-icons/core/assets/regular/battery-full.svg?raw"),
   "battery-high": () => import("@phosphor-icons/core/assets/regular/battery-high.svg?raw"),
   "battery-medium": () => import("@phosphor-icons/core/assets/regular/battery-medium.svg?raw"),
@@ -39,7 +33,6 @@ const ICONS = {
   "corners-in": () => import("@phosphor-icons/core/assets/regular/corners-in.svg?raw"),
   copy: () => import("@phosphor-icons/core/assets/regular/copy.svg?raw"),
   x: () => import("@phosphor-icons/core/assets/regular/x.svg?raw"),
-  "file-text": () => import("@phosphor-icons/core/assets/regular/file-text.svg?raw"),
   // AIDEV-NOTE: a fill weight, when one is needed, is registered as one entry with -fill on the
   // name (from assets/fill/). There is no weight argument
 } as const;

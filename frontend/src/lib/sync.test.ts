@@ -162,7 +162,7 @@ describe("createSyncState readiness", () => {
       expect(state.status()).toBe("no-key");
     });
     expect(state.message()).toBe(t().sync.noKey);
-    // Found out at launch: the popover opens, as it would for a sync that failed
+    // Found out at launch: it is said once, as a sync that failed would be
     expect(state.alertVersion()).toBe(1);
     dispose();
   });

@@ -1,4 +1,4 @@
-import { flush } from "solid-js";
+import { flush, lazy } from "solid-js";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
@@ -27,6 +27,8 @@ vi.mock(import("@tauri-apps/api/app"), () => ({
     return Promise.resolve({ unregister: () => Promise.resolve() });
   },
   exit: android.exit,
+  // Read by Settings, the one real screen mounted here
+  getVersion: () => Promise.resolve("1.2.3"),
 }));
 
 // AppLayout owns its ShellProvider, so the shell and the URL are read from inside a route. Every
@@ -87,6 +89,8 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
     sync_on_start: false,
   }),
   has_sync_key: () => true,
+  is_sync_config_editable: () => true,
+  list_glyphs: () => [],
   read_glyphs: () => [],
   "plugin:deep-link|get_current": () => null,
   "plugin:geolocation|check_permissions": () => ({
@@ -125,12 +129,21 @@ function mockCommands(): void {
 
 const ROUTE_PATHS = ["/", "/notes", "/codex", "/templates", "/settings"];
 
-/** Mounts the chrome at `/`, then moves to `path` the way a press inside the app would. */
-async function renderApp(path = "/"): Promise<void> {
+/**
+ * Mounts the chrome at `/`, then moves to `path` the way a press inside the app would. A test
+ * about what a screen and the chrome do together names the real one in `screens`.
+ */
+async function renderApp(
+  path = "/",
+  screens: Record<string, () => JSX.Element> = {},
+): Promise<void> {
   render(() => (
     <TestRouter
       root={AppLayout}
-      screens={Object.fromEntries(ROUTE_PATHS.map((routePath) => [routePath, Screen]))}
+      screens={{
+        ...Object.fromEntries(ROUTE_PATHS.map((routePath) => [routePath, Screen])),
+        ...screens,
+      }}
     />
   ));
   await waitFor(() => expect(location?.pathname).toBe("/"));
@@ -894,12 +907,16 @@ describe("AppLayout › the first run", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("goes to where the first device is set up", async () => {
-    await renderApp("/");
+  // The place changes and a sheet is asked for in the same moment: the change must not fold it
+  it("goes to where the first device is set up, and raises it", async () => {
+    // Loaded when it is first gone to, as in the app: the order of the two hangs on that
+    await renderApp("/", { "/settings": lazy(() => import("../views/Settings")) });
 
     fireEvent.click(await screen.findByRole("button", { name: "1 台目を設定する" }));
 
     await waitFor(() => expect(location?.pathname).toBe("/settings"));
-    expect(screen.queryByLabelText("接続コード")).toBeNull();
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "バケット" })).not.toBeNull());
+    await sleep(50);
+    expect(screen.queryByRole("dialog", { name: "バケット" })).not.toBeNull();
   });
 });

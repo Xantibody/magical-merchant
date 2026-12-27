@@ -15,7 +15,7 @@ import type { MilkdownPlugin } from "@milkdown/kit/ctx";
  * It is not removed once writing starts. In a template with two questions under one
  * heading, if the first character removed the example with it, the example would be lost at
  * the exact moment of answering the second question. When it gets in the way, the whole set
- * can be hidden from the `...` menu.
+ * can be hidden from the note's sheet.
  */
 function render(lines: string[]): HTMLElement {
   const box = document.createElement("div");
