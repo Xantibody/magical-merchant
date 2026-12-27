@@ -84,8 +84,8 @@ enum Command {
     },
     /// Send and receive notes through the bucket, without opening the app
     ///
-    /// Set the server up and log in from the app's Settings first; this reads
-    /// the URL and the saved login. Progress is printed per round.
+    /// Connect a bucket in the app's Settings first, or let Nix name a file with a
+    /// connection code; this reads what either left. Progress is printed as it goes.
     Sync,
     /// Read the Scrawl or append to today's
     #[command(subcommand)]
