@@ -28,7 +28,6 @@ function mountBrowse(tagCount: number): void {
         <main class="app-main">
           <div class="browse">
             <aside class="browse-facets" aria-label="絞る">
-              <h1 class="browse-title">絞る</h1>
               <div class="browse-group" role="group" aria-label="種類">${chips(3)}</div>
               <div class="browse-group browse-group--tags" role="group" aria-label="タグ">
                 ${chips(tagCount)}

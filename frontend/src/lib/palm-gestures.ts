@@ -5,8 +5,8 @@
  *
  * Touch events, not pointer events. A pointer stream is cancelled the moment the browser takes
  * a stroke for its own scroll; touchmove keeps arriving either way. A mouse has none of this: on a wide
- * window every one of these strokes has a visible control instead (the shelf's rail stands beside
- * the page, a row shows its actions on hover, the search button is at the foot of the rail).
+ * window every one of these strokes has a control instead (the grip on the page's edge, a row's
+ * actions on hover, the word at the foot).
  *
  * One listener on the app, not one per surface, so the rule is the only arbiter: a row
  * listening for itself could not know that the same stroke is also the way back.
@@ -230,7 +230,7 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
       onRow: row !== null && target.closest("[data-swipe-actions]") === null,
       sideScroll: sideScroller(target, root),
       inText: target.closest(TEXT) !== null,
-      onSheetBar: screen.sheet && target.closest(".place-switch") !== null,
+      onSheetBar: screen.sheet && target.closest(".foot-line") !== null,
     };
   };
 

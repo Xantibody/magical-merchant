@@ -289,8 +289,6 @@ export default function Browse(): JSX.Element {
   return (
     <div class="browse">
       <aside class="browse-facets" aria-label={t().browse.title}>
-        <h1 class="browse-title">{t().browse.title}</h1>
-
         <div class="browse-group" role="group" aria-label={t().browse.kind}>
           <span class="browse-group-label">{t().browse.kind}</span>
           <For each={kinds()}>

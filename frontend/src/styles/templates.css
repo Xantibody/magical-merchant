@@ -185,10 +185,10 @@
 
 /* ---------------- Picker menu / sheet ---------------- */
 
-/* On a wide window it is a dropdown hung from the top of .list-pane, its positioning
-   reference, opened from the + ring's template choice */
+/* On a wide window it stands on the list's foot, over the + whose ring's template choice opened
+   it. .list-pane is its positioning reference */
 .template-picker {
-  top: 46px;
+  bottom: var(--foot-h);
   right: 14px;
   width: 236px;
   padding: 6px;
@@ -263,8 +263,11 @@
 
 /* ---------------- Management screen ---------------- */
 
-.templates .list-pane-head {
-  gap: 8px;
+/* No month over them, so the first name starts where a list's first month does */
+@media (min-width: 768px) {
+  .templates .list-scroll {
+    padding-top: 28px;
+  }
 }
 
 /* Two lines: the name alone, then the title it makes today. Sharing one line with the
@@ -273,6 +276,7 @@
   flex-direction: column;
   align-items: stretch;
   gap: 1px;
+  padding-block: 7px;
 }
 
 .templates-row-head {
@@ -315,8 +319,7 @@
 
 .templates-file-hint {
   margin: 0;
-  padding: 10px 14px calc(14px + var(--safe-bottom));
-  border-top: 1px solid var(--app-hairline);
+  padding: 10px 28px 0;
   font-size: 12px;
   line-height: 1.6;
   color: var(--app-text-muted);

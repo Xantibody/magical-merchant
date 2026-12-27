@@ -82,27 +82,36 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
 1. Memo/editor area always occupies the full remaining space
 2. Minimal chrome — actions hidden until hover (PC) / revealed on touch
 3. Content columns cap at ~640–680px and center
-4. A wide window is a 64px rail of places, then (Note / Codex) the list, then
-   the page. The rail never folds; the list tucks under the page with its grip
-   or `⌘\`. The note panel (`⌘.`) and the search field (`⌘K`) open from a key
-   or a visible control. State is the status line at the top of the rail
+4. A wide window is one page parted by one line: the list on its left where
+   there is one (`--list-w`), the page on its right, and one word at the foot of
+   the list's column. No bar, no box round a pane, no second surface colour. What
+   can be done from here is a row on a board (`lib/key-rows.ts`,
+   `components/KeyPanel.tsx`) that the word or a held ⌘ calls: a new action gets a
+   row there, not a button on the page. A phone draws the same line under a day
+   and a month heading and over its foot
 5. One way to each thing. A place is changed in one spot, a record is made
    from the ring, search has one field per screen: before adding a control,
    find the one that already does the job
-6. A control keeps its place from one screen to the next. The place pill, the
-   round button at the lower right and the status dot stand at the same spot
-   on every phone screen (`styles/layout.test.ts`); what a screen adds goes in
-   the room between them
+6. A control keeps its place from one screen to the next. The word at the lower
+   left, a phone's marks at the lower right and a wide window's line stand at the
+   same spot on every
+   screen (`styles/layout.test.ts`); what a screen adds goes in the room
+   between them
 7. Bottom docks (`capture-dock`, now only Scrawl's select-mode bar) float; the
    scroll area pads its bottom so content never hides under them
 
 ## Mobile (max-width: 767px)
 
+- **What is on the screen is what was written.** The bright text is the
+  writer's own; a tool, a date, a count or a state is not drawn until it is
+  called. Keep the information and take it off the page: the press that says it
+  is on the record itself, in the note's sheet (`…`), or behind the word at the
+  foot. What goes well is never announced; what failed is
 - No header: the page runs to the top edge, and everything pressed is at the
-  foot — the place pill at the lower left, the page's one round button at the
-  lower right, the status dot alone in the top right corner
-- One pane at a time; a level's way back is the round button after the pill
-  (a stroke to the right and Android's back do the same); hit targets ≥ 44px
+  foot — one word at the lower left (`components/FootLine.tsx`), the page's
+  marks at the lower right, no box or shadow round either (`styles/foot.css`)
+- One pane at a time; a level's way back is that same word, reading ‹ (a stroke
+  to the right and Android's back do the same); hit targets ≥ 44px
 - A popover opens beside the control that opened it (`lib/popover-place.ts`),
   not at a fixed place: the controls are at the foot, so it opens upward
 - A control drawn smaller than that keeps its look and takes the rest as a box

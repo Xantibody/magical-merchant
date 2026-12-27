@@ -1,26 +1,20 @@
 /**
- * While ⌘ (Ctrl) is held, floats the keys that work right now on the buttons' shoulders.
- *
- * Vimium's "f labels every link" is the approach for a page with dozens of entry
- * points; this app has ten or so. Not enough to assign a letter per element, so
- * the shape chosen is: hold the modifier when you want to learn them and they
- * appear. The hidden actions do not turn into a permanent cheat sheet.
- *
- * The badge itself is drawn by the `data-hint-key` pseudo-element (`styles/base.css`),
- * so this only holds "show / hide". Not one DOM node is added.
+ * Whether ⌘ (Ctrl) is being held, which is the question a wide window's boards answer: what can
+ * be done from here, and with which key (`lib/key-rows.ts`). Holding it is asking to be shown the
+ * keys; what is hidden does not have to turn into a permanent cheat sheet for that.
  */
 
 import { createSignal, onCleanup } from "solid-js";
 import type { Accessor } from "solid-js";
 
-/** From press to badge. A normal shortcut, pressed and released at once, shows nothing. */
+/** From press to boards. A normal shortcut, pressed and released at once, shows nothing. */
 export const HINT_HOLD_MS = 300;
 
 const MODIFIER_KEYS = new Set(["Meta", "Control"]);
 
 /**
- * Keys that do nothing on their own and only accompany ⌘. The badge says "⌘⇧S",
- * so that ⇧ cannot be the key that hides the badge.
+ * Keys that do nothing on their own and only accompany ⌘. A board says "⌘⇧S",
+ * so that ⇧ cannot be the key that hides the board.
  */
 const COMPANION_KEYS = new Set(["Shift", "Alt", "CapsLock"]);
 
@@ -55,13 +49,14 @@ export function createHints(enabled: boolean = supportsHover()): Hints {
     if (!enabled || COMPANION_KEYS.has(e.key)) {
       return;
     }
-    // A key other than a modifier means that shortcut is about to run. Badges
+    // A key other than a modifier means that shortcut is about to run. Boards
     // left on the screen it lands on make it unclear what just happened
     if (!MODIFIER_KEYS.has(e.key)) {
       hide();
       return;
     }
-    if (timer || visible()) {
+    // Repeats belong to a hold already counted, and one taken down stays down until the next
+    if (e.repeat || timer || visible()) {
       return;
     }
     timer = setTimeout(() => {

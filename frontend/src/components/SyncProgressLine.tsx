@@ -5,8 +5,9 @@ import type { SyncProgress } from "../lib/sync-status";
 
 /**
  * How far a long sync has come, at the top edge of the window: a thin line and the same in
- * words. The dot turns grey for a sync of a second too, and on a phone nobody watches it; a
- * device that was away for months reads for longer than that, and has to say so by itself.
+ * words. No other place says that a sync is under way unless it is asked, and for a sync of a
+ * second that is enough; a device that was away for months reads for longer than that, and has to
+ * say so by itself.
  * Nothing under it is blocked, so the page is written on as usual.
  */
 export default function SyncProgressLine(props: { progress: SyncProgress | null }): JSX.Element {

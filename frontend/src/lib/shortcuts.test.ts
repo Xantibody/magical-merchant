@@ -40,8 +40,7 @@ describe("shortcutLabel", () => {
     expect(shortcutLabel("noteNext")).toBe("⌘↓");
   });
 
-  // The two ways into a Codex. Both appear in the badge at a button's shoulder and spelled
-  // out on the rows of the overflow menu
+  // The two keys of a Codex, on the board ⌘ calls and spelled out in the note's panel
   it("prints the keys the Codex answers to", () => {
     setUserAgent(MAC);
 
@@ -49,8 +48,8 @@ describe("shortcutLabel", () => {
     expect(shortcutLabel("noteHistory")).toBe("⌘⇧H");
   });
 
-  // The key that tucks the list beside a note. The grip's badge and the palette's row are
-  // handed out from here
+  // The key that tucks the list beside a note. The board's row and the palette's are handed
+  // out from here
   it("prints the key that tucks the list", () => {
     setUserAgent(MAC);
     expect(shortcutLabel("sidebar")).toBe("⌘\\");

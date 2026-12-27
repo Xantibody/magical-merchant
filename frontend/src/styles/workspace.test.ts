@@ -511,7 +511,6 @@ describe("the note panel", () => {
               </div>
             </div>
           </main>
-          <button class="status-dot"></button>
         </div>
       </div>`;
     return element(".note-panel");
@@ -537,19 +536,12 @@ describe("the note panel", () => {
     expect(style.pointerEvents).toBe("none");
     expect(style.transform).toBe("matrix(1, 0, 0, 1, 24, 0)");
   });
-
-  // The dot floats over the panel's corner, so what the panel ends with must stop short of it
-  it("leaves the corner to the status dot", () => {
-    const panel = mountPanel("open");
-
-    expect(Number.parseInt(getComputedStyle(panel).paddingBottom, 10)).toBeGreaterThanOrEqual(36);
-  });
 });
 
 /**
- * The list is the middle pane of three: a fixed column between the shelf's rail and the
- * body, out unless the note's grip has tucked it. An invisible edge that opens it on hover
- * would leave a wide window with no visible way to the other notes (D1, D2).
+ * The list is a fixed column beside the body, out unless the note's grip has tucked it. An
+ * invisible edge that opens it on hover would leave a wide window with no visible way to the
+ * other notes (D1, D2).
  */
 function mountList(detail = false, panel = false): HTMLElement {
   document.body.innerHTML = `
@@ -559,7 +551,7 @@ function mountList(detail = false, panel = false): HTMLElement {
           <div class="workspace ${detail ? "workspace--detail" : ""}">
             <div class="list-pane">
               <div class="list-scroll"></div>
-              <div class="list-pane-head list-pane-foot"></div>
+              <div class="list-pane-foot"></div>
             </div>
             <div class="detail-pane ${panel ? "detail-pane--panel" : ""}"></div>
           </div>
@@ -580,16 +572,16 @@ describe("the list column", () => {
     await page.viewport(1280, 800);
   });
 
-  it("stands 280px wide and pushes the body to its right", async () => {
+  it("stands 300px wide and pushes the body to its right", async () => {
     await page.viewport(1280, 800);
     const pane = mountList();
 
     const rect = pane.getBoundingClientRect();
     const detail = element(".detail-pane").getBoundingClientRect();
 
-    expect(rect.width).toBeCloseTo(280, 0);
-    // Two sheets on the shelf's ground, a strip of it showing between them (palm.css)
-    expect(detail.left - rect.right).toBeCloseTo(12, 0);
+    expect(rect.width).toBeCloseTo(300, 0);
+    // One page: only the line on the list's own edge parts the two (palm.css)
+    expect(detail.left - rect.right).toBeCloseTo(0, 0);
   });
 
   it("runs down to the bottom of the page", async () => {
@@ -608,7 +600,7 @@ describe("the list column", () => {
     expect(getComputedStyle(mountList()).position).toBe("relative");
   });
 
-  // Rail + list + docked panel would leave the body too little at 860. While the panel
+  // List + docked panel would leave the body too little at 860. While the panel
   // is docked on a window that narrow, the list steps aside; with room it stays
   it.each([
     [860, "none"],
@@ -659,44 +651,203 @@ describe("the list column", () => {
   });
 });
 
-function mountViewerHead(): void {
+function mountViewer({ panel = false, peek = false } = {}): void {
   document.body.innerHTML = `
-    <div class="detail-pane">
-      <div class="detail-head">
-        <h1 class="note-title-view">題</h1>
-        <div class="detail-meta-line"><span>10月9日</span><span class="meta-tag">#a</span></div>
+    <div class="detail-pane ${panel || peek ? "detail-pane--panel" : ""}">
+      <div class="note-strip">
+        <button type="button" class="icon-button note-panel-toggle" aria-expanded="${panel}">…</button>
       </div>
+      <div class="detail-head"><h1 class="note-title-view">題</h1></div>
       <div class="detail-panes">
         <div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div>
       </div>
     </div>`;
 }
 
-describe("viewer head: title, then the date line, then the body", () => {
+describe("the viewer on a wide window: a title, then its words", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
+    await import("./palm.css");
+    await page.viewport(1280, 800);
   });
 
   afterEach(() => {
     document.body.innerHTML = "";
   });
 
-  it("leaves 12px under the title and 32px over the body", () => {
-    mountViewerHead();
-    const line = element(".detail-meta-line").getBoundingClientRect();
+  const stripOpacity = (): string => getComputedStyle(element(".note-strip")).opacity;
 
-    expect(round(line.top - element(".note-title-view").getBoundingClientRect().bottom)).toBe(12);
-    expect(round(element(".markdown-preview").getBoundingClientRect().top - line.bottom)).toBe(32);
+  it("sets the title 30px with a 1% tighter spacing, 32px over the body", () => {
+    mountViewer();
+    const title = element(".note-title-view");
+
+    expect(getComputedStyle(title).fontSize).toBe("30px");
+    expect(getComputedStyle(title).letterSpacing).toBe("-0.3px");
+    expect(
+      round(
+        element(".markdown-preview").getBoundingClientRect().top -
+          title.getBoundingClientRect().bottom,
+      ),
+    ).toBe(32);
   });
 
-  it("sets the title 30px with a 1% tighter spacing, and parts the line by a 10px gap", () => {
-    mountViewerHead();
-    const title = getComputedStyle(element(".note-title-view"));
+  // Its buttons are on the board ⌘ calls. The row stays, so nothing moves when they show
+  it("keeps the strip out of sight and its row in place", () => {
+    mountViewer();
 
-    expect(title.fontSize).toBe("30px");
-    expect(title.letterSpacing).toBe("-0.3px");
-    expect(getComputedStyle(element(".detail-meta-line")).columnGap).toBe("10px");
-    expect(getComputedStyle(element(".meta-tag")).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect(stripOpacity()).toBe("0");
+    expect(element(".note-strip").getBoundingClientRect().height).toBe(52);
+  });
+
+  it("shows the strip once the keyboard is in it", async () => {
+    mountViewer();
+
+    element(".note-strip button").focus();
+
+    await expect.poll(stripOpacity).toBe("1");
+  });
+
+  // The strip holds the button that folds the panel away again
+  it("keeps the strip in sight while the note panel is open", () => {
+    mountViewer({ panel: true });
+
+    expect(stripOpacity()).toBe("1");
+  });
+
+  // The record beside the page has its own way out, so nothing over the page is needed for it
+  it("stays out of sight while a pressed link's record stands beside the page", () => {
+    mountViewer({ peek: true });
+
+    expect(stripOpacity()).toBe("0");
+  });
+});
+
+function middle(el: HTMLElement): number {
+  const box = el.getBoundingClientRect();
+  return box.top + box.height / 2;
+}
+
+function mountPhone(detail: string): void {
+  document.body.innerHTML = `
+    <div class="app"><main class="app-main">
+      <div class="workspace ${detail}">
+        <div class="list-pane"><div class="list-scroll">
+          <div class="list-group-label">8月</div>
+          <div class="swipe-row list-swipe">
+            <button class="list-row swipe-face list-row--selected"><span class="list-row-title">題</span></button>
+          </div>
+        </div></div>
+        <div class="detail-pane"><div class="detail-panes"><div class="detail-body">
+          <div class="detail-head"><h1 class="note-title-view">題</h1></div>
+          <div class="markdown-preview"><p>本文</p></div>
+        </div></div></div>
+      </div>
+    </main></div>`;
+}
+
+describe("a phone's Note: titles under months, then a title over its words", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+    await import("./palm.css");
+    await import("./workspace.css");
+    await import("./history.css");
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("lines the months and the titles up on one edge, the title at the body's size", async () => {
+    await page.viewport(390, 844);
+    mountPhone("");
+    const row = element(".list-row");
+    const month = getComputedStyle(element(".list-group-label"));
+
+    expect(getComputedStyle(element(".list-row-title")).fontSize).toBe("16px");
+    expect(round(row.getBoundingClientRect().height)).toBe(47);
+    expect(round(element(".list-row-title").getBoundingClientRect().left)).toBe(20);
+    expect(month.paddingLeft).toBe("20px");
+    expect(month.fontWeight).toBe("400");
+  });
+
+  it("runs a line from the month to the page's edge, as from Scrawl's days", async () => {
+    await page.viewport(390, 844);
+    mountPhone("");
+    const line = getComputedStyle(element(".list-group-label"), "::after");
+
+    expect(line.height).toBe("1px");
+    expect(Number.parseFloat(line.width)).toBeGreaterThan(250);
+  });
+
+  // The note that was open is not a state of the list: a phone shows one of the two
+  it("lights no row", async () => {
+    await page.viewport(390, 844);
+    mountPhone("");
+
+    expect(getComputedStyle(element(".list-row")).backgroundColor).toBe(
+      getComputedStyle(element(".list-pane")).backgroundColor,
+    );
+  });
+
+  // The bar says what is being compared and holds the way out of it
+  it("stands the compare bar clear over the line at the foot", async () => {
+    await page.viewport(390, 844);
+    document.body.innerHTML = `
+      <div class="app"><div class="app-column"><main class="app-main">
+        <div class="workspace workspace--detail"><div class="detail-pane">
+          <div class="detail-panes"><div class="detail-body"></div></div>
+          <div class="compare-bar"><span class="compare-bar-text">版 2 と比較中</span>
+            <button class="icon-button compare-bar-close">×</button></div>
+        </div></div>
+        <div class="foot-line"><button class="foot-word">‹ Codex</button></div>
+      </main></div></div>`;
+    // The page and the bar both rise into their places
+    await Promise.all(document.getAnimations().map((animation) => animation.finished));
+    const bar = element(".compare-bar").getBoundingClientRect();
+    const close = element(".compare-bar-close");
+    const box = close.getBoundingClientRect();
+
+    expect(bar.bottom).toBeLessThanOrEqual(element(".foot-word").getBoundingClientRect().top);
+    expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(
+      close,
+    );
+  });
+
+  it("keeps the title and the words in place when the pencil is pressed", async () => {
+    await page.viewport(390, 844);
+    mountPhone("workspace--detail");
+    const title = middle(element(".note-title-view"));
+    const words = element(".markdown-preview").getBoundingClientRect().top;
+
+    document.body.innerHTML = `
+      <div class="app"><main class="app-main"><div class="workspace workspace--detail">
+        <div class="detail-pane">
+          <div class="detail-head"><div class="detail-title-row"><input class="note-title-input" value="題" /></div></div>
+          <div class="detail-panes"><div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div></div>
+        </div>
+      </div></main></div>`;
+
+    expect(Math.abs(middle(element(".note-title-input")) - title)).toBeLessThan(1);
+    expect(Math.abs(element(".markdown-preview").getBoundingClientRect().top - words)).toBeLessThan(
+      1,
+    );
+  });
+
+  it("reads a note as a 28px title over 16px words", async () => {
+    await page.viewport(390, 844);
+    mountPhone("workspace--detail");
+    const title = getComputedStyle(element(".note-title-view"));
+    const text = getComputedStyle(element(".markdown-preview"));
+
+    expect(title.fontSize).toBe("28px");
+    expect(text.fontSize).toBe("16px");
+    expect(Number.parseFloat(text.lineHeight)).toBeCloseTo(30.4, 1);
+    expect(
+      round(
+        element(".markdown-preview").getBoundingClientRect().top -
+          element(".note-title-view").getBoundingClientRect().bottom,
+      ),
+    ).toBe(20);
   });
 });

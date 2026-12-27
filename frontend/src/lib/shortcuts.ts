@@ -1,8 +1,8 @@
 /**
- * The table of actions that can be called from the keyboard. The key matching, the badge
- * floated at a button's shoulder (`data-hint-key`) and what the palette prints at its
- * right edge are all handed out from here. Writing the same "⌘N" in three places leaves a
- * lying badge behind when only one of them is fixed.
+ * The table of actions that can be called from the keyboard. The key matching, what the
+ * boards print beside a name (`key-rows.ts`) and what the palette prints at its right edge
+ * are all handed out from here. Writing the same "⌘N" in three places leaves a lying key
+ * behind when only one of them is fixed.
  *
  * The modifier is spelled ⌘ on macOS and Ctrl elsewhere, but matching accepts both: with
  * an external keyboard or a browser on Android there is no telling which one arrives.
@@ -47,7 +47,7 @@ const SHORTCUTS = {
   noteNext: { key: "arrowdown" },
 } as const satisfies Record<string, Shortcut>;
 
-/** An arrow key's own name does not read. These are the spellings the badge prints. */
+/** An arrow key's own name does not read. These are the spellings a board prints. */
 const PRINTED: Partial<Record<string, string>> = {
   arrowup: "↑",
   arrowdown: "↓",

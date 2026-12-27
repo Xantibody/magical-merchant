@@ -4,54 +4,7 @@
 
 /* ---------------- a list's foot ---------------- */
 
-/* A phone's list ends on its search, under the rows and over the pill (16px + 56px), as Scrawl
-   ends on its band. A wide window searches from the rail instead */
-.list-foot {
-  display: none;
-}
-
-@media (max-width: 767px) {
-  .list-foot {
-    flex: none;
-    display: flex;
-    flex-direction: column;
-    padding: 6px 0 calc(16px + 56px + 8px);
-  }
-
-  .list-foot .list-search {
-    margin: 0 16px;
-    min-height: 44px;
-  }
-
-  /* The large name opens the list, its count beside it */
-  .list-scroll > .list-big-title {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-  }
-}
-
-.list-big-count {
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--app-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* A wide window's list sheet ends on its name and its "+ new": the + that blooms the ring sits
-   at the foot, where every control is */
-@media (min-width: 768px) {
-  .list-pane-foot {
-    padding: 10px 10px 12px 16px;
-    border-top: 1px solid var(--app-hairline);
-  }
-
-  .workspace > .list-pane .list-big-title + .list-group-label {
-    padding-top: 14px;
-  }
-}
-
-/* The phone's round + opposite the pill. Its mark turns to × while the ring stands */
+/* The phone's + opposite the word. Its mark turns to × while the ring stands */
 .list-plus-mark {
   display: flex;
   transition: transform 200ms var(--app-ease);
@@ -71,15 +24,8 @@
 
 /* The control the ring came out of stays lit over the dimmed page: it is where the thumb is,
    and pressing it again folds the ring */
-.ring-trigger[aria-expanded="true"],
-.place-switch--ring {
+.ring-trigger[aria-expanded="true"] {
   z-index: 141;
-}
-
-/* The place a slide along the pill would let go on, lit as a petal under the thumb is */
-.place-switch-button--aimed {
-  background: var(--app-accent);
-  color: var(--app-on-accent);
 }
 
 /* ---------------- the ring (65, 68, 93) ---------------- */
@@ -289,20 +235,6 @@
   }
 }
 
-/* A phone's field is in the place pill (16px + 56px), which floats: the band stands just over
-   it, and goes up with it over a keyboard that leaves the page its height */
-@media (max-width: 767px) {
-  .scrawl-composer {
-    padding: 6px 16px calc(16px + 56px + 8px + var(--keyboard-lift, 0px));
-  }
-
-  .scrawl-big-title {
-    display: flex;
-    align-items: baseline;
-    gap: 10px;
-  }
-}
-
 /* While a line is typed, a tag is one press to add (71): the chips take the accent's ground */
 .tag-chip--add {
   border-color: transparent;
@@ -324,7 +256,7 @@
   padding-block: 8px 12px;
 }
 
-/* The field itself looks like one: the pill's own shape, as the list's search row does */
+/* The field itself looks like one on a wide window; a phone's is bare (foot.css) */
 .search-input-row {
   min-height: 44px;
   padding: 0 6px 0 14px;
@@ -350,10 +282,10 @@
   margin-top: auto;
 }
 
-/* ---------------- the one-line window in the pill's shape (38, 67, 68) ---------------- */
+/* ---------------- the one-line window (38, 67, 68) ---------------- */
 
-/* The place pill stretched over Scrawl, taken whole: Scrawl's mark where the places stand,
-   then the same field and send. One quiet line under it says how it sends and closes */
+/* One box over whatever is open: Scrawl's mark, then the same field and send. One quiet line
+   under it says how it sends and closes */
 .capture-pill {
   display: flex;
   flex-direction: column;
@@ -494,18 +426,4 @@ html.capture-page #root {
     padding-bottom: calc(8px + var(--safe-bottom));
     border-top: 1px solid var(--app-hairline);
   }
-}
-
-/* ---------------- the folded bar names what is read (56) ---------------- */
-
-/* A note's title can be long: it takes the cut, and the state's words beside it stay whole */
-.palm-slim-place {
-  flex: 0 1 auto;
-  min-width: 2em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.palm-slim-words {
-  flex: none;
 }

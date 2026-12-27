@@ -9,13 +9,6 @@ import { MARK_PAD_PX, MARK_PX, PILL_PX, pastRing, petalAt, ringLayout } from "..
 import type { Point, RingAnchor, RingChoice, RingLayout } from "../lib/ring";
 import { claimStroke } from "../lib/palm-gestures";
 
-/** Something under a slide that is not a choice but answers a release: a place on the pill. */
-export interface RingPlace {
-  id: string;
-  label: string;
-  run: () => void;
-}
-
 /** Where a carried + (or pencil) would land if let go here, and what that does (7). */
 export interface DropTarget {
   label: string;
@@ -38,7 +31,7 @@ interface RingPressOptions {
   choices: () => RingChoice[];
   /**
    * 0: the fan opens on the press itself (the +, whose only job is the fan). Otherwise the
-   * press must be held still this long (the pill, whose tap goes to a place).
+   * press must be held still this long (the word at a phone's foot, whose tap leads elsewhere).
    */
   holdMs: number;
   /** A slide up off the control opens the fan at once, without waiting for the hold. */
@@ -50,10 +43,6 @@ interface RingPressOptions {
   tap?: () => void;
   /** What the caption says while nothing is under the thumb. */
   hint?: (overControl: boolean) => string;
-  /** What stays lit through the veil: the pressed control unless a whole bar should (the pill). */
-  spot?: () => HTMLElement | undefined;
-  /** The pill's places under a slide while the fan is up: release there for its list (93). */
-  placeAt?: (x: number, y: number) => RingPlace | null;
   /** What the press carries past the fan (7). With no choices it is carried from the first move. */
   carry?: () => RingCarry | null;
 }
@@ -72,8 +61,6 @@ export interface RingPress {
   /** False right after a press the fan took: the click that follows it is not a tap. */
   shouldClick: () => boolean;
   open: Accessor<boolean>;
-  /** The place under a slide along the pill, lit there before it is let go on. */
-  place: Accessor<RingPlace | null>;
   /** The fan itself, portalled over everything. Mount it once beside the trigger. */
   view: () => JSX.Element;
 }
@@ -107,7 +94,7 @@ function anchorOf(origin: Point, box?: DOMRect): RingAnchor {
 
 /**
  * The veil's hole over the control that was pressed, so the thumb still sees where it pressed
- * (and the × the + turned into, or the pill to slide along). A mask, not a z-index: the control
+ * (and the × the + turned into). A mask, not a z-index: the control
  * lives inside the page's own stacking contexts and cannot rise over a layer portalled to body.
  */
 function veilHole(spot: DOMRect | undefined): JSX.CSSProperties {
@@ -138,8 +125,8 @@ function pillEdge(layout: RingLayout, petal: Point): JSX.CSSProperties {
  * foot opens a fan of labelled pills out of it, and the thumb slides onto one and lets go. A
  * press let go where it was pressed leaves the fan standing for a tap, over a scrim that takes
  * the next press for itself: a tap beside the fan only folds it, it never reaches the row under
- * it. Sliding along the pill instead reaches its places (their lists), and sliding on past the
- * fan carries what was pressed into the page, to be dropped where it should land (7).
+ * it. Sliding on past the fan carries what was pressed into the page, to be dropped where it
+ * should land (7).
  *
  * Pointer events with capture, not the palm's touch rule: the slide is the trigger's own drag,
  * and the mouse uses the same fan on a wide window. The moment the fan opens it claims the
@@ -152,7 +139,6 @@ export function createRingPress(options: RingPressOptions): RingPress {
     spot: DOMRect | undefined;
   } | null>(null);
   const [hover, setHover] = createSignal(-1);
-  const [place, setPlace] = createSignal<RingPlace | null>(null);
   const [carried, setCarried] = createSignal<{
     at: Point;
     carry: RingCarry;
@@ -185,7 +171,6 @@ export function createRingPress(options: RingPressOptions): RingPress {
     openRings.delete(close);
     setRing(null);
     setHover(-1);
-    setPlace(null);
     setCarried(null);
     setStanding(false);
   };
@@ -196,10 +181,9 @@ export function createRingPress(options: RingPressOptions): RingPress {
       width: root.clientWidth || globalThis.innerWidth,
       height: root.clientHeight || globalThis.innerHeight,
     });
-    setRing({ origin, layout, spot: (options.spot?.() ?? trigger)?.getBoundingClientRect() });
+    setRing({ origin, layout, spot: trigger?.getBoundingClientRect() });
     openRings.add(close);
     setHover(-1);
-    setPlace(null);
     setStanding(false);
     setOverControl(true);
     took = true;
@@ -222,12 +206,11 @@ export function createRingPress(options: RingPressOptions): RingPress {
       return false;
     }
     setHover(-1);
-    setPlace(null);
     setCarried({ at, carry, target: carry.targetAt(at.x, at.y) });
     return true;
   };
 
-  /** What is under the finger now: a choice, a place, or (past the fan) a landing spot. */
+  /** What is under the finger now: a choice, or (past the fan) a landing spot. */
   const track = (at: Point): void => {
     const open = ring();
     if (!open) {
@@ -241,9 +224,7 @@ export function createRingPress(options: RingPressOptions): RingPress {
     setOverControl(onControl(at));
     const index = petalAt(open.layout, at);
     setHover(index);
-    const under = index === -1 ? (options.placeAt?.(at.x, at.y) ?? null) : null;
-    setPlace(under);
-    if (index === -1 && !under && pastRing(open.layout, at)) {
+    if (index === -1 && pastRing(open.layout, at)) {
       carryFrom(at);
     }
   };
@@ -343,16 +324,9 @@ export function createRingPress(options: RingPressOptions): RingPress {
         options.tap();
         return;
       }
-      // Let go where it was pressed: the fan stays for a tapped choice. Before the places, or
-      // the button held down would read as its own list
+      // Let go where it was pressed: the fan stays for a tapped choice
       if (!ended.moved) {
         setStanding(true);
-        return;
-      }
-      const under = place();
-      if (under) {
-        close();
-        under.run();
         return;
       }
       close();
@@ -372,10 +346,6 @@ export function createRingPress(options: RingPressOptions): RingPress {
     const current = carried();
     if (current) {
       return current.target?.label ?? current.carry.label;
-    }
-    const under = place();
-    if (under) {
-      return under.label;
     }
     const index = hover();
     if (index !== -1) {
@@ -507,7 +477,6 @@ export function createRingPress(options: RingPressOptions): RingPress {
       return tap;
     },
     open: () => ring() !== null,
-    place,
     view,
   };
 }

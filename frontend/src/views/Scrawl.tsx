@@ -26,7 +26,7 @@ import { createAside } from "../lib/aside";
 import { typedInvoke } from "../lib/commands";
 import { getClientContext } from "../lib/client-context";
 import { useShell } from "../lib/shell";
-import { formatDayHeading, toIsoDate } from "../lib/day-labels";
+import { formatDayHeading, formatDayLine, toIsoDate } from "../lib/day-labels";
 import { locale, t } from "../lib/i18n";
 import {
   keepUnchangedItems,
@@ -39,10 +39,9 @@ import {
 } from "../lib/items";
 import type { NoteItem, ScrawlItem } from "../lib/items";
 import { places } from "../lib/places";
-import { MODE_LABELS, ROUTES } from "../lib/routes";
 import { noteRoute, writeRoute } from "../lib/note-route";
 import { scrawlDays } from "../lib/scrawl-days";
-import { awayFromNewest } from "../lib/scrawl-scroll";
+import { awayFromNewest, toTop } from "../lib/scrawl-scroll";
 import { placeBesideTrigger } from "../lib/popover-place";
 import type { ScrawlRow } from "../lib/scrawl-days";
 import { countTags, parseTags } from "../lib/tags";
@@ -94,15 +93,24 @@ async function loadScrawl(extraDates: string[]): Promise<ScrawlData> {
   return { items: days.flatMap((day) => toScrawlItems(day.date, day.entries)), dates };
 }
 
-/** A Note or a Codex among Scrawl's rows: a filled dot and its title, nothing more. */
-function NoteRow(props: { note: NoteItem; onOpen: (note: NoteItem) => void }): JSX.Element {
+/**
+ * A Note or a Codex among Scrawl's rows: a filled dot and its title, nothing more. A phone
+ * draws no rail for a dot to stand on, so there the title's weight alone tells it from a line.
+ */
+function NoteRow(props: {
+  note: NoteItem;
+  quiet: boolean;
+  onOpen: (note: NoteItem) => void;
+}): JSX.Element {
   return (
-    <article class="entry entry--note">
-      <span class="entry-time">{props.note.time}</span>
-      <span class="entry-rail" aria-hidden="true">
-        <span class="entry-rail-line" />
-        <span class="entry-rail-dot" />
-      </span>
+    <article class={["entry entry--note", { "entry--quiet": props.quiet }]}>
+      <Show when={!props.quiet}>
+        <span class="entry-time">{props.note.time}</span>
+        <span class="entry-rail" aria-hidden="true">
+          <span class="entry-rail-line" />
+          <span class="entry-rail-dot" />
+        </span>
+      </Show>
       <div class="entry-body">
         <button type="button" class="entry-note" onClick={() => props.onOpen(props.note)}>
           {props.note.title}
@@ -112,16 +120,27 @@ function NoteRow(props: { note: NoteItem; onOpen: (note: NoteItem) => void }): J
   );
 }
 
-/** The field is below the days on both widths, at the foot under the thumb. */
-function EmptyScrawl(): JSX.Element {
+/** The field is below the days on both widths; a phone, whose thumb rests on it, is not told so. */
+function EmptyScrawl(props: { quiet: boolean }): JSX.Element {
   return (
-    <div class="scrawl-empty">
-      <span class="scrawl-empty-rail" aria-hidden="true" />
-      <div>
-        <p class="scrawl-empty-title">{t().scrawl.emptyToday}</p>
-        <p class="scrawl-empty-hint">{t().scrawl.emptyHintBelow}</p>
+    <Show when={!props.quiet} fallback={<p class="scrawl-empty-title">{t().scrawl.emptyToday}</p>}>
+      <div class="scrawl-empty">
+        <span class="scrawl-empty-rail" aria-hidden="true" />
+        <div>
+          <p class="scrawl-empty-title">{t().scrawl.emptyToday}</p>
+          <p class="scrawl-empty-hint">{t().scrawl.emptyHintBelow}</p>
+        </div>
       </div>
-    </div>
+    </Show>
+  );
+}
+
+/** A phone's day heading: the day in one short line, and nothing counted or pressed beside it. */
+function QuietHeading(props: { date: string; today: Date }): JSX.Element {
+  return (
+    <header class="day-heading day-heading--quiet">
+      <h2 class="day-heading-label">{formatDayLine(props.date, props.today)}</h2>
+    </header>
   );
 }
 
@@ -258,8 +277,7 @@ export default function Scrawl(): JSX.Element {
   const originNotes = createMemo(() => notesByOrigin(notes() ?? []));
   const notesFor = (item: ScrawlItem): NoteItem[] => originNotes().get(originKeyOf(item)) ?? [];
 
-  // ---- Weekly digest (once a week, in the band at the foot until dismissed; a phone says
-  // the count beside the page's name) ----
+  // ---- Weekly digest (once a week, in a wide window's band at the foot until dismissed) ----
   const [digestDismissed, setDigestDismissed] = createSignal(
     localStorage.getItem(DIGEST_DISMISS_KEY),
   );
@@ -331,7 +349,6 @@ export default function Scrawl(): JSX.Element {
 
   const capture = async (text: string): Promise<void> => {
     await typedInvoke("save_quick_capture", { text, client: await getClientContext() });
-    shell.recordsChanged();
     const items = await reloadDay(toIsoDate(new Date()));
     // A capture appends to the day's file, so the one just left has the highest index
     const [left] = items.toSorted((a, b) => b.index - a.index);
@@ -365,7 +382,6 @@ export default function Scrawl(): JSX.Element {
       return;
     }
     await reloadDay(item.date);
-    shell.recordsChanged();
     setRefill({ text: item.text });
     shell.showToast(t().palm.takenBack);
   };
@@ -492,7 +508,6 @@ export default function Scrawl(): JSX.Element {
         [...new Set(plan.map((target) => target.date))].map((date) => reloadDay(date)),
       );
       exitSelecting();
-      shell.recordsChanged();
       shell.showToast(
         deleted === plan.length
           ? t().scrawl.deleted(deleted)
@@ -525,15 +540,16 @@ export default function Scrawl(): JSX.Element {
 
   /**
    * The one field new records are written in, at the foot on both widths: a wide window's
-   * Scrawl sheet ends on it, and a phone carries it in the place pill under the thumb (R2). The
-   * list above it reads newest first, so what is sent appears at the top. Both read the same draft, so a window resized across the line keeps
-   * what was typed.
+   * Scrawl sheet ends on it, and a phone carries it beside the word at its foot (R2). The list
+   * above it reads newest first, so what is sent appears at the top. Both read the same draft,
+   * so a window resized across the line keeps what was typed. A phone's empty field offers no
+   * search: the word beside it leads there.
    */
   const composer = (): JSX.Element => (
     <CaptureBar
       knownTags={knownTags()}
       refill={refill()}
-      searchWhenEmpty
+      searchWhenEmpty={wide()}
       addTag={addTag()}
       onFocusChange={setTyping}
       onSend={capture}
@@ -547,27 +563,6 @@ export default function Scrawl(): JSX.Element {
     />
   );
 
-  /** Back to the newest, at the top of the list. Without the glide where motion is turned down. */
-  const toNewest = (): void => {
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scrollRef?.scrollTo({ top: 0, behavior: still ? "auto" : "smooth" });
-  };
-
-  /** The round button back to the newest. Near the field: above the phone's dock, or low on the right. */
-  const newestButton = (): JSX.Element => (
-    <Show when={away() && !selecting()}>
-      <button
-        type="button"
-        class="scrawl-newest"
-        title={t().scrawl.newest}
-        aria-label={t().scrawl.newest}
-        onClick={toNewest}
-      >
-        <Icon name="arrow-up" size={18} />
-      </button>
-    </Show>
-  );
-
   /**
    * The week and the tags, at the foot over the field: pressed, a tag searches; while a line is
    * typed, it joins the line (71). The calendar stays at the row's end, out of its scroll.
@@ -577,8 +572,7 @@ export default function Scrawl(): JSX.Element {
       <div class="scrawl-band">
         <Show when={digestVisible() && !typing()}>
           <section class="digest-line" aria-label={t().scrawl.digestTitle}>
-            {/* A phone says the week beside the page's name; a wide window has no name there */}
-            <Show when={wide() && weekSummary().count > 0}>
+            <Show when={weekSummary().count > 0}>
               <span>{t().scrawl.digestSummary(weekSummary().days, weekSummary().count)}</span>
             </Show>
             <Show when={yearAgo()}>
@@ -633,6 +627,7 @@ export default function Scrawl(): JSX.Element {
   const renderRow = (row: ScrawlRow): JSX.Element =>
     row.kind === "scrawl" ? (
       <ScrawlEntry
+        quiet={!wide()}
         item={row.item}
         notes={notesFor(row.item)}
         fresh={freshId() === row.item.id}
@@ -641,6 +636,10 @@ export default function Scrawl(): JSX.Element {
         open={openId() === row.item.id}
         onOpenChange={(open) => setOpenId(open ? row.item.id : null)}
         onToggle={() => toggleSelected(row.item.id)}
+        onSelect={() => {
+          setSelecting(true);
+          toggleSelected(row.item.id);
+        }}
         onPromote={() => setPromoting(row.item)}
         onCopy={() => {
           void copy(row.item);
@@ -659,7 +658,7 @@ export default function Scrawl(): JSX.Element {
         }}
       />
     ) : (
-      <NoteRow note={row.note} onOpen={openNote} />
+      <NoteRow note={row.note} quiet={!wide()} onOpen={openNote} />
     );
 
   // An opened record folds on Esc, and when select mode takes over the rows
@@ -671,7 +670,7 @@ export default function Scrawl(): JSX.Element {
     { defer: true },
   );
 
-  // The select bar stands where the place pill floats, so the pill steps away meanwhile
+  // The select bar stands where a phone's foot line is, so the line steps away meanwhile
   createEffect(selecting, (choosing) => {
     if (!choosing) {
       return;
@@ -724,45 +723,42 @@ export default function Scrawl(): JSX.Element {
         }
       >
         <div class="scrawl-column">
-          {/* A phone's page opens on its own large name, as every page there does: no bar
-              above. It scrolls away with the rows */}
-          <Show when={!wide()}>
-            <h1 class="list-big-title scrawl-big-title">
-              {MODE_LABELS[ROUTES.SCRAWL]}
-              <Show when={digestVisible() && weekSummary().count > 0}>
-                <span class="list-big-count">
-                  {t().scrawl.digestSummary(weekSummary().days, weekSummary().count)}
-                </span>
-              </Show>
-            </h1>
-          </Show>
-
           <section class="day-group day-group--current" data-day={currentDay()}>
-            <header class="day-heading">
-              <h2 class="day-heading-label">{currentHeading().label}</h2>
-              <span class="day-heading-date">{currentHeading().date}</span>
-              <Show when={currentRows().length > 0}>
-                <span class="day-heading-count">
-                  {t().scrawl.entryCount(currentRows().length)}
-                  {/* The entry into selection is one word beside the count of the
-                      day being written. No floating bar of its own is added. Once
-                      inside, the bottom bar takes over, so it is hidden meanwhile */}
-                  <Show when={!selecting()}>
-                    <span aria-hidden="true">·</span>
-                    <button
-                      type="button"
-                      class="day-heading-select"
-                      onClick={() => setSelecting(true)}
-                    >
-                      {t().scrawl.select}
-                    </button>
-                  </Show>
-                </span>
-              </Show>
-            </header>
+            <Show
+              when={wide()}
+              fallback={
+                // A day with nothing under it says nothing: today is named once it holds a line
+                <Show when={currentRows().length > 0}>
+                  <QuietHeading date={currentDay()} today={today} />
+                </Show>
+              }
+            >
+              <header class="day-heading">
+                <h2 class="day-heading-label">{currentHeading().label}</h2>
+                <span class="day-heading-date">{currentHeading().date}</span>
+                <Show when={currentRows().length > 0}>
+                  <span class="day-heading-count">
+                    {t().scrawl.entryCount(currentRows().length)}
+                    {/* The entry into selection is one word beside the count of the
+                        day being written. No floating bar of its own is added. Once
+                        inside, the bottom bar takes over, so it is hidden meanwhile */}
+                    <Show when={!selecting()}>
+                      <span aria-hidden="true">·</span>
+                      <button
+                        type="button"
+                        class="day-heading-select"
+                        onClick={() => setSelecting(true)}
+                      >
+                        {t().scrawl.select}
+                      </button>
+                    </Show>
+                  </span>
+                </Show>
+              </header>
+            </Show>
 
             <Show when={days().length === 0}>
-              <EmptyScrawl />
+              <EmptyScrawl quiet={!wide()} />
             </Show>
             <For each={currentRows()}>{renderRow}</For>
           </section>
@@ -773,11 +769,13 @@ export default function Scrawl(): JSX.Element {
               const rows = (): ScrawlRow[] => rowsOf(date);
               return (
                 <section class="day-group" data-day={date}>
-                  <header class="day-heading">
-                    <h2 class="day-heading-label">{heading().label}</h2>
-                    <span class="day-heading-date">{heading().date}</span>
-                    <span class="day-heading-count">{t().scrawl.entryCount(rows().length)}</span>
-                  </header>
+                  <Show when={wide()} fallback={<QuietHeading date={date} today={today} />}>
+                    <header class="day-heading">
+                      <h2 class="day-heading-label">{heading().label}</h2>
+                      <span class="day-heading-date">{heading().date}</span>
+                      <span class="day-heading-count">{t().scrawl.entryCount(rows().length)}</span>
+                    </header>
+                  </Show>
 
                   <For each={rows()}>{renderRow}</For>
                 </section>
@@ -787,39 +785,39 @@ export default function Scrawl(): JSX.Element {
         </div>
       </div>
 
-      {/* The sheet ends on the band and the field on both widths. A wide window writes in the
-          field here; a phone's field is in the place pill below, so only the band stands here,
-          and it steps away with the pill while reading down (63). While selecting, the bottom
-          bar stands in for the field; the band stays (a jump to a day is still a way through
-          them) */}
-      <Show when={wide() || !shell.slim()}>
+      {/* A wide window's sheet ends on the band and the field. While selecting, the bottom bar
+          stands in for the field; the band stays (a jump to a day is still a way through them).
+          A phone has no band: its days, its tags and its search are asked for from the foot */}
+      <Show when={wide()}>
         <div class="scrawl-composer">
           {band()}
-          <Show when={wide() && !selecting()}>{composer()}</Show>
+          <Show when={!selecting()}>{composer()}</Show>
         </div>
       </Show>
 
-      {/* A phone writes in the shell's place pill, stretched here to the right gutter: one
-          thing floating at the foot, not the pill and a bar. The pill is AppLayout's so it can
-          stretch from a list as one element; the field stays this screen's, carried there by a
-          Portal. While the field has the focus the places step aside (layout.css). The way back
-          to the newest rides on the pill, so a field grown to five lines lifts it too */}
+      {/* A phone writes on the shell's own line, beside the word that names this screen. The
+          line is AppLayout's so the word keeps its place between screens; the field stays this
+          screen's, carried there by a Portal */}
       <Show when={!wide() && !selecting() && shell.placesSlot()} keyed>
         {(slot) => (
           <Portal mount={slot}>
-            <div class="scrawl-dock">
-              {newestButton()}
-              {composer()}
-            </div>
+            <div class="scrawl-dock">{composer()}</div>
           </Portal>
         )}
       </Show>
 
-      {/* A wide window keeps it low on the right. A phone reading down has folded the pill it
-          rides on, so it stands over the pencil instead: away from the newest, the way back is
-          always in sight (S6) */}
-      <Show when={wide() || (shell.slim() && !selecting())}>
-        <div class="scrawl-newest-stand">{newestButton()}</div>
+      {/* The way back to the newest, low on the right of a wide window (S6). On a phone it is
+          Scrawl itself, chosen again from the foot's word */}
+      <Show when={wide() && away() && !selecting()}>
+        <button
+          type="button"
+          class="scrawl-newest"
+          title={t().scrawl.newest}
+          aria-label={t().scrawl.newest}
+          onClick={() => toTop(scrollRef)}
+        >
+          <Icon name="arrow-up" size={18} />
+        </button>
       </Show>
 
       <ScrawlScrubber
@@ -828,25 +826,6 @@ export default function Scrawl(): JSX.Element {
         onJump={jumpToDay}
         onCalendar={(trigger) => shell.togglePopover("calendar", trigger)}
       />
-
-      {/* Reading down, the bar folds to its line of words and the field to one pencil (63):
-          pressed, the bar comes back with the field in hand */}
-      <Show when={!wide() && shell.slim() && !selecting()}>
-        <button
-          type="button"
-          class="compose-fab compose-fab--write"
-          title={t().capture.label}
-          aria-label={t().capture.label}
-          onClick={() => {
-            shell.setSlim(false);
-            requestAnimationFrame(() =>
-              document.querySelector<HTMLTextAreaElement>(".scrawl-dock .capture-input")?.focus(),
-            );
-          }}
-        >
-          <Icon name="pencil" size={22} />
-        </button>
-      </Show>
 
       <Show when={selecting()}>
         <div class="capture-dock">

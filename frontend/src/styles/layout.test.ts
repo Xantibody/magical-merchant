@@ -27,42 +27,83 @@ function mountShell(inner: string): HTMLElement {
   return element(".app");
 }
 
-/** The shell as AppLayout builds it on a wide window: the rail of places, then the page. */
-function mountWide(): HTMLElement {
-  return mountShell(`
-      <nav class="library">
-        <div class="library-top">
-          <button class="status-line" data-tone="ok"><span class="status-dot-mark"></span><span class="status-line-text">保存しました</span></button>
+const NOTE_PAGE = `
+  <div class="workspace">
+    <div class="list-pane">
+      <div class="list-scroll">
+        <div class="list-group-label">8月</div>
+        <div class="swipe-row list-swipe">
+          <button class="list-row swipe-face list-row--selected"><span class="list-row-title">開いた Note</span></button>
         </div>
-        <div class="library-foot">
-          <button class="library-row"><span class="icon"></span><span class="library-row-label">Note</span></button>
+        <div class="swipe-row list-swipe">
+          <button class="list-row swipe-face" id="other"><span class="list-row-title">ほかの Note</span></button>
         </div>
-      </nav>
-      <div class="app-column">
-        <main class="app-main"><div class="view"></div></main>
       </div>
-      <button class="compose-fab"></button>`);
+      <div class="list-pane-foot"><button class="new-note">+</button></div>
+    </div>
+    <div class="detail-pane"><button class="sheet-grip"><span class="sheet-grip-bar"></span></button></div>
+  </div>`;
+
+const BROWSE_PAGE = `
+  <div class="browse">
+    <aside class="browse-facets"></aside>
+    <div class="browse-results"></div>
+  </div>`;
+
+const SETTINGS_PAGE = `
+  <div class="settings"><nav class="settings-nav"></nav><div class="settings-page"></div></div>`;
+
+const SCRAWL_PAGE = `
+  <div class="scrawl">
+    <div class="scrawl-scroll"></div>
+    <div class="scrawl-composer"><div class="capture-bar"></div></div>
+  </div>`;
+
+/** A note read to its last line with no list beside it: its words fill the page down to the foot. */
+const alone = (workspace: string, pane: string): string => `
+  <div class="workspace ${workspace}">
+    <div class="list-pane"></div>
+    <div class="detail-pane ${pane}">
+      <div class="detail-panes">
+        <div class="detail-body"><div class="markdown-preview" style="height: 100%"></div></div>
+      </div>
+    </div>
+  </div>`;
+const PANEL_PAGE = alone("", "detail-pane--panel");
+const TUCKED_PAGE = alone("workspace--tucked", "");
+
+/** Whether the two lie over each other anywhere. */
+function meet(one: HTMLElement, other: HTMLElement): boolean {
+  const a = one.getBoundingClientRect();
+  const b = other.getBoundingClientRect();
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
 /**
- * The shell on a phone. It mounts another shape, not a hidden copy of the wide one: no rail,
- * the state's dot in the corner, the place pill and the compose button at the foot.
+ * The shell as AppLayout builds it on a wide window: the page, and the word at its foot. The page
+ * is a note beside its list unless another is given.
+ */
+function mountWide(route = NOTE_PAGE): HTMLElement {
+  return mountShell(`
+      <div class="app-column">
+        <main class="app-main"><div class="app-route">
+          ${route}
+          <div class="foot-line"><button class="foot-word">Note</button><div class="foot-slot"></div></div>
+        </div></main>
+      </div>`);
+}
+
+/**
+ * The shell on a phone: one word at the foot and the page's own mark opposite it.
  */
 function mountPhone(): HTMLElement {
   return mountShell(`
       <div class="app-column">
-        <main class="app-main"><div class="view"></div>
-          <div class="palm-dot"><button class="status-dot"><span class="status-dot-mark"></span></button></div>
-        </main>
+        <main class="app-main"><div class="view"></div></main>
       </div>
-      <div class="place-switch">
-        <span class="place-switch-ground"></span>
-        <nav class="place-switch-places">
-          <button class="place-switch-button"></button>
-          <button class="place-switch-button"></button>
-          <button class="place-switch-button"></button>
-        </nav>
-        <div class="place-switch-slot"></div>
+      <div class="foot-line">
+        <button class="foot-word">Note</button>
+        <div class="foot-slot"></div>
       </div>
       <button class="compose-fab"></button>`);
 }
@@ -97,19 +138,27 @@ describe("app shell inside the system bars", () => {
   });
 });
 
-function mountAction(): HTMLElement {
-  document.body.innerHTML = `<button class="icon-button" data-hint-key="⌘N"></button>`;
-  return element("[data-hint-key]");
+/** What a colour token computes to, for comparing with a drawn colour. */
+function token(name: string): string {
+  const probe = document.createElement("i");
+  probe.style.color = `var(${name})`;
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
 }
 
-/** The badge is a pseudo-element, so whether it shows can only be read from content. */
-function badge(target: HTMLElement): string {
-  return getComputedStyle(target, "::after").content;
+/** What a press on the middle of the box reaches. */
+function underMiddle(box: DOMRect): Element | null {
+  return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
 }
 
 describe("the shell on a wide window", () => {
   beforeAll(async () => {
     await import("../index.css");
+    await import("./workspace.css");
+    await import("./browse.css");
+    await import("./settings.css");
     await page.viewport(1280, 800);
   });
 
@@ -118,55 +167,94 @@ describe("the shell on a wide window", () => {
     await page.viewport(1280, 800);
   });
 
-  // The first pane: the rail of places stands at the left edge, 64px at every wide width, and
-  // the body keeps the rest of the window, its foot included (R1, R6). The body is a sheet
-  // lying on the rail's ground, so a strip of the ground shows round it
+  // Nothing beside the page and no margin round it: what was written has the whole window
+  it("gives the page the window from edge to edge", () => {
+    mountWide();
+    const main = element(".app-main").getBoundingClientRect();
+
+    expect([main.left, main.top, main.right, main.bottom]).toStrictEqual([0, 0, 1280, 800]);
+  });
+
+  // One ground, one line. A shadow, a corner or a second tone would be another thing to read
+  it("parts the list from the page by a line and nothing else", () => {
+    mountWide();
+    const list = getComputedStyle(element(".list-pane"));
+    const note = getComputedStyle(element(".detail-pane"));
+
+    expect(list.borderRightWidth).toBe("1px");
+    expect(list.borderRightColor).toBe(token("--app-rule"));
+    expect(list.backgroundColor).toBe(note.backgroundColor);
+    expect([list.borderRadius, note.borderRadius, note.boxShadow]).toStrictEqual([
+      "0px",
+      "0px",
+      "none",
+    ]);
+  });
+
   it.each([
-    [1280, 800],
-    [1024, 768],
-  ])(
-    "stands the rail at the left edge and gives the body the rest (%i wide)",
-    async (width, height) => {
-      await page.viewport(width, height);
-      mountWide();
+    ["Note", NOTE_PAGE, ".list-pane"],
+    ["Browse", BROWSE_PAGE, ".browse-facets"],
+    ["Settings", SETTINGS_PAGE, ".settings-nav"],
+  ])("keeps the line where it is from one screen to the next (%s)", (_name, html, column) => {
+    mountWide(html);
+    const box = element(column).getBoundingClientRect();
 
-      const library = element(".library").getBoundingClientRect();
-      const main = element(".app-main").getBoundingClientRect();
-
-      expect(library.left).toBeCloseTo(0, 0);
-      expect(library.width).toBeCloseTo(64, 0);
-      expect(main.left).toBeCloseTo(64 + 14, 0);
-      expect(main.bottom).toBeCloseTo(globalThis.innerHeight - 10, 0);
-    },
-  );
-
-  // The places are icons a finger's size; a name is a hover or a focus away
-  it("keeps the rail's names for hover or focus", () => {
-    mountWide();
-
-    expect(element(".library-row").getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-    expect(getComputedStyle(element(".library-row-label")).opacity).toBe("0");
-    expect(getComputedStyle(element(".status-line-text")).opacity).toBe("0");
+    expect([box.left, box.right, box.bottom]).toStrictEqual([0, 300, 800]);
+    expect(getComputedStyle(element(column)).borderRightColor).toBe(token("--app-rule"));
   });
 
-  // The compose button is a phone's; a wide window writes on the line and with "+ new"
-  it("shows no compose button", () => {
+  it("lines the word up with the titles, and the + with their other end", () => {
     mountWide();
+    const word = element(".foot-word").getBoundingClientRect();
+    const plus = element(".new-note").getBoundingClientRect();
 
-    expect(getComputedStyle(element(".compose-fab")).display).toBe("none");
+    expect(word.left).toBeCloseTo(
+      element("#other .list-row-title").getBoundingClientRect().left,
+      0,
+    );
+    expect(plus.right).toBeLessThan(300);
+    // One row, and each takes its own press
+    expect(Math.abs(plus.top + plus.height / 2 - (word.top + word.height / 2))).toBeLessThan(1);
+    expect(underMiddle(plus)).toBe(element(".new-note"));
+    expect(underMiddle(word)).toBe(element(".foot-word"));
   });
 
-  it("draws the mark in each tone", () => {
+  // Where you are is brighter, not boxed: a ground under one row would be a second mark
+  it("tells the open note from the others by its words alone", () => {
     mountWide();
-    const button = element(".status-line");
-    // The tone fades in; computed style would still read the one before it
-    element(".status-dot-mark").style.transition = "none";
-    const color = (tone: string): string => {
-      button.dataset.tone = tone;
-      return getComputedStyle(element(".status-dot-mark")).backgroundColor;
-    };
+    const open = getComputedStyle(element(".list-row--selected .list-row-title"));
+    const other = getComputedStyle(element("#other .list-row-title"));
 
-    expect(new Set([color("ok"), color("busy"), color("failed")]).size).toBe(3);
+    expect([open.color, open.fontWeight]).toStrictEqual([token("--app-text"), "600"]);
+    expect([other.color, other.fontWeight]).toStrictEqual([token("--app-text-muted"), "400"]);
+    expect(getComputedStyle(element(".list-row--selected")).backgroundColor).toBe(
+      getComputedStyle(element("#other")).backgroundColor,
+    );
+  });
+
+  // The word stands over whatever the page has at that corner, so the page keeps clear of it
+  it.each([
+    ["Scrawl's field", 800, SCRAWL_PAGE, ".capture-bar"],
+    ["Scrawl's field", 920, SCRAWL_PAGE, ".capture-bar"],
+    ["Scrawl's field", 1024, SCRAWL_PAGE, ".capture-bar"],
+    // Under 1100px the docked panel has taken the list's place, and the words run to that corner
+    ["a note beside its panel", 800, PANEL_PAGE, ".markdown-preview"],
+    ["a note beside its panel", 1099, PANEL_PAGE, ".markdown-preview"],
+    ["a note with its list tucked", 800, TUCKED_PAGE, ".markdown-preview"],
+  ])("keeps %s clear of the word at %ipx", async (_name, width, html, words) => {
+    await page.viewport(width, 768);
+    mountWide(html);
+
+    expect(meet(element(words), element(".foot-word"))).toBe(false);
+  });
+
+  // The line is all there is to see until the pointer is on it
+  it("draws no grip on the line at rest", () => {
+    mountWide();
+    const grip = element(".sheet-grip").getBoundingClientRect();
+
+    expect(getComputedStyle(element(".sheet-grip-bar")).opacity).toBe("0");
+    expect(grip.left + grip.width / 2).toBeCloseTo(300, 0);
   });
 });
 
@@ -180,89 +268,74 @@ describe("the shell on a phone", () => {
     await page.viewport(1280, 800);
   });
 
-  // No bar to reach up for: the page starts at the top edge, and only the state's dot is there
-  it("keeps no bar over the page, only the dot in the corner", async () => {
+  // No bar to reach up for: the page starts at the top edge, and nothing lies over it there
+  it("keeps no bar over the page", async () => {
     await page.viewport(390, 800);
     mountPhone();
 
     expect(element(".app-main").getBoundingClientRect().top).toBeCloseTo(0, 0);
-    const dot = element(".palm-dot").getBoundingClientRect();
-    expect(dot.right).toBeGreaterThan(370);
-    expect(dot.top).toBeLessThan(8);
+    expect(document.elementFromPoint(370, 20)?.className).toBe("view");
   });
 
-  // R2: the main action is low on the right, where a thumb rests, and big enough for it
-  it("puts the compose button in the lower right, a thumb's size", async () => {
+  // R1, R2: where you are is low on the left, the page's one act low on the right, on one line
+  it("lays the word and the page's mark on one line at the foot, a thumb's size each", async () => {
     await page.viewport(390, 800);
     mountPhone();
 
-    const fab = element(".compose-fab").getBoundingClientRect();
+    const word = element(".foot-word").getBoundingClientRect();
+    const mark = element(".compose-fab").getBoundingClientRect();
 
-    expect(fab.width).toBeGreaterThanOrEqual(44);
-    expect(fab.height).toBeGreaterThanOrEqual(44);
-    expect(390 - fab.right).toBeCloseTo(16, 0);
-    expect(fab.top).toBeGreaterThan(800 * (2 / 3));
+    expect(word.left).toBe(20);
+    expect(word.top).toBe(mark.top);
+    expect(word.bottom).toBe(mark.bottom);
+    expect(word.top).toBeGreaterThan(800 * (2 / 3));
+    for (const box of [word, mark]) {
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
+    // A 24px mark in a 48px box: its edge is on the 20px gutter the text keeps
+    expect(390 - mark.right + 12).toBe(20);
   });
 
-  // R1, R2: Scrawl, Note and Codex are one tap apart, low on the left opposite the compose
-  // button, each button a finger's size and clear of it
-  it("puts the place switch in the lower left, a finger's size, clear of the compose button", async () => {
+  // The controls are told from the writing by their tone alone, so they must not wear a box
+  it("draws no box, shadow or ground behind them", async () => {
     await page.viewport(390, 800);
     mountPhone();
 
-    const bar = element(".place-switch").getBoundingClientRect();
-    const fab = element(".compose-fab").getBoundingClientRect();
-    const buttons = [...document.querySelectorAll<HTMLElement>(".place-switch-button")].map(
-      (button) => button.getBoundingClientRect(),
-    );
-
-    expect(bar.left).toBeCloseTo(16, 0);
-    expect(bar.top).toBeGreaterThan(800 * (2 / 3));
-    expect(bar.right).toBeLessThan(fab.left);
-    for (const button of buttons) {
-      expect(button.width).toBeGreaterThanOrEqual(44);
-      expect(button.height).toBeGreaterThanOrEqual(44);
+    for (const selector of [".foot-word", ".compose-fab"]) {
+      const style = getComputedStyle(element(selector));
+      expect(style.borderTopWidth).toBe("0px");
+      expect(style.boxShadow).toBe("none");
+      expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
     }
   });
 
-  // A control keeps its place from one screen to the next: the pill a thumb found on a list is
-  // under the same thumb on a note. The way back a level brings in stands after the pill, in
-  // the room between it and the page's own buttons, so it moves nothing
-  it("keeps the place pill where it was on a level, with the way back after it", async () => {
-    await page.viewport(390, 800);
-    const app = mountPhone();
-    const onList = element(".place-switch").getBoundingClientRect();
-
-    app.insertAdjacentHTML(
-      "beforeend",
-      `<button class="palm-out"></button>
-       <div class="palm-actions">
-         <button class="palm-action-more"></button>
-         <button class="compose-fab"></button>
-       </div>`,
-    );
-    const bar = element(".place-switch").getBoundingClientRect();
-    const out = element(".palm-out").getBoundingClientRect();
-    const more = element(".palm-action-more").getBoundingClientRect();
-
-    expect(bar.left).toBe(onList.left);
-    expect(bar.top).toBe(onList.top);
-    expect(out.left - bar.right).toBe(8);
-    expect(out.top).toBe(bar.top);
-    expect(more.left - out.right).toBeGreaterThanOrEqual(8);
-  });
-
-  // On a list the slot is empty, so the pill is its three buttons and no wider: the stretch
-  // into Scrawl's field is what makes it long
-  it("keeps the place pill on a list to its buttons", async () => {
+  // What is written ends at a line, and what is pressed is under it. The rows meet it whole: a
+  // fade over it as well would say the same thing twice
+  it("parts the foot from the page by one line, edge to edge", async () => {
     await page.viewport(390, 800);
     mountPhone();
+    const line = element(".foot-line");
 
-    const bar = element(".place-switch").getBoundingClientRect();
-    const places = element(".place-switch-places").getBoundingClientRect();
+    expect(getComputedStyle(line).borderTopWidth).toBe("1px");
+    expect(line.getBoundingClientRect().width).toBe(390);
+    expect(getComputedStyle(line, "::before").content).toBe("none");
+  });
 
-    expect(bar.height).toBe(56);
-    expect(bar.right - places.right).toBe(5);
+  // Its ground hides the rows scrolled under it, and a row nobody sees must not open. A stroke
+  // up here is the note's sheet (palm-gestures.ts), which asks for the line under the finger too
+  it("takes the press beside the word, and leaves the rows over it to the page", async () => {
+    await page.viewport(390, 800);
+    mountPhone();
+    const line = element(".foot-line");
+    const word = element(".foot-word").getBoundingClientRect();
+
+    expect(document.elementFromPoint(word.right + 60, word.top + 24)?.closest(".foot-line")).toBe(
+      line,
+    );
+    expect(
+      document.elementFromPoint(word.right + 60, line.getBoundingClientRect().top - 8)?.className,
+    ).toBe("view");
   });
 });
 
@@ -288,52 +361,8 @@ describe("what floats over the app", () => {
   });
 });
 
-describe("the hint layer", () => {
-  beforeAll(async () => {
-    await import("../index.css");
-  });
-
-  afterEach(() => {
-    delete document.documentElement.dataset.hints;
-    document.body.innerHTML = "";
-  });
-
-  it("draws nothing until the modifier is being held", () => {
-    const action = mountAction();
-
-    expect(badge(action)).toBe("none");
-  });
-
-  // The badge is a pseudo-element. Not one DOM node is added while it is showing
-  it("prints the key from the attribute while the modifier is held", () => {
-    const action = mountAction();
-
-    document.documentElement.dataset.hints = "";
-
-    expect(badge(action)).toBe('"⌘N"');
-    expect(action.childElementCount).toBe(0);
-  });
-
-  /**
-   * The collections of the component library (Kobalte) write a row's internal identifier
-   * into `data-key`. Menu, list, tab and accordion, four families, all do the same, so
-   * excluding by role is not enough: the badge reads only our own attribute name.
-   */
-  it("draws no badge for the identifier a component library writes", () => {
-    document.body.innerHTML = `<div role="menuitem" data-key="item-3">削除</div>
-      <div role="option" data-key="hit-7">ノート</div>`;
-
-    document.documentElement.dataset.hints = "";
-
-    expect(badge(element('[role="menuitem"]'))).toBe("none");
-    expect(badge(element('[role="option"]'))).toBe("none");
-  });
-});
-
 /**
- * Only one status popover hangs off the window. There are two entry points, the status line
- * at the top of the rail (wide window) and the dot in a phone's top corner, but both open the
- * same popover.
+ * Only one status popover hangs off the window, over the word at the foot on both widths.
  *
  * The base that hangs it under its anchor (`.popover-anchor { top: 100% }`) cannot be used
  * here. `.app` is the full height of the window, so straight below it is off screen and its
@@ -342,7 +371,6 @@ describe("the hint layer", () => {
 function mountSyncPopover(): HTMLElement {
   document.body.innerHTML = `
     <div class="app">
-      <nav class="library"></nav>
       <div class="app-column">
         <main class="app-main"><div class="view"></div></main>
       </div>
@@ -363,15 +391,13 @@ describe("the sync panel", () => {
     await page.viewport(1280, 800);
   });
 
-  // The rail keeps its places at the foot (library.css): the state, a rare thing, is at its
-  // top, and its details hang straight under it
-  it("opens straight under the library's status line on a wide window", async () => {
+  // Where the board that led to it stood
+  it("opens at the window's foot on a wide window", async () => {
     await page.viewport(1280, 800);
     const rect = mountSyncPopover().getBoundingClientRect();
 
-    expect(rect.top).toBeCloseTo(96, 0);
-    expect(rect.bottom).toBeLessThanOrEqual(800);
-    expect(rect.left).toBeCloseTo(8, 0);
+    expect(rect.left).toBeCloseTo(10, 0);
+    expect(rect.bottom).toBeCloseTo(790, 0);
   });
 
   it("opens inside the window on a phone", async () => {

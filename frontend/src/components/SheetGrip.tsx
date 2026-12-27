@@ -32,10 +32,9 @@ export default function SheetGrip(props: SheetGripProps): JSX.Element {
     <button
       type="button"
       class="sheet-grip sheet-grip--list"
-      title={props.label}
+      title={`${props.label} ${shortcutLabel("sidebar")}`}
       aria-label={props.label}
       aria-expanded={props.open ? "true" : "false"}
-      data-hint-key={shortcutLabel("sidebar")}
       onPointerDown={(e) => {
         held = true;
         moved = false;

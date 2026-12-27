@@ -66,9 +66,12 @@ with all four values. Paste it on the next device.
 
 ### 6. Choose when to sync
 
-A connected device syncs when you ask it to. The two switches under the status
-dot, **Sync automatically on save** and **Sync when the app opens**, make it do
-so on its own; both are off until you turn them on, on each device.
+A connected device syncs when you ask it to. Two switches, **Sync automatically
+on save** and **Sync when the app opens**, make it do so on its own; both are
+off until you turn them on, on each device. They are in the details of the
+sync: on a wide window, press the word at the foot and then the last row of the
+board; on a phone, press **Open** beside **Auto-sync** on the sync page of
+Settings.
 
 With Nix, the modules in [install.md](install.md) take the bucket's URL, the
 region, the key's ID and the two switches. They have no option for the secret,
@@ -278,8 +281,9 @@ restore point.
 
 ## When it does not work
 
-The status dot turns grey while the bucket cannot be reached, and red when
-something needs you. Its details say in words what it is. In the code these
+While the bucket cannot be reached nothing is marked: what you wrote is on the
+device and goes out later. When something needs you, the word at the foot gets
+a red mark, and the list it opens says in words what it is. In the code these
 are the kinds of a `SyncError`:
 
 | Kind               | What it means                                                                                                              |

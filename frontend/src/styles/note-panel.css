@@ -7,16 +7,14 @@
   top: 0;
   right: 0;
   bottom: 0;
-  /* Above the body, below the status dot (110) */
   z-index: 50;
   box-sizing: border-box;
   width: 320px;
-  /* The status dot sits on this corner */
   padding-bottom: 40px;
   display: flex;
   flex-direction: column;
-  background: var(--app-sidebar);
-  border-left: 1px solid var(--app-hairline);
+  background: var(--app-surface);
+  border-left: 1px solid var(--app-rule);
   transform: translateX(24px);
   opacity: 0;
   /* A folded panel is not merely transparent, it is not there. Without dropping visibility,
@@ -45,17 +43,20 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  /* The height a 26px button would give it, so the label lines up with the list's head
-     rather than riding up now that nothing else in the row sets it */
   min-height: 44px;
   padding: 14px 10px 4px 20px;
+}
+
+.note-panel-title {
+  font-size: 12px;
+  color: var(--app-text-muted);
 }
 
 /* A Codex puts two tabs where the label was */
 .note-panel-head--tabs {
   align-items: flex-end;
   padding: 10px 10px 0 12px;
-  border-bottom: 1px solid var(--app-hairline);
+  border-bottom: 1px solid var(--app-rule);
 }
 
 .note-panel-tabs {

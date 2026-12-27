@@ -47,7 +47,7 @@ function stamp(row: VersionRow): string {
  * The second line of a row. The oldest version reads "first version, 2.1 KB";
  * the others show the byte difference from the version one older. Line counts
  * are not shown: reading two bodies per version costs more than what it would be
- * worth paying on every open (the compare bar and the meta line give the line
+ * worth paying on every open (the compare bar and the status details give the line
  * count of the version being compared).
  */
 function delta(row: VersionRow): string {
@@ -82,7 +82,7 @@ function NoVersions(props: { onCommit: () => void }): JSX.Element {
  * The tab row names it and the panel decides where it stands, so this holds only a
  * summary line, the draft and version rows, and the next move when there are none.
  *
- * It does not open on hover. Only the panel's history tab, ⌘⇧H and the dot's details
+ * It does not open on hover. Only the panel's history tab, ⌘⇧H and the status details
  * reach it: 320px of comparison must not appear in passing beside a hand that is
  * writing the body.
  *

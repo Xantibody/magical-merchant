@@ -24,11 +24,12 @@ interface CapturePillProps {
 }
 
 /**
- * The one-line window in the place pill's own shape and words, wherever it floats: over another
- * app (the OS key, 38 / 67), over the app's own page (a held pill's ring, 68), and as the
- * harness's stand-in for the OS window. Scrawl's mark where the places stand, then the same
- * field and the same send as Scrawl's stretched pill, and one quiet line under it. The draft is
- * the field's own (CaptureBar keeps it on the device), so a line begun in one finishes in any.
+ * The one-line window, a pill wherever it floats: over another app (the OS key, 38 / 67), over
+ * the app's own page (a held word's ring, 68), and as the harness's stand-in for the OS window.
+ * Scrawl's mark, then the same field and the same send as Scrawl's own, and one quiet line under
+ * it. It floats over someone else's page, so it needs the edge the foot's line does without. The
+ * draft is the field's own (CaptureBar keeps it on the device), so a line begun in one finishes
+ * in any.
  */
 export default function CapturePill(props: CapturePillProps): JSX.Element {
   let pill: HTMLDivElement | undefined;

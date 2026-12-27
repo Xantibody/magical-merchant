@@ -23,7 +23,6 @@ import { isImeComposing } from "../lib/ime";
 import { createKeyboardTop, keyboardTopStyle } from "../lib/keyboard";
 import { createWide } from "../lib/media";
 import { joinTitle, splitTitle } from "../lib/note-title";
-import { ROUTES, routeLabel } from "../lib/routes";
 import { classifyLines } from "../lib/template-examples";
 import { createVarMenu } from "../lib/template-var-menu";
 import type { VarField } from "../lib/template-var-menu";
@@ -34,6 +33,7 @@ import {
   splitVariables,
   TEMPLATE_VARS,
 } from "../lib/template-vars";
+import "../styles/workspace.css";
 import "../styles/templates.css";
 
 const UNDO_MS = 5000;
@@ -655,10 +655,8 @@ export default function Templates(): JSX.Element {
   return (
     <div class={["workspace templates", { "workspace--detail": detailOpen() }]} ref={rootRef}>
       <div class="list-pane">
-        {/* Read from the top, as the Note and Codex lists are: a phone's page opens on its own
-            large name. The foot bar below (its name, + new) is a wide window's */}
+        {/* Read from the top, as the Note and Codex lists are */}
         <div class="list-scroll">
-          <h1 class="list-big-title">{routeLabel(ROUTES.TEMPLATES)}</h1>
           <Show
             when={rows().length > 0}
             fallback={
@@ -708,20 +706,24 @@ export default function Templates(): JSX.Element {
           </Show>
         </div>
 
+        <p class="templates-file-hint">{t().templates.fileHint}</p>
+
         {/* No way back to Settings here: Templates is reached from the empty search field and
-            the palette on both widths, and the places stand beside it (the shelf, the pill) */}
-        <div class="list-pane-head list-pane-foot">
-          <span class="list-pane-title">{routeLabel(ROUTES.TEMPLATES)}</span>
-          <button type="button" class="new-note" onClick={startNew}>
-            <Icon name="plus" size={12} />
-            {t().templates.new}
+            the palette on both widths, and a phone lists it with the places */}
+        <div class="list-pane-foot">
+          <button
+            type="button"
+            class="new-note"
+            title={t().templates.new}
+            aria-label={t().templates.new}
+            onClick={startNew}
+          >
+            <Icon name="plus" size={18} />
           </button>
         </div>
 
-        <p class="templates-file-hint">{t().templates.fileHint}</p>
-
-        {/* A new template is made where the lists make theirs: low on the right, beside the
-            pill, in the thumb's reach (R2) */}
+        {/* A new template is made where the lists make theirs: low on the right, in the thumb's
+            reach (R2) */}
         <button
           type="button"
           class="compose-fab templates-fab"

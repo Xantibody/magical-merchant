@@ -1,6 +1,6 @@
-/* The Browse screen (`⌘F`). Chips on the left at 240px, the list in the middle at 280 to
-   380px, the one selected record in full on the right. It has no field for typing to find
-   something: that is what `⌘K` is for */
+/* The Browse screen (`⌘F`). Chips on the left, in the column every screen's list has (palm.css),
+   the records in the middle at 280 to 380px, the one selected record in full on the right. It
+   has no field for typing to find something: that is what `⌘K` is for */
 
 .browse {
   flex: 1;
@@ -13,25 +13,16 @@
 
 .browse-facets {
   box-sizing: border-box;
-  width: 240px;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 24px 16px;
-  border-right: 1px solid var(--app-surface-2);
+  /* The foot is the row of the place's word (foot.css) */
+  padding: 24px 24px calc(var(--foot-h) + 8px);
   overflow: auto;
 }
 
-.browse-title {
-  margin: 0;
-  padding: 0 4px 12px;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-/* The chips stack vertically. In a 240px column, one per line reads better than wrapping */
+/* The chips stack vertically. In a narrow column, one per line reads better than wrapping */
 .browse-group {
   display: flex;
   flex-direction: column;
@@ -133,7 +124,7 @@
   display: flex;
   flex-direction: column;
   padding: 10px 6px;
-  border-right: 1px solid var(--app-surface-2);
+  border-right: 1px solid var(--app-rule);
   overflow: auto;
 }
 
@@ -292,7 +283,7 @@
   gap: 8px;
   margin-top: auto;
   padding-top: 14px;
-  border-top: 1px solid var(--app-surface-2);
+  border-top: 1px solid var(--app-rule);
 }
 
 .browse-open {
@@ -339,7 +330,6 @@
     gap: 10px;
     /* The foot leaves room for the last row's hit area (layout.css), which the scroll would cut */
     padding: 10px 12px 5px;
-    border-right: none;
     max-height: 38vh;
     overflow-y: auto;
   }
@@ -395,9 +385,8 @@
   }
 }
 
-/* The chips are a phone's controls here, so they go under the thumb with the page's name over
-   them, and the records take the reading half above. The place pill floats over the foot (P8),
-   so the band ends above it */
+/* The chips are a phone's controls here, so they go under the thumb, and the records take the
+   reading half above. The page's name is the word at the foot (P8), so the band ends above it */
 @media (max-width: 767px) {
   .browse {
     flex-direction: column-reverse;
@@ -406,12 +395,6 @@
 
   .browse-list {
     padding-bottom: 4px;
-  }
-
-  /* The count and order head the page, so they leave the corner to the state's dot, as a day
-     heading does (palm.css) */
-  .browse-list-head {
-    padding-right: 36px;
   }
 
   .browse-facets {

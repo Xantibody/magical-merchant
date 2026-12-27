@@ -32,7 +32,8 @@ describe("shellCommands", () => {
     ]);
   });
 
-  // Settings and Templates are not on the shelf; the empty search field lists them with the places
+  // Settings and Templates are not on a wide window's board; the empty search field lists them
+  // with the places
   it("marks the rows that go somewhere as places", () => {
     const { commands } = table();
 

@@ -32,14 +32,14 @@
   autocomplete, optionally with `|display text`; every note lists the records
   that point at it, and a link pressed while reading shows the record it
   points to before going there
-- **Everything pressed is where the hand is** — a wide window has a 64px
-  rail of icons at its left edge: the status at its top, and at its foot the
-  four places (Scrawl · Note · Codex · 絞る), the search and a +. A phone has
-  no header at all: a pill at the lower left holds the three places (and, on
-  Scrawl, the input field), the page's one round button is at the lower
-  right, and a stroke goes back, opens a row's actions or raises the note's
-  sheet — each with a visible control that does the same
-- **One + makes every record** — pressing a + (or holding the phone's pill)
+- **One word at the foot** — the page has the whole window, and the name of the
+  place you are in stands at its foot. Pressing it lists every other place and
+  the search. On a phone a stroke also goes back, opens a row's actions or
+  raises the note's sheet — each with a visible control that does the same
+- **The screen shows what you wrote** — a Note's list is its titles, and an open
+  Note is its title and its text; on a phone a record is its words alone. The
+  time, the place, the tags and the versions are all kept, and said when you ask
+- **One + makes every record** — pressing a + (or holding the word at the foot)
   opens a fan of labelled pills: a line to Scrawl, a Note, a Codex, or one
   from a template
 - **A line from outside the app** — on the desktop `⌘⇧Space` floats a small
@@ -51,13 +51,11 @@
   with highlighted matches and lands exactly on the note or the day.
   **Browse** (`⌘F`) narrows across the three surfaces by kind, tag and
   period, for the record whose words you cannot recall
-- **Keys you are shown, not told** — hold ⌘ and a badge floats on every
-  visible control whose key works right now: the rail's places and its
-  search, the status, the list's grip, 新規, the note panel's `…` and its 履歴
-  tab. `?` opens the palette on its command list — the nine global commands,
-  and only those. The note-scoped keys the panel has a row for are printed
-  beside those rows; `⌘↑` / `⌘↓`, which step through the list, are printed
-  nowhere
+- **Keys you are shown, not told** — hold ⌘ and two boards name what can be done
+  from here, each with its key: the places and the search at the foot, and what
+  the open note can be asked at the top right. `?` opens the palette on its
+  command list — the nine global commands, and only those. `⌘↑` / `⌘↓`, which
+  step through the list, are printed nowhere
 - **Optional sync** — through a storage bucket of your own (Cloudflare R2 or
   anything else that speaks S3), with no server to run. Edits made on two
   devices are merged, and where they cannot be, both versions are kept

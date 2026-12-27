@@ -9,7 +9,6 @@ import type { Editor } from "@milkdown/kit/core";
 import type { SearchHit, TagUsage } from "../lib/commands";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
-import { shortcutLabel } from "../lib/shortcuts";
 import { setExamplesShown } from "../lib/template-examples";
 import { TestRouter } from "../test-router";
 import Workspace from "./Workspace";
@@ -474,15 +473,6 @@ const versionLabel = (): string | undefined => shell?.noteState()?.version;
 const versionRow = (n: number): Promise<HTMLElement> =>
   screen.findByRole("button", { name: new RegExp(`^版 ${n} \\d`, "u") });
 
-/**
- * The folded-corner page on a list row. A reread list rebuilds its rows, so this reads the
- * mark on the row that carries that title now, not on the row that was held before.
- */
-const markOf = (title: string): HTMLElement | null =>
-  screen
-    .getByRole("button", { name: new RegExp(title, "u") })
-    .querySelector<HTMLElement>(".page-mark");
-
 /** A pause for seeing something not happen. `waitFor` waits until it does, so it is no use. */
 function sleep(ms: number): Promise<void> {
   // oxlint-disable-next-line promise/avoid-new
@@ -698,35 +688,18 @@ describe("Workspace › 一覧の行", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  // The tags are written in the body too. Listing them on the row as well doubles the text
-  // read before choosing, and the longer the title the sooner it is cut off
-  it("keeps a row down to its title and one stamp", async () => {
+  // A list is what was written: the titles, and the month they were written in. The day, the
+  // tags and a Codex's version are kept, and said by the note's panel
+  it.each([
+    ["a wide window", 1280, 800],
+    ["a phone", 390, 844],
+  ])("lists the titles under their month and nothing else on %s", async (_, width, height) => {
+    await page.viewport(width, height);
     meta.set(FILE_A, { tags: ["sf6", "vega"] });
-    renderWorkspace();
-
-    const row = await rowOf(TITLE_A);
-
-    expect(row.textContent).not.toContain("sf6");
-    // Only one thing is left at the right edge: the time if today, otherwise the date
-    expect(row.textContent).toMatch(new RegExp(`^${TITLE_A}(\\d\\d:\\d\\d|\\d\\d/\\d\\d)$`, "u"));
-  });
-
-  /**
-   * The badge that floats at the shoulder while `Cmd` is held down. "+ new" is the list
-   * bar's one button. The phone's compose button makes the same note and carries no badge: a
-   * phone has no ⌘ to hold.
-   */
-  it("wears its key on the shoulder of the new-note button", async () => {
     renderWorkspace();
     await rowOf(TITLE_A);
 
-    // The spelling depends on the platform: `Cmd` on macOS, `Ctrl+` elsewhere. Read it from
-    // the table; do not copy it out
-    expect(screen.getByRole("button", { name: /新規/u }).dataset.hintKey).toBe(
-      shortcutLabel("newNote"),
-    );
-    // The phone's + (hidden on a wide window) has no ⌘ to wear
-    expect(document.querySelector<HTMLElement>(".list-plus")?.dataset.hintKey).toBeUndefined();
+    expect(document.querySelector(".list-scroll")?.textContent).toBe(`9月${TITLE_A}`);
   });
 });
 
@@ -1214,23 +1187,33 @@ describe("Workspace › 保存の見え方", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  // A green "saved" left lit keeps glowing at the edge of vision the whole time you write.
-  // After 2 seconds it settles onto the time it saved at
-  it("settles from the green tick onto the time it saved at", async () => {
+  /** Waits for the open note's save to reach `status`, as the shell hands it on. */
+  async function saveReaches(status: string): Promise<void> {
+    await waitFor(() => expect(shell?.saveState().status).toBe(status), { timeout: 3000 });
+  }
+
+  // On a phone what goes well is not said; a failure is, over the words being written, since
+  // the writing screen has no foot to carry the mark
+  it("says a save on a phone only when it failed", async () => {
+    await page.viewport(390, 844);
     await openNoteA();
-
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
+    await saveReaches("saved");
+    expect(document.querySelector(".detail-head")?.children).toHaveLength(1);
 
-    await screen.findByText("保存しました", {}, { timeout: 3000 });
-    await waitFor(() => expect(screen.getByText(/に保存$/u)).toBeDefined(), { timeout: 4000 });
+    brokenMeta.add(FILE_A);
+    fireEvent.input(titleInput(), { target: { value: "会議メモ 改 2" } });
+    await saveReaches("failed");
+
+    expect(document.querySelector(".detail-save-failed")?.textContent).toBe("保存できませんでした");
   });
 
   /**
-   * The save state is worn by the status dot, which lives outside this
-   * view (`AppLayout`). The hand-off goes through the shell, so this checks the landing
+   * The save state is said outside this view, by `AppLayout`.
+   * The hand-off goes through the shell, so this checks the landing
    * reached it.
    */
-  it("hands the landing to the shell for the dot outside this view", async () => {
+  it("hands the landing to the shell, which says it outside this view", async () => {
     await openNoteA();
     expect(shell?.saveState().status).toBe("idle");
 
@@ -1241,19 +1224,19 @@ describe("Workspace › 保存の見え方", () => {
     expect(shell?.saveState().at).toMatch(/^\d\d:\d\d$/u);
   });
 
-  // The 2 seconds of green belong to that note. A "saved at 21:40" that lands after moving
+  // The 2 seconds of "saved" belong to that note. A "saved at 21:40" that lands after moving
   // to the next note claims a save on a note that was never saved
   it("does not carry the saved time onto the next note", async () => {
     disk.set(FILE_B, BODY_B);
     await openNoteA();
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
-    await screen.findByText("保存しました", {}, { timeout: 3000 });
+    await saveReaches("saved");
 
     fireEvent.click(await rowOf(TITLE_B));
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
 
     await sleep(2500);
-    expect(screen.queryByText(/に保存$/u)).toBeNull();
+    expect(shell?.saveState().status).toBe("idle");
   });
 
   // On a device with slow writes, the previous note's save lands after moving to the next
@@ -1263,15 +1246,14 @@ describe("Workspace › 保存の見え方", () => {
     await openNoteA();
     blockWrites();
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
-    await screen.findByText("保存中…", {}, { timeout: 3000 });
+    await saveReaches("saving");
 
     fireEvent.click(await rowOf(TITLE_B));
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
     releaseWrites();
 
     await waitFor(() => expect(disk.get(FILE_A)).toContain("会議メモ 改"));
-    expect(screen.queryByText("保存しました")).toBeNull();
-    expect(screen.queryByText("保存中…")).toBeNull();
+    expect(shell?.saveState().status).toBe("idle");
   });
 });
 
@@ -1294,6 +1276,20 @@ describe("Workspace › 外から書き換わったノートの読み直し", ()
     for (const command of WRITE_COMMANDS) {
       expect(countOf(command)).toBe(0);
     }
+  });
+
+  // The list is reread on every return to the window and every sync. A hand stepping through it
+  // with ↓ stays on its row, and so does a row a stroke has opened
+  it("keeps the list's rows, and the focus on one, when the list is reread", async () => {
+    await viewNoteA();
+    const row = await rowOf(TITLE_A);
+    row.focus();
+
+    shell?.refreshData();
+
+    await waitFor(() => expect(countOf("list_notes")).toBe(2));
+    await sleep(100);
+    expect(document.activeElement).toBe(row);
   });
 
   // dataVersion rises on every return to the window, and the list is reread each time. A
@@ -1445,7 +1441,7 @@ describe("Workspace › 編集中に選択が差し替わる", () => {
     disk.set(FILE_B, BODY_B);
     await openNoteA();
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
-    await screen.findByText("保存しました", {}, { timeout: 3000 });
+    await waitFor(() => expect(shell?.saveState().status).toBe("saved"), { timeout: 3000 });
     expect(screen.queryByRole("button", { name: /会議メモ 改/u })).toBeNull();
 
     fireEvent.click(await rowOf(TITLE_B));
@@ -1970,18 +1966,19 @@ describe("Workspace › Codex の面", () => {
     kinds.set(FILE_C, "codex");
   };
 
-  /**
-   * `Cmd N` makes a Note and moves to Notes. This surface's new button makes one of the
-   * surface it is on, so a badge here means someone who types what the badge says gets a
-   * different thing in a different place. The key is not missing; it is not this button's key.
-   */
-  it("wears no key on its new button, where ⌘N would make the other thing", async () => {
+  it.each([
+    ["a wide window", 1280, 800],
+    ["a phone", 390, 844],
+  ])("lists a Codex by its title alone on %s", async (_, width, height) => {
+    await page.viewport(width, height);
     addCodex();
+    versions.set(FILE_C, [{ id: "v1", message: null, body: BODY_C }]);
     renderWorkspace();
     navigateTo?.("/codex");
-    await rowOf(TITLE_C);
 
-    expect(screen.getByRole("button", { name: /新規/u }).dataset.hintKey).toBeUndefined();
+    const row = await rowOf(TITLE_C);
+
+    expect(row.textContent).toBe(TITLE_C);
   });
 
   it("lists only the notes of its own surface", async () => {
@@ -2010,8 +2007,8 @@ describe("Workspace › Codex の面", () => {
     await waitFor(() => expect(viewerTitle()).toBe(TITLE_C));
   });
 
-  // 91, 93: the note goes to Codex once the press has been held, the list carries on with the
-  // next note, and the Codex it became is where the place pill's Codex now goes
+  // 91: the note goes to Codex once the press has been held, and the list carries on with the
+  // next note
   it("makes a codex once held, and goes on with the next note", async () => {
     disk.set(FILE_B, BODY_B);
     await viewNoteA();
@@ -2019,9 +2016,7 @@ describe("Workspace › Codex の面", () => {
     await runPanelAction("Codex にする");
 
     await waitFor(() => expect(kinds.get(FILE_A)).toBe("codex"));
-    expect(document.querySelector(".list-pane-title")?.textContent).toBe("Note");
     await waitFor(() => expect(viewerTitle()).toBe(TITLE_B));
-    expect(shell?.lastNote().codex).toBe(FILE_A);
   });
 
   // The action cannot be undone, so a press too short to count moves nothing
@@ -2074,27 +2069,6 @@ describe("Workspace › Codex の面", () => {
     expect(within(panel).queryByRole("button", { name: /^Codex にする/u })).toBeNull();
   });
 
-  // A folded-corner page at the right edge of the row, left of the date. The number inside is
-  // the version count and the frame colour says whether it has moved on. A Note row has none
-  it("marks each codex row with a page that counts its versions", async () => {
-    addCodex();
-    versions.set(FILE_C, [{ id: "v1", message: null, body: BODY_C }]);
-    renderWorkspace();
-    navigateTo?.("/codex");
-
-    await rowOf(TITLE_C);
-    expect(markOf(TITLE_C)?.dataset.state).toBe("clean");
-    expect(markOf(TITLE_C)?.querySelector(".page-mark-count")?.textContent).toBe("1");
-
-    disk.set(FILE_C, `${BODY_C}\n\n動いた`);
-    shell?.refreshData();
-    await waitFor(() => expect(markOf(TITLE_C)?.dataset.state).toBe("dirty"));
-
-    navigateTo?.("/");
-    await rowOf(TITLE_A);
-    expect(markOf(TITLE_A)).toBeNull();
-  });
-
   it("creates a new document in the surface it is on", async () => {
     addCodex();
     renderWorkspace();
@@ -2134,21 +2108,6 @@ describe("Workspace › Codex の版", () => {
   }
 
   // A version is a mark a person cuts. Neither a save nor moving to another note triggers one
-  // ADR 0011: the version left the bottom bar for the meta line, which only the viewer has
-  it("says the version on the viewer's meta line", async () => {
-    disk.set(FILE_C, BODY_C);
-    kinds.set(FILE_C, "codex");
-    renderWorkspace();
-    navigateTo?.("/codex");
-    fireEvent.click(await rowOf(TITLE_C));
-
-    await waitFor(() =>
-      expect(document.querySelector(".detail-meta-line .detail-version-status")?.textContent).toBe(
-        "版なし",
-      ),
-    );
-  });
-
   it("never commits a version on its own", async () => {
     disk.set(FILE_D, `# ${TITLE_D}\n\n本文`);
     kinds.set(FILE_D, "codex");
@@ -2364,8 +2323,8 @@ describe("Workspace › Codex の版", () => {
   });
 
   /**
-   * The tab and this key are the ways into the history. A badge floats
-   * at the tab's shoulder when `Cmd` is held, so the key must work, and fold it again.
+   * The tab and this key are the ways into the history. The board ⌘ calls prints the key, so it
+   * must work, and fold the history again.
    */
   it("opens and folds the history from ⌘⇧H", async () => {
     await openCodexC();
@@ -2379,22 +2338,6 @@ describe("Workspace › Codex の版", () => {
 
     await waitFor(() => expect(historyShown()).toBe(false));
     await waitFor(() => expect(openedPanel()).toBeNull());
-  });
-
-  // The badge that floats at the shoulder while `Cmd` is held. It appears on every way in
-  // that has a key which works
-  it("wears the keys on the shoulders of the toggle and the history tab", async () => {
-    await openCodexC();
-    fireEvent.click(screen.getByRole("button", { name: "完了" }));
-    await screen.findByRole("button", { name: "この Codex" });
-
-    expect(screen.getByRole("button", { name: "この Codex" }).dataset.hintKey).toBe(
-      shortcutLabel("noteActions"),
-    );
-    const panel = await openPanel();
-    expect(within(panel).getByRole("tab", { name: /^履歴/u }).dataset.hintKey).toBe(
-      shortcutLabel("noteHistory"),
-    );
   });
 
   // The strip's … folds the whole panel, history included, and the editor comes back
@@ -2658,32 +2601,7 @@ describe("Workspace › タグ", () => {
     expect(openedPanel()).not.toBeNull();
   });
 
-  // One part, one role: the line shows the tags, and only the panel changes them
-  it("shows the tags on the meta line with nothing there to press", async () => {
-    meta.set(FILE_A, { tags: ["work"] });
-    await viewNoteA();
-
-    const line = document.querySelector(".detail-meta-line") as HTMLElement;
-    await waitFor(() => expect(line.textContent).toContain("#work"));
-    expect(line.querySelector("button")).toBeNull();
-  });
-
-  // Where a tag is removed differs by where it lives, so the line tells them apart
-  it("outlines a tag written in the body, and only that one", async () => {
-    disk.set(FILE_A, `# ${TITLE_A}\n\n${TEXT_A} #idea`);
-    meta.set(FILE_A, { tags: ["work"], bodyTags: ["idea"] });
-    await viewNoteA();
-
-    const outlined = await waitFor(() => {
-      const found = document.querySelectorAll(".meta-tag--body");
-      expect(found).toHaveLength(1);
-      return found;
-    });
-    expect(outlined[0].textContent).toBe("#idea");
-  });
-
-  // The strip's controls are symbols and keys, like the rail. The name stays for the pointer
-  // and the screen reader
+  // The strip's controls are symbols. The name stays for the pointer and the screen reader
   it("names the strip's write and done buttons without printing them", async () => {
     await viewNoteA();
 
@@ -2792,7 +2710,7 @@ describe("Workspace › 通らなかった操作", () => {
 
     await waitFor(() => expect(shell?.toast()?.message).toBe("Codex にできませんでした"));
     expect(kinds.get(FILE_A)).toBeUndefined();
-    expect(document.querySelector(".list-pane-title")?.textContent).toBe("Note");
+    await rowOf(TITLE_A);
     expect(viewerTitle()).toBe(TITLE_A);
   });
 
@@ -2811,9 +2729,7 @@ describe("Workspace › 通らなかった操作", () => {
     refused.add("create_draft");
     renderWorkspace();
     navigateTo?.("/codex");
-    await waitFor(() =>
-      expect(document.querySelector(".list-pane-title")?.textContent).toBe("Codex"),
-    );
+    await screen.findByText("育てる文書がまだありません");
 
     await chooseFromRing(/Codex を作る/u);
 
@@ -3042,6 +2958,10 @@ const listPlus = (): HTMLElement => screen.getByRole("button", { name: /新規/u
 /** Carries the list's + onto note B's row and lets go there. */
 async function dropPlusOnRowB(): Promise<void> {
   disk.set(FILE_B, BODY_B);
+  // Older notes under it, so the row lies past the ring's reach from the + at the list's foot
+  for (const day of ["01", "02", "03", "04", "05", "06"]) {
+    disk.set(`202608${day}_120000.md`, `# 8月${day}日のメモ`);
+  }
   renderWorkspace();
   const at = middleOf(await rowOf(TITLE_B));
   carryTo(listPlus(), at, "mouse");
@@ -3308,21 +3228,6 @@ describe("Workspace › シェルに渡す段", () => {
 
     expect(shell?.pageLevels()).toBeNull();
   });
-
-  // 93: the place pill's Note goes straight back to the note last opened here. A phone's
-  // list is not an opening; the note has to be on screen
-  it("remembers the Note last opened, once it is on screen", async () => {
-    await page.viewport(390, 844);
-    renderWorkspace();
-    await rowOf(TITLE_A);
-    await sleep(50);
-    expect(shell?.lastNote().note).toBeUndefined();
-
-    fireEvent.click(await rowOf(TITLE_A));
-
-    await waitFor(() => expect(shell?.lastNote().note).toBe(FILE_A));
-    expect(shell?.lastNote().codex).toBeUndefined();
-  });
 });
 
 describe("Workspace › テンプレートから作る", () => {
@@ -3432,6 +3337,40 @@ describe("Workspace › 記入例のスイッチ", () => {
   });
 });
 
+describe("Workspace › 読む画面", () => {
+  beforeEach(setupWorkspace);
+  afterEach(teardownWorkspace);
+
+  // The created time, the tags and a Codex's version are in the note's panel
+  it.each([
+    ["phone", 390, 844],
+    ["wide window", 1280, 800],
+  ])("opens a note on its title and its words alone on a %s", async (_name, width, height) => {
+    await page.viewport(width, height);
+    meta.set(FILE_A, { tags: ["work"] });
+    await viewNoteA();
+
+    const head = document.querySelector(".detail-head");
+    expect(head?.children).toHaveLength(1);
+    expect(head?.textContent).toBe(TITLE_A);
+  });
+
+  // The board ⌘ calls stands in AppLayout, and what its rows do is this view's
+  it("hands the shell what the board can ask of the open note", async () => {
+    await viewNoteA();
+    await waitFor(() => expect(shell?.noteState()).toMatchObject({ kind: "note", writing: false }));
+
+    shell?.noteState()?.write();
+    await waitFor(() => expect(shell?.noteState()?.writing).toBe(true));
+
+    shell?.noteState()?.done();
+    await waitFor(() => expect(shell?.noteState()?.writing).toBe(false));
+
+    shell?.noteState()?.togglePanel();
+    await waitFor(() => expect(openedPanel()).not.toBeNull());
+  });
+});
+
 /** The phone's reading hand: the sheet's … and the pencil, low on the right. */
 const palmActions = (): HTMLElement | null => document.querySelector(".palm-actions");
 
@@ -3439,7 +3378,7 @@ describe("Workspace › スマホの読む手", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  // 63: the note's sheet and the pencil, opposite the place pill
+  // 63: the note's sheet and the pencil, opposite the word at the foot
   it("offers the sheet's … and the pencil while a phone reads a note", async () => {
     await page.viewport(390, 844);
     await viewNoteA();
@@ -3502,15 +3441,6 @@ describe("Workspace › スマホの読む手", () => {
     expect(palmActions()).toBeNull();
   });
 
-  it("slims with the bar while the page is read down", async () => {
-    await page.viewport(390, 844);
-    await viewNoteA();
-
-    shell?.setSlim(true);
-
-    await waitFor(() => expect(palmActions()?.classList).toContain("palm-actions--slim"));
-  });
-
   it("has no reading hand on a wide window", async () => {
     await viewNoteA();
 
@@ -3541,7 +3471,7 @@ describe("Workspace › ステータスの詳細に渡す状態", () => {
   it("hands over a plain Note's state with nothing on", async () => {
     await viewNoteA();
 
-    await waitFor(() => expect(shell?.noteState()?.title).toBe(TITLE_A));
+    await waitFor(() => expect(shell?.noteState()).not.toBeNull());
     expect(shell?.noteState()).toMatchObject({
       version: undefined,
       comparing: undefined,
@@ -3559,7 +3489,7 @@ describe("Workspace › ステータスの詳細に渡す状態", () => {
 
     navigateTo?.(`/?file=${FILE_B}`);
 
-    await waitFor(() => expect(shell?.noteState()?.title).toBe("(空の Note)"));
+    await waitFor(() => expect(shownTitle()).toBe("(空の Note)"));
   });
 
   it("says when the map is laid alongside", async () => {

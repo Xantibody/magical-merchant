@@ -41,11 +41,6 @@ const ANIMATABLE = new Set([
 /** What was decided to lie outside the rule. The reason to keep it is in the CSS comment too. */
 const EXCEPTIONS = [
   {
-    file: "./workspace.css",
-    declaration: "animation: spin 1s linear infinite",
-    why: "保存している「あいだ」の合図。入ってくる動きではないので mm-rise では代用できず、回るものは linear でなければ脈打つ",
-  },
-  {
     file: "./editor.css",
     declaration: "animation: ProseMirror-cursor-blink 1.1s steps(2, start) infinite",
     why: "ProseMirror の gapcursor。キャレットの点滅は OS の作法で、値も上流のもの",
@@ -190,13 +185,12 @@ describe("the motion rules", () => {
 
   // mm-bloom (reach.css): a ring's petal comes out of the point the thumb holds. Rising from
   // below (mm-rise) or popping in place (mm-pop) would not say where it came from
-  it("has only the two keyframes, the ring's bloom, and the two it made an exception for", () => {
+  it("has only the two keyframes, the ring's bloom, and the one it made an exception for", () => {
     expect(keyframeNames()).toStrictEqual([
       "ProseMirror-cursor-blink",
       "mm-bloom",
       "mm-pop",
       "mm-rise",
-      "spin",
     ]);
   });
 });

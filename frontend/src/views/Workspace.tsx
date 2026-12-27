@@ -25,14 +25,12 @@ import MarkdownPreview from "../components/MarkdownPreview";
 import NoteList from "../components/NoteList";
 import NotePanel from "../components/NotePanel";
 import type { NotePanelTab } from "../components/NotePanel";
-import NoteStatusRow from "../components/NoteStatusRow";
 import NoteStrip from "../components/NoteStrip";
 import TagEditor from "../components/TagEditor";
 import { createAside } from "../lib/aside";
 import { createCodexHistory } from "../lib/codex-history";
 import { isStaleSave, typedInvoke } from "../lib/commands";
 import { resolveEditedTime } from "../lib/note-meta";
-import { parseTags } from "../lib/tags";
 import type { TagCount } from "../lib/tags";
 import { refusedForGood } from "../lib/save-refusal";
 import { createNoteBuffer } from "../lib/note-buffer";
@@ -48,7 +46,7 @@ import { glyphs } from "../lib/glyphs";
 import { sameEntries } from "../lib/same-entries";
 import { examplesShown, extractExamples, setExamplesShown } from "../lib/template-examples";
 import { useShell } from "../lib/shell";
-import { groupNotes, neighborOf, noteCreatedLabel, stepNote, toNoteItems } from "../lib/items";
+import { groupNotesByMonth, neighborOf, stepNote, toNoteItems } from "../lib/items";
 import type { ItemGroup, NoteItem } from "../lib/items";
 import { readNoteContent, viewToFrontmatter } from "../lib/note-view";
 import type { NoteView } from "../lib/note-view";
@@ -178,21 +176,6 @@ interface WorkspaceProps {
   kind?: NoteKind;
 }
 
-/**
- * What the meta line shows. Nothing in it can be pressed or edited. A tag written in the body
- * is told apart by its outline alone.
- */
-function metaLine(item: NoteItem, bodyTags: ReadonlySet<string>): JSX.Element {
-  return (
-    <>
-      <span>{noteCreatedLabel(item)}</span>
-      <For each={item.tags}>
-        {(tag) => <span class={["meta-tag", { "meta-tag--body": bodyTags.has(tag) }]}>#{tag}</span>}
-      </For>
-    </>
-  );
-}
-
 export default function Workspace(props: WorkspaceProps): JSX.Element {
   const kind = (): NoteKind => props.kind ?? "note";
   const shell = useShell();
@@ -205,8 +188,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   /** The time of the last save that succeeded. The number in "saved at 21:40". */
   const [savedAt, setSavedAt] = createSignal("");
 
-  // The save state also shows on the status dot (AppLayout). That sits outside this screen, so it
-  // is passed through the shell. Leaving resets it to idle: carried over, a screen nobody is
+  // The save state is said outside this screen (AppLayout), so it is passed through the shell.
+  // Leaving resets it to idle: carried over, a screen nobody is
   // writing on would keep saying "saved at 21:40"
   createEffect(
     () => ({ status: saveStatus(), at: savedAt() }),
@@ -299,7 +282,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const kindOf = (filename: string): NoteKind | undefined =>
     notes()?.find((item) => item.filename === filename)?.kind;
 
-  const groups = createMemo<ItemGroup[]>(() => groupNotes(visibleItems(), today));
+  // A row says no date of its own, so the headings name the month
+  const groups = createMemo<ItemGroup[]>(() => groupNotesByMonth(visibleItems(), today));
 
   /** The note being looked at, and whether the body on screen is its (`lib/note-selection.ts`). */
   const { setSelectedId, selected, selectedKey, loaded } = createNoteSelection(
@@ -355,12 +339,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * map up: a phone swaps the body for the map, and the title would go with it.
    */
   const headInBody = (): boolean => !twoPane() && !writing() && !mapShown();
-
-  /**
-   * The tags written in the body as `#tag`. The meta line tells them from the frontmatter's
-   * by an outline alone: they are edited where they are written, not in the panel.
-   */
-  const bodyTags = createMemo<ReadonlySet<string>>(() => new Set(parseTags(fullBody())));
 
   /**
    * The table that resolves `[[ID]]` to a title. The preview looks it up every time it draws.
@@ -905,7 +883,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   };
 
   /**
-   * Opens the panel on its settings tab, docked. A state in the dot's details leads to its switch
+   * Opens the panel on its settings tab, docked. A state in the status details leads to its switch
    * this way, and ⌘⇧I to the details.
    */
   const openSettings = (details = false): void => {
@@ -1083,7 +1061,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     return revertable() ? undefined : t().notes.revertNeedsEdit;
   };
 
-  // The dot's details (AppLayout) say what state the note is in, so a closed panel hides nothing.
+  // The status details (AppLayout) say what state the note is in, so a closed panel hides nothing.
   // Leaving the surface clears it, the way the save state is cleared
   createEffect(
     () => {
@@ -1094,7 +1072,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       const status = kind() === "codex" ? versionStatus() : undefined;
       const compared = historyOpen() ? compareLine().join(" · ") : "";
       return {
-        title: noteTitle() || t().notes.untitled,
+        kind: kind(),
+        writing: writing(),
         version: status ? versionStatusLabel(status) : undefined,
         comparing: compared || undefined,
         map: mapShown(),
@@ -1111,6 +1090,13 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         openHistory: () => {
           void openHistory();
         },
+        write: startWriting,
+        done: stopWriting,
+        toggleMap: () => {
+          void toggleMap(item);
+        },
+        togglePanel,
+        toggleHistory,
       };
     },
     (state) => {
@@ -1150,7 +1136,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * The keys that act on the open note. They are taken here because the target is "the one note
    * now selected": AppLayout's table holds only what means the same on every screen.
    *
-   * The keys badged here are chosen not to collide with Milkdown (#211). Even so, the editor is
+   * The keys here are chosen not to collide with Milkdown (#211). Even so, the editor is
    * given precedence (`defaultPrevented`) so that when the editor takes more keys later, this
    * does not snatch keystrokes away in the middle of writing.
    *
@@ -1338,16 +1324,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     return () => shell.setPageLevels(null);
   });
 
-  // The note the place pill's Note / Codex goes straight back to (93): the one last opened here
-  createEffect(
-    () => (bodyVisible() ? { kind: kind(), filename: openedFile() } : undefined),
-    (opened) => {
-      if (opened?.filename) {
-        shell.setLastNote(opened.kind, opened.filename);
-      }
-    },
-  );
-
   /** Up or Down in the list already moved the focus to `id`; the viewer follows it there. */
   const stepTo = (id: string): void => {
     openInViewer();
@@ -1368,7 +1344,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       return;
     }
     await refetchNotes();
-    shell.recordsChanged();
     // Open the note just created. Leaving the selection where it was would make whoever types a
     // title rewrite the title of the note they had open before
     const filename = path.split("/").at(-1);
@@ -1402,8 +1377,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * Moves a Note into Codex's store. Neither the ID nor the body changes, only the surface.
    * There is no way back, so it is not an Undo; the held press takes that role (96).
    * The note it leaves gives its place to the next one (91): it stays on this list, so the
-   * work carries on with the neighbour rather than an empty body. The Codex it became is the
-   * one the place pill's Codex now goes straight to (93).
+   * work carries on with the neighbour rather than an empty body.
    */
   const promoteToCodex = async (item: NoteItem): Promise<void> => {
     shell.closePopovers();
@@ -1420,7 +1394,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     if (selected()?.id === item.id) {
       setSelectedId(neighbor);
     }
-    shell.setLastNote("codex", item.filename);
     await refetchNotes();
     // Scrawl's origin chips are derived from the list too. The link survives the change of
     // surface, so make that side reread as well
@@ -1441,7 +1414,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         kind: wanted,
         client: await getDeviceSignals(),
       });
-      shell.recordsChanged();
       navigate(writeRoute(wanted, path.split("/").at(-1)));
     } catch {
       shell.showToast(wanted === "codex" ? t().codex.createFailed : t().notes.createFailed);
@@ -1687,7 +1659,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         items={visibleItems()}
         selectedId={selected()?.id}
         templates={templates() ?? []}
-        today={today}
         onSelect={select}
         onStep={stepTo}
         onCreate={() => {
@@ -1748,7 +1719,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         <div class="sheet-grip-host" ref={gripHostRef} />
         <Show when={selected()} fallback={<div class="detail-empty">{t().notes.noSelection}</div>}>
           {(item) => {
-            /** The title, the meta line and the state row: one block drawn in one of two places. */
+            /** The title, and a wide window's meta line: one block drawn in one of two places. */
             const head = (): JSX.Element => (
               <div class="detail-head">
                 {/* The title is the H1 at the top of the body itself. What is typed here is
@@ -1779,43 +1750,18 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                   </div>
                 </Show>
 
-                {/* Created time and tags, in the viewer only. The filename is the ID that sync
-                    and widgets point at, not something to show a person */}
                 <Show when={!writing()}>
                   <h1 class="note-title-view">{noteTitle() || t().notes.untitled}</h1>
-                  <div class="detail-meta-line">
-                    {metaLine(item(), bodyTags())}
-                    {/* A Codex always shows how far it has moved from the newest version */}
-                    <Show when={kind() === "codex" && versionStatus()}>
-                      {(status) => (
-                        <span
-                          class={[
-                            "detail-version-status",
-                            { "detail-version-status--moved": status().dirty },
-                          ]}
-                        >
-                          {versionStatusLabel(status())}
-                        </span>
-                      )}
-                    </Show>
-                  </div>
                 </Show>
 
-                <NoteStatusRow
-                  saveStatus={saveStatus()}
-                  savedAt={savedAt()}
-                  mapShown={mapShown()}
-                  examplesShown={examplesShown() && item().template !== undefined}
-                  canCommit={canCommit()}
-                  canRevert={canRevert()}
-                  onOpenSettings={() => openSettings()}
-                  onCommit={() => {
-                    void commitVersion(item());
-                  }}
-                  onRevert={() => {
-                    void revertEdit(item());
-                  }}
-                />
+                {/* A save that went well is not said on a phone. One that failed is, here, since
+                    the writing screen has no word at its foot to carry the mark; a wide window
+                    keeps its word there */}
+                <Show when={!twoPane() && saveStatus() === "failed"}>
+                  <p class="detail-save-failed" role="alert">
+                    {t().status.saveFailed}
+                  </p>
+                </Show>
               </div>
             );
             return (
@@ -1829,7 +1775,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                   writing={writing()}
                   mapOpen={mapOpen()}
                   historyOpen={historyOpen()}
-                  slim={shell.slim()}
                   onToggleMap={() => {
                     void toggleMap(item());
                   }}
@@ -1976,8 +1921,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                 </Show>
 
                 {/* The phone's reading hand (63): the note's sheet and the pencil, low on the
-                  right opposite the place pill. Reading down, the sheet's button steps away and
-                  the pencil stays */}
+                  right on the line that says where you are */}
                 <Show
                   when={
                     !twoPane() &&
@@ -1987,7 +1931,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                     !compareBarOpen()
                   }
                 >
-                  <div class={["palm-actions", { "palm-actions--slim": shell.slim() }]}>
+                  <div class="palm-actions">
                     <button
                       type="button"
                       class="palm-action-more"
@@ -1995,7 +1939,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                       aria-label={sheetLabel()}
                       onClick={() => togglePanel()}
                     >
-                      <Icon name="dots-three" size={20} />
+                      <Icon name="dots-three" size={24} />
                     </button>
                     <button
                       type="button"

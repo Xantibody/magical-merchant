@@ -2,16 +2,14 @@ import { describe, it, expect } from "vitest";
 import {
   toScrawlItems,
   toNoteItems,
-  groupNotes,
+  groupNotesByMonth,
   itemTitle,
   keepUnchangedItems,
-  noteCreatedLabel,
   notesByOrigin,
   originKeyOf,
   replaceDayItems,
   planBulkDelete,
   neighborOf,
-  noteRowStamp,
 } from "./items";
 import type { Note } from "./commands";
 
@@ -97,24 +95,6 @@ describe("toNoteItems", () => {
   });
 });
 
-describe("noteRowStamp", () => {
-  // Printing "08/04" on a note written today says no more than that it is today.
-  // A time says "the one written a moment ago"
-  it("gives the time for a note written today", () => {
-    expect(noteRowStamp(toNoteItems([note()])[0], TODAY)).toBe("15:27");
-  });
-
-  it("gives the date for anything older", () => {
-    expect(noteRowStamp(toNoteItems([note({ time: "2026-07-30T09:00:00+09:00" })])[0], TODAY)).toBe(
-      "07/30",
-    );
-  });
-
-  it("says nothing for a note with no timestamp", () => {
-    expect(noteRowStamp(toNoteItems([note({ time: undefined })])[0], TODAY)).toBe("");
-  });
-});
-
 describe("originKeyOf", () => {
   it("points at an entry with the same string promote writes into origin", () => {
     const [item] = toScrawlItems("2026-08-03", ["- [08:30:00] 朝の記録"]);
@@ -145,14 +125,19 @@ describe("notesByOrigin", () => {
   });
 });
 
-describe("groupNotes", () => {
-  it("splits today from this week from last week", () => {
+describe("groupNotesByMonth", () => {
+  it("puts the notes of one month under one heading, the year said only when it is another", () => {
     const items = toNoteItems([
       note({ filename: "a.md", time: "2026-08-04T10:00:00+09:00" }),
       note({ filename: "b.md", time: "2026-08-01T10:00:00+09:00" }),
       note({ filename: "c.md", time: "2026-07-25T10:00:00+09:00" }),
+      note({ filename: "d.md", time: "2025-12-31T10:00:00+09:00" }),
     ]);
-    expect(groupNotes(items, TODAY).map((g) => g.label)).toStrictEqual(["今日", "今週", "先週"]);
+
+    const groups = groupNotesByMonth(items, TODAY);
+
+    expect(groups.map((g) => g.label)).toStrictEqual(["8月", "7月", "2025年12月"]);
+    expect(groups.map((g) => g.items.length)).toStrictEqual([2, 1, 1]);
   });
 });
 
@@ -165,18 +150,6 @@ describe("itemTitle", () => {
   it("labels an entry with no text", () => {
     const [item] = toScrawlItems("2026-08-04", ["- [09:00:00] "]);
     expect(itemTitle(item)).toBe("(空の Note)");
-  });
-});
-
-describe("noteCreatedLabel", () => {
-  it("shows the creation time instead of the filename", () => {
-    const [item] = toNoteItems([note({ time: "2026-05-03T15:39:45+09:00" })]);
-    expect(noteCreatedLabel(item)).toBe("2026年5月3日 15:39");
-  });
-
-  it("stays empty when the frontmatter had no readable time", () => {
-    const [item] = toNoteItems([note({ time: undefined })]);
-    expect(noteCreatedLabel(item)).toBe("");
   });
 });
 

@@ -288,6 +288,84 @@
   color: var(--app-text-faint);
 }
 
+/* ---------------- a phone's record: the words alone ---------------- */
+
+/* Everything kept with a line (the time, the place, the way in, the phone) stays in the file
+   and out of the list. Its height is a finger's, so the row itself is what is pressed */
+.entry--quiet {
+  display: block;
+}
+
+.entry--quiet .entry-body {
+  padding-bottom: 0;
+}
+
+.entry--quiet .entry-text,
+.entry--quiet .entry-select,
+.entry--quiet .entry-note {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: none;
+  min-height: 44px;
+  padding: 8px 0;
+  font-size: 16px;
+  line-height: 1.7;
+}
+
+/* What the pressed record had kept, said once */
+.entry-kept {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--app-text-muted);
+}
+
+/* Words, not buttons: under one line of writing a row of outlines was the loudest thing */
+.entry--quiet .entry-open {
+  gap: 22px;
+  margin: 0 0 12px;
+}
+
+.entry--quiet .entry-open-action {
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: var(--app-text-muted);
+  font-size: 14px;
+}
+
+.entry--quiet .entry-take-back {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.day-heading--quiet .day-heading-label,
+.day-group--current .day-heading--quiet .day-heading-label {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: 0;
+  color: var(--app-text-muted);
+}
+
+/* The day's name is as quiet as its records' own words, so a line after it is what parts it
+   from the day before. On the name's own row: it adds no height */
+.day-heading--quiet {
+  align-items: center;
+  gap: 14px;
+  /* The records keep 28px clear for the scrubber; the line ends on the page's own 20px gutter */
+  margin-right: -8px;
+}
+
+.day-heading--quiet::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--app-rule);
+}
+
 /* Hidden actions for one entry. They appear on hover only (a long press on touch) */
 .entry-actions {
   position: absolute;
@@ -524,6 +602,8 @@
   left: 0;
   right: 0;
   bottom: 24px;
+  /* Over the days' headings, which stand over their own rows */
+  z-index: 20;
   display: flex;
   justify-content: center;
   /* Outside the bar, the touch reaches the scroll */
@@ -643,45 +723,6 @@
   left: 0;
 }
 
-/* A phone's field: Scrawl's part of the place pill (Scrawl.tsx carries it into the pill's slot,
-   layout.css draws the pill). It takes the stretched part, beside the places at rest and the
-   whole width while writing, at the places' height so the resting pill is one even row */
-.scrawl-dock {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  margin-left: 6px;
-}
-
-.place-switch:has(.capture-input:focus) .scrawl-dock {
-  margin-left: 0;
-}
-
-.scrawl-dock .capture-bar {
-  flex: 1;
-  min-width: 0;
-  min-height: 46px;
-  gap: 4px;
-  padding: 2px 2px 2px 14px;
-  border-radius: 23px;
-}
-
-/* 16px keeps a phone's browser from zooming into the field */
-.scrawl-dock .capture-input {
-  font-size: 16px;
-}
-
-/* Drawn inside the field's 46px; its hit area reaches 44px (layout.css) */
-.scrawl-dock .capture-send {
-  width: 40px;
-  height: 40px;
-}
-
-/* The keyboard is under the pill, so the completion opens above it, clear of its edge */
-.scrawl-dock .capture-bar .tag-suggest {
-  bottom: calc(100% + 13px);
-}
-
 /* The calendar hangs beside the button that opened it (Scrawl.tsx writes the offsets from
    lib/popover-place.ts). This is where it stands when no button did */
 .popover-anchor--calendar {
@@ -694,71 +735,19 @@
 /* ---------------- mobile ---------------- */
 
 @media (max-width: 767px) {
-  /* Reading down, the band steps away and the pencil floats over the foot (16px + 56px), so
-     the last record scrolls clear of it.
+  /* The last record scrolls clear of the line at the foot (92px, layout.css).
      The right gutter is the scrubber tab's reach (28px, .scrubber-thumb::before), so a line's
      last letters never lie under the box that opens the calendar */
   .scrawl-scroll {
-    --scroll-pad-top: 10px;
+    --scroll-pad-top: 28px;
 
-    padding: var(--scroll-pad-top) 28px 88px 16px;
+    padding: var(--scroll-pad-top) 28px 96px 20px;
   }
 
-  /* S8: a 390×844 phone shows clearly more records; the body text keeps its size */
   .scrawl-column {
-    gap: 12px;
+    gap: 18px;
   }
 
-  .entry,
-  .scrawl-empty {
-    grid-template-columns: 44px 24px 1fr;
-  }
-
-  .entry-rail-line,
-  .scrawl-empty-rail {
-    left: 11px;
-    margin-left: 11px;
-  }
-
-  .entry-rail-dot {
-    left: 8px;
-  }
-
-  .entry-time {
-    font-size: 13px;
-  }
-
-  .entry-body {
-    padding-bottom: 12px;
-  }
-
-  .entry-text {
-    line-height: 1.65;
-  }
-
-  /* A finger's size: the row is the phone's only way to these actions. Packed so the three
-     stay on one line beside the time rail */
-  .entry-open {
-    gap: 4px;
-  }
-
-  .entry-open-action {
-    gap: 4px;
-    min-height: 44px;
-    padding: 0 11px;
-  }
-
-  .day-group--current .day-heading-label {
-    font-size: 20px;
-  }
-
-  .day-heading-label {
-    font-size: 16px;
-  }
-
-  .entry-text,
-  .entry-select,
-  .entry-meta,
   .entry-notes {
     max-width: none;
   }
@@ -849,8 +838,8 @@
 
 /* ---------------- back to the newest ---------------- */
 
-/* Shown once the newest records are out of sight (awayFromNewest), next to where new
-   ones are written: low on the right of a wide window, just above a phone's place pill */
+/* Shown once the newest records are out of sight (awayFromNewest), low on the right of a wide
+   window, next to where new ones are written */
 .scrawl-newest {
   position: absolute;
   right: 24px;
@@ -873,25 +862,6 @@
 
 .scrawl-newest:hover {
   background: var(--app-surface-2);
-}
-
-/* Hung from the pill itself (the nearest positioned box), at its right end: a field grown to
-   five lines, or lifted over the keyboard, carries it up with it */
-.scrawl-dock .scrawl-newest {
-  right: 0;
-  bottom: calc(100% + 12px);
-  width: 44px;
-  height: 44px;
-}
-
-/* Reading down on a phone, the pill it hangs from has folded: it stands over the pencil */
-@media (max-width: 767px) {
-  .scrawl-newest-stand .scrawl-newest {
-    right: 22px;
-    bottom: calc(16px + 56px + 12px);
-    width: 44px;
-    height: 44px;
-  }
 }
 
 /* ---------------- the palm's parts of Scrawl ---------------- */
@@ -926,8 +896,8 @@
 
 /* ---------------- the thumb at the right edge (22) ---------------- */
 
-/* The track: the full height of the list beside the rows, clear of the dot in the top corner
-   and of the pill at the foot. It takes no tap but its thumb's */
+/* The track: the full height of the list beside the rows, clear of the line at the foot. It
+   takes no tap but its thumb's */
 .scrubber {
   position: absolute;
   top: 72px;
@@ -987,6 +957,22 @@
 
 .scrubber--awake .scrubber-thumb::before {
   left: -4px;
+}
+
+/* A phone at rest shows no tab, and an unseen one must not take the tap meant for a line: it
+   comes out with the list's first movement. The days are also asked for by name, at the foot */
+@media (max-width: 767px) {
+  .scrubber-thumb {
+    transition: opacity 200ms var(--app-ease);
+  }
+
+  .scrubber:not(.scrubber--awake) .scrubber-thumb {
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 200ms var(--app-ease),
+      visibility 0s 200ms;
+  }
 }
 
 /* Only under the finger that holds it does it grow, where nothing else can be pressed anyway */

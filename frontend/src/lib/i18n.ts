@@ -65,11 +65,9 @@ const ja = {
     settings: "設定",
   },
   status: {
-    label: "保存と同期",
     keys: "キー",
     ok: "保存・同期済み",
     busy: "保存・同期中…",
-    failed: "失敗しました",
     saveFailed: "保存できませんでした",
   },
   theme: {
@@ -77,12 +75,10 @@ const ja = {
     light: "ライト",
     dark: "ダーク",
   },
-  hints: {
-    pill: (modifier: string) => `${modifier} を離すと消える · ? で一覧`,
-  },
   library: {
-    title: "ライブラリ",
     places: "場所",
+    /** The board of what the open page can be asked. */
+    page: "このページ",
     toggle: "一覧をしまう・出す",
     /** The compose button on a list: what it makes is the surface's own proper noun. */
     create: (name: string) => `${name} を作る`,
@@ -154,8 +150,10 @@ const ja = {
     new: "新規",
     noSelection: "項目がありません",
     readOnly: "読み取り専用",
-    /** The right panel's name. Upper case is CSS's job (`.list-pane-title`). */
+    /** The right panel's name. */
     panel: "この Note",
+    /** The board's row that opens that panel. */
+    about: "この Note のこと",
     view: "表示",
     map: "マップ",
     examples: "記入例",
@@ -242,6 +240,7 @@ const ja = {
     emptyHint: "Note のパネルから Codex にするか、新規から始めます。",
     /** The right panel's first tab on a Codex. */
     panel: "この Codex",
+    about: "この Codex のこと",
     promote: "Codex にする",
     /** The second line under "Make a Codex" in the panel. What is gained, before any confirmation. */
     promoteSub: "版を刻める文書として育てる",
@@ -266,7 +265,7 @@ const ja = {
     noVersions: "版なし",
     noVersionsHint: "まだ版がありません。いまの本文が最初の版になります。",
     close: "閉じる",
-    /** "Version 4". The spine row, the meta line, and the description of the list's mark. */
+    /** "Version 4". The spine row and the status details. */
     versionN: (n: number) => `版 ${n}`,
     /** "+312 B from version 4". The distance from the latest version. */
     deltaFromLatest: (n: number, delta: number) => `版 ${n} から ${sizeDelta(delta)}`,
@@ -279,13 +278,6 @@ const ja = {
     },
     /** "After 7 days". The toast right after a version is committed. */
     sinceDays: (days: number) => `${days} 日ぶり`,
-    /** The description of the folded-corner page in the list. */
-    pageMark: (count: number, dirty: boolean): string => {
-      if (count === 0) {
-        return "版なし";
-      }
-      return dirty ? `版 ${count} · 変更あり` : `版 ${count}`;
-    },
     /** The second line of the draft row. Which number it becomes once committed. */
     nextVersion: (n: number) => `刻めば版 ${n}`,
     /** When the draft has not moved from the latest version. */
@@ -298,7 +290,7 @@ const ja = {
     restoreShort: "戻す",
     /** The foot of the panel while the history tab is open. */
     historyFoot: "版を押すと本文で比べる · Esc で閉じる",
-    /** What compare mode calls itself. The compare bar and the dot's details show it. */
+    /** What compare mode calls itself. The compare bar and the status details show it. */
     comparing: (n: number) => `版 ${n} と比較中`,
     /** "3 lines added · 1 line removed". The lines moved between the chosen version and the draft. */
     lineDelta: (added: number, removed: number): string =>
@@ -376,11 +368,10 @@ const ja = {
     backToList: "一覧に戻る",
   },
   tags: {
-    /** The label over the meta line's suggestions. */
+    /** The label over the suggestions. */
     suggestLabel: "使ったことのあるタグ",
     addNew: (q: string) => `「${q}」を新しく追加`,
     footHint: "本文の #タグ は本文側で編集 · ↑↓ Enter Esc",
-    /** The `+ tag` at the end of the meta line. */
     /** The dashed chip in the phone's panel screen. */
     add: "追加",
     /** A tag that comes from the body's `#tag`. It cannot be removed from here. */
@@ -538,6 +529,10 @@ const ja = {
     glyphDeleted: "特殊文字を削除しました",
     glyphSaved: (name: string) => `:${name}: を登録しました`,
     glyphSaveFailed: (reason: string) => `登録できませんでした: ${reason}`,
+    // A phone's row only: a wide window opens the same details from the last row of its board
+    autoSync: "自動同期",
+    autoSyncDesc: "保存時と起動時の切り替え、最終同期、今すぐ同期",
+    autoSyncOpen: "開く",
     // The only place that names the build on the device. The number is the tauri.conf.json
     // value `getVersion()` returns, and it matches the release tag
     versionLine: (version: string) => `Magical Merchant ${version}`,
@@ -646,23 +641,19 @@ const ja = {
     today: "今日",
     yesterday: "昨日",
     noDate: "日付なし",
-    thisWeek: "今週",
-    lastWeek: "先週",
-    earlier: "それ以前",
     weekdays: ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"],
     /** The calendar date shown on a day group's heading. */
     monthDay: (month: number, day: number) => `${month}月${day}日`,
-    /** A Note's creation date. This is the only place that says the year as well. */
-    fullDate: (year: number, month: number, day: number) => `${year}年${month}月${day}日`,
+    /** A phone's day heading, `weekday` counted from Sunday. The year only when it is not this one. */
+    shortDate: (month: number, day: number, weekday: number, year?: number): string =>
+      `${year === undefined ? "" : `${year}/`}${month}/${day} ${"日月火水木金土"[weekday] ?? ""}`,
+    /** A phone's heading over the notes of one month of this year, counted from 0. */
+    month: (month: number) => `${month + 1}月`,
   },
   palm: {
-    /** The way into search: the shelf's row, the foot of a list, the button on Scrawl's field. */
+    /** The way into search on a wide window: the board's row, the button on Scrawl's empty field. */
     search: "探す",
-    /** The thin line the bar folds to while reading. Pressing it brings the bar back. */
-    unfold: "下の操作を戻す",
-    /** The surface's today on the place pill (92). */
-    today: (count: number) => `今日 ${count}件`,
-    /** 68: one line into Scrawl over whatever is open, from a held Scrawl on the pill. */
+    /** 68: one line into Scrawl over whatever is open, from the ring. */
     jot: "Scrawl に 1 行",
     jotSent: "Scrawl に記録しました",
     /** 36: the line just sent can be taken back for a few seconds. */
@@ -699,15 +690,13 @@ const ja = {
   reach: {
     /** The phone sheet's foot row: "back to before this edit" in one word. */
     revertShort: "戻す",
-    /** The ring a held pill or + blooms into, as a screen reader names it. */
+    /** The ring a held word or + blooms into, as a screen reader names it. */
     ring: "ここから",
     ringHint: "押したまま滑らせて選ぶ",
     /** The fan let go where it was pressed: it now waits for a tap. */
     ringTap: "押して選ぶ · 外を押すと閉じる",
     newNote: "Note を作る",
     newCodex: "Codex を作る",
-    /** Slid along the pill onto a place while the ring is up: that place's list (93's hold). */
-    placeList: (place: string) => `${place} の一覧`,
     /** The line on Scrawl itself: the field is right there. */
     writeHere: "ここに書く",
     /** 7: the + carried onto a row, and the page. */
@@ -715,8 +704,6 @@ const ja = {
     dropOnNote: (title: string) => `「${title}」の末尾に書く`,
     dragPencil: "引いて本文に置くと、その場所から書く",
     dropInPage: "ここから書く",
-    /** The foot of a list: how many there are, said beside its name. */
-    count: (count: number) => `${count}件`,
     /** 71: the tags beside the field while a line is typed, pressed to add. */
     addTag: (tag: string) => `#${tag} を足す`,
     /** 5: send slid up or held. Letting go on send still sends; the pill over it makes a Note. */
@@ -767,6 +754,8 @@ const MONTHS = [
 
 const SHORT_MONTHS = MONTHS.map((month) => month.slice(0, 3));
 
+const SHORT_WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
 const en: Messages = {
   common: {
     save: "Save",
@@ -790,11 +779,9 @@ const en: Messages = {
     settings: "Settings",
   },
   status: {
-    label: "Save and sync",
     keys: "Keys",
     ok: "Saved and synced",
     busy: "Saving and syncing…",
-    failed: "Something failed",
     saveFailed: "Could not save",
   },
   theme: {
@@ -802,12 +789,9 @@ const en: Messages = {
     light: "Light",
     dark: "Dark",
   },
-  hints: {
-    pill: (modifier: string) => `Let go of ${modifier} to hide · ? for the list`,
-  },
   library: {
-    title: "Library",
     places: "Places",
+    page: "This page",
     toggle: "Tuck the list away or bring it back",
     create: (name: string) => `New ${name}`,
   },
@@ -879,6 +863,7 @@ const en: Messages = {
     noSelection: "Nothing to show",
     readOnly: "Read-only",
     panel: "This Note",
+    about: "About this Note",
     view: "View",
     map: "Map",
     examples: "Examples",
@@ -938,6 +923,7 @@ const en: Messages = {
     empty: "Nothing is growing yet",
     emptyHint: "Turn a Note into a Codex from its panel, or start one with New.",
     panel: "This Codex",
+    about: "About this Codex",
     promote: "Make a Codex",
     promoteSub: "Grow it as a document you commit versions of",
     promoted: "Made a Codex",
@@ -968,13 +954,6 @@ const en: Messages = {
         : `${versions} today`;
     },
     sinceDays: (days: number) => `after ${days} day${days === 1 ? "" : "s"}`,
-    pageMark: (count: number, dirty: boolean): string => {
-      if (count === 0) {
-        return "No versions";
-      }
-      const versions = `${count} version${count === 1 ? "" : "s"}`;
-      return dirty ? `${versions} · changed` : versions;
-    },
     nextVersion: (n: number) => `commit and it is v${n}`,
     sameAsVersion: (n: number) => `same as v${n}`,
     firstVersion: (bytes: number) => `first version · ${sizeOf(bytes)}`,
@@ -1218,6 +1197,9 @@ const en: Messages = {
     glyphDeleted: "Glyph deleted",
     glyphSaved: (name: string) => `Registered :${name}:`,
     glyphSaveFailed: (reason: string) => `Could not register it: ${reason}`,
+    autoSync: "Auto-sync",
+    autoSyncDesc: "On save and on start, the last sync, and sync now",
+    autoSyncOpen: "Open",
     versionLine: (version: string) => `Magical Merchant ${version}`,
   },
   search: {
@@ -1315,18 +1297,16 @@ const en: Messages = {
     today: "Today",
     yesterday: "Yesterday",
     noDate: "No date",
-    thisWeek: "This week",
-    lastWeek: "Last week",
-    earlier: "Earlier",
     weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     monthDay: (month: number, day: number) => `${SHORT_MONTHS[month - 1] ?? month} ${day}`,
-    fullDate: (year: number, month: number, day: number) =>
-      `${SHORT_MONTHS[month - 1] ?? month} ${day}, ${year}`,
+    shortDate: (month: number, day: number, weekday: number, year?: number): string => {
+      const line = `${SHORT_MONTHS[month - 1] ?? month} ${day} ${SHORT_WEEKDAYS[weekday] ?? ""}`;
+      return year === undefined ? line : `${line}, ${year}`;
+    },
+    month: (month: number) => MONTHS[month] ?? String(month + 1),
   },
   palm: {
     search: "Search",
-    unfold: "Bring the controls back",
-    today: (count: number) => `${count} today`,
     jot: "A line to Scrawl",
     jotSent: "Written to Scrawl",
     takeBack: "Take back",
@@ -1357,13 +1337,11 @@ const en: Messages = {
     ringTap: "Tap one · tap outside to close",
     newNote: "New Note",
     newCodex: "New Codex",
-    placeList: (place: string) => `${place} list`,
     writeHere: "Write here",
     dragPlus: "Drag onto a Note to add to its end",
     dropOnNote: (title: string) => `Add to the end of “${title}”`,
     dragPencil: "Drag into the page to write from that spot",
     dropInPage: "Write from here",
-    count: (count: number) => `${count}`,
     addTag: (tag: string) => `Add #${tag}`,
     asNote: "Make it a Note",
     sendRelease: "Let go to send · slide up to make it a Note",

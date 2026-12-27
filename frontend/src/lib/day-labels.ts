@@ -43,6 +43,44 @@ export function formatDayHeading(iso: string, today: Date): { label: string; dat
   return { label: day, date: weekday };
 }
 
+/**
+ * A day in one short line, for a phone's list where the day is all that is said besides the
+ * words: today and yesterday by name, any other by its date. The year is said only when it is
+ * not this one.
+ */
+export function formatDayLine(iso: string, today: Date): string {
+  const date = parseIsoDate(iso);
+  if (!date) {
+    return iso;
+  }
+  const diff = daysBetween(date, today);
+  if (diff === 0) {
+    return t().day.today;
+  }
+  if (diff === 1) {
+    return t().day.yesterday;
+  }
+  const year = date.getFullYear();
+  return t().day.shortDate(
+    date.getMonth() + 1,
+    date.getDate(),
+    date.getDay(),
+    year === today.getFullYear() ? undefined : year,
+  );
+}
+
+/** The month a note was made in, the heading a phone's list groups by. The year as above. */
+export function formatMonthLine(iso: string, today: Date): string {
+  const date = parseIsoDate(iso);
+  if (!date) {
+    return t().day.noDate;
+  }
+  const year = date.getFullYear();
+  return year === today.getFullYear()
+    ? t().day.month(date.getMonth())
+    : t().calendar.monthTitle(year, date.getMonth());
+}
+
 /** Clock reading. "21:40" */
 export function formatClock(date: Date): string {
   const hours = String(date.getHours()).padStart(2, "0");
@@ -53,24 +91,4 @@ export function formatClock(date: Date): string {
 /** Short date on the second line of lists and search results. "08/04" */
 export function formatMonthDay(iso: string): string {
   return iso.slice(5).replace("-", "/");
-}
-
-export function formatNoteGroupLabel(iso: string, today: Date): string {
-  const date = parseIsoDate(iso);
-  if (!date) {
-    return t().day.noDate;
-  }
-  const diff = daysBetween(date, today);
-  if (diff === 0) {
-    return t().day.today;
-  }
-  // A note dated in the future (device clock off, or placed there on purpose)
-  // is folded into this week. Calling it "today" would be a lie
-  if (diff < 7) {
-    return t().day.thisWeek;
-  }
-  if (diff < 14) {
-    return t().day.lastWeek;
-  }
-  return t().day.earlier;
 }

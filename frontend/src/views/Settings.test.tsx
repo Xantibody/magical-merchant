@@ -29,6 +29,8 @@ const fullscreenCalls: unknown[] = [];
 let keyChecks: number;
 /** The answer to `plugin:app|version`. A test making a device that cannot read it sets null */
 let appVersion: string | null;
+/** Whether this device has a bucket and the key to it. */
+let connected: boolean;
 
 const HANDLERS: Record<string, (args: unknown) => unknown> = {
   list_glyphs: () => [{ name: "236p", filename: "236p.svg", format: "svg", bytes: 512 }],
@@ -40,12 +42,15 @@ const HANDLERS: Record<string, (args: unknown) => unknown> = {
     deleted.push((args as { name: string }).name);
   },
   list_templates: () => [],
-  get_sync_config: () => ({ bucket_url: "", region: "", key_id: "" }),
+  get_sync_config: () =>
+    connected
+      ? { bucket_url: "https://r2.example/notes", region: "auto", key_id: "key-id" }
+      : { bucket_url: "", region: "", key_id: "" },
   is_sync_config_editable: () => true,
   // The last thing Settings asks of the sync settings when it opens
   has_sync_key: () => {
     keyChecks += 1;
-    return false;
+    return connected;
   },
   "plugin:window|set_fullscreen": (args) => {
     fullscreenCalls.push(args);
@@ -61,6 +66,7 @@ const HANDLERS: Record<string, (args: unknown) => unknown> = {
 
 function mockCommands(): void {
   appVersion = "1.2.3";
+  connected = false;
   mockWindows("main");
   mockIPC((cmd, args) => {
     const handler = HANDLERS[cmd];
@@ -399,7 +405,7 @@ describe("Settings › the build", () => {
 
     await renderSettings();
 
-    expect(screen.getByText("設定")).toBeDefined();
+    expect(screen.getByRole("navigation", { name: "設定" })).toBeDefined();
     await waitFor(() => expect(screen.queryByText(/Magical Merchant/u)).toBeNull());
   });
 });
@@ -445,6 +451,27 @@ describe("Settings › the three pages", () => {
 
     expect(screen.getByLabelText("接続コード")).toBeDefined();
     expect(screen.getByLabelText("バケットの URL")).toBeDefined();
+  });
+
+  // Nothing on a phone shows the sync while it is well, so its switches are asked for here
+  it("opens the sync's details from its page on a phone", async () => {
+    connected = true;
+    await renderSettings("同期");
+    expect(screen.queryByText("自動同期")).toBeNull();
+
+    await page.viewport(390, 844);
+    fireEvent.click(await screen.findByRole("button", { name: "開く" }));
+
+    expect(shellOf?.popover()).toBe("sync");
+  });
+
+  // Without a bucket the details only say so, and lead back to this page
+  it("offers no details of a sync that is not set up", async () => {
+    await renderSettings("同期");
+    await page.viewport(390, 844);
+
+    await waitFor(() => expect(screen.getByLabelText("接続コード")).toBeDefined());
+    expect(screen.queryByText("自動同期")).toBeNull();
   });
 
   // A page is rebuilt on every switch, but the sync state belongs to Settings. A URL typed

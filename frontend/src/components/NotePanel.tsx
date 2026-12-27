@@ -174,7 +174,6 @@ export default function NotePanel(props: NotePanelProps): JSX.Element {
         role="tab"
         class="note-panel-tab"
         aria-selected={props.tab === "history" ? "true" : "false"}
-        data-hint-key={props.screen ? undefined : shortcutLabel("noteHistory")}
         onClick={() => props.onTab("history")}
       >
         {t().codex.history}
@@ -410,7 +409,7 @@ export default function NotePanel(props: NotePanelProps): JSX.Element {
           <div class={["note-panel-head", { "note-panel-head--tabs": props.kind === "codex" }]}>
             <Show
               when={props.kind === "codex"}
-              fallback={<span class="list-pane-title">{label()}</span>}
+              fallback={<span class="note-panel-title">{label()}</span>}
             >
               {tabs()}
             </Show>

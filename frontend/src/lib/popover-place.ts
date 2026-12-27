@@ -6,10 +6,7 @@ interface TriggerBox {
 }
 
 /** Where a fixed popover stands, as the offsets to write on it (an element's `style`). */
-type PopoverPlace =
-  | Record<"top" | "bottom" | "right", string>
-  | Record<"top" | "right", string>
-  | Record<never, string>;
+type PopoverPlace = Record<"top" | "bottom" | "right" | "left", string> | Record<never, string>;
 
 /** The air between a trigger and its popover, and between a popover and the window's edge. */
 const GAP_PX = 8;
@@ -31,14 +28,18 @@ export function placeBesideTrigger(
   if (!trigger) {
     return {};
   }
-  const right = `${Math.max(GAP_PX, Math.round(viewport.width - trigger.right))}px`;
+  // The sides not used are let go of (`auto`): the stylesheet's own place, for a popover with no
+  // trigger, may stand on them, and with both set the box would stretch
+  const side = {
+    left: "auto",
+    right: `${Math.max(GAP_PX, Math.round(viewport.width - trigger.right))}px`,
+  };
   if (trigger.top - GAP_PX >= popoverHeight) {
-    // `top: auto` lets go of the stylesheet's own top: with both set the box would stretch
     return {
       top: "auto",
       bottom: `${Math.round(viewport.height - trigger.top + GAP_PX)}px`,
-      right,
+      ...side,
     };
   }
-  return { top: `${Math.round(trigger.bottom + GAP_PX)}px`, right };
+  return { top: `${Math.round(trigger.bottom + GAP_PX)}px`, bottom: "auto", ...side };
 }

@@ -13,6 +13,8 @@ import { NO_FILTER } from "../lib/browse";
 import { t } from "../lib/i18n";
 import { landing } from "../test-landing";
 import { TestRouter } from "../test-router";
+import { HINT_HOLD_MS } from "../lib/hints";
+import { noteState } from "../test/note-state";
 import AppLayout from "./AppLayout";
 
 // Android's back: AppLayout imports the app module on demand, and only when the user agent says
@@ -78,7 +80,7 @@ let calls: { cmd: string; args: Record<string, unknown> }[];
 let refused: Set<string>;
 
 const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
-  // Connected, with its key: the first-run card stays away and the dot reads "synced"
+  // Connected, with its key: the first-run card stays away and the state reads "synced"
   get_sync_config: () => ({
     bucket_url: "https://r2.invalid/notes",
     region: "auto",
@@ -94,7 +96,7 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
     coarseLocation: "denied",
   }),
   create_draft: () => NEW_FILE,
-  // The phone's pill counts today's lines, and the one-line window lists them
+  // The one-line window rereads the day to take a line back
   read_scrawl_by_date: () => [],
   // What the search field and the palette read the moment they open, with or without a scope
   recent_records: () => [],
@@ -270,179 +272,151 @@ describe("AppLayout › キーの振り分け", () => {
   });
 });
 
-/** Which of a phone's four pieces of chrome stand right now. */
-function phoneChrome(): { places: boolean; out: boolean; slim: boolean; dot: boolean } {
-  return {
-    places: document.querySelector(".place-switch") !== null,
-    out: document.querySelector(".palm-out") !== null,
-    slim: document.querySelector(".palm-slim") !== null,
-    dot: document.querySelector(".palm-dot") !== null,
-  };
-}
+/** The word at a phone's foot, or null where the foot belongs to something else. */
+const footWord = (): HTMLElement | null => document.querySelector<HTMLElement>(".foot-word");
 
 const nothing = (): void => {
-  // The folded bar reads the title alone; no action of the note is pressed
+  // Stands in for a call whose effect is not under test
 };
 
-/** A note's part of the status details, as Workspace hands it over. Only the title is read here. */
-function noteStateTitled(title: string): Parameters<Shell["setNoteState"]>[0] {
-  return {
-    title,
-    map: false,
-    examples: false,
-    canCommit: false,
-    canRevert: false,
-    commit: nothing,
-    revert: nothing,
-    openSettings: nothing,
-    openHistory: nothing,
-  };
+/** Presses one of the places the word at the foot lists. */
+async function choosePlace(name: string): Promise<void> {
+  const word = footWord();
+  if (!word) {
+    throw new Error("the foot's word is not mounted");
+  }
+  fireEvent.click(word);
+  await waitFor(() => expect(document.querySelector(".search")).not.toBeNull());
+  // The word is still there under the list, and it may say the same name
+  const list = document.querySelector<HTMLElement>(".search");
+  if (list) {
+    fireEvent.click(within(list).getByRole("button", { name }));
+  }
 }
 
-const back = (): void => {
-  // A level's way out. Only whether one is set decides what stands
-};
-
-describe("AppLayout › スマホの部品が出る条件", () => {
+describe("AppLayout › スマホの足元", () => {
   beforeEach(async () => {
     await setupApp();
     await page.viewport(390, 844);
   });
   afterEach(teardownApp);
 
-  it("stands the pill and the dot at the top of a surface", async () => {
+  it("says where you are in one word, and nothing else stands over the page", async () => {
     await renderApp("/notes");
 
-    expect(phoneChrome()).toStrictEqual({ places: true, out: false, slim: false, dot: true });
+    expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
+    expect(document.querySelector(".app-route")?.querySelectorAll("button")).toHaveLength(1);
   });
 
-  it("stands none of them on a wide window, where the rail is", async () => {
-    await page.viewport(1280, 800);
+  it("lists the places on a press, and goes to the one chosen", async () => {
     await renderApp("/notes");
 
-    expect(phoneChrome()).toStrictEqual({ places: false, out: false, slim: false, dot: false });
-    expect(document.querySelector(".library")).not.toBeNull();
+    await choosePlace("Codex");
+
+    await waitFor(() => expect(here()).toBe("/codex"));
+    expect(theShell().searchSeed()).toBeNull();
   });
 
-  it("adds the round way out on a level", async () => {
+  // The one you are on is open already, so its top is the only thing left to ask for
+  it("goes back to the top when the place you are on is chosen", async () => {
     await renderApp("/notes");
+    const list = document.createElement("div");
+    list.className = "list-scroll";
+    list.style.cssText = "height: 100px; overflow: auto";
+    list.innerHTML = '<div style="height: 2000px"></div>';
+    document.querySelector(".app-main")?.append(list);
+    list.scrollTop = 900;
 
-    theShell().setHeaderBack(back);
+    await choosePlace("Note");
 
-    await waitFor(() =>
-      expect(phoneChrome()).toStrictEqual({ places: true, out: true, slim: false, dot: true }),
-    );
+    await waitFor(() => expect(list.scrollTop).toBe(0));
+    expect(here()).toBe("/notes");
   });
 
-  it("folds the pill and the way out into the line of words while reading down", async () => {
+  it("asks for a day in Scrawl, wherever it is asked from", async () => {
     await renderApp("/notes");
-    theShell().setHeaderBack(back);
 
-    theShell().setSlim(true);
+    await choosePlace(t().capture.menuDate);
 
-    await waitFor(() =>
-      expect(phoneChrome()).toStrictEqual({ places: true, out: true, slim: true, dot: true }),
-    );
-    expect(document.querySelector(".place-switch")?.classList).toContain("place-switch--slim");
-    expect(document.querySelector(".palm-out")?.classList).toContain("palm-out--slim");
+    await waitFor(() => expect(here()).toBe("/"));
+    await waitFor(() => expect(theShell().popover()).toBe("calendar"));
   });
 
-  it("takes everything away for the page alone", async () => {
+  it("is the way out on a level", async () => {
+    const headerBack = vi.fn<() => void>();
     await renderApp("/notes");
-    theShell().setHeaderBack(back);
-    theShell().setSlim(true);
+
+    theShell().setHeaderBack(headerBack);
+    await waitFor(() => expect(footWord()?.textContent).toBe("‹ Note"));
+    fireEvent.click(screen.getByRole("button", { name: `${t().common.back} · Note` }));
+
+    expect(headerBack).toHaveBeenCalledTimes(1);
+    expect(theShell().searchSeed()).toBeNull();
+  });
+
+  it("marks a failed save, and its details are the first row of the list", async () => {
+    await renderApp("/notes");
+    expect(document.querySelector(".foot-fault")).toBeNull();
+
+    theShell().setSaveState({ status: "failed", at: "" });
+    await waitFor(() => expect(document.querySelector(".foot-fault")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: `Note · ${t().status.saveFailed}` }));
+    fireEvent.click(await screen.findByRole("button", { name: t().status.saveFailed }));
+
+    await waitFor(() => expect(theShell().popover()).toBe("sync"));
+  });
+
+  it("goes away for the page alone", async () => {
+    await renderApp("/notes");
 
     theShell().setPaper(true);
 
-    await waitFor(() =>
-      expect(phoneChrome()).toStrictEqual({ places: false, out: false, slim: false, dot: false }),
-    );
+    await waitFor(() => expect(footWord()).toBeNull());
   });
 
-  it("gives the foot to the one-line window and keeps the dot", async () => {
+  it("gives the foot to the one-line window", async () => {
     await renderApp("/notes");
-    theShell().setHeaderBack(back);
-    theShell().setSlim(true);
 
     theShell().setQuickJot(true);
 
-    await waitFor(() =>
-      expect(phoneChrome()).toStrictEqual({ places: false, out: false, slim: false, dot: true }),
-    );
+    await waitFor(() => expect(footWord()).toBeNull());
   });
 
-  it("gives the foot to the writing screen and keeps the dot", async () => {
+  it("gives the foot to the writing screen", async () => {
     await renderApp("/notes?file=a.md&edit=1");
-    theShell().setHeaderBack(back);
-    theShell().setSlim(true);
 
-    await waitFor(() => expect(theShell().slim()).toBe(true));
-    expect(phoneChrome()).toStrictEqual({ places: false, out: false, slim: false, dot: true });
+    expect(footWord()).toBeNull();
   });
 
-  // A template open in its editor is a form like writing, and its own bar says its state
-  it("gives a template's editor the foot and the top corner", async () => {
+  // A template open in its editor is a form like writing
+  it("gives a template's editor the foot", async () => {
     await renderApp("/templates");
-    expect(phoneChrome()).toStrictEqual({ places: true, out: false, slim: false, dot: true });
+    expect(footWord()).not.toBeNull();
 
-    theShell().setHeaderBack(back);
+    theShell().setHeaderBack(nothing);
 
-    await waitFor(() =>
-      expect(phoneChrome()).toStrictEqual({ places: false, out: false, slim: false, dot: false }),
-    );
-  });
-
-  // Beside a title the folded line has room for one half: the save, while all is well
-  it("says only the save beside a note's title while all is well", async () => {
-    await renderApp("/notes");
-    theShell().setHeaderBack(back);
-    theShell().setNoteState(noteStateTitled("献立"));
-
-    theShell().setSlim(true);
-
-    await waitFor(() =>
-      expect(document.querySelector(".palm-slim-place")?.textContent).toBe("献立"),
-    );
-    expect(document.querySelector(".palm-slim-words")?.textContent).toBe(t().common.saved);
-  });
-
-  it("says the whole state beside a note's title once something is wrong", async () => {
-    await renderApp("/notes");
-    theShell().setHeaderBack(back);
-    theShell().setNoteState(noteStateTitled("献立"));
-    theShell().setSaveState({ status: "failed", at: "" });
-
-    theShell().setSlim(true);
-
-    await waitFor(() =>
-      expect(document.querySelector(".palm-slim-words")?.textContent).toBe(
-        `${t().status.saveFailed} · ${t().sync.synced}`,
-      ),
-    );
-  });
-
-  // At the top of a surface there is no title to name, so the place is named and all is said
-  it("says the whole state beside the place's name with no note open", async () => {
-    await renderApp("/notes");
-
-    theShell().setSlim(true);
-
-    await waitFor(() =>
-      expect(document.querySelector(".palm-slim-place")?.textContent).toBe("Note"),
-    );
-    expect(document.querySelector(".palm-slim-words")?.textContent).toBe(
-      `${t().common.saved} · ${t().sync.synced}`,
-    );
+    await waitFor(() => expect(footWord()).toBeNull());
   });
 });
 
-/** A wide window's rail row for one place. */
-function railRow(name: string): HTMLElement {
-  const rail = document.querySelector<HTMLElement>(".library");
-  if (!rail) {
-    throw new Error("the rail is not mounted");
+/** The board that names the places, or null while nobody has asked for it. */
+const placeBoard = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>(".popover-anchor--places .key-panel");
+
+/** One row of that board, called by a press on the word at the foot. */
+async function boardRow(label: string): Promise<HTMLElement> {
+  const word = footWord();
+  if (!word) {
+    throw new Error("the foot's word is not mounted");
   }
-  return within(rail).getByRole("button", { name });
+  fireEvent.click(word);
+  await waitFor(() => expect(placeBoard()).not.toBeNull());
+  const board = placeBoard();
+  if (!board) {
+    throw new Error("the board did not open");
+  }
+  // A row says its key after its name
+  return within(board).getByRole("button", { name: new RegExp(`^${label}`, "u") });
 }
 
 /**
@@ -461,29 +435,100 @@ function listBeside(tucked: boolean): Mock<(tucked: boolean) => void> {
   return tuck;
 }
 
-/** Opens the rail's ring with a press let go where it was made, then taps one of its choices. */
-function chooseFromRing(label: string): void {
-  const plus = document.querySelector<HTMLElement>(".library-ring");
-  if (!plus) {
-    throw new Error("the rail's + is not mounted");
+/** Holds the word at the foot until its ring blooms, and lets go where it was pressed. */
+async function standRing(): Promise<void> {
+  const word = footWord();
+  if (!word) {
+    throw new Error("the foot's word is not mounted");
   }
-  const box = plus.getBoundingClientRect();
+  const box = word.getBoundingClientRect();
   const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
-  fireEvent.pointerDown(plus, { button: 0, pointerId: 1, ...at });
-  fireEvent.pointerUp(plus, { button: 0, pointerId: 1, ...at });
+  fireEvent.pointerDown(word, { button: 0, pointerId: 1, ...at });
+  await waitFor(() => expect(screen.queryByRole("menu", { name: t().reach.ring })).not.toBeNull());
+  fireEvent.pointerUp(word, { button: 0, pointerId: 1, ...at });
+}
+
+async function chooseFromRing(label: string): Promise<void> {
+  await standRing();
   fireEvent.click(screen.getByRole("menuitem", { name: label }));
 }
+
+describe("AppLayout › 広い窓の足元", () => {
+  beforeEach(setupApp);
+  afterEach(teardownApp);
+
+  it("says where you are in one word, and nothing else stands over the page", async () => {
+    await renderApp("/notes");
+
+    expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
+    expect(document.querySelector(".app-route")?.querySelectorAll("button")).toHaveLength(1);
+    expect(placeBoard()).toBeNull();
+  });
+
+  it("opens the board of places over itself, and folds it on the same press", async () => {
+    await renderApp("/notes");
+
+    const note = await boardRow("Note");
+    expect(note.getAttribute("aria-current")).toBe("page");
+    expect(footWord()?.getAttribute("aria-expanded")).toBe("true");
+
+    footWord()?.click();
+    await waitFor(() => expect(placeBoard()).toBeNull());
+  });
+
+  it("goes to the place chosen and puts the board away", async () => {
+    await renderApp("/notes");
+
+    fireEvent.click(await boardRow("Codex"));
+
+    await waitFor(() => expect(here()).toBe("/codex"));
+    await waitFor(() => expect(placeBoard()).toBeNull());
+  });
+
+  it("opens the search field from the board", async () => {
+    await renderApp("/notes");
+
+    fireEvent.click(await boardRow(t().palm.search));
+
+    await waitFor(() => expect(theShell().searchSeed()).toStrictEqual({}));
+    expect(theShell().popover()).toBeNull();
+  });
+
+  // Quiet while all is well: only what failed marks the page
+  it("marks a failure on the word, and says it on the board, which leads to its details", async () => {
+    await renderApp("/notes");
+    expect(document.querySelector(".foot-fault")).toBeNull();
+
+    theShell().setSaveState({ status: "failed", at: "" });
+    await waitFor(() => expect(document.querySelector(".foot-fault")).not.toBeNull());
+    const state = await boardRow(t().status.saveFailed);
+    expect(state.dataset.tone).toBe("failed");
+    fireEvent.click(state);
+
+    await waitFor(() => expect(theShell().popover()).toBe("sync"));
+  });
+
+  // The list is still there while a note is written, so the word under it is too
+  it("stays while a note is written, and goes away for the page alone", async () => {
+    await renderApp("/notes?file=a.md&edit=1");
+    expect(footWord()).not.toBeNull();
+
+    theShell().setPaper(true);
+
+    await waitFor(() => expect(footWord()).toBeNull());
+  });
+});
 
 describe("AppLayout › 場所の移動と作成", () => {
   beforeEach(setupApp);
   afterEach(teardownApp);
 
   // The place you are on, pressed again with its list tucked: the list is what was asked for
-  it("brings the tucked list back instead of moving when the rail's Note is pressed on /notes", async () => {
+  it("brings the tucked list back instead of moving when the board's Note is pressed on /notes", async () => {
     await renderApp("/notes?file=a.md");
     const tuck = listBeside(true);
 
-    fireEvent.click(railRow("Note"));
+    fireEvent.click(await boardRow("Note"));
 
     expect(tuck).toHaveBeenCalledExactlyOnceWith(false);
     // The router commits a move inside a transition, a few ms after the click (the next test
@@ -496,7 +541,7 @@ describe("AppLayout › 場所の移動と作成", () => {
     await renderApp("/notes?file=a.md");
     const tuck = listBeside(false);
 
-    fireEvent.click(railRow("Note"));
+    fireEvent.click(await boardRow("Note"));
 
     await waitFor(() => expect(here()).toBe("/notes"));
     expect(tuck).not.toHaveBeenCalled();
@@ -506,7 +551,7 @@ describe("AppLayout › 場所の移動と作成", () => {
     await renderApp("/codex?file=a.md");
     const tuck = listBeside(true);
 
-    fireEvent.click(railRow("Note"));
+    fireEvent.click(await boardRow("Note"));
 
     await waitFor(() => expect(here()).toBe("/notes"));
     expect(tuck).not.toHaveBeenCalled();
@@ -515,7 +560,7 @@ describe("AppLayout › 場所の移動と作成", () => {
   it("makes a Codex from the ring and opens it to write", async () => {
     await renderApp("/notes");
 
-    chooseFromRing(t().reach.newCodex);
+    await chooseFromRing(t().reach.newCodex);
 
     await waitFor(() => expect(here()).toBe(`/codex?file=${NEW_FILE}&edit=1`));
     expect(createDrafts()).toHaveLength(1);
@@ -525,7 +570,7 @@ describe("AppLayout › 場所の移動と作成", () => {
   it("makes a Note from the ring with its kind named", async () => {
     await renderApp("/");
 
-    chooseFromRing(t().reach.newNote);
+    await chooseFromRing(t().reach.newNote);
 
     await waitFor(() => expect(here()).toBe(`/notes?file=${NEW_FILE}&edit=1`));
     expect(createDrafts()[0].args).toMatchObject({ kind: "note" });
@@ -535,7 +580,7 @@ describe("AppLayout › 場所の移動と作成", () => {
     refused.add("create_draft");
     await renderApp("/notes");
 
-    chooseFromRing(t().reach.newCodex);
+    await chooseFromRing(t().reach.newCodex);
 
     await waitFor(() => expect(theShell().toast()?.message).toBe(t().codex.createFailed));
     expect(here()).toBe("/notes");
@@ -545,7 +590,7 @@ describe("AppLayout › 場所の移動と作成", () => {
     refused.add("create_draft");
     await renderApp("/notes");
 
-    chooseFromRing(t().reach.newNote);
+    await chooseFromRing(t().reach.newNote);
 
     await waitFor(() => expect(theShell().toast()?.message).toBe(t().notes.createFailed));
     expect(here()).toBe("/notes");
@@ -565,7 +610,7 @@ describe("AppLayout › 場所の移動と作成", () => {
   it("opens the template sheet over the Note list from Scrawl, a frame later", async () => {
     await renderApp("/");
 
-    chooseFromRing(t().palm.fromTemplate);
+    await chooseFromRing(t().palm.fromTemplate);
 
     expect(theShell().popover()).toBeNull();
     await waitFor(() => expect(here()).toBe("/notes"));
@@ -575,7 +620,7 @@ describe("AppLayout › 場所の移動と作成", () => {
   it("opens the template sheet where it is on /codex", async () => {
     await renderApp("/codex");
 
-    chooseFromRing(t().palm.fromTemplate);
+    await chooseFromRing(t().palm.fromTemplate);
 
     await waitFor(() => expect(theShell().popover()).toBe("new-note-menu"));
     expect(here()).toBe("/codex");
@@ -584,16 +629,6 @@ describe("AppLayout › 場所の移動と作成", () => {
 
 const ANDROID_UA =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
-
-/** Opens the rail's ring and leaves it standing for a tap, as a press let go in place does. */
-function standRing(): void {
-  const plus = document.querySelector<HTMLElement>(".library-ring");
-  if (!plus) {
-    throw new Error("the rail's + is not mounted");
-  }
-  fireEvent.pointerDown(plus, { button: 0, pointerId: 1 });
-  fireEvent.pointerUp(plus, { button: 0, pointerId: 1 });
-}
 
 /** One press of Android's back, the WebView saying whether it has history behind it. */
 function pressBack(canGoBack = false): void {
@@ -624,15 +659,15 @@ describe("AppLayout › Android の戻る", () => {
     await renderApp("/notes");
     await waitFor(() => expect(android.press).toBeDefined());
     theShell().setHeaderBack(headerBack);
-    theShell().setPaper(true);
     theShell().setQuickJot(true);
     theShell().openSearch();
-    standRing();
-    await waitFor(() => expect(screen.getByRole("menu", { name: t().reach.ring })).toBeDefined());
+    await standRing();
 
     pressBack();
     await waitFor(() => expect(screen.queryByRole("menu", { name: t().reach.ring })).toBeNull());
     expect(theShell().quickJot()).toBe(true);
+    // The page alone takes the word away, so its ring can only have stood before
+    theShell().setPaper(true);
 
     pressBack();
     expect(theShell().quickJot()).toBe(false);
@@ -662,5 +697,94 @@ describe("AppLayout › Android の戻る", () => {
 
     pressBack(false);
     expect(android.exit).toHaveBeenCalledExactlyOnceWith(0);
+  });
+});
+
+/** The names on a board, top to bottom. */
+const namesOn = (board: string): string[] =>
+  [...document.querySelectorAll(`${board} .key-panel-row`)].map(
+    (row) => row.firstChild?.textContent ?? "",
+  );
+
+const releaseCommand = (): void => {
+  document.body.dispatchEvent(new KeyboardEvent("keyup", { key: "Meta", bubbles: true }));
+};
+
+describe("AppLayout › ⌘ を押しているあいだの板", () => {
+  beforeEach(setupApp);
+  afterEach(teardownApp);
+
+  const PLACES = ".popover-anchor--places";
+  const PAGE = ".popover-anchor--page";
+
+  const holdCommand = (): void => press("Meta", { metaKey: true });
+  /** What Workspace hands over for an open note, with `write` watched. */
+  function openNote(write = vi.fn<() => void>()): typeof write {
+    theShell().setNoteState(noteState({ write }));
+    return write;
+  }
+
+  it("names the places and what the open note can be asked, and goes when the key is let go", async () => {
+    await renderApp("/notes");
+    openNote();
+
+    holdCommand();
+
+    await waitFor(() =>
+      expect(namesOn(PLACES).slice(0, 5)).toStrictEqual([
+        "Scrawl",
+        "Note",
+        "Codex",
+        "絞る",
+        "探す",
+      ]),
+    );
+    expect(namesOn(PAGE)).toStrictEqual(["書く", "マップ", "この Note のこと"]);
+
+    releaseCommand();
+    await waitFor(() => expect(document.querySelector(".key-panel")).toBeNull());
+  });
+
+  // A shortcut pressed at the usual speed is not a question
+  it("shows nothing for a key pressed with ⌘ at once", async () => {
+    await renderApp("/notes");
+
+    holdCommand();
+    press("b", { metaKey: true });
+    await sleep(HINT_HOLD_MS + 100);
+
+    expect(document.querySelector(".key-panel")).toBeNull();
+  });
+
+  it("leaves the page's corner alone where no note is open", async () => {
+    await renderApp("/settings");
+
+    holdCommand();
+
+    await waitFor(() => expect(namesOn(PLACES)).not.toHaveLength(0));
+    expect(document.querySelector(PAGE)).toBeNull();
+  });
+
+  // The pointer is a way in too: a row pressed does it, and the boards have done their work
+  it("does what a pressed row says, and goes with ⌘ still down", async () => {
+    await renderApp("/notes");
+    const write = openNote();
+    holdCommand();
+
+    fireEvent.click(await screen.findByRole("button", { name: /^書く/u }));
+
+    expect(write).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(document.querySelector(".key-panel")).toBeNull());
+  });
+
+  it("does not come up over the search field", async () => {
+    await renderApp("/notes");
+    theShell().openSearch();
+    await waitFor(() => expect(document.querySelector(".search-input")).not.toBeNull());
+
+    holdCommand();
+    await sleep(HINT_HOLD_MS + 100);
+
+    expect(document.querySelector(".key-panel")).toBeNull();
   });
 });

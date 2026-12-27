@@ -7,8 +7,9 @@ import { Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
-import PlaceSwitch from "../components/PlaceSwitch";
 import { TestRouter } from "../test-router";
+import FootLine from "../components/FootLine";
+import { formatDayLine } from "../lib/day-labels";
 import Scrawl from "./Scrawl";
 
 /**
@@ -115,27 +116,37 @@ function RouterRoot(props: { children?: JSX.Element }): JSX.Element {
   return <>{props.children}</>;
 }
 
-/** The shell's place pill, as AppLayout mounts it on a phone; Scrawl's field goes into its slot. */
-function PhonePill(props: { children?: JSX.Element }): JSX.Element {
+/** The word at the foot, pressed: AppLayout's business, not this screen's. */
+function nowhere(): void {
+  // AppLayout.test.tsx covers where it leads
+}
+
+/** The shell's line at the foot, as AppLayout mounts it on a phone; Scrawl's field goes into it. */
+function PhoneFoot(props: { children?: JSX.Element }): JSX.Element {
   location = useLocation();
-  const pillShell = useShell();
+  const footShell = useShell();
   return (
     <>
       {props.children}
-      <Show when={!pillShell.placesAway()}>
-        <PlaceSwitch stretched slot={pillShell.setPlacesSlot} />
+      <Show when={!footShell.placesAway()}>
+        <FootLine
+          word="Scrawl"
+          out={false}
+          choices={[]}
+          onPress={nowhere}
+          slot={footShell.setPlacesSlot}
+        />
       </Show>
     </>
   );
 }
 
-/** Wait until the list arrives. The time column shows exactly one per entry. */
-async function openScrawl(phone = false): Promise<void> {
+function mountScrawl(phone: boolean): void {
   render(() => (
     <ShellProvider>
       <ShellHandle />
       <TestRouter
-        root={phone ? PhonePill : RouterRoot}
+        root={phone ? PhoneFoot : RouterRoot}
         screens={{
           "/": Scrawl,
           "/browse": () => <p>BROWSE</p>,
@@ -144,8 +155,16 @@ async function openScrawl(phone = false): Promise<void> {
       />
     </ShellProvider>
   ));
-  await screen.findByText("21:34");
 }
+
+/** Wait until the list arrives. */
+async function openScrawl(phone = false): Promise<void> {
+  mountScrawl(phone);
+  await screen.findByText("ベガのラッシュ止まらん");
+}
+
+const dayHeadings = (): (string | null)[] =>
+  [...document.querySelectorAll(".day-heading")].map((heading) => heading.textContent);
 
 async function setupScrawl(): Promise<void> {
   await page.viewport(1280, 800);
@@ -264,48 +283,68 @@ describe("Scrawl › 入力行", () => {
     expect(order).toStrictEqual(order.toSorted().toReversed());
   });
 
-  // A phone writes in the shell's place pill, stretched: one thing at the foot, not a bar
-  it("carries the field into the place pill beside the places on a phone", async () => {
+  // A phone writes on the shell's own line, beside the word that names the screen
+  it("carries the field onto the line at the foot on a phone, and adds nothing else to it", async () => {
     await page.viewport(390, 844);
     await openScrawl(true);
 
-    const pill = lineIn().closest(".place-switch");
+    const foot = lineIn().closest(".foot-line");
 
-    expect(pill).not.toBeNull();
-    expect(pill?.querySelector("nav.place-switch-places")).not.toBeNull();
+    expect(foot?.querySelector(".foot-word")?.textContent).toBe("Scrawl");
     expect(lineIn().closest(".scrawl")).toBeNull();
-    // No round button and sheet on top of it: one floating pill, not two
+    // Nothing typed, nothing to press for it: the search is behind the word
+    expect(screen.queryByRole("button", { name: "探す" })).toBeNull();
     expect(document.querySelector(".compose-fab")).toBeNull();
   });
 
-  // The field lives in the pill but is still this screen's: a send keeps the same element
-  it("keeps the line in the pill across a save on a phone", async () => {
+  // The way back to the newest is the word, chosen again (AppLayout)
+  it("floats no way back to the newest over a phone's records", async () => {
+    await page.viewport(390, 844);
+    await openScrawl(true);
+    // No stylesheet here: the scroll area is given its scrolling by hand, a short one, and the
+    // records a height of their own, since what they take differs with the machine's font
+    const scroll = document.querySelector(".scrawl-scroll") as HTMLElement;
+    scroll.style.overflowY = "auto";
+    scroll.style.height = "100px";
+    const records = scroll.querySelector(".scrawl-column") as HTMLElement;
+    records.style.minHeight = "1000px";
+
+    scroll.scrollTop = 200;
+    fireEvent.scroll(scroll);
+
+    expect(scroll.scrollTop).toBe(200);
+    expect(screen.queryByRole("button", { name: "最新へ" })).toBeNull();
+  });
+
+  // The field lives on the shell's line but is still this screen's: a send keeps the element
+  it("keeps the line's field across a save on a phone", async () => {
     await page.viewport(390, 844);
     await openScrawl(true);
     const before = lineIn();
 
-    fireEvent.input(before, { target: { value: "ピルから残す" } });
+    fireEvent.input(before, { target: { value: "足元から残す" } });
     fireEvent.keyDown(before, { key: "Enter" });
-    await screen.findByText("ピルから残す");
+    await screen.findByText("足元から残す");
 
     expect(lineIn()).toBe(before);
     await waitFor(() => expect(before.value).toBe(""));
   });
 
-  // The select bar stands where the pill floats, so the pill steps away until it is done
-  it("sends the pill away while selecting on a phone", async () => {
+  // The select bar stands where the line is, so the line steps away until it is done
+  it("sends the line away while selecting on a phone", async () => {
     await page.viewport(390, 844);
     await openScrawl(true);
 
+    fireEvent.click(screen.getByText("ベガのラッシュ止まらん"));
     fireEvent.click(screen.getByRole("button", { name: "選択" }));
 
     expect(shell.placesAway()).toBe(true);
-    expect(document.querySelector(".place-switch")).toBeNull();
+    expect(document.querySelector(".foot-line")).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "キャンセル" }));
 
     expect(shell.placesAway()).toBe(false);
-    expect(lineIn().closest(".place-switch")).not.toBeNull();
+    expect(lineIn().closest(".foot-line")).not.toBeNull();
   });
 
   it("turns only the record just left green", async () => {
@@ -364,6 +403,74 @@ const entryOf = (text: string): Element | null => screen.getByText(text).closest
  * Every row carries icons parsed from SVG text, so a reread that rebuilt the whole page
  * would pay for 14 days of them to show one new line.
  */
+describe("Scrawl › スマホの一覧", () => {
+  beforeEach(async () => {
+    await setupScrawl();
+    await page.viewport(390, 844);
+  });
+
+  afterEach(async () => {
+    teardownScrawl();
+    await page.viewport(1280, 800);
+  });
+
+  // The words written are what is read; the day is the one thing said besides them
+  it("draws the days and the words, and nothing else", async () => {
+    await openScrawl(true);
+
+    expect(dayHeadings()).toStrictEqual(["今日", formatDayLine(TAG_DAY, NOW)]);
+    expect(document.querySelector(".scrawl h1")).toBeNull();
+    expect(document.querySelector(".entry-time")).toBeNull();
+    expect(document.querySelector(".scrawl-head")).toBeNull();
+  });
+
+  it("leaves today's name out until something is written today", async () => {
+    days[TODAY] = [];
+    days[TAG_DAY]?.push("- [13:00:00] ベガのラッシュ止まらん");
+    await openScrawl(true);
+
+    expect(dayHeadings()).toStrictEqual([formatDayLine(TAG_DAY, NOW)]);
+  });
+
+  // Where to write is under the thumb already; only the emptiness is said
+  it("says one line when nothing was ever written", async () => {
+    days[TODAY] = [];
+    days[TAG_DAY] = [];
+    mountScrawl(true);
+    await screen.findByText("今日はまだ何も記録していません。");
+
+    expect(document.querySelector(".scrawl-empty-hint")).toBeNull();
+    expect(document.querySelector(".scrawl-empty-rail")).toBeNull();
+  });
+
+  it("draws a Note among the days by its title alone", async () => {
+    notes = [
+      {
+        kind: "note",
+        filename: "20260101_090000.md",
+        path: "",
+        time: `${TODAY}T09:30:00+09:00`,
+        preview: "# 混ざる Note",
+        tags: [],
+      },
+    ];
+    await openScrawl(true);
+
+    const title = await screen.findByText("混ざる Note");
+    expect(title.closest(".entry--note")?.textContent).toBe("混ざる Note");
+  });
+
+  it("starts choosing several with the pressed record already chosen", async () => {
+    await openScrawl(true);
+
+    fireEvent.click(screen.getByText("ベガのラッシュ止まらん"));
+    fireEvent.click(screen.getByRole("button", { name: "選択" }));
+
+    expect(screen.getByText("1件選択中")).not.toBeNull();
+    expect(shell.placesAway()).toBe(true);
+  });
+});
+
 describe("Scrawl › rows across a reread", () => {
   beforeEach(setupScrawl);
   afterEach(teardownScrawl);

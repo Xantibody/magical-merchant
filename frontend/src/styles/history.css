@@ -1,7 +1,7 @@
 /* ---- History: the body of the right panel's history tab ----
    The panel (note-panel.css) decides where it stands and names it with its tab row, so
    this holds only the summary line, the rows and the empty state. It never opens on
-   hover: only the tab, ⌘⇧H and the comparing state in the dot's details reach it. */
+   hover: only the tab, ⌘⇧H and the comparing state in the status details reach it. */
 .history-panel {
   display: flex;
   flex-direction: column;
@@ -239,6 +239,16 @@
 
 /* ---- Phone: the history tab of the panel screen. Rows a finger can press ---- */
 @media (max-width: 767px) {
+  /* Over the line at the foot (18px + 48px), which would cover it: what is compared, and the
+     way out of comparing */
+  .compare-bar {
+    position: relative;
+    z-index: 26;
+    margin-bottom: 66px;
+    padding: 8px 12px 0 20px;
+    background: var(--app-surface);
+  }
+
   .history-panel--screen .history-list {
     padding: 8px 8px 0;
   }

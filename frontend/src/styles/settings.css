@@ -1,4 +1,5 @@
-/* Settings is 3 pages. A 220px nav on the left picks one, and one 680px page shows on the right */
+/* Settings is 3 pages. A nav on the left, in the column every screen's list has (palm.css), picks
+   one, and one 680px page shows on the right */
 .settings {
   flex: 1;
   display: flex;
@@ -6,23 +7,14 @@
 }
 
 .settings-nav {
-  width: 220px;
   flex-shrink: 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 24px 12px;
-  border-right: 1px solid var(--app-hairline);
+  /* The foot is the row of the place's word (foot.css) */
+  padding: 30px 16px var(--foot-h);
   overflow-y: auto;
-}
-
-.settings-title {
-  margin: 0;
-  padding: 0 12px 16px;
-  font-size: 22px;
-  font-weight: 700;
-  letter-spacing: -0.01em;
 }
 
 .settings-nav-row {
@@ -45,7 +37,7 @@
 }
 
 .settings-nav-row:hover {
-  background: var(--app-surface-2);
+  color: var(--app-text);
 }
 
 /* The rows stand 2px apart, so the ring (base.css) goes inside */
@@ -53,9 +45,8 @@
   outline-offset: -2px;
 }
 
-/* The current location is said with fill and weight alone. No line or marker is added */
+/* The current location is told by its words, as the open note is in a list */
 .settings-nav-row--on {
-  background: var(--app-accent-soft);
   color: var(--app-text);
   font-weight: 600;
 }
@@ -422,7 +413,6 @@
   .settings-nav {
     width: 100%;
     padding: 12px 8px;
-    border-right: none;
   }
 
   .settings-nav-row {
@@ -432,7 +422,6 @@
 
   /* While the list is on screen there is no current location. Do not pre-fill the next page */
   .settings-nav-row--on {
-    background: none;
     color: var(--app-text-muted);
     font-weight: 400;
   }
@@ -466,7 +455,7 @@
 }
 
 @media (max-width: 767px) {
-  /* The page clears the place pill at the foot, and the list of pages too */
+  /* The page clears the line at the foot, and the list of pages too */
   .settings-nav,
   .settings-page {
     padding-bottom: 96px;
@@ -488,15 +477,10 @@
     z-index: 1;
   }
 
-  /* Built from the foot (the reach): the pages hang over the page's own name, which stands by
-     the pill, and the build, read once, goes to the top */
+  /* Built from the foot (the reach): the pages hang over the page's name, which is the word
+     there, and the build, read once, goes to the top */
   .settings-nav {
     justify-content: flex-end;
-  }
-
-  .settings .settings-title {
-    order: 2;
-    padding: 12px 12px 2px;
   }
 
   .settings-version {

@@ -74,6 +74,21 @@ describe("scrawl under the floating delete bar", () => {
     expect(dock.top).toBeGreaterThanOrEqual(scrawl.top);
   });
 
+  // A day's heading stands over its own rows, so one scrolled to the foot meets the bar there
+  it("stays over a day's heading that passes under it", () => {
+    mountScrawl(60);
+    const bar = element(".select-bar").getBoundingClientRect();
+    const heading = element(".day-heading");
+    heading.style.position = "relative";
+    heading.style.top = "0";
+    heading.style.top = `${bar.top - heading.getBoundingClientRect().top}px`;
+
+    const middle = { x: bar.left + bar.width / 2, y: bar.top + bar.height / 2 };
+    const onTop = document.elementFromPoint(middle.x, middle.y);
+
+    expect(onTop?.closest(".select-bar")).not.toBeNull();
+  });
+
   // Short body or long, the three columns of time, rail and body stay aligned
   it("lines the entries up on one rail", () => {
     mountScrawl(3);
@@ -257,15 +272,15 @@ function mountEntry(): void {
 function displayUnder(condition: string, target: Element): string | undefined {
   const rules: CSSRule[] = [];
   for (const sheet of document.styleSheets) {
-    for (const rule of sheet.cssRules) {
-      if (rule instanceof CSSMediaRule && rule.conditionText === condition) {
-        rules.push(...rule.cssRules);
+    for (const outer of sheet.cssRules) {
+      if (outer instanceof CSSMediaRule && outer.conditionText === condition) {
+        rules.push(...outer.cssRules);
       }
     }
   }
   const own = rules.find(
-    (rule): rule is CSSStyleRule =>
-      rule instanceof CSSStyleRule && target.matches(rule.selectorText),
+    (inner): inner is CSSStyleRule =>
+      inner instanceof CSSStyleRule && target.matches(inner.selectorText),
   );
   return own?.style.display;
 }
@@ -296,11 +311,21 @@ describe("the promote button on an entry", () => {
   });
 });
 
+/** The colour of a line between two things, as the browser reads it back. */
+function rule(): string {
+  const probe = document.createElement("div");
+  probe.style.color = "var(--app-rule)";
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+}
+
 /**
- * A phone's Scrawl: the list, then the shell's place pill stretched over its foot with the
- * field carried into its slot, as AppLayout and Scrawl draw them together.
+ * A phone's Scrawl: the list, then the shell's line at its foot with the field carried onto it,
+ * as AppLayout and Scrawl draw them together.
  */
-function mountDock(entries: number, newest = false): void {
+function mountDock(entries: number): void {
   const rows = Array.from(
     { length: entries },
     (_, i) =>
@@ -314,16 +339,10 @@ function mountDock(entries: number, newest = false): void {
             <div class="scrawl">
               <div class="scrawl-scroll"><div class="scrawl-column">${rows}</div></div>
             </div>
-            <div class="place-switch place-switch--stretched">
-              <span class="place-switch-ground"></span>
-              <nav class="place-switch-places">
-                <button class="place-switch-button">S</button>
-                <button class="place-switch-button">N</button>
-                <button class="place-switch-button">C</button>
-              </nav>
-              <div class="place-switch-slot">
+            <div class="foot-line">
+              <button class="foot-word">Scrawl</button>
+              <div class="foot-slot">
                 <div class="scrawl-dock">
-                  ${newest ? `<button class="scrawl-newest">↑</button>` : ""}
                   <div class="capture-bar">
                     <textarea class="capture-input" rows="1" placeholder="いま何を記録する？"></textarea>
                     <button class="capture-send">送</button>
@@ -337,7 +356,7 @@ function mountDock(entries: number, newest = false): void {
     </div>`;
 }
 
-describe("Scrawl's field in the place pill on a phone", () => {
+describe("Scrawl's field on the line at a phone's foot", () => {
   beforeAll(async () => {
     await import("../index.css");
     await page.viewport(390, 844);
@@ -351,37 +370,56 @@ describe("Scrawl's field in the place pill on a phone", () => {
     await page.viewport(1280, 800);
   });
 
-  // The same pill as on a list, the same height: stretching it must not make it a taller bar
-  it("keeps the resting pill at the list's pill height", () => {
+  // The word stands where it does on every other screen; the field takes the room after it
+  it("sets the field after the word, on the word's own line", () => {
     mountDock(3);
-
-    expect(element(".place-switch").getBoundingClientRect().height).toBe(56);
-  });
-
-  // Floating with a gutter on both sides, not a bar running edge to edge
-  it("stretches between the gutters and floats over the foot", () => {
-    mountDock(3);
-    const pill = element(".place-switch").getBoundingClientRect();
-    const main = element(".app-main").getBoundingClientRect();
-
-    expect(pill.left).toBe(16);
-    expect(pill.right).toBe(390 - 16);
-    expect(main.bottom - pill.bottom).toBe(16);
-    expect(getComputedStyle(element(".place-switch")).borderTopWidth).toBe("0px");
-  });
-
-  it("sits the places and the field side by side without overlap", () => {
-    mountDock(3);
-    const places = element(".place-switch-places").getBoundingClientRect();
+    const word = element(".foot-word").getBoundingClientRect();
     const field = element(".capture-bar").getBoundingClientRect();
-    const pill = element(".place-switch").getBoundingClientRect();
 
-    expect(places.right).toBeLessThanOrEqual(field.left);
-    expect(field.right).toBeLessThanOrEqual(pill.right);
-    expect(element(".capture-send").getBoundingClientRect().right).toBeLessThanOrEqual(pill.right);
+    expect(word.left).toBe(20);
+    expect(field.left).toBeGreaterThan(word.right);
+    expect(field.top).toBe(word.top);
+    expect(field.bottom).toBe(word.bottom);
   });
 
-  // A wrapped question would make the resting field two lines tall beside the places
+  // The day is short and its records are all one tone, so the line after it is what parts it
+  // from the day before. It takes no height: the records stay as close as they were
+  it("runs a line from the day to the page's edge", () => {
+    mountDock(3);
+    element(".scrawl-column").insertAdjacentHTML(
+      "afterbegin",
+      `<section class="day-group"><header class="day-heading day-heading--quiet"><h2 class="day-heading-label">今日</h2></header></section>`,
+    );
+    const heading = element(".day-heading");
+    const label = element(".day-heading-label").getBoundingClientRect();
+    const line = getComputedStyle(heading, "::after");
+
+    expect(line.height).toBe("1px");
+    expect(label.right + 14 + Number.parseFloat(line.width)).toBeCloseTo(370, 0);
+    expect(line.backgroundColor).toBe(rule());
+  });
+
+  // The question in it says it is a field. A box round it would be the one box on the screen
+  it("draws no box round the field", () => {
+    mountDock(3);
+    const style = getComputedStyle(element(".capture-bar"));
+
+    expect(style.borderTopWidth).toBe("0px");
+    expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  it("shows no send until there is something to send", () => {
+    mountDock(3);
+    const send = element(".capture-send") as HTMLButtonElement;
+    send.disabled = true;
+    expect(getComputedStyle(send).visibility).toBe("hidden");
+
+    send.disabled = false;
+
+    expect(getComputedStyle(send).visibility).toBe("visible");
+  });
+
+  // A wrapped question would make the resting field two lines tall beside the word
   it("keeps the field's question on one line at rest", () => {
     mountDock(3);
     const input = element(".capture-input") as HTMLTextAreaElement;
@@ -393,43 +431,19 @@ describe("Scrawl's field in the place pill on a phone", () => {
     );
   });
 
-  // While writing, the field has the whole row; the places come back once it lets go
-  it("gives the field the whole row while it has the focus", () => {
+  // A draft grows upward: the word stays on the line it was on
+  it("grows the field up from the word's line", () => {
     mountDock(3);
+    const resting = element(".foot-word").getBoundingClientRect();
+    const input = element(".capture-input") as HTMLTextAreaElement;
+    input.value = "1\n2\n3\n4";
 
-    element(".capture-input").focus();
-    const places = getComputedStyle(element(".place-switch-places"));
-
-    expect(places.pointerEvents).toBe("none");
-    expect(places.position).toBe("absolute");
-    expect(element(".capture-bar").getBoundingClientRect().width).toBeGreaterThan(340);
+    expect(element(".foot-word").getBoundingClientRect().top).toBe(resting.top);
+    expect(element(".capture-bar").getBoundingClientRect().top).toBeLessThan(resting.top);
   });
 
-  // They step aside by fading and sliding, the two things the motion rule lets move
-  it("moves the places aside by opacity and transform alone", () => {
-    mountDock(3);
-
-    element(".capture-input").focus();
-    const moved = element(".place-switch-places")
-      .getAnimations()
-      .map((animation) => (animation as CSSTransition).transitionProperty)
-      .toSorted();
-
-    expect(moved).toStrictEqual(["opacity", "transform", "visibility"]);
-  });
-
-  // Only the field: a focused button in the pill leaves the places where they are
-  it("keeps the places when a pill button has the focus", () => {
-    mountDock(3);
-
-    element(".place-switch-button").focus();
-
-    expect(getComputedStyle(element(".place-switch-places")).pointerEvents).not.toBe("none");
-    expect(element(".capture-bar").getBoundingClientRect().width).toBeLessThan(340);
-  });
-
-  // The pill floats, so the list keeps room under its last record for it
-  it("leaves no record under the pill", () => {
+  // The line lies over the list, so the list keeps room under its last record for it
+  it("leaves no record under the line", () => {
     mountDock(60);
     const scroll = element(".scrawl-scroll");
     scroll.scrollTop = scroll.scrollHeight;
@@ -437,32 +451,18 @@ describe("Scrawl's field in the place pill on a phone", () => {
     const last = [...document.querySelectorAll<HTMLElement>(".entry")].at(-1);
 
     expect(last?.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      element(".place-switch").getBoundingClientRect().top,
+      element(".foot-line").getBoundingClientRect().top,
     );
   });
 
-  // The way back to the newest rides above the pill's right end, and up with a grown field
-  it("hangs the way back to the newest above the pill", () => {
-    mountDock(3, true);
-    const pill = element(".place-switch");
-    const input = element(".capture-input") as HTMLTextAreaElement;
-    input.value = "1\n2\n3\n4";
-
-    const newest = element(".scrawl-newest").getBoundingClientRect();
-
-    expect(newest.bottom).toBeLessThanOrEqual(pill.getBoundingClientRect().top);
-    expect(newest.right).toBe(pill.getBoundingClientRect().right);
-    expect(newest.height).toBeGreaterThanOrEqual(44);
-  });
-
-  // Where the keyboard leaves the page its height, the pill rides on top of it
-  it("lifts the pill over the keyboard by the inset it is handed", () => {
+  // Where the keyboard leaves the page its height, the line rides on top of it
+  it("lifts the line over the keyboard by the inset it is handed", () => {
     mountDock(3);
-    const pill = element(".place-switch");
-    const resting = pill.getBoundingClientRect().bottom;
+    const line = element(".foot-line");
+    const resting = line.getBoundingClientRect().bottom;
 
-    pill.style.setProperty("--keyboard-lift", "300px");
+    line.style.setProperty("--keyboard-lift", "300px");
 
-    expect(resting - pill.getBoundingClientRect().bottom).toBe(300);
+    expect(resting - line.getBoundingClientRect().bottom).toBe(300);
   });
 });

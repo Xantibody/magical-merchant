@@ -48,7 +48,7 @@ describe("createHints", () => {
     });
   });
 
-  // Someone who typed ⌘N wants to make a note, not to look at the badges
+  // Someone who typed ⌘N wants to make a note, not to read the boards
   it("gives up as soon as the held modifier turns into a shortcut", () => {
     withHints(true, (hints) => {
       hints.keyDown(press("Meta"));
@@ -73,7 +73,7 @@ describe("createHints", () => {
   });
 
   // In some environments holding the modifier delivers keydown over and over. Restarting
-  // the count each time means the badges never appear however long it is held
+  // the count each time means the boards never appear however long it is held
   it("does not restart the wait on a repeated keydown", () => {
     withHints(true, (hints) => {
       hints.keyDown(press("Meta"));
@@ -87,7 +87,22 @@ describe("createHints", () => {
     });
   });
 
-  // The badge says "⌘⇧S". If it vanished the moment that ⇧ was pressed, it could not be
+  // A row pressed on a board does its work and takes the board down with ⌘ still held. The
+  // keydowns still arriving are the same hold, not a new question
+  it("does not come back for the rest of a hold it was taken down in", () => {
+    withHints(true, (hints) => {
+      hints.keyDown(press("Meta"));
+      vi.advanceTimersByTime(HINT_HOLD_MS);
+      hints.hide();
+
+      hints.keyDown(press("Meta", { repeat: true }));
+      vi.advanceTimersByTime(HINT_HOLD_MS * 2);
+
+      expect(hints.visible()).toBe(false);
+    });
+  });
+
+  // The board says "⌘⇧S". If it vanished the moment that ⇧ was pressed, it could not be
   // pressed as read
   it("stays up while Shift joins the held modifier", () => {
     withHints(true, (hints) => {

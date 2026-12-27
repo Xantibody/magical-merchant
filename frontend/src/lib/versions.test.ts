@@ -96,7 +96,7 @@ describe("version dates", () => {
 });
 
 describe("versionStatusLabel", () => {
-  // The meta line and the status dot's details both say where the draft stands
+  // A phone's sheet and the status details both say where the draft stands
   it("says there are no versions yet", () => {
     expect(versionStatusLabel({ count: 0, dirty: true, bytes_delta: 0 })).toBe("版なし");
   });
