@@ -7,7 +7,7 @@ pub mod services;
 pub mod utils;
 
 // The crate root's names, layer by layer (utils, then domain) and thing by thing. The
-// app, the CLI and the benches use these; `tests/public_api.rs` pins every one.
+// app, the CLI and the benches use these.
 
 pub use utils::error::{CoreError, SyncError, describe};
 pub use utils::frontmatter;
