@@ -1,29 +1,26 @@
 //! Taking this device to a bucket, opening the one it was taken to, and leaving it.
-//!
-//! What touches the keyring is passed in, so that it can be tried without one; the entries
-//! pass the functions of `key.rs`.
 
 use std::path::Path;
 
 use super::connection::Connection;
+use super::key::Secrets;
 use super::settings::SyncConfig;
 use super::storage::{PROBE, Storage};
 use crate::services::s3::{Address, Bucket};
 use crate::utils::error::SyncError;
 
-/// The connection as it was typed, with the secret this device holds where none was.
+/// The connection as it was typed, with the secret this device holds for that key where none
+/// was.
 ///
 /// The secret is never shown again once it is kept, so a field left empty means that one.
-pub fn completed<R>(typed: &Connection, read_secret: R) -> Result<Connection, SyncError>
-where
-    R: FnOnce() -> Result<Option<String>, String>,
-{
+pub fn completed<K: Secrets>(typed: &Connection, secrets: &K) -> Result<Connection, SyncError> {
     let mut connection = typed.cleaned();
     if connection.secret.is_empty() {
-        connection.secret = read_secret().map_err(SyncError::other)?.ok_or_else(|| {
+        let held = secrets.read(&connection.key_id).map_err(SyncError::other)?;
+        connection.secret = held.ok_or_else(|| {
             SyncError::new(
                 "notAuthenticated",
-                "This device holds no secret access key. Paste it as well.",
+                "This device holds no secret for that key. Paste it as well.",
             )
         })?;
     }
@@ -31,15 +28,12 @@ where
 }
 
 /// Tries the connection, and keeps it only when it works.
-pub async fn connect<K>(
+pub async fn connect<K: Secrets + Sync>(
     base_dir: &Path,
     http: reqwest::Client,
     connection: &Connection,
-    keep_secret: K,
-) -> Result<(), SyncError>
-where
-    K: FnOnce(&str) -> Result<(), String> + Send,
-{
+    secrets: &K,
+) -> Result<(), SyncError> {
     let address = Address {
         url: &connection.bucket_url,
         region: &connection.region,
@@ -47,7 +41,10 @@ where
     let bucket = Bucket::new(http, address, &connection.key_id, &connection.secret)?;
     check(&bucket).await?;
 
-    keep_secret(&connection.secret)
+    // The settings are what switches over. Until they are saved, the key before still has its
+    // secret and goes on working, whatever happens in between
+    secrets
+        .keep(&connection.key_id, &connection.secret)
         .map_err(|e| SyncError::other(format!("The secret could not be kept: {e}")))?;
     let config = SyncConfig::load(base_dir)?.unwrap_or_default();
     let connected = SyncConfig {
@@ -59,6 +56,11 @@ where
     // Where Nix writes the file there is nothing to change in it, only the secret to add
     if connected != config {
         connected.save(base_dir).map_err(SyncError::other)?;
+    }
+    // An empty ID is no key, and some keyrings take it for any key
+    if !config.key_id.is_empty() && config.key_id != connected.key_id {
+        // The device is connected as it is. A secret nobody asks for again does no harm
+        let _ = secrets.forget(&config.key_id);
     }
     Ok(())
 }
@@ -84,15 +86,15 @@ async fn check<S: Storage + Sync>(storage: &S) -> Result<(), SyncError> {
 ///
 /// `http` comes from the caller, which alone knows the platform's TLS setup, and is called
 /// last: a device never set up hears that, even where the client cannot be built.
-pub fn open<H, R>(
+pub fn open<H, K>(
     base_dir: &Path,
     http: H,
     settings_place: &str,
-    read_secret: R,
+    secrets: &K,
 ) -> Result<Bucket, SyncError>
 where
     H: FnOnce() -> Result<reqwest::Client, SyncError>,
-    R: FnOnce() -> Result<Option<String>, String>,
+    K: Secrets,
 {
     let config = SyncConfig::load(base_dir)?.unwrap_or_default();
     if !config.has_bucket() {
@@ -101,11 +103,13 @@ where
             format!("Sync is not set up. Connect a bucket in {settings_place}."),
         ));
     }
-    let secret = read_secret().map_err(SyncError::other)?.ok_or_else(|| {
+    let held = secrets.read(&config.key_id).map_err(SyncError::other)?;
+    let secret = held.ok_or_else(|| {
         SyncError::new(
             "notAuthenticated",
             format!(
-                "This device holds no key for the bucket. Connect it again in {settings_place}."
+                "This device holds no secret for the bucket's key. Connect it again in \
+                 {settings_place}."
             ),
         )
     })?;
@@ -117,14 +121,13 @@ where
 }
 
 /// Forgets the bucket and the key. The files here stay, and so does what the bucket holds.
-pub fn disconnect<F>(base_dir: &Path, forget_secret: F) -> Result<(), SyncError>
-where
-    F: FnOnce() -> Result<(), String>,
-{
-    forget_secret().map_err(SyncError::other)?;
+pub fn disconnect<K: Secrets>(base_dir: &Path, secrets: &K) -> Result<(), SyncError> {
     let Some(config) = SyncConfig::load(base_dir)? else {
         return Ok(());
     };
+    if !config.key_id.is_empty() {
+        secrets.forget(&config.key_id).map_err(SyncError::other)?;
+    }
     if SyncConfig::is_editable(base_dir) {
         let left = SyncConfig {
             bucket_url: String::new(),
@@ -139,9 +142,9 @@ where
 
 #[cfg(test)]
 mod tests {
+    use super::super::key::FileSecrets;
     use super::*;
     use magical_merchant_test_bucket::{KEY_ID, REGION, SECRET, TestBucket};
-    use std::sync::Mutex;
     use tempfile::TempDir;
 
     fn to(server: &TestBucket) -> Connection {
@@ -153,36 +156,26 @@ mod tests {
         }
     }
 
-    /// A device whose keyring is a variable.
     struct Device {
         dir: TempDir,
-        secret: Mutex<Option<String>>,
+        secrets: FileSecrets,
     }
 
     impl Device {
         fn new() -> Self {
-            Self {
-                dir: TempDir::new().unwrap(),
-                secret: Mutex::new(None),
-            }
+            let dir = TempDir::new().unwrap();
+            let secrets = FileSecrets::new(dir.path());
+            Self { dir, secrets }
         }
 
         async fn connect(&self, connection: &Connection) -> Result<(), SyncError> {
             let http = reqwest::Client::new();
-            connect(self.dir.path(), http, connection, |secret| {
-                *self.secret.lock().unwrap() = Some(secret.to_string());
-                Ok(())
-            })
-            .await
-        }
-
-        fn secret(&self) -> Option<String> {
-            self.secret.lock().unwrap().clone()
+            connect(self.dir.path(), http, connection, &self.secrets).await
         }
 
         fn open(&self) -> Result<Bucket, SyncError> {
             let http = || Ok(reqwest::Client::new());
-            open(self.dir.path(), http, "Settings", || Ok(self.secret()))
+            open(self.dir.path(), http, "Settings", &self.secrets)
         }
 
         fn config(&self) -> Option<SyncConfig> {
@@ -218,17 +211,63 @@ mod tests {
         let device = Device::new();
         device.connect(&to(&server)).await.unwrap();
         let before = device.config();
-        let wrong_key = Connection {
-            key_id: "another-key".to_string(),
+        let wrong_secret = Connection {
             secret: "another".to_string(),
             ..to(&server)
         };
 
-        let refused = device.connect(&wrong_key).await.unwrap_err();
+        let refused = device.connect(&wrong_secret).await.unwrap_err();
 
         assert_eq!(refused.kind, "notAuthenticated");
         assert_eq!(device.config(), before);
-        assert_eq!(device.secret().as_deref(), Some(SECRET));
+        assert_eq!(
+            device.secrets.read(KEY_ID).unwrap().as_deref(),
+            Some(SECRET)
+        );
+    }
+
+    /// The disk is full, or the app is put away at the wrong moment.
+    #[tokio::test]
+    async fn a_move_to_another_key_that_stops_halfway_leaves_the_one_before_working() {
+        let server = TestBucket::start().await;
+        let device = Device::new();
+        let before = SyncConfig {
+            bucket_url: "https://r2.example.com/before".to_string(),
+            region: REGION.to_string(),
+            key_id: "key-before".to_string(),
+            ..SyncConfig::default()
+        };
+        before.save(device.dir.path()).unwrap();
+        device.secrets.keep("key-before", "secret-before").unwrap();
+        // Unreadable from here on, so the settings cannot be saved over it
+        let settings = device.dir.path().join("sync-config.json");
+        let readable = std::fs::read(&settings).unwrap();
+        std::fs::write(&settings, "{ cut off").unwrap();
+
+        device.connect(&to(&server)).await.unwrap_err();
+        std::fs::write(&settings, readable).unwrap();
+
+        assert_eq!(device.config(), Some(before));
+        let held = device.secrets.read("key-before").unwrap();
+        assert_eq!(held.as_deref(), Some("secret-before"));
+        assert!(device.open().is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_device_that_moved_to_another_key_forgets_the_one_before() {
+        let server = TestBucket::start().await;
+        let device = Device::new();
+        let before = SyncConfig {
+            key_id: "key-before".to_string(),
+            ..SyncConfig::default()
+        };
+        before.save(device.dir.path()).unwrap();
+        device.secrets.keep("key-before", "secret-before").unwrap();
+
+        device.connect(&to(&server)).await.unwrap();
+
+        assert_eq!(device.secrets.read("key-before").unwrap(), None);
+        assert!(device.open().is_ok());
     }
 
     /// When to sync is set elsewhere, and moving to another bucket is no reason to lose it.
@@ -321,7 +360,7 @@ mod tests {
             dir.path(),
             || Err(SyncError::other("TLS setup failed")),
             "the app's Settings",
-            || Err("the keyring is locked".to_string()),
+            &FileSecrets::new(dir.path()),
         )
         .unwrap_err();
 
@@ -337,7 +376,7 @@ mod tests {
         let server = TestBucket::start().await;
         let device = Device::new();
         device.connect(&to(&server)).await.unwrap();
-        *device.secret.lock().unwrap() = None;
+        device.secrets.forget(KEY_ID).unwrap();
 
         assert_eq!(device.open().unwrap_err().kind, "notAuthenticated");
     }
@@ -348,30 +387,30 @@ mod tests {
         let device = Device::new();
         device.connect(&to(&server)).await.unwrap();
 
-        disconnect(device.dir.path(), || {
-            *device.secret.lock().unwrap() = None;
-            Ok(())
-        })
-        .unwrap();
+        disconnect(device.dir.path(), &device.secrets).unwrap();
 
-        assert_eq!(device.secret(), None);
+        assert_eq!(device.secrets.read(KEY_ID).unwrap(), None);
         assert_eq!(device.open().unwrap_err().kind, "notConfigured");
     }
 
+    /// Another key's secret would not do: the bucket would call it wrong, and the reader
+    /// never typed it.
     #[test]
-    fn a_secret_left_empty_is_the_one_this_device_holds() {
-        let typed = Connection {
+    fn a_secret_left_empty_is_the_one_held_for_that_key() {
+        let device = Device::new();
+        device.secrets.keep("key-id", "held").unwrap();
+        let typed = |key_id: &str| Connection {
             bucket_url: "https://r2.example.com/notes ".to_string(),
             region: "auto".to_string(),
-            key_id: "key-id".to_string(),
+            key_id: key_id.to_string(),
             secret: " ".to_string(),
         };
 
-        let whole = completed(&typed, || Ok(Some("held".to_string()))).unwrap();
+        let whole = completed(&typed("key-id"), &device.secrets).unwrap();
         assert_eq!(whole.secret, "held");
         assert_eq!(whole.bucket_url, "https://r2.example.com/notes");
 
-        let refused = completed(&typed, || Ok(None)).unwrap_err();
+        let refused = completed(&typed("another"), &device.secrets).unwrap_err();
         assert_eq!(refused.kind, "notAuthenticated");
     }
 }

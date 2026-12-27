@@ -1,65 +1,126 @@
 //! The secret half of the key this device signs with. The rest of the connection is no
 //! secret and lies in `sync-config.json`.
 //!
-//! AIDEV-NOTE: Android has no store the keyring crate knows, and there it falls back to one in memory that forgets everything. The secret is kept in a file in the app's own directory instead, which the OS closes to other apps
+//! Each secret is kept under the ID of its key. A device that moves to another key then
+//! holds both until the settings name the new one, and is never left with the settings of
+//! one and the secret of the other.
 
 use std::path::Path;
 
-#[cfg(target_os = "android")]
-mod store {
-    use std::path::{Path, PathBuf};
+/// What the sync asks of the place the secrets are in.
+pub trait Secrets {
+    fn keep(&self, key_id: &str, secret: &str) -> Result<(), String>;
+    fn read(&self, key_id: &str) -> Result<Option<String>, String>;
+    fn forget(&self, key_id: &str) -> Result<(), String>;
+}
 
-    use crate::services::files;
+/// The keyring.
+#[cfg(not(target_os = "android"))]
+#[derive(Debug, Clone, Copy)]
+pub struct DeviceSecrets;
 
-    fn path(base_dir: &Path) -> PathBuf {
-        base_dir.join("bucket-secret")
-    }
+#[cfg(not(target_os = "android"))]
+impl DeviceSecrets {
+    const SERVICE: &str = "com.magical-merchant.app.bucket";
 
-    pub(super) fn keep(base_dir: &Path, secret: &str) -> Result<(), String> {
-        let path = path(base_dir);
-        files::ensure_dir(&path).map_err(|e| e.plain_message())?;
-        files::write_owner_only(&path, secret).map_err(|e| e.to_string())
-    }
-
-    pub(super) fn read(base_dir: &Path) -> Result<Option<String>, String> {
-        files::read_if_present(&path(base_dir)).map_err(|e| e.plain_message())
-    }
-
-    pub(super) fn forget(base_dir: &Path) -> Result<(), String> {
-        files::remove_if_present(&path(base_dir)).map_err(|e| e.plain_message())
+    #[must_use]
+    pub const fn new(_base_dir: &Path) -> Self {
+        Self
     }
 }
 
 #[cfg(not(target_os = "android"))]
-mod store {
-    use std::path::Path;
-
-    use crate::services::keyring;
-
-    const SERVICE: &str = "com.magical-merchant.app";
-    const ACCOUNT: &str = "bucket-secret";
-
-    pub(super) fn keep(_base_dir: &Path, secret: &str) -> Result<(), String> {
-        keyring::store(SERVICE, ACCOUNT, secret)
+impl Secrets for DeviceSecrets {
+    fn keep(&self, key_id: &str, secret: &str) -> Result<(), String> {
+        crate::services::keyring::store(Self::SERVICE, key_id, secret)
     }
 
-    pub(super) fn read(_base_dir: &Path) -> Result<Option<String>, String> {
-        keyring::get(SERVICE, ACCOUNT)
+    fn read(&self, key_id: &str) -> Result<Option<String>, String> {
+        crate::services::keyring::get(Self::SERVICE, key_id)
     }
 
-    pub(super) fn forget(_base_dir: &Path) -> Result<(), String> {
-        keyring::clear(SERVICE, ACCOUNT)
+    fn forget(&self, key_id: &str) -> Result<(), String> {
+        crate::services::keyring::clear(Self::SERVICE, key_id)
     }
 }
 
-pub fn keep_secret(base_dir: &Path, secret: &str) -> Result<(), String> {
-    store::keep(base_dir, secret)
+/// Files in the app's own directory, which the OS closes to other apps.
+///
+/// AIDEV-NOTE: Android has no store the keyring crate knows, and there it falls back to one in memory that forgets everything
+#[cfg(any(target_os = "android", test))]
+#[derive(Debug, Clone)]
+pub struct FileSecrets {
+    base_dir: std::path::PathBuf,
 }
 
-pub fn read_secret(base_dir: &Path) -> Result<Option<String>, String> {
-    store::read(base_dir)
+#[cfg(target_os = "android")]
+pub type DeviceSecrets = FileSecrets;
+
+#[cfg(any(target_os = "android", test))]
+impl FileSecrets {
+    #[must_use]
+    pub fn new(base_dir: &Path) -> Self {
+        Self {
+            base_dir: base_dir.to_path_buf(),
+        }
+    }
+
+    /// The ID comes from outside, so it is spelled in letters a file name can hold.
+    fn path(&self, key_id: &str) -> std::path::PathBuf {
+        use base64::Engine as _;
+        use base64::engine::general_purpose::URL_SAFE_NO_PAD;
+
+        let name = format!("bucket-secret-{}", URL_SAFE_NO_PAD.encode(key_id));
+        self.base_dir.join(name)
+    }
 }
 
-pub fn forget_secret(base_dir: &Path) -> Result<(), String> {
-    store::forget(base_dir)
+#[cfg(any(target_os = "android", test))]
+impl Secrets for FileSecrets {
+    fn keep(&self, key_id: &str, secret: &str) -> Result<(), String> {
+        let path = self.path(key_id);
+        crate::services::files::ensure_dir(&path).map_err(|e| e.plain_message())?;
+        crate::services::files::write_owner_only(&path, secret).map_err(|e| e.plain_message())
+    }
+
+    fn read(&self, key_id: &str) -> Result<Option<String>, String> {
+        crate::services::files::read_if_present(&self.path(key_id)).map_err(|e| e.plain_message())
+    }
+
+    fn forget(&self, key_id: &str) -> Result<(), String> {
+        crate::services::files::remove_if_present(&self.path(key_id)).map_err(|e| e.plain_message())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt as _;
+
+    #[test]
+    fn each_key_has_a_secret_of_its_own() {
+        let dir = tempfile::tempdir().unwrap();
+        let secrets = FileSecrets::new(dir.path());
+
+        secrets.keep("one", "first").unwrap();
+        secrets.keep("other", "second").unwrap();
+        secrets.forget("one").unwrap();
+
+        assert_eq!(secrets.read("one"), Ok(None));
+        assert_eq!(secrets.read("other"), Ok(Some("second".to_string())));
+    }
+
+    #[test]
+    fn a_secret_stays_in_the_directory_whatever_its_key_is_called() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().join("app");
+        let secrets = FileSecrets::new(&base);
+
+        secrets.keep("../../a/b", "secret").unwrap();
+
+        let files: Vec<_> = std::fs::read_dir(&base).unwrap().flatten().collect();
+        assert_eq!(files.len(), 1);
+        let mode = files[0].metadata().unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
+    }
 }
