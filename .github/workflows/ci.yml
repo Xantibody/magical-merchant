@@ -73,6 +73,7 @@ jobs:
               - 'core/**'
               - 'backend/!(gen)/**'
               - 'cli/**'
+              - 'xtask/**'
               - 'Cargo.toml'
               - 'Cargo.lock'
               - 'deny.toml'

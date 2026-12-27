@@ -3,9 +3,13 @@
 //! 出荷物ではない。ワークスペースの一員だが、誰の依存でもなく
 //! (`nix/*.nix` は `-p` で名指しして建てる)、配るバイナリにも入らない。
 //!
-//! いまあるのはサンドボックスの用意だけ。justfile に書かなかったのは、
-//! 端末ごとのデータの置き場も、アプリの識別子も、既に Rust 側に答えが
-//! あるから — `uname` で書き直すと 3 つ目の答えが増える。
+//! サンドボックスの用意を justfile に書かなかったのは、端末ごとのデータの
+//! 置き場も、アプリの識別子も、既に Rust 側に答えがあるから — `uname` で
+//! 書き直すと 3 つ目の答えが増える。署名の鍵の下見は `keystore.rs`。
+
+#![cfg_attr(test, allow(clippy::unwrap_used))]
+
+mod keystore;
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -27,6 +31,8 @@ enum Command {
         #[command(subcommand)]
         command: SandboxCommand,
     },
+    /// Refuse a `keystore.properties` a release APK could not be signed with
+    CheckKeystore,
 }
 
 #[derive(Subcommand)]
@@ -57,6 +63,7 @@ fn main() -> Result<()> {
             SandboxCommand::Ensure => ensure(&repo),
             SandboxCommand::Reset => reset(&repo),
         },
+        Command::CheckKeystore => keystore::check(&repo),
     }
 }
 
