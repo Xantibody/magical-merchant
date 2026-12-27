@@ -1,8 +1,10 @@
-import { createSignal, onSettled } from "solid-js";
+import { onSettled } from "solid-js";
+import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import { t } from "../lib/i18n";
+import type { PickRow } from "../lib/pick";
 import { fitToViewport, toCss, wheelFactor, zoomAtPoint } from "../lib/zoom-transform";
-import Icon from "./Icon";
+import FootSheet from "./FootSheet";
 import type { Point, Transform } from "../lib/zoom-transform";
 
 export interface ZoomedDiagram {
@@ -12,10 +14,10 @@ export interface ZoomedDiagram {
   height: number;
 }
 
-/** The factor for one press of the bottom-right buttons. It feels like plus or minus 25% */
+/** The factor for one press of a word at the foot. It feels like plus or minus 25% */
 const STEP = 1.25;
 
-/** The factor for one double click. Larger than the buttons, so one action reaches a size you can read at */
+/** The factor for one double click. Larger than the words', so one action reaches a size you can read at */
 const DOUBLE_CLICK = 1.6;
 
 function distance(a: Point, b: Point): number {
@@ -26,52 +28,44 @@ function midpoint(a: Point, b: Point): Point {
   return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
 }
 
-/** Over a button, neither a drag nor a double-click zoom starts */
-function isControl(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest("button") !== null;
-}
-
 /**
- * Reads a diagram full screen. The wheel (a trackpad pinch arrives as ctrl+wheel) and two
- * fingers set the scale, a drag sets the position. On opening it is placed in the middle at
- * a size that fits the screen.
+ * Reads a diagram on a sheet as high as the window. The wheel (a trackpad pinch arrives as
+ * ctrl+wheel) and two fingers set the scale, a drag sets the position. On opening it is placed
+ * in the middle at a size that fits.
  *
  * Pressing the background does not close it: that cannot be told apart from the start of a
- * drag. It closes with Escape or the close button at the top right.
+ * drag. It closes with Escape or the row's first word.
  */
 export default function DiagramZoom(props: {
   diagram: ZoomedDiagram;
   onClose: () => void;
 }): JSX.Element {
-  let root: HTMLDivElement | undefined;
+  let stage: HTMLDivElement | undefined;
   let canvas: HTMLDivElement | undefined;
 
   // The scale and the position are not signals. Rather than causing a re-render on every
-  // wheel or drag step, the DOM transform is written directly. Only the scale number is
-  // shown on screen
+  // wheel or drag step, the DOM transform is written directly
   let current: Transform = { scale: 1, tx: 0, ty: 0 };
-  const [percent, setPercent] = createSignal(100);
 
   const apply = (next: Transform): void => {
     current = next;
     if (canvas) {
       canvas.style.transform = toCss(next);
     }
-    setPercent(Math.round(next.scale * 100));
   };
 
   const viewport = (): { width: number; height: number } => ({
-    width: root?.clientWidth ?? 0,
-    height: root?.clientHeight ?? 0,
+    width: stage?.clientWidth ?? 0,
+    height: stage?.clientHeight ?? 0,
   });
 
   const fitToScreen = (): void => {
     apply(fitToViewport(viewport(), props.diagram));
   };
 
-  /** Client coordinates to coordinates from the top left of this screen */
+  /** Client coordinates to coordinates from the top left of where the diagram lies */
   const local = (clientX: number, clientY: number): Point => {
-    const rect = root?.getBoundingClientRect();
+    const rect = stage?.getBoundingClientRect();
     return { x: clientX - (rect?.left ?? 0), y: clientY - (rect?.top ?? 0) };
   };
 
@@ -88,12 +82,9 @@ export default function DiagramZoom(props: {
   const pointers = new Map<number, Point>();
 
   const onPointerDown = (e: PointerEvent): void => {
-    if (isControl(e.target)) {
-      return;
-    }
-    root?.setPointerCapture(e.pointerId);
+    stage?.setPointerCapture(e.pointerId);
     pointers.set(e.pointerId, local(e.clientX, e.clientY));
-    root?.classList.add("is-dragging");
+    stage?.classList.add("is-dragging");
   };
 
   const onPointerMove = (e: PointerEvent): void => {
@@ -129,15 +120,19 @@ export default function DiagramZoom(props: {
   const onPointerEnd = (e: PointerEvent): void => {
     pointers.delete(e.pointerId);
     if (pointers.size === 0) {
-      root?.classList.remove("is-dragging");
+      stage?.classList.remove("is-dragging");
     }
   };
 
   const onDblClick = (e: MouseEvent): void => {
-    if (!isControl(e.target)) {
-      zoomAt(local(e.clientX, e.clientY), DOUBLE_CLICK);
-    }
+    zoomAt(local(e.clientX, e.clientY), DOUBLE_CLICK);
   };
+
+  const words = (): PickRow[] => [
+    { id: "larger", label: t().preview.zoomIn, run: () => zoomCenter(STEP) },
+    { id: "smaller", label: t().preview.zoomOut, run: () => zoomCenter(1 / STEP) },
+    { id: "whole", label: t().preview.fit, run: fitToScreen },
+  ];
 
   onSettled(() => {
     fitToScreen();
@@ -155,70 +150,41 @@ export default function DiagramZoom(props: {
       e.preventDefault();
       zoomAt(local(e.clientX, e.clientY), wheelFactor(e.deltaY, e.ctrlKey));
     };
-    root?.addEventListener("wheel", onWheel, { passive: false });
+    stage?.addEventListener("wheel", onWheel, { passive: false });
     return () => {
       globalThis.removeEventListener("keydown", onKeyDown);
-      root?.removeEventListener("wheel", onWheel);
+      stage?.removeEventListener("wheel", onWheel);
     };
   });
 
+  // Out of the note: what holds its text would clip it, and give it the text's column
   return (
-    <div
-      ref={root}
-      class="mermaid-zoom"
-      role="presentation"
-      onPointerDown={onPointerDown}
-      onPointerMove={onPointerMove}
-      onPointerUp={onPointerEnd}
-      onPointerCancel={onPointerEnd}
-      onDblClick={onDblClick}
-    >
-      <div
-        ref={canvas}
-        class="mermaid-zoom-canvas"
-        style={{ width: `${props.diagram.width}px` }}
-        innerHTML={props.diagram.svg}
+    <Portal>
+      <FootSheet
+        full
+        label={t().preview.zoom}
+        words={words()}
+        onClose={() => props.onClose()}
+        over={
+          <div
+            ref={stage}
+            class="diagram-stage"
+            role="presentation"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerEnd}
+            onPointerCancel={onPointerEnd}
+            onDblClick={onDblClick}
+          >
+            <div
+              ref={canvas}
+              class="diagram-canvas"
+              style={{ width: `${props.diagram.width}px` }}
+              innerHTML={props.diagram.svg}
+            />
+          </div>
+        }
       />
-      <button
-        type="button"
-        class="icon-button mermaid-zoom-close"
-        title={t().common.close}
-        aria-label={t().common.close}
-        onClick={() => props.onClose()}
-      >
-        <Icon name="x" size={18} />
-      </button>
-      <div class="mermaid-zoom-controls">
-        <button
-          type="button"
-          class="icon-button"
-          title={t().preview.zoomOut}
-          aria-label={t().preview.zoomOut}
-          onClick={() => zoomCenter(1 / STEP)}
-        >
-          <Icon name="magnifying-glass-minus" size={16} />
-        </button>
-        <span class="mermaid-zoom-percent">{percent()}%</span>
-        <button
-          type="button"
-          class="icon-button"
-          title={t().preview.zoomIn}
-          aria-label={t().preview.zoomIn}
-          onClick={() => zoomCenter(STEP)}
-        >
-          <Icon name="magnifying-glass-plus" size={16} />
-        </button>
-        <button
-          type="button"
-          class="icon-button"
-          title={t().preview.fit}
-          aria-label={t().preview.fit}
-          onClick={fitToScreen}
-        >
-          <Icon name="corners-in" size={16} />
-        </button>
-      </div>
-      <p class="mermaid-zoom-hint">{t().preview.zoomHint}</p>
-    </div>
+    </Portal>
   );
 }

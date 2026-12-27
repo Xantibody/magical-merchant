@@ -1,3 +1,4 @@
+import "../index.css";
 import { render, cleanup, fireEvent } from "@solidjs/testing-library";
 import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
@@ -20,9 +21,10 @@ function openingTagOf(svg: string): string {
   return svg.match(/^<svg[^>]*>/u)?.[0] ?? "";
 }
 
-/** Read the zoom percentage at the bottom right as a number */
-function percentOf(locator: Locator): number {
-  return Number.parseInt(locator.element().textContent ?? "", 10);
+/** The scale the full screen diagram is drawn at, read off its transform */
+function scaleOf(canvas: Locator): number {
+  const { transform } = (canvas.element() as HTMLElement).style;
+  return Number(/^translate\(.+\) scale\((?<scale>.+)\)$/u.exec(transform)?.groups?.scale);
 }
 
 /** A pause for seeing something not happen. `expect.element` waits until it does, so it is no use. */
@@ -60,7 +62,25 @@ describe("MarkdownPreview", () => {
     await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
     await userEvent.click(screen.locator(".mermaid-block"));
 
-    await expect.element(screen.locator(".mermaid-zoom-canvas svg")).toBeInTheDocument();
+    await expect.element(screen.locator(".diagram-canvas svg")).toBeInTheDocument();
+  });
+
+  // The note slides under a finger, and what is moved holds everything fixed inside it
+  it("takes the whole window for it, not the note's column", async () => {
+    const { baseElement } = render(() => (
+      <div style={{ width: "300px", transform: "translateX(10px)" }}>
+        <MarkdownPreview source={FLOWCHART} />
+      </div>
+    ));
+    const screen = page.elementLocator(baseElement);
+
+    await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
+    await userEvent.click(screen.locator(".mermaid-block"));
+
+    const stage = screen.locator(".diagram-stage");
+    await expect.element(stage).toBeInTheDocument();
+    expect(stage.element().getBoundingClientRect().left).toBe(0);
+    expect(stage.element().getBoundingClientRect().width).toBe(window.innerWidth);
   });
 
   it("closes the full screen diagram on Escape", async () => {
@@ -69,36 +89,35 @@ describe("MarkdownPreview", () => {
 
     await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
     await userEvent.click(screen.locator(".mermaid-block"));
-    await expect.element(screen.locator(".mermaid-zoom")).toBeInTheDocument();
+    await expect.element(screen.locator(".diagram-stage")).toBeInTheDocument();
 
     await userEvent.keyboard("{Escape}");
 
-    await expect.element(screen.locator(".mermaid-zoom")).not.toBeInTheDocument();
+    await expect.element(screen.locator(".diagram-stage")).not.toBeInTheDocument();
   });
 
-  it("fits the diagram to the screen when it opens and zooms in from the controls", async () => {
+  it("fits the diagram to the screen when it opens, and the words at the foot size it", async () => {
     const { baseElement } = render(() => <MarkdownPreview source={FLOWCHART} />);
     const screen = page.elementLocator(baseElement);
 
     await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
     await userEvent.click(screen.locator(".mermaid-block"));
-    const canvas = screen.locator(".mermaid-zoom-canvas");
+    const canvas = screen.locator(".diagram-canvas");
     await expect.element(canvas).toBeInTheDocument();
 
     // A transform is on it from the moment it opens (fit). Up to twice the natural size
-    const before = (canvas.element() as HTMLElement).style.transform;
-    expect(before).toMatch(/^translate\(.+\) scale\(.+\)$/u);
-    const percent = screen.locator(".mermaid-zoom-percent");
-    const fitted = percentOf(percent);
+    const fitted = scaleOf(canvas);
     expect(fitted).toBeGreaterThan(0);
-    expect(fitted).toBeLessThanOrEqual(200);
+    expect(fitted).toBeLessThanOrEqual(2);
 
     await userEvent.click(screen.getByRole("button", { name: "大きく" }));
+    expect(scaleOf(canvas)).toBeCloseTo(fitted * 1.25);
 
-    // From the scale itself: the label is rounded, so 1.25 times the label can be off by one
-    const fittedScale = Number(/scale\((?<scale>.+)\)$/u.exec(before)?.groups?.scale);
-    await expect.element(percent).toHaveTextContent(`${Math.round(fittedScale * 125)}%`);
-    expect((canvas.element() as HTMLElement).style.transform).not.toBe(before);
+    await userEvent.click(screen.getByRole("button", { name: "全体" }));
+    expect(scaleOf(canvas)).toBeCloseTo(fitted);
+
+    await userEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    await expect.element(canvas).not.toBeInTheDocument();
   });
 
   it("zooms toward the wheel without closing", async () => {
@@ -107,10 +126,10 @@ describe("MarkdownPreview", () => {
 
     await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
     await pressTool(screen.locator(".mermaid-block"), screen.locator('[data-action="zoom"]'));
-    const zoom = screen.locator(".mermaid-zoom");
+    const zoom = screen.locator(".diagram-stage");
     await expect.element(zoom).toBeInTheDocument();
-    const percent = screen.locator(".mermaid-zoom-percent");
-    const fitted = percentOf(percent);
+    const canvas = screen.locator(".diagram-canvas");
+    const fitted = scaleOf(canvas);
 
     const wheel = new WheelEvent("wheel", {
       deltaY: -300,
@@ -123,8 +142,7 @@ describe("MarkdownPreview", () => {
 
     // If preventDefault was called, it never reaches the page scroll or the browser zoom
     expect(wheel.defaultPrevented).toBe(true);
-    const zoomed = percentOf(percent);
-    expect(zoomed).toBeGreaterThan(fitted);
+    expect(scaleOf(canvas)).toBeGreaterThan(fitted);
     // Pressing the background does not close it: it cannot be told from the start of a drag
     await userEvent.click(zoom);
     await expect.element(zoom).toBeInTheDocument();
@@ -145,7 +163,7 @@ describe("MarkdownPreview", () => {
     await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
     await pressTool(screen.locator(".mermaid-block"), screen.locator('[data-action="zoom"]'));
 
-    await expect.element(screen.locator(".mermaid-zoom-canvas svg")).toBeInTheDocument();
+    await expect.element(screen.locator(".diagram-canvas svg")).toBeInTheDocument();
   });
 
   describe("glyph registry", () => {

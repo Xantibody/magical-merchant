@@ -238,14 +238,14 @@
   height: auto;
 }
 
-/* ---- Diagram zoom screen: the scale and the position live in transform. Overflow is
-   hidden, and the wheel, pinch and drag move it (DiagramZoom.tsx) ---- */
-.mermaid-zoom {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
+/* ---- A diagram read on a sheet of its own (DiagramZoom.tsx): the scale and the position live
+   in transform. Overflow is hidden, and the wheel, pinch and drag move it ---- */
+.diagram-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
-  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-rule);
   cursor: grab;
   /* Take everything through pointer events, without losing it to browser scroll or pinch */
   touch-action: none;
@@ -253,13 +253,13 @@
   user-select: none;
 }
 
-.mermaid-zoom.is-dragging {
+.diagram-stage.is-dragging {
   cursor: grabbing;
 }
 
 /* The width comes from JS as the natural size; JS writes the scale and position straight
    into transform */
-.mermaid-zoom-canvas {
+.diagram-canvas {
   position: absolute;
   top: 0;
   left: 0;
@@ -267,63 +267,13 @@
   will-change: transform;
 }
 
-.mermaid-zoom-canvas svg {
+.diagram-canvas svg {
   display: block;
   width: 100%;
   max-width: none;
   height: auto;
-  /* The whole screen takes the drag. Do not let shapes or labels eat the hit test */
+  /* The whole stage takes the drag. Do not let shapes or labels eat the hit test */
   pointer-events: none;
-}
-
-.mermaid-zoom-close {
-  position: absolute;
-  top: calc(var(--safe-top) + var(--size-2));
-  right: var(--size-2);
-  background: var(--app-input-bg);
-  border: 1px solid var(--app-border);
-  color: var(--app-text-muted);
-}
-
-/* Bottom right: the zoom buttons and the number. A device without a wheel can work it here */
-.mermaid-zoom-controls {
-  position: absolute;
-  right: var(--size-3);
-  bottom: calc(var(--safe-bottom) + var(--size-3));
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: var(--size-1);
-  background: var(--app-input-bg);
-  border-radius: var(--radius-2);
-  box-shadow: var(--shadow-pop);
-  color: var(--app-text-muted);
-  cursor: default;
-}
-
-.mermaid-zoom-percent {
-  min-width: 44px;
-  text-align: center;
-  font-size: var(--font-size-0);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Bottom left: a guide to the controls. Faint, because touching them makes them obvious.
-   It does not apply to a touch device */
-.mermaid-zoom-hint {
-  position: absolute;
-  left: var(--size-3);
-  bottom: calc(var(--safe-bottom) + var(--size-3));
-  margin: 0;
-  font-size: var(--font-size-0);
-  color: var(--app-text-muted);
-  pointer-events: none;
-}
-
-@media (hover: none) {
-  .mermaid-zoom-hint {
-    display: none;
-  }
 }
 
 /* ---- Hover tools: controls that appear at the top right of a diagram or a code block

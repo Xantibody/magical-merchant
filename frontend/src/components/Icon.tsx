@@ -11,11 +11,6 @@ const ICONS = {
   "text-indent": () => import("@phosphor-icons/core/assets/regular/text-indent.svg?raw"),
   "text-outdent": () => import("@phosphor-icons/core/assets/regular/text-outdent.svg?raw"),
   "code-block": () => import("@phosphor-icons/core/assets/regular/code-block.svg?raw"),
-  "magnifying-glass-plus": () =>
-    import("@phosphor-icons/core/assets/regular/magnifying-glass-plus.svg?raw"),
-  "magnifying-glass-minus": () =>
-    import("@phosphor-icons/core/assets/regular/magnifying-glass-minus.svg?raw"),
-  "corners-in": () => import("@phosphor-icons/core/assets/regular/corners-in.svg?raw"),
   x: () => import("@phosphor-icons/core/assets/regular/x.svg?raw"),
   // AIDEV-NOTE: a fill weight, when one is needed, is registered as one entry with -fill on the
   // name (from assets/fill/). There is no weight argument
