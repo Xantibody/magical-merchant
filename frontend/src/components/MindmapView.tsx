@@ -1,5 +1,5 @@
-import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
-import type { JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { Markmap } from "markmap-view";
 import { outlineToTree } from "../lib/mindmap";
 
@@ -37,33 +37,36 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
    */
   const [hasRoom, setHasRoom] = createSignal(false);
 
-  createEffect(() => {
-    const root = outlineToTree(props.source);
-    if (!svgRef || !hasRoom()) {
-      return;
-    }
-    // duration: 0. The whole map should be visible the moment it opens. The
-    // animation of branches growing out is decoration in a read-only view, and
-    // it also leaves d3 transitions hanging after disposal.
-    // The data is not passed to create. If it were, markmap would chain setData
-    // into fit internally, and fit would run even after disposal and try to read
-    // the size of a detached SVG
-    markmap ??= Markmap.create(svgRef, { duration: 0 });
-    const current = markmap;
-    disableDoubleClickZoom(current);
-    void (async () => {
-      // An incremental update, not clear and rebuild. Branches the user folded survive here
-      await current.setData(root);
-      // Passing options to setData makes markmap reattach zoom, so remove it
-      // again afterwards. No options are passed now, but it is a one-line safeguard, so do it every time
-      disableDoubleClickZoom(current);
-      if (markmap === current) {
-        await current.fit();
+  const outline = createMemo(() => outlineToTree(props.source));
+  createEffect(
+    () => (hasRoom() ? outline() : undefined),
+    (root) => {
+      if (!svgRef || !root) {
+        return;
       }
-    })();
-  });
+      // duration: 0. The whole map should be visible the moment it opens. The
+      // animation of branches growing out is decoration in a read-only view, and
+      // it also leaves d3 transitions hanging after disposal.
+      // The data is not passed to create. If it were, markmap would chain setData
+      // into fit internally, and fit would run even after disposal and try to read
+      // the size of a detached SVG
+      markmap ??= Markmap.create(svgRef, { duration: 0 });
+      const current = markmap;
+      disableDoubleClickZoom(current);
+      void (async () => {
+        // An incremental update, not clear and rebuild. Branches the user folded survive here
+        await current.setData(root);
+        // Passing options to setData makes markmap reattach zoom, so remove it
+        // again afterwards. No options are passed now, but it is a one-line safeguard, so do it every time
+        disableDoubleClickZoom(current);
+        if (markmap === current) {
+          await current.fit();
+        }
+      })();
+    },
+  );
 
-  onMount(() => {
+  onSettled(() => {
     if (!svgRef) {
       return;
     }
@@ -78,7 +81,7 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
       setHasRoom(room);
     });
     observer.observe(svgRef);
-    onCleanup(() => observer.disconnect());
+    return () => observer.disconnect();
   });
 
   onCleanup(() => {

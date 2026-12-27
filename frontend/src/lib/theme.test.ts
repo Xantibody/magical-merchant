@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { describe, it, expect, afterEach } from "vitest";
 import { chooseTheme, getShikiTheme, theme } from "./theme";
 
@@ -24,6 +25,7 @@ describe("getShikiTheme", () => {
 describe("chooseTheme", () => {
   afterEach(() => {
     chooseTheme("system");
+    flush();
     localStorage.removeItem("theme");
     delete document.documentElement.dataset.theme;
   });
@@ -31,6 +33,7 @@ describe("chooseTheme", () => {
   // Settings chooses; the other screens read the colour in effect. Both must see the same value
   it("paints the document and remembers the choice", () => {
     chooseTheme("dark");
+    flush();
 
     expect(theme()).toBe("dark");
     expect(document.documentElement.dataset.theme).toBe("dark");
@@ -40,6 +43,7 @@ describe("chooseTheme", () => {
   // system resolves to "the device's current colour", but what is remembered stays system
   it("keeps system as system while resolving it for the document", () => {
     chooseTheme("system");
+    flush();
 
     expect(theme()).toBe("system");
     expect(localStorage.getItem("theme")).toBe("system");

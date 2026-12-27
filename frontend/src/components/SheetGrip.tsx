@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { shortcutLabel } from "../lib/shortcuts";
 
 interface SheetGripProps {
@@ -34,7 +34,7 @@ export default function SheetGrip(props: SheetGripProps): JSX.Element {
       class="sheet-grip sheet-grip--list"
       title={props.label}
       aria-label={props.label}
-      aria-expanded={props.open}
+      aria-expanded={props.open ? "true" : "false"}
       data-hint-key={shortcutLabel("sidebar")}
       onPointerDown={(e) => {
         held = true;

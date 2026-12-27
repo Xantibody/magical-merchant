@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import CapturePill from "./CapturePill";
 import { captureKeyLabel } from "../lib/capture-window";
 import { getClientContext } from "../lib/client-context";
@@ -24,7 +24,7 @@ export default function CaptureStandIn(props: { onClose: () => void }): JSX.Elem
       <button
         type="button"
         class="capture-stand-in-scrim"
-        tabIndex={-1}
+        tabindex={-1}
         aria-label={t().common.close}
         onClick={() => props.onClose()}
       />

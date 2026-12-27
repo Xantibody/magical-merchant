@@ -1,20 +1,22 @@
 import {
-  createSignal,
-  createResource,
-  createMemo,
+  createDeferred,
   createEffect,
-  on,
-  batch,
+  createMemo,
+  createSignal,
+  flush,
   For,
-  Show,
   lazy,
-  onMount,
+  Loading,
   onCleanup,
+  onSettled,
+  refresh,
+  Show,
+  untrack,
 } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { Editor } from "@milkdown/kit/core";
-import Drawer from "corvu/drawer";
+import { Drawer } from "@kobalte/core/drawer";
 import HistoryPanel from "../components/HistoryPanel";
 import Icon from "../components/Icon";
 import KindDot from "../components/KindDot";
@@ -26,10 +28,12 @@ import type { NotePanelTab } from "../components/NotePanel";
 import NoteStatusRow from "../components/NoteStatusRow";
 import NoteStrip from "../components/NoteStrip";
 import TagEditor from "../components/TagEditor";
+import { createAside } from "../lib/aside";
 import { createCodexHistory } from "../lib/codex-history";
 import { isStaleSave, typedInvoke } from "../lib/commands";
 import { resolveEditedTime } from "../lib/note-meta";
 import { parseTags } from "../lib/tags";
+import type { TagCount } from "../lib/tags";
 import { refusedForGood } from "../lib/save-refusal";
 import { createNoteBuffer } from "../lib/note-buffer";
 import { isWriteKey, noteKeys } from "../lib/note-keys";
@@ -111,6 +115,25 @@ async function loadNotes(): Promise<NoteItem[]> {
   return toNoteItems(await typedInvoke("list_notes"));
 }
 
+/** The examples a template holds, by the heading they stand under. */
+async function readExamples(name: string): Promise<ReadonlyMap<string, string[]>> {
+  try {
+    const detail = await typedInvoke("read_template", { filename: `${name}.md` });
+    return extractExamples(detail.body);
+  } catch {
+    return NO_EXAMPLES;
+  }
+}
+
+/** The tags used anywhere, for the suggestions under the tag input. */
+async function readUsedTags(): Promise<TagCount[]> {
+  const used = await typedInvoke("count_tags");
+  return used.map((usage) => ({ tag: usage.tag, count: usage.notes + usage.entries }));
+}
+
+/** For what opens and closes beside the note without the focus moving there or back. */
+const keepFocus = (event: Event): void => event.preventDefault();
+
 /** The records that point at this note, under the body in the viewer. */
 function Backlinks(props: { hits: SearchHit[]; onOpen: (hit: SearchHit) => void }): JSX.Element {
   return (
@@ -143,7 +166,9 @@ function NoteMap(props: { source: () => string }): JSX.Element {
     <aside class="detail-map" aria-label={t().notes.map}>
       {/* A mindmap's root is the H1. Passing the body with the title taken off
           gives a diagram of branches with no root */}
-      <MindmapView source={source()} />
+      <Loading>
+        <MindmapView source={source()} />
+      </Loading>
     </aside>
   );
 }
@@ -162,11 +187,7 @@ function metaLine(item: NoteItem, bodyTags: ReadonlySet<string>): JSX.Element {
     <>
       <span>{noteCreatedLabel(item)}</span>
       <For each={item.tags}>
-        {(tag) => (
-          <span class="meta-tag" classList={{ "meta-tag--body": bodyTags.has(tag) }}>
-            #{tag}
-          </span>
-        )}
+        {(tag) => <span class={["meta-tag", { "meta-tag--body": bodyTags.has(tag) }]}>#{tag}</span>}
       </For>
     </>
   );
@@ -187,8 +208,13 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   // The save state also shows on the status dot (AppLayout). That sits outside this screen, so it
   // is passed through the shell. Leaving resets it to idle: carried over, a screen nobody is
   // writing on would keep saying "saved at 21:40"
-  createEffect(() => shell.setSaveState({ status: saveStatus(), at: savedAt() }));
-  onCleanup(() => shell.setSaveState({ status: "idle", at: "" }));
+  createEffect(
+    () => ({ status: saveStatus(), at: savedAt() }),
+    (state) => {
+      shell.setSaveState(state);
+      return () => shell.setSaveState({ status: "idle", at: "" });
+    },
+  );
   const [hidden, setHidden] = createSignal<string[]>([]);
   /** The open note's title, body and mode as the screen holds them (`lib/note-buffer.ts`). */
   const buffer = createNoteBuffer();
@@ -208,12 +234,11 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   /** What a touch device's toolbar acts on. undefined while no note is open. */
   const [markdownEditor, setMarkdownEditor] = createSignal<Editor | undefined>();
 
-  const [notes, { refetch: refetchNotes }] = createResource(loadNotes);
+  const notes = createDeferred<NoteItem[] | undefined>(loadNotes, { loadingValue: undefined });
+  const refetchNotes = (): Promise<unknown> => refresh(notes);
   // It does not open until "new" is pressed, but starting the read at that moment draws an empty
   // menu once. There are only a few of them, so fetching them with the list costs nothing visible
-  const [templates, { refetch: refetchTemplates }] = createResource(() =>
-    typedInvoke("list_templates"),
-  );
+  const templates = createAside(() => typedInvoke("list_templates"));
 
   let detailBodyRef: HTMLDivElement | undefined;
   let workspaceRef: HTMLDivElement | undefined;
@@ -235,10 +260,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    */
   const markSaved = (): void => {
     clearTimeout(savedTimer);
-    batch(() => {
-      setSavedAt(formatClock(new Date()));
-      setSaveStatus("saved");
-    });
+    setSavedAt(formatClock(new Date()));
+    setSaveStatus("saved");
     savedTimer = setTimeout(() => setSaveStatus("savedAt"), SAVED_MS);
   };
 
@@ -349,7 +372,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const noteTitles = createMemo(
     (): ReadonlyMap<string, string> =>
       new Map(allItems().map((item) => [item.filename.replace(/\.md$/u, ""), item.title])),
-    undefined,
     { equals: sameEntries },
   );
 
@@ -366,27 +388,19 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * way is to read the template its origin (`template:`) names again. If that cannot be read,
    * nothing is shown: someone who deleted a template is not shown what they deleted.
    */
-  const [templateExamples] = createResource(
-    () => (examplesShown() ? selected()?.template : undefined),
-    async (name) => {
-      try {
-        const detail = await typedInvoke("read_template", { filename: `${name}.md` });
-        return extractExamples(detail.body);
-      } catch {
-        return new Map<string, string[]>();
-      }
-    },
-  );
-  // createResource keeps holding its last value even after the source goes undefined, so whether
-  // they are folded away is checked once more here
-  const examples = (): ReadonlyMap<string, string[]> =>
-    examplesShown() ? (templateExamples() ?? NO_EXAMPLES) : NO_EXAMPLES;
+  const exampleTemplate = createMemo(() => (examplesShown() ? selected()?.template : undefined));
+  const templateExamples = createAside(() => {
+    const name = exampleTemplate();
+    return name === undefined ? undefined : readExamples(name);
+  });
+  const examples = (): ReadonlyMap<string, string[]> => templateExamples() ?? NO_EXAMPLES;
 
   // The records that point at this note with [[ID]]. Derived by a scan each time it is opened
-  const [backlinks] = createResource(
-    () => selected()?.filename,
-    (filename) => typedInvoke("find_backlinks", { filename }),
-  );
+  const openedFile = createMemo(() => selected()?.filename);
+  const backlinks = createAside(() => {
+    const filename = openedFile();
+    return filename === undefined ? undefined : typedInvoke("find_backlinks", { filename });
+  });
 
   /** Where the note panel stands and what is open in it (`lib/note-panel-state.ts`). */
   const panel = createNotePanel({
@@ -423,20 +437,10 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
 
   /**
    * Tags used anywhere, most used first: the suggestions under the tag input. Counted in core
-   * over the same records Browse reads, and only once the tags are pressed.
+   * over the same records Browse reads, and only once the tags are pressed. Without them a tag
+   * can still be typed in full.
    */
-  const [usedTags] = createResource(
-    () => tagEditing() || undefined,
-    async () => {
-      try {
-        const used = await typedInvoke("count_tags");
-        return used.map((usage) => ({ tag: usage.tag, count: usage.notes + usage.entries }));
-      } catch {
-        // Without suggestions a tag can still be typed in full
-        return [];
-      }
-    },
-  );
+  const usedTags = createAside(() => (tagEditing() ? readUsedTags() : undefined));
 
   /**
    * Whether to show the compare bar. While compare mode is on, on a phone with the sheet put away. It shows even when the
@@ -455,10 +459,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     // The 2 seconds of "saved" belong to the previous note. Carried over, a note that was not
     // saved would show "saved at 21:40"
     clearTimeout(savedTimer);
-    batch(() => {
-      buffer.show(id, title, body, view);
-      setSaveStatus("idle");
-    });
+    buffer.show(id, title, body, view);
+    setSaveStatus("idle");
   };
 
   /**
@@ -469,8 +471,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const session = createNoteSession({
     selected: () => selected(),
     loaded: () => loaded(),
-    body: () => fullBody(),
-    bodyEpoch,
+    body: () => buffer.written().body,
+    bodyEpoch: () => buffer.written().epoch,
     bodyHasFocus: () => Boolean(detailBodyRef?.contains(document.activeElement)),
     store: localStorage,
     read: (filename) =>
@@ -506,30 +508,28 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   // ---- read the selected note's body and view mode ----
   // What is followed is only "which note is being looked at". Following the item itself would
   // reread the body on every refetch of the list, swapping the body under an open editor
-  createEffect(
-    on(selectedKey, () => {
-      const item = selected();
-      // Moving to another note folds the edit session. If the place to return to stayed the
-      // previous note's body, the next save would crush another note's backup
-      session.drop();
-      // The history and the half-typed tag belong to the note that was open. Whether the
-      // panel is docked does not: that is the app's, like the list's tuck
-      setHistoryOpen(false);
-      setSelectedVersionId(null);
-      setTagEditing(false);
-      if (!item) {
-        showBody("", "", "", "editor");
-        return;
-      }
-      // Until it arrives it is "nobody's body yet". Fold the previous note's editor and make the
-      // title unwritable too. Standing it up once after the body arrives is lighter than standing
-      // an empty editor first and rebuilding it with the body
-      buffer.unload();
-      // Opening another note is the person's intent. The pending save has already been flushed by
-      // `settleEdit`, so it is fine to give way even with the cursor still in the body
-      void session.reload(item, true);
-    }),
-  );
+  createEffect(selectedKey, () => {
+    const item = untrack(selected);
+    // Moving to another note folds the edit session. If the place to return to stayed the
+    // previous note's body, the next save would crush another note's backup
+    session.drop();
+    // The history and the half-typed tag belong to the note that was open. Whether the
+    // panel is docked does not: that is the app's, like the list's tuck
+    setHistoryOpen(false);
+    setSelectedVersionId(null);
+    setTagEditing(false);
+    if (!item) {
+      showBody("", "", "", "editor");
+      return;
+    }
+    // Until it arrives it is "nobody's body yet". Fold the previous note's editor and make the
+    // title unwritable too. Standing it up once after the body arrives is lighter than standing
+    // an empty editor first and rebuilding it with the body
+    buffer.unload();
+    // Opening another note is the person's intent. The pending save has already been flushed by
+    // `settleEdit`, so it is fine to give way even with the cursor still in the body
+    void session.reload(item, true);
+  });
 
   /**
    * Remembers the view mode. `view` is a single key, so read-only and the map are never both
@@ -579,37 +579,37 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   // may be gone before the timer fires
   onCleanup(shell.onLeave(() => session.settleEdit()));
 
-  onCleanup(() => {
+  // A save still waiting is written on the way out. Not `onCleanup`: the save shows its state,
+  // and nothing may be written from there
+  onSettled(() => () => {
     clearTimeout(savedTimer);
     session.dispose();
   });
 
-  // Refetch the data after a sync or a palette action. createResource does the first read, so
+  // Refetch the data after a sync or a palette action. The first read happens by itself, so
   // without defer every note would be reread twice right after mount
   createEffect(
-    on(
-      shell.dataVersion,
-      () => {
-        void refetchNotes();
-        void refetchTemplates();
-        // Refetching the list alone leaves a note that stays open showing its old body. What came
-        // down through sync is reread here. It only reads; it never writes back
-        const item = selected();
-        // Never touch it while someone is writing. Replacing the body destroys the cursor, the
-        // selection, the scroll and the IME state (editor skill). The same holds while a save is
-        // pending: what was typed is not on disk yet, so rereading would throw it away.
-        // For both, the next Step (file watching) raises a toast and lets the person decide
-        if (item && !session.isTyping()) {
-          void session.reload(item);
-        }
-        // Versions grow through sync too. The filename is the same, so the resource does not
-        // refetch by itself
-        if (kind() === "codex") {
-          refreshVersions();
-        }
-      },
-      { defer: true },
-    ),
+    () => shell.dataVersion(),
+    () => {
+      void refetchNotes();
+      void refresh(templates);
+      // Refetching the list alone leaves a note that stays open showing its old body. What came
+      // down through sync is reread here. It only reads; it never writes back
+      const item = untrack(selected);
+      // Never touch it while someone is writing. Replacing the body destroys the cursor, the
+      // selection, the scroll and the IME state (editor skill). The same holds while a save is
+      // pending: what was typed is not on disk yet, so rereading would throw it away.
+      // For both, the next Step (file watching) raises a toast and lets the person decide
+      if (item && !untrack(() => session.isTyping())) {
+        void session.reload(item);
+      }
+      // Versions grow through sync too. The filename is the same, so nothing asks for them
+      // again by itself
+      if (kind() === "codex") {
+        refreshVersions();
+      }
+    },
+    { defer: true },
   );
 
   /**
@@ -654,29 +654,29 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   // Only when arriving from a widget row with `?file=`, open that one note. It can arrive before
   // the list does, but the id is the filename itself, so it can be set in advance
   createEffect(
-    on(
-      () => searchParams.file,
-      (file) => {
-        if (typeof file === "string" && file) {
-          void switchTo(file);
-        }
-      },
-    ),
+    () => searchParams.file,
+    (file) => {
+      if (typeof file === "string" && file) {
+        void switchTo(file);
+      }
+    },
   );
 
   // A widget or a `[[link]]` knows only the ID and lands on `/notes?file=`. If the target is a
   // Codex, replace it with `/codex?file=` once the list arrives. The note does not live on this
   // surface, so leaving it in the history would not make it a place to go back to
-  createEffect(() => {
-    const { file } = searchParams;
-    if (typeof file !== "string" || !file) {
-      return;
-    }
-    const other = kindOf(file);
-    if (other && other !== kind()) {
-      navigate(noteRoute(other, file), { replace: true });
-    }
-  });
+  createEffect(
+    () => {
+      const { file } = searchParams;
+      const home = typeof file === "string" && file ? kindOf(file) : undefined;
+      return home && home !== kind() ? noteRoute(home, String(file)) : undefined;
+    },
+    (elsewhere) => {
+      if (elsewhere) {
+        navigate(elsewhere, { replace: true });
+      }
+    },
+  );
 
   /** Puts the cursor in the body. A note just promoted is handed over ready to write in. */
   const focusBody = (): void => {
@@ -908,13 +908,11 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    */
   const openSettings = (details = false): void => {
     openInViewer();
-    batch(() => {
-      leaveHistory();
-      if (details) {
-        setDetailsOpen(true);
-      }
-      panel.show();
-    });
+    leaveHistory();
+    if (details) {
+      setDetailsOpen(true);
+    }
+    panel.show();
   };
 
   const selectTab = (tab: NotePanelTab): void => {
@@ -994,53 +992,59 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
 
   // Entering the writing screen (a promotion, a new note, Enter in the viewer) hands the note
   // over ready to write in as soon as the body arrives
-  createEffect(() => {
-    if (!writing()) {
-      focusedFor = undefined;
-      openedLine = undefined;
-      return;
-    }
-    const item = selected();
-    if (!item || loadedId() !== item.id || focusedFor === item.id) {
-      return;
-    }
-    // When the body arrives there is still nowhere to put it. The editor is loaded lazily and
-    // ProseMirror's DOM appears only after create. It is rebuilt together with the body
-    // (`bodyEpoch`), so what is visible here is only the editor of the current body
-    if (!markdownEditor()) {
-      return;
-    }
-    focusedFor = item.id;
-    const editor = detailBodyRef?.querySelector<HTMLElement>(".ProseMirror");
-    const ready = markdownEditor();
-    if (editor && ready && dropped !== undefined) {
-      // A drop asked for a line of its own there (7). The editor's module is already loaded (it
-      // is on screen), so this import costs nothing; static, it would pull ProseMirror into the
-      // list's chunk
-      placeCaretAfter(editor, dropped);
-      void (async () => {
-        const { openLineAtCaret } = await import("../lib/open-line");
-        requestAnimationFrame(() => {
-          // The editor reports the change only after its debounce, so the line is known as
-          // empty before the first report of it arrives
-          const empty = openLineAtCaret(ready);
-          openedLine = empty === undefined ? undefined : { id: item.id, empty };
-        });
-      })();
-    } else if (editor && tapped !== undefined) {
-      placeCaret(editor, tapped);
-    } else {
-      focusBody();
-    }
-    tapped = undefined;
-    dropped = undefined;
-  });
+  createEffect(
+    () => {
+      const id = selected()?.id;
+      return {
+        writes: writing(),
+        // The id once its body is on screen
+        id: id === loadedId() ? id : undefined,
+        // When the body arrives there is still nowhere to put it. The editor is loaded lazily and
+        // ProseMirror's DOM appears only after create. It is rebuilt together with the body
+        // (`bodyEpoch`), so what is visible here is only the editor of the current body
+        ready: markdownEditor(),
+      };
+    },
+    ({ writes, id, ready }) => {
+      if (!writes) {
+        focusedFor = undefined;
+        openedLine = undefined;
+        return;
+      }
+      if (id === undefined || focusedFor === id || !ready) {
+        return;
+      }
+      focusedFor = id;
+      const editor = detailBodyRef?.querySelector<HTMLElement>(".ProseMirror");
+      if (editor && dropped !== undefined) {
+        // A drop asked for a line of its own there (7). The editor's module is already loaded (it
+        // is on screen), so this import costs nothing; static, it would pull ProseMirror into the
+        // list's chunk
+        placeCaretAfter(editor, dropped);
+        void (async () => {
+          const { openLineAtCaret } = await import("../lib/open-line");
+          requestAnimationFrame(() => {
+            // The editor reports the change only after its debounce, so the line is known as
+            // empty before the first report of it arrives
+            const empty = openLineAtCaret(ready);
+            openedLine = empty === undefined ? undefined : { id, empty };
+          });
+        })();
+      } else if (editor && tapped !== undefined) {
+        placeCaret(editor, tapped);
+      } else {
+        focusBody();
+      }
+      tapped = undefined;
+      dropped = undefined;
+    },
+  );
 
   // ⌘A in the writing screen selects the body, with the caret brought back if a press on the
   // strip or the margin took it out (`lib/select-all.ts`). In the editor and the title field
   // the key never reaches here as ours: those select their own text. The viewer's ⌘A is the
   // page's own; workspace.css leaves the controls around the note out of it
-  onMount(() => {
+  onSettled(() => {
     const onSelectAll = (e: KeyboardEvent): void => {
       const editor = detailBodyRef?.querySelector<HTMLElement>(".ProseMirror");
       if (!writing() || !editor || !claimsSelectAll(e)) {
@@ -1051,7 +1055,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       selectContents(editor);
     };
     globalThis.addEventListener("keydown", onSelectAll);
-    onCleanup(() => globalThis.removeEventListener("keydown", onSelectAll));
+    return () => globalThis.removeEventListener("keydown", onSelectAll);
   });
 
   const revertable = createMemo<boolean>(() => {
@@ -1079,34 +1083,39 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
 
   // The dot's details (AppLayout) say what state the note is in, so a closed panel hides nothing.
   // Leaving the surface clears it, the way the save state is cleared
-  createEffect(() => {
-    const item = selected();
-    if (!item || !loaded()) {
-      shell.setNoteState(null);
-      return;
-    }
-    const status = kind() === "codex" ? versionStatus() : undefined;
-    shell.setNoteState({
-      title: noteTitle() || t().notes.untitled,
-      version: status ? versionStatusLabel(status) : undefined,
-      comparing: historyOpen() && compareLine().length > 0 ? compareLine().join(" · ") : undefined,
-      map: mapShown(),
-      examples: examplesShown() && item.template !== undefined,
-      canCommit: canCommit(),
-      canRevert: canRevert(),
-      commit: () => {
-        void commitVersion(item);
-      },
-      revert: () => {
-        void revertEdit(item);
-      },
-      openSettings: () => openSettings(),
-      openHistory: () => {
-        void openHistory();
-      },
-    });
-  });
-  onCleanup(() => shell.setNoteState(null));
+  createEffect(
+    () => {
+      const item = selected();
+      if (!item || !loaded()) {
+        return null;
+      }
+      const status = kind() === "codex" ? versionStatus() : undefined;
+      const compared = historyOpen() ? compareLine().join(" · ") : "";
+      return {
+        title: noteTitle() || t().notes.untitled,
+        version: status ? versionStatusLabel(status) : undefined,
+        comparing: compared || undefined,
+        map: mapShown(),
+        examples: examplesShown() && item.template !== undefined,
+        canCommit: canCommit(),
+        canRevert: canRevert(),
+        commit: () => {
+          void commitVersion(item);
+        },
+        revert: () => {
+          void revertEdit(item);
+        },
+        openSettings: () => openSettings(),
+        openHistory: () => {
+          void openHistory();
+        },
+      };
+    },
+    (state) => {
+      shell.setNoteState(state);
+      return () => shell.setNoteState(null);
+    },
+  );
 
   /**
    * Esc peels one layer at a time. The tag input and the created-time field take theirs first
@@ -1115,7 +1124,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * purpose, like the list.
    */
   const onEscape = (e: KeyboardEvent): void => {
-    // A key pressed inside a corvu dialog (the sheet, a popover) is that dialog's
+    // A key pressed inside a dialog (the sheet, a popover) is that dialog's
     const fromDialog = e.target instanceof Element && e.target.closest("[role='dialog']") !== null;
     if (fromDialog) {
       return;
@@ -1146,7 +1155,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * Cmd-Up and Cmd-Down (to the start and end of the document) are the browser's default behavior,
    * and nobody calls preventDefault. Here they are told apart by whether the cursor is inside text.
    */
-  onMount(() => {
+  onSettled(() => {
     // The rows tried in order (lib/note-keys.ts)
     const keys = noteKeys({
       togglePanel,
@@ -1207,7 +1216,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       }
     };
     globalThis.addEventListener("keydown", onKeyDown);
-    onCleanup(() => globalThis.removeEventListener("keydown", onKeyDown));
+    return () => globalThis.removeEventListener("keydown", onKeyDown);
   });
 
   /**
@@ -1231,19 +1240,22 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     void session.settleEdit();
     setDetailOpen(false);
   };
-  createEffect(() => {
-    shell.setHeaderBack(detailOpen() && !twoPane() ? backToList : null);
+  const overList = createMemo(() => detailOpen() && !twoPane());
+  createEffect(overList, (over) => {
+    if (!over) {
+      return;
+    }
+    shell.setHeaderBack(backToList);
+    return () => shell.setHeaderBack(null);
   });
-  onCleanup(() => shell.setHeaderBack(null));
 
   /**
    * What a stroke to the right slides on a phone (60, 61): the note, with its list showing
    * through under it, or the writing page with the same note to be read under it. Let go
    * short of a third and both spring back; nothing has moved.
    */
-  createEffect(() => {
-    if (twoPane() || !detailOpen()) {
-      shell.setBackStage(null);
+  createEffect(overList, (over) => {
+    if (!over) {
       return;
     }
     shell.setBackStage(() => {
@@ -1253,6 +1265,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       }
       if (writing()) {
         setPeekReading(true);
+        // The page to slide away from has to stand before it is handed over
+        flush();
         return {
           page,
           under: peekRef,
@@ -1276,8 +1290,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         },
       };
     });
+    return () => shell.setBackStage(null);
   });
-  onCleanup(() => shell.setBackStage(null));
 
   /**
    * A wide window's note is a sheet lying over the list: pushed left it covers the list and
@@ -1291,6 +1305,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     if (!pane) {
       return;
     }
+    // Drawn now, to be measured where it lands
+    flush();
     const after = pane.getBoundingClientRect().left;
     pane.classList.remove("palm-settling");
     pane.style.transform = `translateX(${before - after}px)`;
@@ -1303,9 +1319,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
 
   // The levels a wide window's two-finger stroke steps through on this page: writing gives
   // way to reading first, then the list comes back or goes under the note (palm-gestures.ts)
-  createEffect(() => {
-    if (!twoPane() || !gripHostRef) {
-      shell.setPageLevels(null);
+  createEffect(twoPane, (beside) => {
+    if (!beside || !gripHostRef) {
       return;
     }
     shell.setPageLevels({
@@ -1318,16 +1333,18 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       cover: () => (shell.listTucked() ? null : () => tuckList(true)),
       beside: { tucked: shell.listTucked, tuck: tuckList, edge: gripHostRef },
     });
+    return () => shell.setPageLevels(null);
   });
-  onCleanup(() => shell.setPageLevels(null));
 
   // The note the place pill's Note / Codex goes straight back to (93): the one last opened here
-  createEffect(() => {
-    const item = selected();
-    if (item && (twoPane() || detailOpen())) {
-      shell.setLastNote(kind(), item.filename);
-    }
-  });
+  createEffect(
+    () => (bodyVisible() ? { kind: kind(), filename: openedFile() } : undefined),
+    (opened) => {
+      if (opened?.filename) {
+        shell.setLastNote(opened.kind, opened.filename);
+      }
+    },
+  );
 
   /** Up or Down in the list already moved the focus to `id`; the viewer follows it there. */
   const stepTo = (id: string): void => {
@@ -1439,10 +1456,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     // eye still. detailOpen is left alone: as before, a narrow device keeps the neighbor open
     const neighbor = neighborOf(visibleItems(), item.id);
     shell.closePopovers();
-    batch(() => {
-      setHidden((ids) => [...ids, item.id]);
-      setSelectedId(neighbor);
-    });
+    setHidden((ids) => [...ids, item.id]);
+    setSelectedId(neighbor);
 
     const commit = setTimeout(() => {
       void (async () => {
@@ -1469,12 +1484,10 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
 
     shell.showToast(t().notes.deleted, () => {
       clearTimeout(commit);
-      batch(() => {
-        setHidden((ids) => ids.filter((id) => id !== item.id));
-        // An undo is the move back to "before the delete". Left on the neighbor, it would show a
-        // different note even though it came back
-        setSelectedId(item.id);
-      });
+      setHidden((ids) => ids.filter((id) => id !== item.id));
+      // An undo is the move back to "before the delete". Left on the neighbor, it would show a
+      // different note even though it came back
+      setSelectedId(item.id);
     });
   };
 
@@ -1627,14 +1640,12 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
           selectedId={selectedVersionId()}
           freshId={freshVersionId()}
           onSelect={(id) => {
-            batch(() => {
-              setSelectedVersionId(id);
-              // On a phone the body is where a version is compared: the sheet sinks to its
-              // first stop, which then reads as the compare line (29)
-              if (screen) {
-                setSheetPoint(SHEET_LITTLE);
-              }
-            });
+            setSelectedVersionId(id);
+            // On a phone the body is where a version is compared: the sheet sinks to its
+            // first stop, which then reads as the compare line (29)
+            if (screen) {
+              setSheetPoint(SHEET_LITTLE);
+            }
           }}
           onRestore={(id) => {
             void restoreVersion(item(), id);
@@ -1651,21 +1662,21 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const sheetLabel = (): string => (kind() === "codex" ? t().codex.panel : t().notes.panel);
 
   // A sheet opening starts half way: the history and the body it compares both stay in sight
-  createEffect(
-    on(panelScreenShown, (shown) => {
-      if (shown) {
-        setSheetPoint(SHEET_HALF);
-      }
-    }),
-  );
+  createEffect(panelScreenShown, (shown) => {
+    if (shown) {
+      setSheetPoint(SHEET_HALF);
+    }
+  });
 
   return (
     <div
-      class="workspace"
-      classList={{
-        "workspace--detail": detailOpen(),
-        "workspace--tucked": twoPane() && shell.listTucked(),
-      }}
+      class={[
+        "workspace",
+        {
+          "workspace--detail": detailOpen(),
+          "workspace--tucked": twoPane() && shell.listTucked(),
+        },
+      ]}
       ref={workspaceRef}
     >
       <NoteList
@@ -1712,20 +1723,22 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       </Show>
 
       <div
-        class="detail-pane"
+        class={[
+          "detail-pane",
+          {
+            // While the history is open the map is not drawn. Keeping only the width would narrow it
+            // by a map that has no title row, so it would stop lining up with the body column
+            "detail-pane--map": mapShown(),
+            // Docked, the panel takes its 320px from the body; floating, it lies over it
+            // A linked note lifted on a wide window lies in the panel's place, over the panel if it
+            // is open: the body yields the room either way, so the card covers none of the text
+            "detail-pane--panel":
+              selected() !== undefined &&
+              twoPane() &&
+              (shell.notePanelPinned() || peekFile() !== null),
+          },
+        ]}
         ref={detailPaneRef}
-        classList={{
-          // While the history is open the map is not drawn. Keeping only the width would narrow it
-          // by a map that has no title row, so it would stop lining up with the body column
-          "detail-pane--map": mapShown(),
-          // Docked, the panel takes its 320px from the body; floating, it lies over it
-          // A linked note lifted on a wide window lies in the panel's place, over the panel if it
-          // is open: the body yields the room either way, so the card covers none of the text
-          "detail-pane--panel":
-            selected() !== undefined &&
-            twoPane() &&
-            (shell.notePanelPinned() || peekFile() !== null),
-        }}
       >
         {/* The note sheet's grip stands on its left edge: AppLayout puts the one grip, the
             list's, in here (`beside`). A host of its own, since the pane's own children are
@@ -1748,7 +1761,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                       aria-label={t().notes.titlePlaceholder}
                       value={noteTitle()}
                       // It does not move until the body arrives (the previous note's title is up)
-                      readOnly={!loaded()}
+                      readonly={!loaded()}
                       onInput={(e) => editTitle(e.currentTarget.value)}
                       onChange={() => {
                         void commitTitle();
@@ -1774,8 +1787,10 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                     <Show when={kind() === "codex" && versionStatus()}>
                       {(status) => (
                         <span
-                          class="detail-version-status"
-                          classList={{ "detail-version-status--moved": status().dirty }}
+                          class={[
+                            "detail-version-status",
+                            { "detail-version-status--moved": status().dirty },
+                          ]}
                         >
                           {versionStatusLabel(status())}
                         </span>
@@ -1826,7 +1841,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                     title opens the page and then gives the screen to the text. Writing, or on a
                     wide window, it stands over the body */}
                 <Show when={!headInBody()}>{head()}</Show>
-                <div class="detail-panes" classList={{ "detail-panes--map": mapShown() }}>
+                <div class={["detail-panes", { "detail-panes--map": mapShown() }]}>
                   {/* For biome-ignore/eslint: what is caught here is only a note link with no
                     href. Writing actions are taken by the editor itself */}
                   <div
@@ -1879,33 +1894,35 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                         It is not stood up until the body arrives: characters typed into an
                         editor stood up with the previous note's body go to the next note */}
                         <Show when={bodyVisible() && loaded() && bodyEpoch()} keyed>
-                          <MilkdownEditor
-                            placeholder={t().notes.bodyPlaceholder}
-                            noteLinks={linkTargets}
-                            glyphs={glyphs}
-                            examples={examples}
-                            defaultValue={noteBody()}
-                            onChange={(markdown) => {
-                              if (!loaded()) {
-                                return;
-                              }
-                              // A dropped line nothing has been typed on is not an edit yet
-                              // (7): the body and its save wait for the first word
-                              const settled = settleOpenedLine(
-                                openedLine,
-                                selected()?.id,
-                                markdown,
-                              );
-                              openedLine = settled.line;
-                              if (settled.skip) {
-                                return;
-                              }
-                              session.ensure();
-                              setNoteBody(markdown);
-                              session.schedule();
-                            }}
-                            onEditorReady={setMarkdownEditor}
-                          />
+                          <Loading>
+                            <MilkdownEditor
+                              placeholder={t().notes.bodyPlaceholder}
+                              noteLinks={linkTargets}
+                              glyphs={glyphs}
+                              examples={examples}
+                              defaultValue={noteBody()}
+                              onChange={(markdown) => {
+                                if (!loaded()) {
+                                  return;
+                                }
+                                // A dropped line nothing has been typed on is not an edit yet
+                                // (7): the body and its save wait for the first word
+                                const settled = settleOpenedLine(
+                                  openedLine,
+                                  selected()?.id,
+                                  markdown,
+                                );
+                                openedLine = settled.line;
+                                if (settled.skip) {
+                                  return;
+                                }
+                                session.ensure();
+                                setNoteBody(markdown);
+                                session.schedule();
+                              }}
+                              onEditorReady={setMarkdownEditor}
+                            />
+                          </Loading>
                         </Show>
                       </Show>
                     </Show>
@@ -1962,7 +1979,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                     !compareBarOpen()
                   }
                 >
-                  <div class="palm-actions" classList={{ "palm-actions--slim": shell.slim() }}>
+                  <div class={["palm-actions", { "palm-actions--slim": shell.slim() }]}>
                     <button
                       type="button"
                       class="palm-action-more"
@@ -2006,16 +2023,16 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                     activeSnapPoint={sheetPoint()}
                     onActiveSnapPointChange={setSheetPoint}
                     modal={false}
-                    trapFocus={false}
                     preventScroll={false}
-                    closeOnOutsidePointer={false}
-                    noOutsidePointerEvents={false}
-                    restoreFocus={false}
                   >
                     <Drawer.Content
                       class="note-sheet"
                       aria-label={sheetLabel()}
                       style={{ "--sheet-stop": sheetStopHeight(sheetPoint()) }}
+                      onOpenAutoFocus={keepFocus}
+                      onCloseAutoFocus={keepFocus}
+                      // The note over it is still read and pressed while the sheet stands
+                      onInteractOutside={keepFocus}
                     >
                       <div class="note-sheet-grip" title={t().palm.grip} aria-hidden="true" />
                       {notePanel(item, true)}
@@ -2055,11 +2072,13 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
           from looking at the list. It is drawn only once the editor is up */}
       <Show when={markdownEditor()}>
         {(editor) => (
-          <MarkdownToolbar
-            editor={editor()}
-            onDone={stopWriting}
-            mount={matchMedia("(hover: hover)").matches ? detailPaneRef : undefined}
-          />
+          <Loading>
+            <MarkdownToolbar
+              editor={editor()}
+              onDone={stopWriting}
+              mount={matchMedia("(hover: hover)").matches ? detailPaneRef : undefined}
+            />
+          </Loading>
         )}
       </Show>
     </div>

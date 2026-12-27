@@ -6,7 +6,7 @@
  * so while the keyboard is open they are lifted to sit on its top edge.
  */
 
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 import type { Accessor } from "solid-js";
 
 /** A shrink up to this much is scrollbar or URL bar noise, not a keyboard. */
@@ -33,7 +33,7 @@ export function keyboardTop(
 export function createKeyboardTop(): Accessor<number | undefined> {
   const [top, setTop] = createSignal<number | undefined>();
 
-  onMount(() => {
+  onSettled(() => {
     const vv = window.visualViewport;
     if (!vv) {
       return;
@@ -44,10 +44,10 @@ export function createKeyboardTop(): Accessor<number | undefined> {
 
     vv.addEventListener("resize", update);
     vv.addEventListener("scroll", update);
-    onCleanup(() => {
+    return () => {
       vv.removeEventListener("resize", update);
       vv.removeEventListener("scroll", update);
-    });
+    };
   });
 
   return top;

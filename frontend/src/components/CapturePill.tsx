@@ -1,8 +1,9 @@
-import { createResource, onMount, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import { createMemo, onSettled, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import CaptureBar from "./CaptureBar";
 import Icon from "./Icon";
 import { typedInvoke } from "../lib/commands";
+import type { TagCount } from "../lib/tags";
 import { t } from "../lib/i18n";
 import { MODE_ICONS, ROUTES } from "../lib/routes";
 
@@ -32,17 +33,20 @@ interface CapturePillProps {
 export default function CapturePill(props: CapturePillProps): JSX.Element {
   let pill: HTMLDivElement | undefined;
   // The tags used anywhere, most used first, for the field's completion
-  const [known] = createResource(async () => {
-    try {
-      const used = await typedInvoke("count_tags");
-      return used.map((usage) => ({ tag: usage.tag, count: usage.notes + usage.entries }));
-    } catch {
-      return [];
-    }
-  });
+  const known = createMemo<TagCount[]>(
+    async () => {
+      try {
+        const used = await typedInvoke("count_tags");
+        return used.map((usage) => ({ tag: usage.tag, count: usage.notes + usage.entries }));
+      } catch {
+        return [];
+      }
+    },
+    { loadingValue: [] },
+  );
 
   // It was asked for to be written in, so the field has the focus the moment it appears
-  onMount(() => {
+  onSettled(() => {
     pill?.querySelector<HTMLTextAreaElement>(".capture-input")?.focus();
   });
 
@@ -66,7 +70,7 @@ export default function CapturePill(props: CapturePillProps): JSX.Element {
           <Icon name={MODE_ICONS[ROUTES.SCRAWL]} size={22} />
         </span>
         <CaptureBar
-          knownTags={known() ?? []}
+          knownTags={known()}
           onSend={props.onSend}
           onPromote={props.onPromote}
           onError={props.onError}

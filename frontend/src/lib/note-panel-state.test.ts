@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { createRoot, createSignal } from "solid-js";
+import { createRoot, createSignal, flush } from "solid-js";
+import { landing } from "../test-landing";
 import { createNotePanel } from "./note-panel-state";
 
 interface Start {
@@ -21,7 +22,7 @@ function setup(start: Start = {}) {
   const pinnedCalls: boolean[] = [];
   let leaveHistoryCalls = 0;
 
-  return createRoot((dispose) => {
+  const made = createRoot((dispose) => {
     const panel = createNotePanel({
       twoPane,
       writing,
@@ -47,6 +48,8 @@ function setup(start: Start = {}) {
       dispose,
     };
   });
+  flush();
+  return { ...landing(made), panel: landing(made.panel) };
 }
 
 describe("createNotePanel", () => {

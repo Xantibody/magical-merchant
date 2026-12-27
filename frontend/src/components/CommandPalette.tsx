@@ -1,5 +1,14 @@
-import { createSignal, createResource, createMemo, For, Show, onMount } from "solid-js";
-import type { JSX } from "solid-js";
+import {
+  createDeferred,
+  createMemo,
+  createSignal,
+  For,
+  isPending,
+  onSettled,
+  Show,
+  untrack,
+} from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import KindDot from "./KindDot";
 import type { IconName } from "./Icon";
@@ -15,6 +24,7 @@ import { scopeLabel, searchRequest } from "../lib/search-scope";
 import { MODE_LABELS, ROUTES } from "../lib/routes";
 import { matchInLabel, splitSnippet } from "../lib/snippet-highlight";
 import type { SnippetParts } from "../lib/snippet-highlight";
+import type { TagCount } from "../lib/tags";
 
 interface PaletteCommand {
   id: string;
@@ -92,19 +102,41 @@ const HIT_LABELS: Record<HitKind, string> = {
   codex: MODE_LABELS[ROUTES.CODEX],
 };
 
+/** What the palette offers before anything is typed. */
+interface Home {
+  recent: SearchHit[];
+  tags: TagCount[];
+  days: ReturnType<typeof dayJumpHits>;
+}
+
+async function readHome(): Promise<Home> {
+  const [notes, dates] = await Promise.all([
+    typedInvoke("list_notes"),
+    typedInvoke("list_scrawl_dates"),
+  ]);
+  const items = toNoteItems(notes);
+  return {
+    recent: recentNoteHits(items),
+    tags: countNoteTags(items).slice(0, HOME_TAG_LIMIT),
+    days: untrack(() => dayJumpHits(dates, new Date())),
+  };
+}
+
 export default function CommandPalette(props: CommandPaletteProps): JSX.Element {
   const [query, setQuery] = createSignal("");
   // The scope at the moment of opening is only the initial value. It never changes
   // from outside while the palette is open
-  const [scope, setScope] = createSignal<string[]>(props.scopeTags ?? []);
+  const [scope, setScope] = createSignal<string[]>(() => props.scopeTags ?? []);
   const [cursor, setCursor] = createSignal(0);
   // Keystrokes are batched, but adding or removing a chip applies at once. One
   // action changes the results
   const debouncedQuery = createDebouncedAccessor(query, SEARCH_DEBOUNCE_MS);
-  const [hits] = createResource<SearchHit[], SearchSource>(
-    () => ({ query: debouncedQuery(), tags: scope() }),
-    searchHits,
+  const hits = createDeferred<SearchHit[] | undefined>(
+    () => searchHits({ query: debouncedQuery(), tags: scope() }),
+    { loadingValue: undefined },
   );
+  /** Whether the results on screen are for what was asked last. */
+  const landed = (): boolean => hits() !== undefined && !isPending(() => hits());
 
   /**
    * The scope in effect now. Besides the chips, it includes typed `#tag` words
@@ -139,20 +171,11 @@ export default function CommandPalette(props: CommandPaletteProps): JSX.Element 
 
   // The zero-query entry point. Everything derives from existing IPC calls, so one
   // read at the moment of opening is enough
-  const [home] = createResource(async () => {
-    const [notes, dates] = await Promise.all([
-      typedInvoke("list_notes"),
-      typedInvoke("list_scrawl_dates"),
-    ]);
-    const items = toNoteItems(notes);
-    return {
-      recent: recentNoteHits(items),
-      tags: countNoteTags(items).slice(0, HOME_TAG_LIMIT),
-      days: dayJumpHits(dates, new Date()),
-    };
-  });
+  const home = createMemo<Home | undefined>(readHome, { loadingValue: undefined });
 
-  onMount(() => inputRef?.focus());
+  onSettled(() => {
+    inputRef?.focus();
+  });
 
   const matchingCommands = createMemo(() => {
     const needle = query().trim().toLowerCase();
@@ -308,7 +331,7 @@ export default function CommandPalette(props: CommandPaletteProps): JSX.Element 
             }}
             onKeyDown={handleKeyDown}
           />
-          <Show when={browsing() && !hits.loading}>
+          <Show when={browsing() && landed()}>
             <span class="palette-count">{t().palette.hitCount((hits() ?? []).length)}</span>
           </Show>
         </div>
@@ -322,8 +345,10 @@ export default function CommandPalette(props: CommandPaletteProps): JSX.Element 
                   {(row) => (
                     <button
                       type="button"
-                      class="palette-row"
-                      classList={{ "palette-row--active": clampedCursor() === globalIndex(row) }}
+                      class={[
+                        "palette-row",
+                        { "palette-row--active": clampedCursor() === globalIndex(row) },
+                      ]}
                       onClick={() => row.run()}
                     >
                       {row.kind ? <KindDot kind={row.kind} /> : <Icon name={row.icon} size={16} />}
@@ -365,7 +390,7 @@ export default function CommandPalette(props: CommandPaletteProps): JSX.Element 
             )}
           </For>
 
-          <Show when={browsing() && !hits.loading && !hits()?.length}>
+          <Show when={browsing() && landed() && !hits()?.length}>
             <p class="palette-empty">
               {activeTags().length > 0
                 ? t().palette.emptyScoped(scopeLabel(activeTags()))

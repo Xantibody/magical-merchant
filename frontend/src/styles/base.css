@@ -188,7 +188,7 @@ body {
    forgotten on the day it was added: motion still ran on the side that forgot,
    so the only broken screen was that of the person who turned motion off. It is
    dropped here all at once */
-/* AIDEV-NOTE: animation is not set to none. Components (corvu / Kobalte) wait for the end via animationName, so it is finished immediately with 0s instead */
+/* AIDEV-NOTE: animation is not set to none. Kobalte waits for the end via animationName, so it is finished immediately with 0s instead */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

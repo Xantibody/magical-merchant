@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { t } from "../lib/i18n";
 import type { TagCount } from "../lib/tags";
 
@@ -36,8 +36,7 @@ export default function TagFilter(props: TagFilterProps): JSX.Element {
             {(tag) => (
               <button
                 type="button"
-                class="tag-chip"
-                classList={{ "tag-chip--add": props.adding === true }}
+                class={["tag-chip", { "tag-chip--add": props.adding === true }]}
                 aria-label={props.adding ? t().reach.addTag(tag.tag) : undefined}
                 // Typing, the press must not take the focus: the field would lose the keyboard
                 onMouseDown={(e) => {

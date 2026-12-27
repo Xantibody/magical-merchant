@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { describe, it, expect } from "vitest";
 import {
   parseIsoDate,
@@ -15,6 +16,7 @@ const TODAY = new Date(2026, 7, 4); // 2026-08-04
 describe("in english", () => {
   it("names the day in english", () => {
     setLocale("en");
+    flush();
     expect(formatDayHeading("2026-08-04", TODAY)).toStrictEqual({
       label: "Today",
       date: "Aug 4 Tuesday",
@@ -23,6 +25,7 @@ describe("in english", () => {
 
   it("names the note group in english", () => {
     setLocale("en");
+    flush();
     expect(formatNoteGroupLabel("2026-07-20", TODAY)).toBe("Earlier");
   });
 });

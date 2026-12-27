@@ -1,9 +1,9 @@
-import { lazy } from "solid-js";
-import { Router, Route } from "@solidjs/router";
+import { lazy, Loading } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { createRouter } from "@solidjs/router";
 import AppLayout from "./layouts/AppLayout";
 import Scrawl from "./views/Scrawl";
 import { ROUTES } from "./lib/routes";
-import type { JSX } from "solid-js";
 
 // Views not shown at startup are lazy-loaded to keep the initial bundle small.
 // Workspace drags in Milkdown + ProseMirror + Shiki; taking it out alone
@@ -33,16 +33,28 @@ function prefetchLazyViews(): void {
   });
 }
 
+const Router = createRouter({
+  routes: [
+    { path: ROUTES.SCRAWL, component: Scrawl },
+    { path: ROUTES.NOTES, component: Workspace },
+    { path: ROUTES.CODEX, component: Codex },
+    { path: ROUTES.BROWSE, component: Browse },
+    { path: ROUTES.SETTINGS, component: Settings },
+    { path: ROUTES.TEMPLATES, component: Templates },
+  ],
+});
+
 export default function App(): JSX.Element {
   prefetchLazyViews();
   return (
-    <Router root={AppLayout}>
-      <Route path={ROUTES.SCRAWL} component={Scrawl} />
-      <Route path={ROUTES.NOTES} component={Workspace} />
-      <Route path={ROUTES.CODEX} component={Codex} />
-      <Route path={ROUTES.BROWSE} component={Browse} />
-      <Route path={ROUTES.SETTINGS} component={Settings} />
-      <Route path={ROUTES.TEMPLATES} component={Templates} />
+    <Router>
+      {(props) => (
+        <AppLayout>
+          {/* The chrome is up while the first screen's chunk loads. A move from one screen to
+              another keeps the old one until the new one is there */}
+          <Loading>{props.children}</Loading>
+        </AppLayout>
+      )}
     </Router>
   );
 }

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { createRoot, createSignal } from "solid-js";
+import { createRoot, createSignal, flush } from "solid-js";
 import type { Accessor } from "solid-js";
+import { landing } from "../test-landing";
 import { createDebouncedAccessor } from "./debounce";
 
 const DELAY = 200;
@@ -20,7 +21,7 @@ function setup(): {
     debounced = createDebouncedAccessor(source, DELAY);
     return d;
   });
-  return { setSource, debounced, dispose };
+  return landing({ setSource, debounced, dispose });
 }
 
 describe("createDebouncedAccessor", () => {
@@ -44,6 +45,7 @@ describe("createDebouncedAccessor", () => {
 
     setSource("ab");
     vi.advanceTimersByTime(DELAY - 1);
+    flush();
 
     expect(debounced()).toBe("a");
     dispose();
@@ -54,6 +56,7 @@ describe("createDebouncedAccessor", () => {
 
     setSource("ab");
     vi.advanceTimersByTime(DELAY);
+    flush();
 
     expect(debounced()).toBe("ab");
     dispose();
@@ -65,12 +68,15 @@ describe("createDebouncedAccessor", () => {
 
     setSource("ab");
     vi.advanceTimersByTime(DELAY - 50);
+    flush();
     setSource("abc");
     vi.advanceTimersByTime(DELAY - 50);
+    flush();
     setSource("abcd");
 
     expect(debounced()).toBe("a");
     vi.advanceTimersByTime(DELAY);
+    flush();
     expect(debounced()).toBe("abcd");
     dispose();
   });
@@ -81,6 +87,7 @@ describe("createDebouncedAccessor", () => {
     setSource("ab");
     dispose();
     vi.advanceTimersByTime(DELAY);
+    flush();
 
     expect(debounced()).toBe("a");
   });

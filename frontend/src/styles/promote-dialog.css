@@ -1,17 +1,18 @@
 /* ---- The promotion confirmation: Scrawl -> Note and Note -> Codex ---- */
-.promote-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  background: rgb(20 20 25 / 28%);
+/* The browser's modal dialog, centred by the browser. Its own frame and ground are taken off:
+   the box inside is what is drawn */
+.promote-dialog-anchor {
+  max-width: none;
+  margin: auto;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  color: inherit;
+  background: none;
 }
 
-.promote-dialog-anchor {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  z-index: 201;
-  transform: translate(-50%, -50%);
+.promote-dialog-anchor::backdrop {
+  background: rgb(20 20 25 / 28%);
 }
 
 .promote-dialog {

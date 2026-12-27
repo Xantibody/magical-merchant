@@ -70,8 +70,6 @@ async function renderOne(mermaid: Mermaid, source: string): Promise<string | nul
     const { svg } = await mermaid.render(id, source);
     return svg;
   } catch {
-    // On a syntax error mermaid leaves the half-built diagram behind in the body
-    document.querySelector(`#d${id}`)?.remove();
     return null;
   }
 }
@@ -94,29 +92,15 @@ export async function renderDiagrams(sources: string[]): Promise<(string | null)
   }
 
   mermaid.initialize({
-    startOnLoad: false,
-    // A note can also come down from the sync target. The label HTML goes through DOMPurify
+    // A note can also come down from the sync target. The text of a diagram cannot loosen this
     securityLevel: "strict",
-    // Draw labels with SVG text rather than a foreignObject (HTML). A browser does not
-    // draw a foreignObject inside an SVG loaded as an <img>, so if one is left the text
-    // alone vanishes from the PNG. How <br/> and bold look inside a label does change.
-    // AIDEV-NOTE: per-diagram htmlLabels (flowchart.htmlLabels) has been dead since mermaid 11. Only this root one works
-    htmlLabels: false,
-    // A key listed in `secure` cannot be rewritten by a `%%{init: ...}%%` inside the
-    // diagram. mermaid's sanitize descends into nested objects under the same name, so
-    // flowchart.htmlLabels falls with it.
-    // AIDEV-NOTE: the default secure is an array. initialize merges arrays as a union, not a replacement, so the default keys stay
-    secure: ["htmlLabels"],
-    // AIDEV-NOTE: mermaid 12 defaults to ELK and a new look. ELK alone is about 450 KB gzip and re-lays out every existing diagram, so both stay on the old values. A note can still ask for ELK in its own diagram
-    layout: "dagre",
-    look: "classic",
+    // AIDEV-NOTE: no @mermaid-js plugin is registered. html-labels draws a label as a foreignObject, which a browser leaves out of an SVG loaded as an <img>, so the text alone would vanish from the PNG; layout-elk is by far the heaviest of them and lays every existing diagram out anew
     ...themeConfig(),
   });
 
   const svgs: (string | null)[] = [];
   for (const source of sources) {
-    // mermaid borrows the config and the DOM globally on every render. Lined up with
-    // Promise.all they tread on each other's state, so these are awaited in order
+    // One after another, so a note of many diagrams leaves the page room to answer between them
     // oxlint-disable-next-line no-await-in-loop
     svgs.push(await renderOne(mermaid, source));
   }

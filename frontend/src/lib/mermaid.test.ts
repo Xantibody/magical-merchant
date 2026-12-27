@@ -5,13 +5,13 @@ const FLOWCHART = ["flowchart TD", "  A[Start] --> B[End]"].join("\n");
 const SEQUENCE = ["sequenceDiagram", "  Alice->>Bob: こんにちは", "  Bob-->>Alice: やあ"].join(
   "\n",
 );
-/** A diagram that comes to overwrite the initialization from the note side. It can also arrive in a body that came down from sync */
+/** A diagram that asks for HTML labels from the note side. It can also arrive in a body that came down from sync */
 const HTML_LABEL_DIRECTIVE = [
   '%%{init: {"htmlLabels": true}}%%',
   "flowchart TD",
   "  A[Start] --> B[End]",
 ].join("\n");
-/** The same attack in the older spelling. flowchart.htmlLabels carries the same name, so it falls under the same guard */
+/** The same request in the older spelling */
 const FLOWCHART_HTML_LABEL_DIRECTIVE = [
   '%%{init: {"flowchart": {"htmlLabels": true}}}%%',
   "flowchart TD",
@@ -41,11 +41,10 @@ describe("renderDiagrams", () => {
   });
 
   /**
-   * A `%%{init: …}%%` inside a diagram can rewrite the settings after initialization. If
-   * htmlLabels is taken back, the PNG stays "successful" while only the text goes missing,
-   * so it is stopped here
+   * Only the html-labels plugin draws them, and none is registered. Were one to be, the PNG
+   * would stay "successful" while only the text goes missing, so it is caught here
    */
-  it("does not let a diagram directive turn html labels back on", async () => {
+  it("does not let a diagram directive turn html labels on", async () => {
     const [root, scoped] = drawn(
       await renderDiagrams([HTML_LABEL_DIRECTIVE, FLOWCHART_HTML_LABEL_DIRECTIVE]),
     );

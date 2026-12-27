@@ -2,10 +2,11 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup, within, waitFor } from "@solidjs/testing-library";
 import { mockIPC, mockWindows, clearMocks } from "@tauri-apps/api/mocks";
 import { page } from "vitest/browser";
-import { MemoryRouter, Route, useLocation, useNavigate } from "@solidjs/router";
-import type { JSX } from "solid-js";
+import { useLocation, useNavigate } from "@solidjs/router";
+import type { JSX } from "@solidjs/web";
 import { loadGlyphs } from "../lib/glyphs";
 import { ShellProvider } from "../lib/shell";
+import { TestRouter } from "../test-router";
 import Browse from "./Browse";
 
 /**
@@ -117,10 +118,7 @@ function mountBrowse(): void {
   render(() => (
     <div style={{ display: "flex", height: "600px" }}>
       <ShellProvider>
-        <MemoryRouter root={Root}>
-          <Route path="/" component={Browse} />
-          <Route path="/notes" component={() => <p>NOTES</p>} />
-        </MemoryRouter>
+        <TestRouter root={Root} screens={{ "/": Browse, "/notes": () => <p>NOTES</p> }} />
       </ShellProvider>
     </div>
   ));

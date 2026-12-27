@@ -1,5 +1,5 @@
-import { splitProps, createEffect } from "solid-js";
-import type { JSX } from "solid-js";
+import { createDeferred, omit } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 const ICONS = {
   table: () => import("@phosphor-icons/core/assets/regular/table.svg?raw"),
@@ -81,56 +81,37 @@ interface IconProps extends JSX.HTMLAttributes<HTMLSpanElement> {
 
 const cache = new Map<IconName, string>();
 
-function applyIcon(el: HTMLSpanElement | undefined, svg: string, size: number) {
-  if (!el) {
-    return;
-  }
-  el.innerHTML = svg;
-  const svgEl = el.querySelector("svg");
-  if (svgEl) {
-    const s = `${size}px`;
-    svgEl.setAttribute("width", s);
-    svgEl.setAttribute("height", s);
+async function loadIcon(name: IconName): Promise<string> {
+  try {
+    const mod = await ICONS[name]();
+    cache.set(name, mod.default);
+    return mod.default;
+  } catch {
+    // A missing picture leaves its box empty; it does not take the screen down with it
+    return "";
   }
 }
 
 export default function Icon(props: IconProps): JSX.Element {
-  const [local, rest] = splitProps(props, ["name", "size"]);
-  let ref: HTMLSpanElement | undefined;
-
-  createEffect(() => {
-    const { name } = local;
-    const size = local.size ?? 24;
-
-    const cached = cache.get(name);
-    if (cached) {
-      applyIcon(ref, cached, size);
-      return;
-    }
-
-    const currentName = name;
-    void (async () => {
-      const mod = await ICONS[currentName]();
-      const svg = mod.default as string;
-      cache.set(currentName, svg);
-      if (local.name === currentName && ref) {
-        applyIcon(ref, svg, local.size ?? 24);
-      }
-    })();
+  const rest = omit(props, "name", "size");
+  const size = (): string => `${props.size ?? 24}px`;
+  // Deferred, so that a control changing its icon changes at once and the picture follows
+  const svg = createDeferred(() => cache.get(props.name) ?? loadIcon(props.name), {
+    loadingValue: "",
   });
 
   return (
     <span
-      ref={ref}
       class="icon"
       // Reserve the box before the SVG arrives by dynamic import. Left as a 0px empty span,
       // whatever holds it would grow the moment it lands and shake the whole screen
       style={{
         display: "inline-flex",
         "line-height": 0,
-        width: `${local.size ?? 24}px`,
-        height: `${local.size ?? 24}px`,
+        width: size(),
+        height: size(),
       }}
+      innerHTML={svg().replace("<svg ", `<svg width="${size()}" height="${size()}" `)}
       {...rest}
     />
   );

@@ -40,14 +40,16 @@ export function createHints(enabled: boolean = supportsHover()): Hints {
   const [visible, setVisible] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
+  const stopWaiting = (): void => {
+    clearTimeout(timer);
+    timer = undefined;
+  };
+  onCleanup(stopWaiting);
+
   const hide = (): void => {
-    if (timer) {
-      clearTimeout(timer);
-      timer = undefined;
-    }
+    stopWaiting();
     setVisible(false);
   };
-  onCleanup(hide);
 
   const keyDown = (e: KeyboardEvent): void => {
     if (!enabled || COMPANION_KEYS.has(e.key)) {

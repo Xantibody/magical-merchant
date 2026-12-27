@@ -1,5 +1,5 @@
-import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
@@ -149,14 +149,12 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
   // The input opens disabled until the frontmatter's tags are read, and a disabled input cannot
   // take the caret. It is handed over the moment it can type
   createEffect(
-    on(
-      () => props.editing && props.own !== undefined,
-      (ready) => {
-        if (ready) {
-          queueMicrotask(() => input?.focus());
-        }
-      },
-    ),
+    () => props.editing && props.own !== undefined,
+    (ready) => {
+      if (ready) {
+        queueMicrotask(() => input?.focus());
+      }
+    },
   );
 
   const field = (): JSX.Element => (
@@ -190,9 +188,8 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
               <button
                 type="button"
                 role="option"
-                aria-selected={active() === i()}
-                class="tag-suggest-row"
-                classList={{ "tag-suggest-row--active": active() === i() }}
+                aria-selected={active() === i() ? "true" : "false"}
+                class={["tag-suggest-row", { "tag-suggest-row--active": active() === i() }]}
                 onMouseDown={keepFocus}
                 onClick={() => add(suggestion.tag)}
               >
@@ -205,9 +202,11 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
             <button
               type="button"
               role="option"
-              aria-selected={active() === suggestions().length}
-              class="tag-suggest-row tag-suggest-row--new"
-              classList={{ "tag-suggest-row--active": active() === suggestions().length }}
+              aria-selected={active() === suggestions().length ? "true" : "false"}
+              class={[
+                "tag-suggest-row tag-suggest-row--new",
+                { "tag-suggest-row--active": active() === suggestions().length },
+              ]}
               onMouseDown={keepFocus}
               onClick={() => add(query())}
             >
@@ -222,8 +221,10 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
 
   return (
     <span
-      class="tag-editor"
-      classList={{ "tag-editor--editing": props.editing, "tag-editor--screen": props.screen }}
+      class={[
+        "tag-editor",
+        { "tag-editor--editing": props.editing, "tag-editor--screen": props.screen },
+      ]}
     >
       <For each={props.tags}>{chip}</For>
       <Show

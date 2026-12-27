@@ -6,7 +6,7 @@
  * records themselves.
  */
 
-import { createSignal } from "solid-js";
+import { createSignal, untrack } from "solid-js";
 import { typedInvoke } from "./commands";
 import { locale } from "./i18n";
 import type { DeviceContext } from "./parse-scrawl";
@@ -48,8 +48,9 @@ export function createPlaceStore(): PlaceStore {
   const load = async (contexts: readonly (DeviceContext | null)[]): Promise<void> => {
     // The OS returns a different place name per language. Keeping what was looked up in
     // the previous language leaves Japanese place names lined up on an English screen
-    if (askedIn !== locale()) {
-      askedIn = locale();
+    const language = untrack(locale);
+    if (askedIn !== language) {
+      askedIn = language;
       asked.clear();
       setNames(new Map());
     }

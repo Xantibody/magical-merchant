@@ -1,4 +1,4 @@
-import { createSignal, onMount, onCleanup } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
 import type { Accessor } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import type { UnlistenFn } from "@tauri-apps/api/event";
@@ -107,18 +107,33 @@ function rememberUnsent(unsent: boolean): void {
   }
 }
 
+/** What decides whether a round runs. */
+interface Decided {
+  status: SyncStatus;
+  autoSync: boolean;
+  syncOnStart: boolean;
+}
+
 export function createSyncState(onSynced: () => void): SyncState {
-  const [status, setStatus] = createSignal<SyncStatus>("idle");
+  const atFirst: Decided = { status: "idle", autoSync: false, syncOnStart: false };
+  const [shown, show] = createSignal(atFirst);
   const [message, setMessage] = createSignal("");
   const [lastSyncedAt, setLastSyncedAt] = createSignal<Date | null>(null);
-  const [autoSync, setAutoSyncSignal] = createSignal(false);
-  const [syncOnStart, setSyncOnStartSignal] = createSignal(false);
   const [alertVersion, setAlertVersion] = createSignal(0);
+
+  // What a round is decided on. The signal is for the screen: a read right after a write still
+  // gives the old value, and one event can end a round and start the next in the same breath
+  let now = atFirst;
+  const decide = (part: Partial<Decided>): void => {
+    now = { ...now, ...part };
+    show(now);
+  };
+  const setStatus = (status: SyncStatus): void => decide({ status });
 
   const unlisteners: UnlistenFn[] = [];
 
   /** Not set up, or set up without a key that works: a round could only fail. */
-  const cannotSync = (): boolean => status() === "needs-setup" || status() === "no-key";
+  const cannotSync = (): boolean => now.status === "needs-setup" || now.status === "no-key";
 
   /**
    * The bucket refused the key this device holds. Only another connection mends that: looking
@@ -136,10 +151,10 @@ export function createSyncState(onSynced: () => void): SyncState {
    * A device with both switches off syncs by hand and meets the refusal there, so it is not told
    */
   const enterNoKey = (text: string): void => {
-    const fresh = status() !== "no-key";
+    const fresh = now.status !== "no-key";
     setStatus("no-key");
     setMessage(text);
-    if (fresh && (autoSync() || syncOnStart())) {
+    if (fresh && (now.autoSync || now.syncOnStart)) {
       setAlertVersion((v) => v + 1);
     }
   };
@@ -147,8 +162,7 @@ export function createSyncState(onSynced: () => void): SyncState {
   const checkReadiness = async (): Promise<void> => {
     try {
       const config = await typedInvoke("get_sync_config");
-      setAutoSyncSignal(config.auto_sync);
-      setSyncOnStartSignal(config.sync_on_start);
+      decide({ autoSync: config.auto_sync, syncOnStart: config.sync_on_start });
       if (!config.bucket_url) {
         setStatus("needs-setup");
         setMessage(t().sync.notConfigured);
@@ -261,7 +275,7 @@ export function createSyncState(onSynced: () => void): SyncState {
   };
 
   const syncNow = async (): Promise<void> => {
-    if (status() === "syncing") {
+    if (now.status === "syncing") {
       rerunRequested = true;
       return;
     }
@@ -283,7 +297,7 @@ export function createSyncState(onSynced: () => void): SyncState {
 
   let autoSyncTimer: ReturnType<typeof setTimeout> | undefined;
   const scheduleAutoSync = (): void => {
-    if (!autoSync() || cannotSync()) {
+    if (!now.autoSync || cannotSync()) {
       return;
     }
     if (autoSyncTimer) {
@@ -303,11 +317,11 @@ export function createSyncState(onSynced: () => void): SyncState {
     if (cannotSync()) {
       return;
     }
-    if (sendDue() && autoSync()) {
+    if (sendDue() && now.autoSync) {
       void syncNow();
       return;
     }
-    if (!syncOnStart()) {
+    if (!now.syncOnStart) {
       return;
     }
     if (Date.now() - lastStartedAt < RESUME_SYNC_INTERVAL_MS) {
@@ -321,7 +335,7 @@ export function createSyncState(onSynced: () => void): SyncState {
       // The settings and the keyring can change while the app is away. Nothing else looks at
       // them until a round fails, so the return is where they are looked at: two local calls,
       // no network, and no interval, unlike the sync. A round in flight proved them a moment ago
-      if (status() !== "syncing") {
+      if (now.status !== "syncing") {
         await checkReadiness();
       }
       syncIfAsked();
@@ -332,7 +346,7 @@ export function createSyncState(onSynced: () => void): SyncState {
   // keystrokes, and on Android the process may be gone before the timer fires. Every switch
   // of window on desktop is a leave too, so it does nothing when nothing was saved
   const leave = (): void => {
-    if (!autoSync() || cannotSync() || !sendDue()) {
+    if (!now.autoSync || cannotSync() || !sendDue()) {
       return;
     }
     if (autoSyncTimer) {
@@ -348,12 +362,12 @@ export function createSyncState(onSynced: () => void): SyncState {
     if (cannotSync()) {
       return;
     }
-    if (status() === "offline" || (unsent() && autoSync())) {
+    if (now.status === "offline" || (unsent() && now.autoSync)) {
       void syncNow();
     }
   };
 
-  onMount(async () => {
+  const start = async (): Promise<void> => {
     await checkReadiness();
 
     unlisteners.push(
@@ -409,23 +423,27 @@ export function createSyncState(onSynced: () => void): SyncState {
     // Only now: a round started before the listeners are in place could end unheard
     globalThis.addEventListener("online", online);
     syncIfAsked();
-  });
+  };
 
-  onCleanup(() => {
-    globalThis.removeEventListener("online", online);
-    clearTimeout(lastingTimer);
-    if (autoSyncTimer) {
-      clearTimeout(autoSyncTimer);
-    }
-    for (const unlisten of unlisteners) {
-      unlisten();
-    }
+  onSettled(() => {
+    void start();
+    return () => {
+      globalThis.removeEventListener("online", online);
+      clearTimeout(lastingTimer);
+      if (autoSyncTimer) {
+        clearTimeout(autoSyncTimer);
+      }
+      for (const unlisten of unlisteners) {
+        unlisten();
+      }
+    };
   });
 
   const [timingError, setTimingError] = createSignal("");
   const saveTiming = async (putBack: () => void): Promise<void> => {
+    const { autoSync, syncOnStart } = now;
     try {
-      await typedInvoke("save_sync_timing", { autoSync: autoSync(), syncOnStart: syncOnStart() });
+      await typedInvoke("save_sync_timing", { autoSync, syncOnStart });
       setTimingError("");
     } catch (error) {
       // If it cannot be saved, put the on-screen state back too
@@ -435,24 +453,24 @@ export function createSyncState(onSynced: () => void): SyncState {
   };
 
   const setAutoSync = (on: boolean): Promise<void> => {
-    setAutoSyncSignal(on);
-    return saveTiming(() => setAutoSyncSignal(!on));
+    decide({ autoSync: on });
+    return saveTiming(() => decide({ autoSync: !on }));
   };
 
   const setSyncOnStart = (on: boolean): Promise<void> => {
-    setSyncOnStartSignal(on);
-    return saveTiming(() => setSyncOnStartSignal(!on));
+    decide({ syncOnStart: on });
+    return saveTiming(() => decide({ syncOnStart: !on }));
   };
 
   return {
-    status,
+    status: () => shown().status,
     message,
     progress,
     lastSyncedAt,
-    autoSync,
+    autoSync: () => shown().autoSync,
     setAutoSync,
     syncNow,
-    syncOnStart,
+    syncOnStart: () => shown().syncOnStart,
     setSyncOnStart,
     timingError,
     resume,

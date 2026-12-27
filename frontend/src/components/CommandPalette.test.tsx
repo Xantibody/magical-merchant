@@ -131,9 +131,9 @@ describe("CommandPalette with a tag scope", () => {
 
   it("drops the chip that is clicked", () => {
     const { container, chips } = renderPalette(["sf6", "ベガ"]);
-    const first = container.querySelector<HTMLButtonElement>(".palette-scope");
+    const first = container.querySelector(".palette-scope") as HTMLElement;
 
-    first?.click();
+    fireEvent.click(first);
 
     expect(chips()).toStrictEqual(["#ベガ"]);
   });
@@ -149,7 +149,7 @@ describe("CommandPalette with a tag scope", () => {
       expect(row).toBeDefined();
     });
 
-    row?.click();
+    fireEvent.click(row as HTMLElement);
 
     expect(chips()).toStrictEqual(["#sf6"]);
     await waitFor(() => expect(searches).toContainEqual({ query: "", tags: ["sf6"] }));

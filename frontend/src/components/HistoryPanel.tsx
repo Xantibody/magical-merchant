@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import { t } from "../lib/i18n";
 import { isBeforeRestore, versionClock, versionDay, versionMessage } from "../lib/versions";
@@ -114,7 +114,7 @@ export default function HistoryPanel(props: HistoryPanelProps): JSX.Element {
   };
 
   return (
-    <div class="history-panel" classList={{ "history-panel--screen": props.screen }}>
+    <div class={["history-panel", { "history-panel--screen": props.screen }]}>
       <Show when={props.summary}>
         {(summary) => <div class="history-summary">{summary()}</div>}
       </Show>
@@ -149,10 +149,12 @@ export default function HistoryPanel(props: HistoryPanelProps): JSX.Element {
               <>
                 <button
                   type="button"
-                  class="history-row"
-                  classList={{ "history-row--fresh": row.version.id === props.freshId }}
+                  class={[
+                    "history-row",
+                    { "history-row--fresh": row.version.id === props.freshId },
+                  ]}
                   data-id={row.version.id}
-                  aria-current={row.version.id === props.selectedId}
+                  aria-current={row.version.id === props.selectedId ? "true" : "false"}
                   onClick={() => props.onSelect(row.version.id)}
                 >
                   <span class="history-row-rail">

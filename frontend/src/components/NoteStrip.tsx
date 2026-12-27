@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import type { NoteKind } from "../lib/commands";
 import { t } from "../lib/i18n";
@@ -36,8 +36,10 @@ export default function NoteStrip(props: NoteStripProps): JSX.Element {
 
   return (
     <div
-      class="note-strip"
-      classList={{ "note-strip--slim": props.slim === true, "note-strip--writing": props.writing }}
+      class={[
+        "note-strip",
+        { "note-strip--slim": props.slim === true, "note-strip--writing": props.writing },
+      ]}
     >
       <Show
         when={props.writing}
@@ -56,7 +58,7 @@ export default function NoteStrip(props: NoteStripProps): JSX.Element {
             <button
               type="button"
               class="icon-button"
-              aria-pressed={props.mapOpen}
+              aria-pressed={props.mapOpen ? "true" : "false"}
               title={`${t().notes.map} ${shortcutLabel("noteMap")}`}
               aria-label={t().notes.map}
               onClick={() => props.onToggleMap()}
@@ -93,7 +95,7 @@ export default function NoteStrip(props: NoteStripProps): JSX.Element {
         <button
           type="button"
           class="icon-button note-panel-toggle"
-          aria-expanded={shell.notePanelPinned()}
+          aria-expanded={shell.notePanelPinned() ? "true" : "false"}
           title={`${t().viewer.tidy} ${shortcutLabel("noteActions")}`}
           aria-label={panelLabel()}
           data-hint-key={shortcutLabel("noteActions")}

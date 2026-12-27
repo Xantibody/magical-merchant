@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { describe, it, expect, afterEach } from "vitest";
 import { setLocale } from "./i18n";
 import { HIT_ICONS, MODE_ICONS, MODE_LABELS, ROUTES, routeLabel, settingsPage } from "./routes";
@@ -41,6 +42,7 @@ describe("routeLabel", () => {
     expect(routeLabel(ROUTES.BROWSE)).toBe("絞る");
 
     setLocale("en");
+    flush();
     expect(routeLabel(ROUTES.SETTINGS)).toBe("Settings");
     expect(routeLabel(ROUTES.TEMPLATES)).toBe("Templates");
     expect(routeLabel(ROUTES.BROWSE)).toBe("Filter");
@@ -49,6 +51,7 @@ describe("routeLabel", () => {
   it("keeps the three surfaces' names in either language", () => {
     for (const lang of ["ja", "en"] as const) {
       setLocale(lang);
+      flush();
       expect(routeLabel(ROUTES.SCRAWL)).toBe("Scrawl");
       expect(routeLabel(ROUTES.NOTES)).toBe("Note");
       expect(routeLabel(ROUTES.CODEX)).toBe("Codex");

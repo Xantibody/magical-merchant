@@ -1,5 +1,5 @@
-import { createEffect, createSignal, createMemo, For, on, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, Show, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import { createRingPress } from "./Ring";
 import { t } from "../lib/i18n";
@@ -110,51 +110,47 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
 
   // A line taken back lands in the field as it was sent, caret at its end
   createEffect(
-    on(
-      () => props.refill,
-      (refill) => {
-        if (!refill) {
-          return;
-        }
-        setText(refill.text);
-        rememberDraft(refill.text);
-        queueMicrotask(() => {
-          autoGrow();
-          textareaRef?.focus();
-          textareaRef?.setSelectionRange(refill.text.length, refill.text.length);
-        });
-      },
-      { defer: true },
-    ),
+    () => props.refill,
+    (refill) => {
+      if (!refill) {
+        return;
+      }
+      setText(refill.text);
+      rememberDraft(refill.text);
+      queueMicrotask(() => {
+        autoGrow();
+        textareaRef?.focus();
+        textareaRef?.setSelectionRange(refill.text.length, refill.text.length);
+      });
+    },
+    { defer: true },
   );
 
   // A tag pressed beside the field joins the line where the caret is, set apart by spaces, and
   // the caret goes on after it: the next word or tag follows without a tap
   createEffect(
-    on(
-      () => props.addTag,
-      (add) => {
-        const el = textareaRef;
-        if (!add || !el) {
-          return;
-        }
-        const value = text();
-        const at = Math.min(el.selectionStart, value.length);
-        const before = value.slice(0, at);
-        const gap = before === "" || /\s$/u.test(before) ? "" : " ";
-        const insert = `${gap}#${add.tag} `;
-        const next = `${before}${insert}${value.slice(at)}`;
-        setText(next);
-        rememberDraft(next);
-        setDismissed(true);
-        queueMicrotask(() => {
-          el.focus();
-          el.setSelectionRange(at + insert.length, at + insert.length);
-          autoGrow();
-        });
-      },
-      { defer: true },
-    ),
+    () => props.addTag,
+    (add) => {
+      const el = textareaRef;
+      if (!add || !el) {
+        return;
+      }
+      const value = untrack(text);
+      const at = Math.min(el.selectionStart, value.length);
+      const before = value.slice(0, at);
+      const gap = before === "" || /\s$/u.test(before) ? "" : " ";
+      const insert = `${gap}#${add.tag} `;
+      const next = `${before}${insert}${value.slice(at)}`;
+      setText(next);
+      rememberDraft(next);
+      setDismissed(true);
+      queueMicrotask(() => {
+        el.focus();
+        el.setSelectionRange(at + insert.length, at + insert.length);
+        autoGrow();
+      });
+    },
+    { defer: true },
   );
 
   /** Nothing typed and a search to offer: the round button is the search's (26). */
@@ -356,9 +352,8 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
               <button
                 type="button"
                 role="option"
-                aria-selected={cursor() === i()}
-                class="tag-suggest-row"
-                classList={{ "tag-suggest-row--active": cursor() === i() }}
+                aria-selected={cursor() === i() ? "true" : "false"}
+                class={["tag-suggest-row", { "tag-suggest-row--active": cursor() === i() }]}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   pick(row);
@@ -379,9 +374,8 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
               <button
                 type="button"
                 role="option"
-                aria-selected={cursor() === i()}
-                class="tag-suggest-row"
-                classList={{ "tag-suggest-row--active": cursor() === i() }}
+                aria-selected={cursor() === i() ? "true" : "false"}
+                class={["tag-suggest-row", { "tag-suggest-row--active": cursor() === i() }]}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   complete(suggestion.tag);
@@ -396,9 +390,11 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
             <button
               type="button"
               role="option"
-              aria-selected={cursor() === suggestions().length}
-              class="tag-suggest-row tag-suggest-row--new"
-              classList={{ "tag-suggest-row--active": cursor() === suggestions().length }}
+              aria-selected={cursor() === suggestions().length ? "true" : "false"}
+              class={[
+                "tag-suggest-row tag-suggest-row--new",
+                { "tag-suggest-row--active": cursor() === suggestions().length },
+              ]}
               onMouseDown={(e) => {
                 e.preventDefault();
                 complete(draft() ?? "");

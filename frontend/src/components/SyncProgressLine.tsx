@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { t } from "../lib/i18n";
 import type { SyncProgress } from "../lib/sync-status";
 

@@ -11,8 +11,9 @@
  * so `enter` and `commit` are called once the in-flight save has landed.
  */
 
-import { batch, createEffect, createMemo, createResource, createSignal } from "solid-js";
+import { createMemo, createSignal, refresh as reread } from "solid-js";
 import type { Accessor, Setter } from "solid-js";
+import { createAside } from "./aside";
 import { typedInvoke } from "./commands";
 import type { NoteKind, VersionStatus } from "./commands";
 import { diffLineCounts, markedBody } from "./diff-marks";
@@ -50,7 +51,10 @@ export interface CodexHistory {
    */
   open: Accessor<boolean>;
   setOpen: Setter<boolean>;
-  /** The version chosen in the history. The newest one the moment it opens. */
+  /**
+   * The version chosen in the history. While it is open, the newest one until another is chosen,
+   * and the newest again when an undo took the chosen one away.
+   */
   selectedVersionId: Accessor<string | null>;
   setSelectedVersionId: Setter<string | null>;
   /** The version just committed. Only that row in the history pops as it enters. */
@@ -85,37 +89,48 @@ export interface CodexHistory {
 
 export function createCodexHistory(deps: CodexHistoryDeps): CodexHistory {
   const [open, setOpen] = createSignal(false);
-  const [selectedVersionId, setSelectedVersionId] = createSignal<string | null>(null);
+  const [chosenId, setChosenId] = createSignal<string | null>(null);
   const [freshId, setFreshId] = createSignal<string | null>(null);
 
   // The version count and "how far it has moved from the newest version". It compares the body
   // against a version, so it reads only the one note that is open (the mark on a list row comes
   // from core using the name fingerprint alone)
-  const [status, { refetch: refetchStatus }] = createResource(
-    () => (deps.kind() === "codex" ? deps.selected()?.filename : undefined),
-    (filename) => typedInvoke("note_version_status", { filename }),
+  const codexFile = createMemo(() =>
+    deps.kind() === "codex" ? deps.selected()?.filename : undefined,
   );
+  const status = createAside(() => {
+    const filename = codexFile();
+    return filename ? typedInvoke("note_version_status", { filename }) : undefined;
+  });
+  const refetchStatus = (): unknown => reread(status);
   // The versions themselves. Even folded, the spine dots once per version, so a Codex reads them
-  const [versions, { refetch: refetchVersions }] = createResource(
-    () => (deps.kind() === "codex" ? deps.selected()?.filename : undefined),
-    (filename) => typedInvoke("list_note_versions", { filename }),
-  );
+  const versions = createAside(() => {
+    const filename = codexFile();
+    return filename ? typedInvoke("list_note_versions", { filename }) : undefined;
+  });
   const rows = createMemo<VersionRow[]>(() => withDeltas(versions() ?? []));
 
   const refresh = (): void => {
     void refetchStatus();
-    void refetchVersions();
+    void reread(versions);
   };
 
+  const selectedVersionId = createMemo<string | null>(() => {
+    const id = chosenId();
+    const list = versions();
+    return !open() || !list || list.some((v) => v.id === id) ? id : (list[0]?.id ?? null);
+  });
+
   // The diff from the chosen version to the draft. Only while the history is open
-  const [diff] = createResource(
-    () => {
-      const id = selectedVersionId();
-      const filename = deps.selected()?.filename;
-      return open() && id !== null && filename ? { filename, from: id } : undefined;
-    },
-    (args) => typedInvoke("diff_note_versions", args),
-  );
+  // It follows the row itself, not only its filename: a reread list may bring a draft that
+  // has moved, and the marks have to move with it
+  const diff = createAside(() => {
+    const id = selectedVersionId();
+    const filename = deps.selected()?.filename;
+    return open() && id !== null && filename
+      ? typedInvoke("diff_note_versions", { filename, from: id })
+      : undefined;
+  });
 
   /**
    * An empty diff (same content) means no marks and the body as it is. Saves are flushed when
@@ -173,19 +188,15 @@ export function createCodexHistory(deps: CodexHistoryDeps): CodexHistory {
     // reread. The newest version is chosen from the reread list: from the local list, an older one
     // would keep opening as long as it is still in the arriving list, even when a newer one exists
     void refetchStatus();
-    const list = (await refetchVersions()) ?? versions();
-    batch(() => {
-      setSelectedVersionId(list?.[0]?.id ?? null);
-      setOpen(true);
-    });
+    await reread(versions);
+    setChosenId(null);
+    setOpen(true);
   };
 
   /** The panel stays where it is, on its settings tab. */
   const leave = (): void => {
-    batch(() => {
-      setOpen(false);
-      setSelectedVersionId(null);
-    });
+    setOpen(false);
+    setChosenId(null);
   };
 
   /**
@@ -252,27 +263,11 @@ export function createCodexHistory(deps: CodexHistoryDeps): CodexHistory {
     deps.showToast(t().codex.committed(count), undo, summary);
   };
 
-  // If the versions have not arrived when it opens, choose the newest one that arrives. It also
-  // moves to the newest when an undo removed the version that was chosen
-  createEffect(() => {
-    if (!open()) {
-      return;
-    }
-    const list = versions();
-    if (!list) {
-      return;
-    }
-    const chosen = selectedVersionId();
-    if (chosen === null || !list.some((v) => v.id === chosen)) {
-      setSelectedVersionId(list[0]?.id ?? null);
-    }
-  });
-
   return {
     open,
     setOpen,
     selectedVersionId,
-    setSelectedVersionId,
+    setSelectedVersionId: setChosenId,
     freshId,
     status,
     rows,

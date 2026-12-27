@@ -1,16 +1,15 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup, screen } from "@solidjs/testing-library";
-import { MemoryRouter, Route } from "@solidjs/router";
 import Library from "./Library";
 import { ShellProvider } from "../lib/shell";
+import { TestRouter } from "../test-router";
 
 function renderShelf(): void {
   render(() => (
     <ShellProvider>
-      <MemoryRouter>
-        <Route
-          path="/"
-          component={() => (
+      <TestRouter
+        screens={{
+          "/": () => (
             <Library
               sync="idle"
               onOpenStatus={() => {}}
@@ -18,9 +17,9 @@ function renderShelf(): void {
               onSearch={() => {}}
               choices={[]}
             />
-          )}
-        />
-      </MemoryRouter>
+          ),
+        }}
+      />
     </ShellProvider>
   ));
 }

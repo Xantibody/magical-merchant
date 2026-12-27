@@ -2,11 +2,11 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, onTestFinis
 import { page } from "vitest/browser";
 import { render, screen, fireEvent, cleanup, waitFor } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
-import { MemoryRouter, Route } from "@solidjs/router";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import UndoToast from "../components/UndoToast";
+import { TestRouter } from "../test-router";
 import Templates from "./Templates";
 
 // The reason for mockIPC rather than vi.mock is written in commands.test.ts
@@ -123,9 +123,7 @@ function renderTemplates() {
   return render(() => (
     <ShellProvider>
       <CaptureShell />
-      <MemoryRouter>
-        <Route path="/" component={Templates} />
-      </MemoryRouter>
+      <TestRouter screens={{ "/": Templates }} />
       <UndoToast />
     </ShellProvider>
   ));

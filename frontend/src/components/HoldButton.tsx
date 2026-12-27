@@ -1,5 +1,5 @@
 import { createSignal, onCleanup, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import type { IconName } from "./Icon";
 
@@ -17,7 +17,7 @@ interface HoldButtonProps {
   /** Drawn in the danger colours (delete). Otherwise the accent fills it. */
   danger?: boolean;
   /** -1 where the same action has another way in for the keys (a row's hidden actions). */
-  tabIndex?: number;
+  tabindex?: number;
 }
 
 /**
@@ -95,10 +95,12 @@ export default function HoldButton(props: HoldButtonProps): JSX.Element {
   return (
     <button
       type="button"
-      class={`hold-button long-press ${props.class ?? ""}`}
-      classList={{ "hold-button--danger": props.danger === true, "hold-button--told": told() }}
+      class={[
+        `hold-button long-press ${props.class ?? ""}`,
+        { "hold-button--danger": props.danger === true, "hold-button--told": told() },
+      ]}
       disabled={props.disabled}
-      tabIndex={props.tabIndex}
+      tabindex={props.tabindex}
       aria-label={`${props.label} (${props.hint})`}
       title={props.hint}
       onPointerDown={(e) => {

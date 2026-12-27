@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@solidjs/testing-library";
 import TagFilter from "./TagFilter";
@@ -16,6 +17,7 @@ describe("TagFilter", () => {
   afterEach(() => {
     cleanup();
     setLocale("ja");
+    flush();
   });
 
   // The row was labelled "TAGS" in both languages, an English word on a Japanese screen
@@ -24,6 +26,7 @@ describe("TagFilter", () => {
 
     cleanup();
     setLocale("en");
+    flush();
     expect(rowName()).toBe("Tags");
   });
 });

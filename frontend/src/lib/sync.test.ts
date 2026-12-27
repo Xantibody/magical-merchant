@@ -64,7 +64,7 @@ function mockCommands(): void {
 }
 
 /**
- * `onMount` runs after the createRoot callback has returned, and its body is asynchronous.
+ * `onSettled` runs after the createRoot callback has returned, and its body is asynchronous.
  * How many turns it takes to settle is not counted; the caller waits with `vi.waitFor`.
  */
 function mount(onSynced: () => void = () => {}): {

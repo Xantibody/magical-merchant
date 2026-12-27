@@ -1,6 +1,6 @@
-import { createEffect, createMemo, on, onCleanup, onMount, untrack, Show } from "solid-js";
-import type { JSX } from "solid-js";
-import { Portal } from "solid-js/web";
+import { createEffect, createMemo, flush, onCleanup, onSettled, Show } from "solid-js";
+import { Portal } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import { useLocation, useNavigate } from "@solidjs/router";
 import Icon from "../components/Icon";
 import CommandPalette from "../components/CommandPalette";
@@ -70,13 +70,13 @@ function onSchemeChange(): void {
   }
 }
 
-/** Resolves to a stop function later; the cleanup calls whatever has arrived by then. */
-function watchUntilCleanup(watch: () => Promise<() => void>): void {
+/** Its stop function arrives later; the one returned here calls whatever has arrived by then. */
+function watching(watch: () => Promise<() => void>): () => void {
   let stop: (() => void) | undefined;
   void (async () => {
     stop = await watch();
   })();
-  onCleanup(() => stop?.());
+  return () => stop?.();
 }
 
 function Chrome(props: { children?: JSX.Element }): JSX.Element {
@@ -87,12 +87,9 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const sync = createSyncState(() => shell.refreshData());
   const hints = createHints();
 
-  // Settings is where it is chosen. This only reapplies the remembered choice at startup
-  applyTheme(theme());
-
   // Badges add no DOM; they are drawn as pseudo-elements. A mark on html reaches the whole screen
-  createEffect(() => {
-    if (hints.visible()) {
+  createEffect(hints.visible, (visible) => {
+    if (visible) {
       document.documentElement.dataset.hints = "";
     } else {
       delete document.documentElement.dataset.hints;
@@ -104,10 +101,10 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   onCleanup(() => media.removeEventListener("change", onSchemeChange));
 
   // A failure is the one thing that interrupts (ADR 0011). A toast passes on its own where the
-  // popover stood over the page; the dot stays red. Status is untracked: only an alert speaks
-  createEffect(() => {
-    if (sync.alertVersion() > 0) {
-      shell.showToast(syncAlertText(untrack(sync.status)));
+  // popover stood over the page; the dot stays red. Only an alert speaks, not every status
+  createEffect(sync.alertVersion, (version) => {
+    if (version > 0) {
+      shell.showToast(syncAlertText(sync.status()));
     }
   });
 
@@ -125,14 +122,12 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
   // A move brings the bar back whole: the new screen has not been read yet
   createEffect(
-    on(
-      () => location.pathname,
-      () => {
-        shell.setSlim(false);
-        shell.setQuickJot(false);
-      },
-      { defer: true },
-    ),
+    () => location.pathname,
+    () => {
+      shell.setSlim(false);
+      shell.setQuickJot(false);
+    },
+    { defer: true },
   );
 
   /**
@@ -144,6 +139,8 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     shell.openSearch(
       open ? undefined : paletteScopeAt(location.pathname, shell.browseFilter().tags),
     );
+    // Drawn now: what is typed next has to land in the field, not wait for it
+    flush();
     // Already open with the keys elsewhere: nothing mounts, so nothing would take them back
     document.querySelector<HTMLInputElement>(".search-input")?.focus();
   };
@@ -172,10 +169,12 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   // The glyph registry is read once at startup and again on every signal that
   // the data changed (a sync finishing, and so on). No body has an image written
   // in it anywhere, so without the table `:236p:` shows as plain text
-  createEffect(() => {
-    shell.dataVersion();
-    void loadGlyphs();
-  });
+  createEffect(
+    () => shell.dataVersion(),
+    () => {
+      void loadGlyphs();
+    },
+  );
 
   const openStatus = (trigger: HTMLElement): void => shell.togglePopover("sync", trigger);
   const closeAnd = (run: () => void) => (): void => {
@@ -385,54 +384,58 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
   let appRef: HTMLDivElement | undefined;
 
-  onMount(() => {
+  onSettled(() => {
+    const stops: (() => void)[] = [];
     // So the first record does not wait for a position fix, start measuring now if already permitted
     warmLocation();
 
     // The Settings screen is lazy-loaded, so the window's shape at startup is decided here
     void applyStartFullscreen();
 
-    watchUntilCleanup(() => watchWidgetLaunch(runWidgetAction));
-
-    // A line written from outside the app (the OS key's window, a Spotlight link): whatever is
-    // on screen rereads, and the app says where the line came from
-    watchUntilCleanup(() =>
-      watchCaptured((captured) => {
-        shell.refreshData();
-        shell.recordsChanged();
-        shell.showToast(
-          captured.via === "link" ? t().reach.capturedLink : t().reach.capturedWindow,
-        );
-      }),
+    stops.push(
+      watching(() => watchWidgetLaunch(runWidgetAction)),
+      // A line written from outside the app (the OS key's window, a Spotlight link): whatever is
+      // on screen rereads, and the app says where the line came from
+      watching(() =>
+        watchCaptured((captured) => {
+          shell.refreshData();
+          shell.recordsChanged();
+          shell.showToast(
+            captured.via === "link" ? t().reach.capturedLink : t().reach.capturedWindow,
+          );
+        }),
+      ),
     );
 
     // Android's own back peels the same layers as the stroke to the right, not the browser
     // history (lib/system-back.ts). The app module loads on demand: it is Android's alone, and
     // an eager import would carry it into every platform's startup
     if (navigator.userAgent.includes("Android")) {
-      watchUntilCleanup(async () => {
-        try {
-          const { onBackButtonPress, exit } = await import("@tauri-apps/api/app");
-          const listener = await onBackButtonPress((press) => {
-            runSystemBack(press.canGoBack, () => {
-              void exit(0);
+      stops.push(
+        watching(async () => {
+          try {
+            const { onBackButtonPress, exit } = await import("@tauri-apps/api/app");
+            const listener = await onBackButtonPress((press) => {
+              runSystemBack(press.canGoBack, () => {
+                void exit(0);
+              });
             });
-          });
-          return () => {
-            void listener.unregister();
-          };
-        } catch {
-          // An older shell without the listener keeps the WebView's own back
-          return () => {
-            // Nothing was registered, so nothing to take off
-          };
-        }
-      });
+            return () => {
+              void listener.unregister();
+            };
+          } catch {
+            // An older shell without the listener keeps the WebView's own back
+            return () => {
+              // Nothing was registered, so nothing to take off
+            };
+          }
+        }),
+      );
     }
 
     if (appRef) {
       const root = appRef;
-      onCleanup(
+      stops.push(
         attachGestures(root, {
           screen: () => ({
             canGoBack: canGoBack(),
@@ -449,8 +452,8 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             page: () => root.querySelector<HTMLElement>(".workspace .detail-pane"),
           },
         }),
+        watchSlim(root, (slim) => shell.setSlim(slim)),
       );
-      onCleanup(watchSlim(root, (slim) => shell.setSlim(slim)));
     }
 
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -502,6 +505,8 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         !shell.popover()
       ) {
         shell.openSearch();
+        // Drawn and focused inside the keydown, so this key's own character is the first one in it
+        flush();
         return;
       }
       if (e.key === "Escape") {
@@ -512,38 +517,44 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       }
     };
     globalThis.addEventListener("keydown", onKeyDown);
-    onCleanup(() => globalThis.removeEventListener("keydown", onKeyDown));
 
     // Hide the moment the key is released. Leaving the window (Cmd+Tab) sends no keyup, so blur is watched too
     const onKeyUp = (e: KeyboardEvent): void => hints.keyUp(e);
     const onBlur = (): void => hints.hide();
     globalThis.addEventListener("keyup", onKeyUp);
     globalThis.addEventListener("blur", onBlur);
-    onCleanup(() => {
-      globalThis.removeEventListener("keyup", onKeyUp);
-      globalThis.removeEventListener("blur", onBlur);
-    });
-
-    // Coming back is the signal to reread what the CLI, MCP or another device wrote
-    // meanwhile, and to pull the other devices' writes in if the user asked (lib/return.ts)
-    watchUntilCleanup(() =>
-      watchReturn(() => {
-        shell.refreshData();
-        sync.resume();
-      }),
+    stops.push(
+      () => {
+        globalThis.removeEventListener("keydown", onKeyDown);
+        globalThis.removeEventListener("keyup", onKeyUp);
+        globalThis.removeEventListener("blur", onBlur);
+      },
+      // Coming back is the signal to reread what the CLI, MCP or another device wrote
+      // meanwhile, and to pull the other devices' writes in if the user asked (lib/return.ts)
+      watching(() =>
+        watchReturn(() => {
+          shell.refreshData();
+          sync.resume();
+        }),
+      ),
+      // Leaving is the mirror image. On Android the process may not come back, so what
+      // is still pending is written now, by the screens that hold it
+      watching(() =>
+        watchLeave(() => {
+          // The writes first: a sync that ran before them would leave the last words unsent
+          void (async () => {
+            await shell.leave();
+            sync.leave();
+          })();
+        }),
+      ),
     );
 
-    // Leaving is the mirror image. On Android the process may not come back, so what
-    // is still pending is written now, by the screens that hold it
-    watchUntilCleanup(() =>
-      watchLeave(() => {
-        // The writes first: a sync that ran before them would leave the last words unsent
-        void (async () => {
-          await shell.leave();
-          sync.leave();
-        })();
-      }),
-    );
+    return () => {
+      for (const stop of stops) {
+        stop();
+      }
+    };
   });
 
   /** The sheet beside a wide window's page (a note's list), which the page's grip moves. */
@@ -556,11 +567,13 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
   return (
     <div
-      class="app"
+      class={[
+        "app",
+        {
+          "app--paper": shell.paper(),
+        },
+      ]}
       ref={appRef}
-      classList={{
-        "app--paper": shell.paper(),
-      }}
     >
       {/* The first of the three panes. A phone has none: its places are on the pill */}
       <Show when={wide()}>
@@ -580,12 +593,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         <Show when={wide()}>
           <Show when={beside()}>
             {(sheet) => (
-              <Portal
-                mount={sheet().edge}
-                ref={(el) => {
-                  el.style.display = "contents";
-                }}
-              >
+              <Portal mount={sheet().edge}>
                 <SheetGrip
                   open={!sheet().tucked()}
                   label={sheet().tucked() ? t().palm.listOut : t().palm.listTuck}
@@ -618,8 +626,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             <Show when={outShown()}>
               <button
                 type="button"
-                class="palm-out"
-                classList={{ "palm-out--slim": slimShown() }}
+                class={["palm-out", { "palm-out--slim": slimShown() }]}
                 title={t().common.back}
                 aria-label={t().common.back}
                 onClick={outward}

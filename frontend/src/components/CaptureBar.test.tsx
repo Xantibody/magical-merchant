@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from "vitest";
 import { cdp } from "vitest/browser";
 import { render, fireEvent, cleanup, screen } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import CaptureBar from "./CaptureBar";
 import { setLocale } from "../lib/i18n";
+import { landed } from "../test-landing";
 
 function pause(ms: number): Promise<void> {
   // oxlint-disable-next-line promise/avoid-new
@@ -59,6 +60,7 @@ describe("CaptureBar", () => {
     document.body.innerHTML = "";
     localStorage.clear();
     setLocale("ja");
+    flush();
   });
 
   // The phone's send button is an icon, so this name is all a screen reader has. It was
@@ -69,6 +71,7 @@ describe("CaptureBar", () => {
     expect(screen.getByRole("button", { name: "記録する", hidden: true })).toBeDefined();
 
     setLocale("en");
+    flush();
     expect(screen.getByRole("button", { name: "Send", hidden: true })).toBeDefined();
   });
 
@@ -123,7 +126,7 @@ describe("CaptureBar", () => {
     fireEvent.input(textarea, { target: { value: "買い物" } });
 
     fireEvent.keyDown(textarea, { key: "Enter" });
-    await Promise.resolve();
+    await landed();
 
     expect(textarea.value).toBe("");
     expect(localStorage.getItem("scrawl-draft")).toBeNull();
@@ -167,14 +170,14 @@ describe("CaptureBar", () => {
       const send = screen.getByRole("button", { name: "記録する" });
       const box = send.getBoundingClientRect();
       const start = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
-      send.dispatchEvent(new PointerEvent("pointerdown", { ...base, ...start }));
+      fireEvent(send, new PointerEvent("pointerdown", { ...base, ...start }));
       return { send, start };
     }
 
     /** Lets go at `end`, and the click a real release on the button would follow with. */
     function release(send: HTMLElement, end: { clientX: number; clientY: number }): void {
-      send.dispatchEvent(new PointerEvent("pointermove", { ...base, ...end }));
-      send.dispatchEvent(new PointerEvent("pointerup", { ...base, ...end }));
+      fireEvent(send, new PointerEvent("pointermove", { ...base, ...end }));
+      fireEvent(send, new PointerEvent("pointerup", { ...base, ...end }));
       fireEvent.click(send);
     }
 
@@ -184,7 +187,8 @@ describe("CaptureBar", () => {
 
       const { send, start } = pressSend();
       // A slide up opens it at once, with no hold to wait for
-      send.dispatchEvent(
+      fireEvent(
+        send,
         new PointerEvent("pointermove", { ...base, ...start, clientY: start.clientY - 24 }),
       );
       release(send, markOf(screen.getByRole("menuitem", { name: "Note にする" })));
@@ -213,7 +217,8 @@ describe("CaptureBar", () => {
       fireEvent.input(textarea, { target: { value: "あとで書く" } });
 
       const { send, start } = pressSend();
-      send.dispatchEvent(
+      fireEvent(
+        send,
         new PointerEvent("pointermove", { ...base, ...start, clientY: start.clientY - 24 }),
       );
       release(send, { clientX: 20, clientY: start.clientY - 24 });
@@ -278,11 +283,11 @@ describe("CaptureBar", () => {
       expect(onSend).toHaveBeenCalledExactlyOnceWith("買い物");
 
       pending.resolve();
-      await pending.promise;
+      await landed();
 
       expect(textarea.value).toBe(edited);
       fireEvent.keyDown(textarea, { key: "Enter" });
-      await Promise.resolve();
+      await landed();
       expect(onSend).toHaveBeenLastCalledWith(edited);
       expect(textarea.value).toBe("");
     },
@@ -301,7 +306,7 @@ describe("CaptureBar", () => {
 
     expect(textarea.value).toBe("送信中に追記した文章");
     fireEvent.keyDown(textarea, { key: "Enter" });
-    await Promise.resolve();
+    await landed();
     expect(onSend).toHaveBeenLastCalledWith("送信中に追記した文章");
     expect(textarea.value).toBe("");
   });

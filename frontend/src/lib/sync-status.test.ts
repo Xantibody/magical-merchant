@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { describe, it, expect, afterEach } from "vitest";
 import { setLocale, t } from "./i18n";
 import { describeSyncResult, describeSyncError } from "./sync-status";
@@ -60,6 +61,7 @@ describe("describeSyncResult", () => {
 
   it("reports the same failure in english", () => {
     setLocale("en");
+    flush();
     const ui = describeSyncResult({
       ...emptyResult,
       errors: [{ kind: "unsafe_key", key: "../a.md" }],

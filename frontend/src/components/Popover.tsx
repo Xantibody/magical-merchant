@@ -1,5 +1,5 @@
-import Dialog from "corvu/dialog";
-import type { JSX } from "solid-js";
+import { createEffect, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 
 interface PopoverProps {
   open: boolean;
@@ -31,38 +31,48 @@ interface PopoverProps {
  * folds right after opening from its own button's press). Putting the closing
  * responsibility next to the opening place is shorter.
  *
- * corvu's Dialog is used with `modal={false}`. No backdrop, no scroll lock; the
- * one thing wanted is "close on an outside press". It does not take focus (it
- * does not stop a writing hand). Escape is handled by AppLayout in one place
- * (it folds the palette too, so it is not caught twice here).
+ * No backdrop, no scroll lock, and it does not take focus (it does not stop a writing
+ * hand). Escape is handled by AppLayout in one place (it folds the palette too, so it is
+ * not caught twice here).
+ *
+ * AIDEV-NOTE: not the browser's `popover="auto"`: it folds on Escape by itself, and its top layer
+ * leaves the place a panel hangs from to anchor positioning, which WebKit has only since 26
  */
 export default function Popover(props: PopoverProps): JSX.Element {
-  return (
-    <Dialog
-      open={props.open}
-      onOpenChange={(open) => {
-        if (!open) {
+  let panel: HTMLDivElement | undefined;
+
+  createEffect(
+    () => props.open,
+    (open) => {
+      if (!open) {
+        return;
+      }
+      // Fold on the press itself. Staying until release makes the one press "through the
+      // thing to dismiss" a miss
+      const onPress = ({ target }: PointerEvent): void => {
+        const inside =
+          target instanceof Node &&
+          (panel?.contains(target) || props.trigger?.()?.contains(target));
+        if (!inside) {
           props.onClose();
         }
-      }}
-      modal={false}
-      closeOnOutsidePointer
-      // Fold on the press itself. The old central handler did the same; staying
-      // until release makes the one press "through the thing to dismiss" a miss
-      closeOnOutsidePointerStrategy="pointerdown"
-      closeOnEscapeKeyDown={false}
-      trapFocus={false}
-      onOutsidePointer={(event) => {
-        const trigger = props.trigger?.();
-        if (trigger && event.target instanceof Node && trigger.contains(event.target)) {
-          event.preventDefault();
-        }
-      }}
-    >
-      {/* AIDEV-NOTE: Do not put an animation directly here: corvu's presence keeps waiting for it to end and never closes. Motion goes on the .popover inside */}
-      <Dialog.Content class={props.class} style={props.style} aria-label={props.label}>
+      };
+      document.addEventListener("pointerdown", onPress);
+      return () => document.removeEventListener("pointerdown", onPress);
+    },
+  );
+
+  return (
+    <Show when={props.open}>
+      <div
+        ref={panel}
+        role="dialog"
+        class={props.class}
+        style={props.style}
+        aria-label={props.label}
+      >
         {props.children}
-      </Dialog.Content>
-    </Dialog>
+      </div>
+    </Show>
   );
 }

@@ -156,7 +156,7 @@ describe("ScrawlEntry › opened by a tap", () => {
     fireEvent.click(held);
     expect(onDelete).not.toHaveBeenCalled();
 
-    held.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
+    fireEvent(held, new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
     await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(1), { timeout: 1500 });
   });
 
@@ -166,12 +166,12 @@ describe("ScrawlEntry › opened by a tap", () => {
     fireEvent.click(screen.getByText("walk"));
     const held = screen.getByRole("button", { name: /^削除 \(/u });
 
-    held.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
+    fireEvent(held, new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
     // oxlint-disable-next-line promise/avoid-new
     await new Promise((resolve) => {
       setTimeout(resolve, 200);
     });
-    held.dispatchEvent(new PointerEvent("pointerup", { pointerType: "mouse", bubbles: true }));
+    fireEvent(held, new PointerEvent("pointerup", { pointerType: "mouse", bubbles: true }));
 
     expect(onDelete).not.toHaveBeenCalled();
     expect(held.textContent).toContain("押し続けて削除");

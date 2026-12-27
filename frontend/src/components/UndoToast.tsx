@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { t } from "../lib/i18n";
 import { useShell } from "../lib/shell";
 
@@ -20,8 +20,9 @@ export default function UndoToast(): JSX.Element {
                 type="button"
                 class="undo-toast-action"
                 onClick={() => {
+                  const putBack = undo();
                   shell.dismissToast();
-                  undo()();
+                  putBack();
                 }}
               >
                 {t().common.undo}

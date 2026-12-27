@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { render, screen, fireEvent, cleanup } from "@solidjs/testing-library";
 import {
   StatusDetails,
@@ -13,6 +13,7 @@ import {
 } from "./StatusDot";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { NoteState, Shell } from "../lib/shell";
+import { landing } from "../test-landing";
 
 function note(overrides: Partial<NoteState> = {}): NoteState {
   return {
@@ -43,7 +44,7 @@ function inShell(what: () => JSX.Element): Shell {
   if (!captured) {
     throw new Error("the shell did not mount");
   }
-  return captured;
+  return landing(captured);
 }
 
 describe("dotTone", () => {

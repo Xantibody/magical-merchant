@@ -1,6 +1,6 @@
-import { createResource, Show } from "solid-js";
-import type { JSX } from "solid-js";
-import Drawer from "corvu/drawer";
+import { createMemo, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { Drawer } from "@kobalte/core/drawer";
 import Icon from "./Icon";
 import MarkdownPreview from "./MarkdownPreview";
 import { typedInvoke } from "../lib/commands";
@@ -23,6 +23,9 @@ interface LinkPeekProps {
 /** Where the phone's peek stops: most of the screen, and all of it (which opens the note). */
 const PEEK_POINTS: number[] = [0, 0.62, 1];
 
+/** It is read beside the note, so the focus stays with the note, coming and going. */
+const keepFocus = (event: Event): void => event.preventDefault();
+
 /**
  * A `[[link]]`'s note lifted over the one being read (88), so following a reference does not
  * lose the place: read it and let it drop back, or open it for real. On a phone it is a sheet;
@@ -33,16 +36,17 @@ const PEEK_POINTS: number[] = [0, 0.62, 1];
  * Read-only and read once: nothing here writes, so it needs no revision of its own.
  */
 export default function LinkPeek(props: LinkPeekProps): JSX.Element {
-  const [note] = createResource(
-    () => props.filename,
-    async (filename) => {
+  // Undefined until it is read, null when there is no such note
+  const note = createMemo<ReturnType<typeof splitTitle> | null | undefined>(
+    async () => {
       try {
-        const read = await typedInvoke("read_note", { filename });
+        const read = await typedInvoke("read_note", { filename: props.filename });
         return splitTitle(read.body);
       } catch {
         return null;
       }
     },
+    { loadingValue: undefined },
   );
 
   const title = (): string => note()?.title || props.title || t().notes.untitled;
@@ -108,11 +112,15 @@ export default function LinkPeek(props: LinkPeekProps): JSX.Element {
           }
         }}
         modal={false}
-        trapFocus={false}
         preventScroll={false}
-        restoreFocus={false}
       >
-        <Drawer.Content class="note-sheet link-peek-sheet" aria-label={title()}>
+        <Drawer.Content
+          class="note-sheet link-peek-sheet"
+          aria-label={title()}
+          onOpenAutoFocus={keepFocus}
+          onCloseAutoFocus={keepFocus}
+          onFocusOutside={keepFocus}
+        >
           <div class="note-sheet-grip" aria-hidden="true" />
           {body()}
         </Drawer.Content>

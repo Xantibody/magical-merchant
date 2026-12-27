@@ -1,9 +1,9 @@
-import { createSignal, onCleanup, onMount } from "solid-js";
+import { createSignal, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { t } from "../lib/i18n";
 import { fitToViewport, toCss, wheelFactor, zoomAtPoint } from "../lib/zoom-transform";
 import Icon from "./Icon";
 import type { Point, Transform } from "../lib/zoom-transform";
-import type { JSX } from "solid-js";
 
 export interface ZoomedDiagram {
   svg: string;
@@ -139,7 +139,7 @@ export default function DiagramZoom(props: {
     }
   };
 
-  onMount(() => {
+  onSettled(() => {
     fitToScreen();
 
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -148,7 +148,6 @@ export default function DiagramZoom(props: {
       }
     };
     globalThis.addEventListener("keydown", onKeyDown);
-    onCleanup(() => globalThis.removeEventListener("keydown", onKeyDown));
 
     // Not passive. Without preventDefault, a pinch (ctrl+wheel) is taken by the OS as a
     // zoom of the whole page
@@ -157,7 +156,10 @@ export default function DiagramZoom(props: {
       zoomAt(local(e.clientX, e.clientY), wheelFactor(e.deltaY, e.ctrlKey));
     };
     root?.addEventListener("wheel", onWheel, { passive: false });
-    onCleanup(() => root?.removeEventListener("wheel", onWheel));
+    return () => {
+      globalThis.removeEventListener("keydown", onKeyDown);
+      root?.removeEventListener("wheel", onWheel);
+    };
   });
 
   return (

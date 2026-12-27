@@ -1,14 +1,13 @@
 import {
+  createDeferred,
   createEffect,
   createMemo,
-  createResource,
-  createSelector,
   createSignal,
   onCleanup,
   For,
   Show,
 } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import GlyphText from "../components/GlyphText";
 import Icon from "../components/Icon";
@@ -132,7 +131,9 @@ export default function Browse(): JSX.Element {
    * either. That signal fires every time the window regains focus, so wiring it
    * would keep re-reading the whole tree while the screen stays open.
    */
-  const [all] = createResource(() => typedInvoke("browse_all"));
+  const all = createMemo<SearchHit[] | undefined>(() => typedInvoke("browse_all"), {
+    loadingValue: undefined,
+  });
   const hits = createMemo<SearchHit[]>(() => all() ?? []);
 
   const filter = shell.browseFilter;
@@ -193,19 +194,27 @@ export default function Browse(): JSX.Element {
   };
 
   // Landing from a Scrawl chip or from Cmd+K. The wanted filter rides on the route (`?kind=&tag=`)
-  createEffect(() => {
-    const seed = browseSeed({ kind: searchParams.kind, tag: searchParams.tag });
-    if (!seed) {
-      return;
-    }
-    narrow(seed);
-    setSearchParams({ kind: undefined, tag: undefined }, { replace: true });
-  });
+  createEffect(
+    () => browseSeed({ kind: searchParams.kind, tag: searchParams.tag }),
+    (seed) => {
+      if (!seed) {
+        return;
+      }
+      narrow(seed);
+      setSearchParams({ kind: undefined, tag: undefined }, { replace: true });
+    },
+  );
   const selected = createMemo<SearchHit | null>(() => {
     const id = selectedId();
     return shown().find((hit) => hitId(hit) === id) ?? shown()[0] ?? null;
   });
-  const [detail] = createResource(selected, loadDetail);
+  const detail = createDeferred<HitDetail | undefined>(
+    () => {
+      const hit = selected();
+      return hit ? loadDetail(hit) : undefined;
+    },
+    { loadingValue: undefined },
+  );
 
   /**
    * The table that resolves `[[ID]]` to a title, the same one the note's own view reads. The scan
@@ -234,11 +243,8 @@ export default function Browse(): JSX.Element {
   wideEnough.addEventListener("change", onWidthChange);
   onCleanup(() => wideEnough.removeEventListener("change", onWidthChange));
 
-  /**
-   * Whether a row is the one shown on the right. Each row reading `selected()` itself would
-   * have every row re-run on each choice; through a selector only the two rows that changed do.
-   */
-  const isShown = createSelector(() => (twoPane() ? selected() : null));
+  /** The row shown on the right. A phone has no right, so it marks none. */
+  const shownBeside = createMemo(() => (twoPane() ? selected() : null));
 
   /** Opens what was found. A note is pointed at by the route as that one note, a Scrawl entry as its day. */
   const open = (hit: SearchHit): void => {
@@ -282,7 +288,7 @@ export default function Browse(): JSX.Element {
               <button
                 type="button"
                 class="browse-chip"
-                aria-pressed={filter().kinds.includes(facet.value)}
+                aria-pressed={filter().kinds.includes(facet.value) ? "true" : "false"}
                 onClick={() => chooseKind(facet.value)}
               >
                 <Icon name={HIT_ICONS[facet.value]} size={13} />
@@ -302,7 +308,9 @@ export default function Browse(): JSX.Element {
                 <button
                   type="button"
                   class="browse-chip"
-                  aria-pressed={filter().tags.some((own) => sameTag(own, facet.value))}
+                  aria-pressed={
+                    filter().tags.some((own) => sameTag(own, facet.value)) ? "true" : "false"
+                  }
                   onClick={() => chooseTag(facet.value)}
                 >
                   #{facet.value}
@@ -323,7 +331,7 @@ export default function Browse(): JSX.Element {
               <button
                 type="button"
                 class="browse-chip"
-                aria-pressed={filter().period === period}
+                aria-pressed={filter().period === period ? "true" : "false"}
                 onClick={() => choosePeriod(period)}
               >
                 {periodLabel(period)}
@@ -350,8 +358,7 @@ export default function Browse(): JSX.Element {
             {(hit) => (
               <button
                 type="button"
-                class="browse-row"
-                classList={{ "browse-row--active": isShown(hit) }}
+                class={["browse-row", { "browse-row--active": shownBeside() === hit }]}
                 onClick={() => (twoPane() ? setSelectedId(hitId(hit)) : open(hit))}
               >
                 <KindDot kind={hit.kind} />
@@ -372,12 +379,12 @@ export default function Browse(): JSX.Element {
           </Show>
 
           {/* Do not say "nothing" until the read has finished */}
-          <Show when={!all.loading && shown().length === 0}>
+          <Show when={all() !== undefined && shown().length === 0}>
             <p class="browse-empty">{t().browse.empty}</p>
           </Show>
         </div>
 
-        <Show when={twoPane() ? selected() : null} keyed>
+        <Show when={shownBeside()} keyed>
           {(hit) => (
             <article class="browse-preview">
               <div class="browse-preview-meta">

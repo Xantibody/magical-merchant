@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { describe, it, expect, afterEach } from "vitest";
 import { locale, messages, resolveLocale, setLocale, t } from "./i18n";
 
@@ -23,18 +24,22 @@ describe("t", () => {
 
   it("returns the table for the active locale", () => {
     setLocale("ja");
+    flush();
     expect(t().common.save).toBe("保存");
     setLocale("en");
+    flush();
     expect(t().common.save).toBe("Save");
   });
 
   it("keeps the locale readable for anything that needs it", () => {
     setLocale("en");
+    flush();
     expect(locale()).toBe("en");
   });
 
   it("fills in the numbers a sentence needs", () => {
     setLocale("en");
+    flush();
     expect(t().scrawl.selectedCount(3)).toContain("3");
   });
 });

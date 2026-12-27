@@ -1,5 +1,6 @@
 import { createContext, createSignal, useContext, onCleanup } from "solid-js";
-import type { Accessor, JSX } from "solid-js";
+import type { Accessor } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { NO_FILTER } from "./browse";
 import type { BrowseFilter } from "./browse";
 import type { PaletteScope } from "./search-scope";
@@ -234,12 +235,9 @@ export interface Shell {
 
 const ShellContext = createContext<Shell>();
 
+/** Throws outside `<ShellProvider>`: the context has no default. */
 export function useShell(): Shell {
-  const shell = useContext(ShellContext);
-  if (!shell) {
-    throw new Error("useShell must be used inside <ShellProvider>");
-  }
-  return shell;
+  return useContext(ShellContext);
 }
 
 export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
@@ -352,5 +350,5 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
     leave: leaveHandlers.run,
   };
 
-  return <ShellContext.Provider value={shell}>{props.children}</ShellContext.Provider>;
+  return <ShellContext value={shell}>{props.children}</ShellContext>;
 }

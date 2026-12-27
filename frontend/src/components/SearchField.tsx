@@ -1,13 +1,14 @@
 import {
+  createDeferred,
   createEffect,
   createMemo,
-  createResource,
+  isPending,
   createSignal,
   For,
-  onMount,
+  onSettled,
   Show,
 } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import GlyphText from "./GlyphText";
 import Icon from "./Icon";
 import KindDot from "./KindDot";
@@ -146,7 +147,7 @@ function HitExcerpt(props: { hit: SearchHit; word: string }): JSX.Element {
 export default function SearchField(props: SearchFieldProps): JSX.Element {
   // The seed is only the first value; the field owns the condition from there
   const [text, setText] = createSignal("");
-  const [tags, setTags] = createSignal<string[]>(props.seed.tags ?? []);
+  const [tags, setTags] = createSignal<string[]>(() => props.seed.tags ?? []);
   const [kind, setKind] = createSignal<SearchKind>("all");
   const [period, setPeriod] = createSignal<SearchPeriod | null>(null);
   const [cursor, setCursor] = createSignal<number | null>(null);
@@ -160,13 +161,14 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
   });
   const listing = (): boolean => hasCondition(condition());
 
-  const [hits] = createResource(
-    () => ({ text: word(), tags: tags(), kind: kind(), period: period() }),
-    runSearch,
+  const hits = createDeferred<SearchHit[] | undefined>(
+    () => runSearch({ text: word(), tags: tags(), kind: kind(), period: period() }),
+    { loadingValue: undefined },
   );
-  const found = (): SearchHit[] => hits.latest ?? [];
+  const found = (): SearchHit[] => hits() ?? [];
   /** Whether what is on screen answers what is in the field. */
-  const settled = (): boolean => word() === text() && !hits.loading;
+  const settled = (): boolean =>
+    word() === text() && hits() !== undefined && !isPending(() => hits());
 
   const searchWord = createMemo(() => searchRequest(word(), [])?.query ?? "");
 
@@ -190,12 +192,12 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
   const opener = document.activeElement;
 
   // Focus moves inside the keydown that opened it, so that key's character lands in the input
-  onMount(() => inputRef?.focus());
+  onSettled(() => {
+    inputRef?.focus();
+  });
 
-  createEffect(() => {
-    listRef
-      ?.querySelector(`[data-row="${String(active())}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+  createEffect(active, (row) => {
+    listRef?.querySelector(`[data-row="${String(row)}"]`)?.scrollIntoView({ block: "nearest" });
   });
 
   /** Only Esc and the × go back. After opening a record, the keys belong to that record. */
@@ -333,7 +335,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                 <button
                   type="button"
                   class="search-chip"
-                  aria-pressed={kind() === one}
+                  aria-pressed={kind() === one ? "true" : "false"}
                   onClick={() => narrow(() => setKind(one))}
                 >
                   {kindLabel(one)}
@@ -348,7 +350,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                 <button
                   type="button"
                   class="search-chip"
-                  aria-pressed={period() === one}
+                  aria-pressed={period() === one ? "true" : "false"}
                   onClick={() => narrow(() => setPeriod((own) => (own === one ? null : one)))}
                 >
                   {periodLabel(one)}
@@ -371,8 +373,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                 {(command, i) => (
                   <button
                     type="button"
-                    class="palette-row"
-                    classList={{ "palette-row--active": active() === i() }}
+                    class={["palette-row", { "palette-row--active": active() === i() }]}
                     data-row={i()}
                     onClick={() => runRow(i())}
                   >
@@ -397,8 +398,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                   return (
                     <button
                       type="button"
-                      class="palette-row"
-                      classList={{ "palette-row--active": active() === row() }}
+                      class={["palette-row", { "palette-row--active": active() === row() }]}
                       data-row={row()}
                       data-hit={hitId(hit)}
                       onClick={() => runRow(row())}

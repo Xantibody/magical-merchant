@@ -1,7 +1,9 @@
-import { createEffect, createResource, createSignal, For, onCleanup, Show } from "solid-js";
-import { A, useSearchParams } from "@solidjs/router";
+import { createEffect, createSignal, For, refresh, Show, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import { useSearchParams } from "@solidjs/router";
 import Icon from "../components/Icon";
 import type { IconName } from "../components/Icon";
+import { createAside } from "../lib/aside";
 import { errorText, typedInvoke } from "../lib/commands";
 import type { GlyphSummary } from "../lib/commands";
 import {
@@ -24,7 +26,6 @@ import { Row } from "./settings/Rows";
 import SyncPage, { createSyncSettings } from "./settings/SyncPage";
 import { getVersion } from "@tauri-apps/api/app";
 import "../styles/settings.css";
-import type { JSX } from "solid-js";
 
 const UNDO_MS = 5000;
 
@@ -57,7 +58,9 @@ export default function Settings(): JSX.Element {
   // open: the nav rows change the page without touching the URL, so the query is a
   // starting point, not the state
   const [searchParams] = useSearchParams();
-  const requestedPage = SETTINGS_PAGES.find((id) => id === searchParams[SETTINGS_PAGE_PARAM]);
+  const requestedPage = untrack(() =>
+    SETTINGS_PAGES.find((id) => id === searchParams[SETTINGS_PAGE_PARAM]),
+  );
   /** The page shown. Mobile shows only the list until one is opened (`settings--page`). */
   const [page, setPage] = createSignal<SettingsPage>(requestedPage ?? "general");
   const [pageOpen, setPageOpen] = createSignal(requestedPage !== undefined);
@@ -70,49 +73,44 @@ export default function Settings(): JSX.Element {
   // On a phone a page is a level over the list of pages: the round way out at the foot and a
   // stroke to the right go back to the list, with the list showing through under the page as it
   // slides (61)
-  createEffect(() => {
-    if (wide() || !pageOpen()) {
-      shell.setHeaderBack(null);
-      shell.setBackStage(null);
-      return;
-    }
-    shell.setHeaderBack(() => setPageOpen(false));
-    shell.setBackStage(() => {
-      if (!pageRef) {
-        return null;
+  createEffect(
+    () => !wide() && pageOpen(),
+    (level) => {
+      if (!level) {
+        return;
       }
-      rootRef?.classList.add("settings--peek");
-      return {
-        page: pageRef,
-        under: navRef,
-        done: (commit) => {
-          rootRef?.classList.remove("settings--peek");
-          if (commit) {
-            setPageOpen(false);
-          }
-        },
+      shell.setHeaderBack(() => setPageOpen(false));
+      shell.setBackStage(() => {
+        if (!pageRef) {
+          return null;
+        }
+        rootRef?.classList.add("settings--peek");
+        return {
+          page: pageRef,
+          under: navRef,
+          done: (commit) => {
+            rootRef?.classList.remove("settings--peek");
+            if (commit) {
+              setPageOpen(false);
+            }
+          },
+        };
+      });
+      return () => {
+        shell.setHeaderBack(null);
+        shell.setBackStage(null);
       };
-    });
-  });
-  onCleanup(() => {
-    shell.setHeaderBack(null);
-    shell.setBackStage(null);
-  });
-  const [templates] = createResource(() => typedInvoke("list_templates"));
+    },
+  );
+  const templates = createAside(() => typedInvoke("list_templates"));
   /**
    * Returns the version from tauri.conf.json as is. It matches the release tag, so
-   * it tells which build is on the device. If it cannot be read, it is left empty
-   * and the foot of the nav is hidden with it: Settings failing to open is worse
-   * than the version not showing
+   * it tells which build is on the device. If it cannot be read, the foot of the nav
+   * is hidden with it: Settings failing to open is worse than the version not showing
    */
-  const [version] = createResource(async () => {
-    try {
-      return await getVersion();
-    } catch {
-      return "";
-    }
-  });
-  const [glyphList, { refetch: refetchGlyphs }] = createResource(() => typedInvoke("list_glyphs"));
+  const version = createAside(() => getVersion());
+  const glyphList = createAside(() => typedInvoke("list_glyphs"));
+  const refetchGlyphs = (): Promise<unknown> => refresh(glyphList);
   /** Names hidden from the list while their deletion is still undoable. */
   const [hiddenGlyphs, setHiddenGlyphs] = createSignal<string[]>([]);
   const [pendingGlyph, setPendingGlyph] = createSignal<PendingGlyph | null>(null);
@@ -242,7 +240,7 @@ export default function Settings(): JSX.Element {
     <>
       {/* Template management is its own screen (`ROUTES.TEMPLATES`). This is the
           entry to it, and the whole row is pressable */}
-      <A
+      <a
         href={ROUTES.TEMPLATES}
         class="settings-row settings-row--link"
         aria-label={t().templates.manage}
@@ -255,7 +253,7 @@ export default function Settings(): JSX.Element {
           <span>{t().templates.count((templates() ?? []).length)}</span>
           <Icon name="caret-right" size={14} />
         </div>
-      </A>
+      </a>
 
       <Row label={t().settings.glyphs} desc={t().settings.glyphsHint} tall>
         <Show
@@ -420,15 +418,14 @@ export default function Settings(): JSX.Element {
   };
 
   return (
-    <div class="settings" classList={{ "settings--page": pageOpen() }} ref={rootRef}>
+    <div class={["settings", { "settings--page": pageOpen() }]} ref={rootRef}>
       <nav class="settings-nav" aria-label={t().settings.title} ref={navRef}>
         <h1 class="settings-title">{t().settings.title}</h1>
         <For each={SETTINGS_PAGES}>
           {(id) => (
             <button
               type="button"
-              class="settings-nav-row"
-              classList={{ "settings-nav-row--on": page() === id }}
+              class={["settings-nav-row", { "settings-nav-row--on": page() === id }]}
               aria-current={page() === id ? "page" : undefined}
               onClick={() => {
                 setPage(id);

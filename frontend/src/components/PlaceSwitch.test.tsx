@@ -1,17 +1,20 @@
 import { describe, it, expect, afterEach, beforeAll, afterAll } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@solidjs/testing-library";
 import { cdp, page } from "vitest/browser";
-import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
-import { createSignal, Show } from "solid-js";
+import { memoryHistory } from "@solidjs/router";
+import { createSignal, flush, Show } from "solid-js";
 import type { Setter } from "solid-js";
 import PlaceSwitch from "./PlaceSwitch";
 import { ringChoices } from "../lib/ring";
 import type { RingChoice } from "../lib/ring";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
+import { landing } from "../test-landing";
+import { TestRouter } from "../test-router";
+import type { TestHistory } from "../test-router";
 
 interface Mounted {
-  history: ReturnType<typeof createMemoryHistory>;
+  history: TestHistory;
   shell: () => Shell | undefined;
   jots: () => number;
 }
@@ -27,21 +30,20 @@ function petals(onJot: () => void): RingChoice[] {
 }
 
 function mount(at: string): Mounted {
-  const history = createMemoryHistory();
-  history.set({ value: at });
+  const history = memoryHistory(at);
   let held: Shell | undefined;
   let jots = 0;
   render(() => (
     <ShellProvider>
-      <MemoryRouter history={history}>
-        <Route
-          path="*"
-          component={() => {
-            held = useShell();
+      <TestRouter
+        history={history}
+        screens={{
+          "*": () => {
+            held = landing(useShell());
             return <PlaceSwitch choices={petals(() => (jots += 1))} />;
-          }}
-        />
-      </MemoryRouter>
+          },
+        }}
+      />
     </ShellProvider>
   ));
   return { history, shell: () => held, jots: () => jots };
@@ -70,11 +72,11 @@ async function holdAndSlide(
   to: () => { clientX: number; clientY: number },
 ): Promise<void> {
   const base = { pointerType: "touch", bubbles: true, pointerId: 3, button: 0 };
-  button.dispatchEvent(new PointerEvent("pointerdown", { ...base, ...centre(button) }));
+  fireEvent(button, new PointerEvent("pointerdown", { ...base, ...centre(button) }));
   await pause(420);
   const end = to();
-  button.dispatchEvent(new PointerEvent("pointermove", { ...base, ...end }));
-  button.dispatchEvent(new PointerEvent("pointerup", { ...base, ...end }));
+  fireEvent(button, new PointerEvent("pointermove", { ...base, ...end }));
+  fireEvent(button, new PointerEvent("pointerup", { ...base, ...end }));
   fireEvent.click(button);
 }
 
@@ -175,23 +177,23 @@ describe("PlaceSwitch", () => {
   it("hands its slot over and takes it back when it goes", () => {
     const slots: (HTMLElement | undefined)[] = [];
     const [shown, setShown] = createSignal(true);
-    const history = createMemoryHistory();
     render(() => (
       <ShellProvider>
-        <MemoryRouter history={history}>
-          <Route
-            path="*"
-            component={() => (
+        <TestRouter
+          screens={{
+            "*": () => (
               <Show when={shown()}>
                 <PlaceSwitch slot={(slot) => slots.push(slot)} choices={[]} />
               </Show>
-            )}
-          />
-        </MemoryRouter>
+            ),
+          }}
+        />
       </ShellProvider>
     ));
+    flush();
 
     setShown(false);
+    flush();
 
     expect(slots).toHaveLength(2);
     expect(slots[0]?.classList.contains("place-switch-slot")).toBe(true);
@@ -204,12 +206,10 @@ function mountPill(): Setter<boolean> {
   const [stretched, setStretched] = createSignal(false);
   render(() => (
     <ShellProvider>
-      <MemoryRouter>
-        <Route path="*" component={() => <PlaceSwitch stretched={stretched()} choices={[]} />} />
-      </MemoryRouter>
+      <TestRouter screens={{ "*": () => <PlaceSwitch stretched={stretched()} choices={[]} /> }} />
     </ShellProvider>
   ));
-  return setStretched;
+  return landing({ setStretched }).setStretched;
 }
 
 const moving = (selector: string): number =>

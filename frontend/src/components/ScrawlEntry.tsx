@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import HoldButton from "./HoldButton";
 import Icon from "./Icon";
 import TagText from "./TagText";
@@ -110,10 +110,10 @@ function sameMeta(a: MetaSegment[], b: MetaSegment[]): boolean {
 }
 
 export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
-  const meta = createMemo(() => entryMeta(props.item.context, places.nameOf), undefined, {
+  const meta = createMemo(() => entryMeta(props.item.context, places.nameOf), {
     equals: sameMeta,
   });
-  const brief = createMemo(() => briefMeta(props.item.context, places.nameOf), undefined, {
+  const brief = createMemo(() => briefMeta(props.item.context, places.nameOf), {
     equals: sameMeta,
   });
   /** Everything recorded, in words: the brief line's tooltip on a wide window. */
@@ -156,7 +156,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
       <button
         type="button"
         class="swipe-action"
-        tabIndex={-1}
+        tabindex={-1}
         onClick={() => {
           closeSwipedRows();
           props.onPromote();
@@ -170,7 +170,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
         hint={t().palm.holdShort}
         icon="trash"
         danger
-        tabIndex={-1}
+        tabindex={-1}
         onConfirm={() => {
           closeSwipedRows();
           void props.onDelete();
@@ -184,13 +184,15 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
       {/* Mounted for the one row a stroke has picked, not for every line of every day */}
       <Show when={!props.selecting && armed()}>{behind()}</Show>
       <div
-        class="entry swipe-face"
+        class={[
+          "entry swipe-face",
+          {
+            "entry--fresh": props.fresh === true,
+            "entry--selected": props.selected,
+            "entry--promoted": props.notes.length > 0,
+          },
+        ]}
         data-entry={props.item.id}
-        classList={{
-          "entry--fresh": props.fresh === true,
-          "entry--selected": props.selected,
-          "entry--promoted": props.notes.length > 0,
-        }}
       >
         <span class="entry-time">{props.item.time.slice(0, 5)}</span>
         <span class="entry-rail" aria-hidden="true">
@@ -204,7 +206,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
             <button
               type="button"
               class="entry-select"
-              aria-pressed={props.selected}
+              aria-pressed={props.selected ? "true" : "false"}
               onClick={() => props.onToggle()}
             >
               <Icon name={props.selected ? "check-circle" : "circle"} size={16} />
