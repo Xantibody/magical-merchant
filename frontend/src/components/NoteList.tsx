@@ -218,11 +218,13 @@ export default function NoteList(props: NoteListProps): JSX.Element {
           `.detail-body`, a container that claims no role */}
       <div class="list-scroll" ref={listScrollRef} role="presentation" onKeyDown={onListKeyDown}>
         <Show when={props.groups.length} fallback={<EmptyNotes kind={props.kind} />}>
-          <For each={props.groups}>
+          {/* Reread on every return to the window and every sync, into new objects each time.
+              Followed by what they are, the rows stand: the focus on one, a stroke that opened it */}
+          <For each={props.groups} keyed={(group) => group.label}>
             {(group) => (
               <>
-                <div class="list-group-label">{group.label}</div>
-                <For each={group.items}>
+                <div class="list-group-label">{group().label}</div>
+                <For each={group().items} keyed={(item) => item.id}>
                   {(item) => {
                     const [armed, armRef] = createArmed();
                     return (
@@ -239,7 +241,7 @@ export default function NoteList(props: NoteListProps): JSX.Element {
                               tabindex={-1}
                               onClick={() => {
                                 closeSwipedRows();
-                                props.onWriteRow(item as NoteItem);
+                                props.onWriteRow(item() as NoteItem);
                               }}
                             >
                               <Icon name="pencil" size={15} />
@@ -256,9 +258,9 @@ export default function NoteList(props: NoteListProps): JSX.Element {
                               onConfirm={() => {
                                 closeSwipedRows();
                                 if (props.kind === "note") {
-                                  props.onPromoteRow(item as NoteItem);
+                                  props.onPromoteRow(item() as NoteItem);
                                 } else {
-                                  props.onDeleteRow(item as NoteItem);
+                                  props.onDeleteRow(item() as NoteItem);
                                 }
                               }}
                             />
@@ -269,13 +271,13 @@ export default function NoteList(props: NoteListProps): JSX.Element {
                           class={[
                             "list-row swipe-face",
                             {
-                              "list-row--selected": props.selectedId === item.id,
+                              "list-row--selected": props.selectedId === item().id,
                             },
                           ]}
-                          data-id={item.id}
-                          onClick={() => props.onSelect(item as NoteItem)}
+                          data-id={item().id}
+                          onClick={() => props.onSelect(item() as NoteItem)}
                         >
-                          <span class="list-row-title">{itemTitle(item)}</span>
+                          <span class="list-row-title">{itemTitle(item())}</span>
                         </button>
                       </div>
                     );

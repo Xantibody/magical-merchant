@@ -413,7 +413,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                   {listing() ? t().palette.commands : t().search.places}
                 </div>
               </Show>
-              <For each={commands()}>
+              <For each={commands()} keyed={(command) => command.id}>
                 {(command, i) => (
                   <button
                     type="button"
@@ -422,21 +422,21 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                       {
                         "palette-row--active": lit(i()),
                         "palette-row--place": !listing(),
-                        "palette-row--fault": command.fault === true,
+                        "palette-row--fault": command().fault === true,
                       },
                     ]}
                     data-row={i()}
-                    aria-current={command.here ? "page" : undefined}
+                    aria-current={command().here ? "page" : undefined}
                     onClick={() => runRow(i())}
                   >
-                    <Show when={wide() && command.icon}>
+                    <Show when={wide() && command().icon}>
                       {(icon) => <Icon name={icon()} size={16} />}
                     </Show>
                     <span class="palette-row-text">
-                      <span class="palette-row-label">{command.label}</span>
+                      <span class="palette-row-label">{command().label}</span>
                     </span>
                     <Show when={wide()}>
-                      <span class="palette-row-meta">{command.shortcut}</span>
+                      <span class="palette-row-meta">{command().shortcut}</span>
                     </Show>
                   </button>
                 )}

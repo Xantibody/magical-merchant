@@ -1,3 +1,4 @@
+import { createSignal, flush } from "solid-js";
 import { describe, it, expect, afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { render, fireEvent, cleanup, screen, waitFor } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
@@ -479,6 +480,31 @@ describe("SearchField on a phone", () => {
   });
 
   // The word was pressed to go somewhere: a keyboard coming up would cover half the way
+  // A sync failing meanwhile adds its row on top. The place under the thumb is still that place
+  it("keeps the places standing when a failure joins them", () => {
+    mockIPC(() => []);
+    const [listed, setListed] = createSignal<FootPlace[]>(phonePlaces());
+    render(() => (
+      <SearchField
+        seed={{ places: true }}
+        commands={[]}
+        places={listed()}
+        onOpen={vi.fn<() => void>()}
+        onClose={vi.fn<() => void>()}
+      />
+    ));
+    const scrawl = screen.getByRole("button", { name: "Scrawl" });
+
+    setListed([
+      { id: "fault", label: "同期に失敗", fault: true, run: vi.fn<() => void>() },
+      ...phonePlaces(),
+    ]);
+    flush();
+
+    expect(rowTexts()).toStrictEqual(["同期に失敗", "設定", "Note", "Scrawl"]);
+    expect(screen.getByRole("button", { name: "Scrawl" })).toBe(scrawl);
+  });
+
   it("keeps the keyboard down when called for the places, and brings it for a search", () => {
     const { input } = call({ places: true });
     expect(document.activeElement).not.toBe(input);

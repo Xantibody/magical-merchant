@@ -1278,6 +1278,20 @@ describe("Workspace › 外から書き換わったノートの読み直し", ()
     }
   });
 
+  // The list is reread on every return to the window and every sync. A hand stepping through it
+  // with ↓ stays on its row, and so does a row a stroke has opened
+  it("keeps the list's rows, and the focus on one, when the list is reread", async () => {
+    await viewNoteA();
+    const row = await rowOf(TITLE_A);
+    row.focus();
+
+    shell?.refreshData();
+
+    await waitFor(() => expect(countOf("list_notes")).toBe(2));
+    await sleep(100);
+    expect(document.activeElement).toBe(row);
+  });
+
   // dataVersion rises on every return to the window, and the list is reread each time. A
   // title table rebuilt with nothing changed in it would draw the whole body again, diagrams
   // included, and swap the figure out under the reader
