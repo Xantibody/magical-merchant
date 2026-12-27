@@ -5,7 +5,7 @@ use base64::engine::general_purpose::STANDARD as B64;
 use magical_merchant_core::domain::device::{PlaceCache, place_key, place_names, visited_places};
 use magical_merchant_core::domain::note::read_note_section;
 use magical_merchant_core::domain::search::{HitKind, HitOrder, SearchFilter, search_by_score};
-use magical_merchant_core::utils::clock::Day;
+use magical_merchant_core::utils::clock::{Day, Stamp};
 use magical_merchant_core::utils::frontmatter;
 use magical_merchant_core::{
     DRAFT, GlyphFormat, GlyphName, NoteFilename, NoteKind, OpenedNote, Provenance, Revision,
@@ -125,30 +125,6 @@ impl McpServer {
         }
     }
 
-    fn create(
-        &self,
-        kind: NoteKind,
-        param: &CreateNoteParam,
-    ) -> Result<Json<CreatedNoteOutput>, String> {
-        let created = notes::create(
-            &self.data_dir,
-            kind,
-            &param.body,
-            param.tags.as_deref().unwrap_or_default(),
-            // This goes through the same `notes::create` as the CLI, so without naming the
-            // source a note written by an agent cannot be told from one written by hand
-            Provenance {
-                source: Some(Source::Mcp),
-                ..Provenance::default()
-            },
-        )
-        .map_err(err)?
-        .ok_or_else(|| "body is empty".to_string())?;
-        Ok(Json(CreatedNoteOutput {
-            filename: created.as_str().to_string(),
-        }))
-    }
-
     fn places(&self) -> PlaceCache {
         place_names::load(&self.data_dir)
     }
@@ -187,6 +163,22 @@ impl McpServer {
             })
             .collect())
     }
+}
+
+/// The CLI creates through the same functions, so without naming the source a note written
+/// by an agent cannot be told from one written by hand.
+fn by_agent() -> Provenance<'static> {
+    Provenance {
+        source: Some(Source::Mcp),
+        ..Provenance::default()
+    }
+}
+
+fn created(note: Option<NoteFilename>) -> Result<Json<CreatedNoteOutput>, String> {
+    let filename = note.ok_or_else(|| "body is empty".to_string())?;
+    Ok(Json(CreatedNoteOutput {
+        filename: filename.as_str().to_string(),
+    }))
 }
 
 // --- Parameter types ---
@@ -282,12 +274,26 @@ pub(crate) struct RangeParam {
     limit: Option<usize>,
 }
 
-#[derive(Deserialize, schemars::JsonSchema)]
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 pub(crate) struct CreateNoteParam {
     /// Markdown body. The first line should be a `# Title` heading — that is
     /// the note's title. Fenced `mermaid` code blocks render as diagrams;
     /// `[[YYYYMMDD_HHMMSS]]` links another note by filename stem; `:name:`
     /// renders a registered glyph image (see `list_glyphs` for the names).
+    body: String,
+    /// Tags to record in the frontmatter (without the `#`). Tags written as
+    /// `#tag` in the body are picked up automatically.
+    tags: Option<Vec<String>>,
+    /// When it was written, for a record from somewhere else: RFC 3339 with the
+    /// offset it was written in, e.g. `2019-05-04T12:00:00+09:00`. It becomes the
+    /// filename, which never changes. Leave it out for something new.
+    time: Option<String>,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct CreateCodexParam {
+    /// Markdown body, written as for `create_note`. The first line should be a
+    /// `# Title` heading.
     body: String,
     /// Tags to record in the frontmatter (without the `#`). Tags written as
     /// `#tag` in the body are picked up automatically.
@@ -389,6 +395,16 @@ fn parse_period(
         (Some(from), Some(to)) if from > to => Err(format!("'from' ({from}) is after 'to' ({to})")),
         period => Ok(period),
     }
+}
+
+/// A time with no offset is refused rather than read in this machine's: the server may run
+/// in another time zone than the one the record was written in.
+fn parse_time(text: &str) -> Result<Stamp, String> {
+    Stamp::parse_strict(text).map_err(|e| {
+        format!(
+            "Invalid time '{text}': {e}. Pass RFC 3339 with the offset it was written in, e.g. 2019-05-04T12:00:00+09:00"
+        )
+    })
 }
 
 fn parse_filename(text: &str) -> Result<NoteFilename, String> {
@@ -635,24 +651,44 @@ impl McpServer {
 
     #[tool(
         name = "create_note",
-        description = "Create a new note from a Markdown body (first line `# Title`); returns its filename"
+        description = "Create a new note from a Markdown body (first line `# Title`); returns its filename. For a record written earlier, somewhere else, pass its `time`"
     )]
     fn create_note(
         &self,
         Parameters(param): Parameters<CreateNoteParam>,
     ) -> Result<Json<CreatedNoteOutput>, String> {
-        self.create(NoteKind::Note, &param)
+        let time = param.time.as_deref().map(parse_time).transpose()?;
+        let tags = param.tags.unwrap_or_default();
+        let note = match time {
+            Some(time) => notes::create_at(&self.data_dir, time, &param.body, &tags, by_agent()),
+            None => notes::create(
+                &self.data_dir,
+                NoteKind::Note,
+                &param.body,
+                &tags,
+                by_agent(),
+            ),
+        };
+        created(note.map_err(err)?)
     }
 
     #[tool(
         name = "create_codex",
-        description = "Create a new Codex, a document that grows and keeps versions, from a Markdown body (first line `# Title`); returns its filename. It starts with no version: only a person commits one"
+        description = "Create a new Codex, a document that grows and keeps versions, from a Markdown body (first line `# Title`); returns its filename. It starts with no version: only a person commits one. For a document written earlier, use create_note with its `time`, then promote_to_codex"
     )]
     fn create_codex(
         &self,
-        Parameters(param): Parameters<CreateNoteParam>,
+        Parameters(param): Parameters<CreateCodexParam>,
     ) -> Result<Json<CreatedNoteOutput>, String> {
-        self.create(NoteKind::Codex, &param)
+        let tags = param.tags.unwrap_or_default();
+        let codex = notes::create(
+            &self.data_dir,
+            NoteKind::Codex,
+            &param.body,
+            &tags,
+            by_agent(),
+        );
+        created(codex.map_err(err)?)
     }
 
     #[tool(
@@ -1436,6 +1472,7 @@ mod tests {
             .create_note(Parameters(CreateNoteParam {
                 body: "# 図\n```mermaid\ngraph TD; A-->B;\n```".to_string(),
                 tags: Some(vec!["Diagram".to_string()]),
+                time: None,
             }))
             .unwrap()
             .0;
@@ -1448,13 +1485,55 @@ mod tests {
         assert!(body.starts_with("# 図\n```mermaid"));
     }
 
+    /// A record written on paper, or in another app, belongs on its own day. The filename is
+    /// the creation time and never changes, so this is the only moment to say it.
+    #[test]
+    fn a_note_written_elsewhere_keeps_the_time_it_was_written() {
+        let tmp = TempDir::new().unwrap();
+
+        let out = writable(tmp.path())
+            .create_note(Parameters(CreateNoteParam {
+                body: "# 昔のメモ".to_string(),
+                time: Some("2019-05-04T12:00:00+09:00".to_string()),
+                ..CreateNoteParam::default()
+            }))
+            .unwrap()
+            .0;
+
+        assert_eq!(out.filename, "20190504_120000.md");
+        let filename = NoteFilename::parse(&out.filename).unwrap();
+        let meta = magical_merchant_core::read_note_meta(tmp.path(), &filename).unwrap();
+        assert_eq!(meta.time.rfc3339(), "2019-05-04T12:00:00+09:00");
+        assert_eq!(meta.source, Some("mcp".to_string()));
+    }
+
+    /// Read as UTC, or as this machine's clock, it would name the note wrong for good.
+    #[test]
+    fn a_time_without_its_offset_is_refused_and_nothing_is_written() {
+        let tmp = TempDir::new().unwrap();
+
+        for time in ["2019-05-04T12:00:00", "2019-05-04", "yesterday"] {
+            let refused = writable(tmp.path())
+                .create_note(Parameters(CreateNoteParam {
+                    body: "# 昔のメモ".to_string(),
+                    time: Some(time.to_string()),
+                    ..CreateNoteParam::default()
+                }))
+                .err()
+                .unwrap();
+            assert!(refused.contains("offset"), "{refused}");
+        }
+
+        assert!(!tmp.path().join("data/notes").exists());
+    }
+
     #[test]
     fn an_empty_body_is_not_a_note() {
         let tmp = TempDir::new().unwrap();
 
         let result = writable(tmp.path()).create_note(Parameters(CreateNoteParam {
             body: "  \n".to_string(),
-            tags: None,
+            ..CreateNoteParam::default()
         }));
 
         assert_eq!(result.err(), Some("body is empty".to_string()));
@@ -1476,6 +1555,7 @@ mod tests {
             .create_note(Parameters(CreateNoteParam {
                 body: "before".to_string(),
                 tags: Some(vec!["keep".to_string()]),
+                time: None,
             }))
             .unwrap()
             .0;
@@ -1541,7 +1621,7 @@ mod tests {
         let created = server
             .create_note(Parameters(CreateNoteParam {
                 body: "before".to_string(),
-                tags: None,
+                ..CreateNoteParam::default()
             }))
             .unwrap()
             .0;
@@ -1680,7 +1760,7 @@ mod tests {
         let created = server
             .create_note(Parameters(CreateNoteParam {
                 body: "before".to_string(),
-                tags: None,
+                ..CreateNoteParam::default()
             }))
             .unwrap()
             .0;
@@ -2047,7 +2127,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
 
         let filename = writable(tmp.path())
-            .create_codex(Parameters(CreateNoteParam {
+            .create_codex(Parameters(CreateCodexParam {
                 body: "# 育つ文書".to_string(),
                 tags: None,
             }))
@@ -2067,7 +2147,7 @@ mod tests {
     fn an_empty_body_is_not_a_codex() {
         let tmp = TempDir::new().unwrap();
 
-        let result = writable(tmp.path()).create_codex(Parameters(CreateNoteParam {
+        let result = writable(tmp.path()).create_codex(Parameters(CreateCodexParam {
             body: "  \n".to_string(),
             tags: None,
         }));
@@ -2643,7 +2723,7 @@ mod tests {
         let created = server
             .create_note(Parameters(CreateNoteParam {
                 body: "before".to_string(),
-                tags: None,
+                ..CreateNoteParam::default()
             }))
             .unwrap()
             .0;
@@ -2675,7 +2755,7 @@ mod tests {
         let created = server
             .create_note(Parameters(CreateNoteParam {
                 body: "before".to_string(),
-                tags: None,
+                ..CreateNoteParam::default()
             }))
             .unwrap()
             .0;

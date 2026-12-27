@@ -590,7 +590,7 @@ edit:
 
 | Tool                | Description                                                                                                         |
 | ------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| `create_note`       | Create a note from a Markdown body (first line `# Title`)                                                           |
+| `create_note`       | Create a note from a Markdown body (first line `# Title`), at the `time` it was written if that was not now         |
 | `create_codex`      | Create a Codex from a Markdown body                                                                                 |
 | `promote_to_codex`  | Turn a note into a Codex, keeping its ID and body; there is no way back                                             |
 | `add_scrawl`        | Append an entry to today's Scrawl; it cannot be edited or removed from here                                         |

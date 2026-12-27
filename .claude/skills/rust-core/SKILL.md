@@ -49,7 +49,8 @@ runs, so the terminal and the app say the same things about the machine.
 Only the coordinate is missing there; see `notes.rs::context`. `import`
 additionally carries the creation time (core `create_note_at`): a note's
 filename is its creation time and its permanent ID, so a note written
-elsewhere can only keep its date if the creating call takes one. It reads
+elsewhere can only keep its date if the creating call takes one (the MCP
+`create_note`'s `time` goes the same way). It reads
 the body from stdin and prints the filename; quirks of any particular
 source format belong in a conversion script, not in the binary. A refused
 edit (stale, empty, editor failure) keeps the scratch file and prints its
