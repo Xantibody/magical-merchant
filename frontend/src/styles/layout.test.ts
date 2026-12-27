@@ -317,19 +317,24 @@ describe("the shell on a wide window", () => {
   });
 
   // One ground, one line. A shadow, a corner or a second tone would be another thing to read
-  it("parts the list from the page by a line and nothing else", () => {
-    mountSheet(PLACES, LIST, NOTE_PAGE);
-    const list = getComputedStyle(element(".foot-sheet-list"));
+  it.each([
+    ["the list", LIST],
+    ["the places alone", ""],
+  ])("parts %s from the page beside it by a line and nothing else", (_, list) => {
+    mountSheet(PLACES, list, NOTE_PAGE);
     const sheet = getComputedStyle(element(".foot-sheet"));
 
-    expect(list.borderRightWidth).toBe("1px");
-    expect(list.borderRightColor).toBe(token("--app-rule"));
+    // Without it, words the sheet lies over are cut mid-letter and read as broken
+    expect(sheet.borderRightWidth).toBe("1px");
+    expect(sheet.borderRightColor).toBe(token("--app-rule"));
     expect(sheet.backgroundColor).toBe(token("--app-surface"));
-    expect([list.borderRadius, list.boxShadow, sheet.boxShadow]).toStrictEqual([
-      "0px",
-      "none",
-      "none",
-    ]);
+    expect([sheet.borderRadius, sheet.boxShadow]).toStrictEqual(["0px", "none"]);
+  });
+
+  it("draws that line once where the list is", () => {
+    mountSheet(PLACES, LIST, NOTE_PAGE);
+
+    expect(getComputedStyle(element(".foot-sheet-list")).borderRightWidth).toBe("0px");
   });
 
   it("lines the word up with the titles over it", () => {
@@ -363,8 +368,9 @@ describe("the shell on a wide window", () => {
 
     expect(element(".detail-pane").getBoundingClientRect()).toStrictEqual(before);
     expect([before.left, before.right]).toStrictEqual([0, 1280]);
+    expect([list.left, list.top]).toStrictEqual([0, 0]);
     // However long a title is, it is cut: the column is as wide as every other list
-    expect([list.left, list.top, list.right]).toStrictEqual([0, 0, 300]);
+    expect(element(".foot-sheet").getBoundingClientRect().right).toBe(300);
     expect(list.bottom).toBe(element(".foot-sheet-body").getBoundingClientRect().top);
     expect(element(".foot-sheet-list .list-pane").getBoundingClientRect().height).toBeGreaterThan(
       400,

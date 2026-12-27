@@ -59,12 +59,14 @@
   display: none;
 }
 
-/* A wide window's sheet is as wide as the list it stands under, and wider only for its keys */
+/* A wide window's sheet is as wide as the list it stands under, and wider only for its keys. The
+   page goes on beside it, so the line over it runs down that side too */
 @media (min-width: 768px) {
   .foot-sheet:not(.foot-sheet--full) {
     width: max-content;
     min-width: var(--list-w);
     max-width: 480px;
+    border-right: 1px solid var(--app-rule);
   }
 }
 
@@ -74,15 +76,14 @@
   border-top: none;
 }
 
-/* A wide window's list, over the places: the whole height of the window, parted from the page by
-   one line and from the places by another. What is in it never makes the sheet wider */
+/* A wide window's list, over the places: the whole height of the window, parted from the places
+   by a line. What is in it never makes the sheet wider */
 .foot-sheet-list {
   display: flex;
   flex: 1;
   flex-direction: column;
   min-height: 0;
   contain: inline-size;
-  border-right: 1px solid var(--app-rule);
   border-bottom: 1px solid var(--app-rule);
 }
 
