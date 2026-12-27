@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeAll, beforeEach, afterEach, onTestFinished } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from "vitest";
 import { page } from "vitest/browser";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
@@ -35,17 +35,6 @@ const deleted: string[] = [];
 let deleteRefusal: Error | undefined;
 /** Every `delete_template` that was refused, by filename. */
 const refusedDeletes: string[] = [];
-/** Rejections no one caught, while a test listens for them. */
-const uncaught: unknown[] = [];
-
-/**
- * The event is the proof that no one caught the rejection. preventDefault keeps it from
- * reaching the runner as an error of its own.
- */
-function holdUncaught(event: PromiseRejectionEvent): void {
-  event.preventDefault();
-  uncaught.push(event.reason);
-}
 /** Drafts as core keeps them, by filename. Seed one to open a template that has a draft. */
 const drafts = new Map<string, { body: string; tags: string[] }>();
 const discardedDrafts: string[] = [];
@@ -244,7 +233,6 @@ function reset(): void {
   deleted.length = 0;
   deleteRefusal = undefined;
   refusedDeletes.length = 0;
-  uncaught.length = 0;
   drafts.clear();
   discardedDrafts.length = 0;
   renamed.length = 0;
@@ -949,21 +937,18 @@ describe("Templates › 削除", () => {
     expect(deleted).toHaveLength(0);
   });
 
-  // What a refused delete does today: nothing catches the rejection, so the row stays hidden
-  // until the screen is left and no failure is reported. 48 turns this expectation over
-  it("keeps the row hidden when the delete is refused", async () => {
+  // Kept hidden, a template still on disk would read as deleted until the screen is left
+  it("brings the row back and says so when the delete is refused", async () => {
     deleteRefusal = Object.assign(new Error("template not found"), { kind: "missing" });
-    globalThis.addEventListener("unhandledrejection", holdUncaught);
-    onTestFinished(() => globalThis.removeEventListener("unhandledrejection", holdUncaught));
     await openDaily();
 
     await holdDelete();
     await waitFor(() => expect(screen.getByText("テンプレートを削除しました")).toBeDefined());
     await vi.advanceTimersByTimeAsync(5000);
 
-    await waitFor(() => expect(uncaught).toStrictEqual([deleteRefusal]));
+    await waitFor(() => expect(screen.getByText("「daily」を削除できませんでした")).toBeDefined());
     expect(refusedDeletes).toStrictEqual(["daily.md"]);
-    expect(names()).toStrictEqual([]);
+    expect(names()).toStrictEqual(["daily"]);
   });
 });
 

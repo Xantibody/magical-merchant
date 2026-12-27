@@ -556,9 +556,17 @@ export default function Templates(): JSX.Element {
     // would leave an undo that no longer undoes anything. Tests run the grace out themselves
     const commit = setTimeout(() => {
       void (async () => {
-        await typedInvoke("delete_template", { filename: row.filename });
+        let refused = false;
+        try {
+          await typedInvoke("delete_template", { filename: row.filename });
+        } catch {
+          refused = true;
+        }
         await Promise.all([refresh(templates), refresh(drafts)]);
         setHidden((files) => files.filter((file) => file !== row.filename));
+        if (refused) {
+          shell.showToast(t().notes.deleteFailed(row.name));
+        }
       })();
     }, UNDO_MS);
 
