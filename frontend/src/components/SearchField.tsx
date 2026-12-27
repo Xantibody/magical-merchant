@@ -177,8 +177,8 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
   });
   // An answer stands until the next one lands, and a phone's field just emptied lists none
   const found = (): SearchHit[] => (wide() || listing() ? hits.found() : []);
-  /** Whether what is on screen answers what is in the field. */
-  const settled = (): boolean => word() === text() && hits.landed();
+  /** Whether what is on screen answers what is in the field. A phone's places ask nothing. */
+  const settled = (): boolean => word() === text() && (hits.landed() || !(wide() || listing()));
 
   const searchWord = createMemo(() => searchRequest(word(), [])?.query ?? "");
 
@@ -271,7 +271,9 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
     } else if (e.key === "Backspace" && inInput && !text() && last !== undefined) {
       e.preventDefault();
       narrow(() => setTags((own) => own.slice(0, -1)));
-    } else if (e.key === "Enter" && inInput) {
+    } else if (e.key === "Enter" && (inInput || e.target === rootRef)) {
+      // The box itself has the focus when a phone lists the places. A button under the focus
+      // answers its own Enter
       e.preventDefault();
       // Before the results land, the first row is not what Enter was aimed at. Nor is a place
       // a phone lists without lighting it

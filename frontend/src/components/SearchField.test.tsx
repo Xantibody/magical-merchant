@@ -479,7 +479,6 @@ describe("SearchField on a phone", () => {
     expect(asked).toStrictEqual([]);
   });
 
-  // The word was pressed to go somewhere: a keyboard coming up would cover half the way
   // A sync failing meanwhile adds its row on top. The place under the thumb is still that place
   it("keeps the places standing when a failure joins them", () => {
     mockIPC(() => []);
@@ -505,6 +504,7 @@ describe("SearchField on a phone", () => {
     expect(screen.getByRole("button", { name: "Scrawl" })).toBe(scrawl);
   });
 
+  // The word was pressed to go somewhere: a keyboard coming up would cover half the way
   it("keeps the keyboard down when called for the places, and brings it for a search", () => {
     const { input } = call({ places: true });
     expect(document.activeElement).not.toBe(input);
@@ -520,6 +520,23 @@ describe("SearchField on a phone", () => {
     const { onClose } = call({ listed, places: true });
 
     fireEvent.click(screen.getByRole("button", { name: "Note" }));
+
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(listed[1]?.run).toHaveBeenCalledTimes(1);
+  });
+
+  // A narrow window has a keyboard too. The focus is on the list then, not on the field
+  it("goes to the place the arrows lit on an Enter, and to none before they do", () => {
+    const listed = phonePlaces();
+    const { onClose } = call({ listed, places: true });
+    const list = document.activeElement as HTMLElement;
+
+    fireEvent.keyDown(list, { key: "Enter" });
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(list, { key: "ArrowDown" });
+    expect(document.querySelector(".palette-row--active")?.textContent).toBe("Note");
+    fireEvent.keyDown(list, { key: "Enter" });
 
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(listed[1]?.run).toHaveBeenCalledTimes(1);
