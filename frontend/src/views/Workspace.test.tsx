@@ -1209,11 +1209,11 @@ describe("Workspace › 保存の見え方", () => {
   });
 
   /**
-   * The save state is worn by the status dot, which lives outside this
-   * view (`AppLayout`). The hand-off goes through the shell, so this checks the landing
+   * The save state is said outside this view, by `AppLayout`.
+   * The hand-off goes through the shell, so this checks the landing
    * reached it.
    */
-  it("hands the landing to the shell for the dot outside this view", async () => {
+  it("hands the landing to the shell, which says it outside this view", async () => {
     await openNoteA();
     expect(shell?.saveState().status).toBe("idle");
 
@@ -2309,8 +2309,8 @@ describe("Workspace › Codex の版", () => {
   });
 
   /**
-   * The tab and this key are the ways into the history. A badge floats
-   * at the tab's shoulder when `Cmd` is held, so the key must work, and fold it again.
+   * The tab and this key are the ways into the history. The board ⌘ calls prints the key, so it
+   * must work, and fold the history again.
    */
   it("opens and folds the history from ⌘⇧H", async () => {
     await openCodexC();
@@ -3457,7 +3457,7 @@ describe("Workspace › ステータスの詳細に渡す状態", () => {
   it("hands over a plain Note's state with nothing on", async () => {
     await viewNoteA();
 
-    await waitFor(() => expect(shell?.noteState()?.title).toBe(TITLE_A));
+    await waitFor(() => expect(shell?.noteState()).not.toBeNull());
     expect(shell?.noteState()).toMatchObject({
       version: undefined,
       comparing: undefined,
@@ -3475,7 +3475,7 @@ describe("Workspace › ステータスの詳細に渡す状態", () => {
 
     navigateTo?.(`/?file=${FILE_B}`);
 
-    await waitFor(() => expect(shell?.noteState()?.title).toBe("(空の Note)"));
+    await waitFor(() => expect(shownTitle()).toBe("(空の Note)"));
   });
 
   it("says when the map is laid alongside", async () => {

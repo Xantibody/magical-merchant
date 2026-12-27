@@ -265,7 +265,7 @@ const ja = {
     noVersions: "版なし",
     noVersionsHint: "まだ版がありません。いまの本文が最初の版になります。",
     close: "閉じる",
-    /** "Version 4". The spine row, the meta line, and the description of the list's mark. */
+    /** "Version 4". The spine row and the status details. */
     versionN: (n: number) => `版 ${n}`,
     /** "+312 B from version 4". The distance from the latest version. */
     deltaFromLatest: (n: number, delta: number) => `版 ${n} から ${sizeDelta(delta)}`,
@@ -290,7 +290,7 @@ const ja = {
     restoreShort: "戻す",
     /** The foot of the panel while the history tab is open. */
     historyFoot: "版を押すと本文で比べる · Esc で閉じる",
-    /** What compare mode calls itself. The compare bar and the dot's details show it. */
+    /** What compare mode calls itself. The compare bar and the status details show it. */
     comparing: (n: number) => `版 ${n} と比較中`,
     /** "3 lines added · 1 line removed". The lines moved between the chosen version and the draft. */
     lineDelta: (added: number, removed: number): string =>
@@ -368,11 +368,10 @@ const ja = {
     backToList: "一覧に戻る",
   },
   tags: {
-    /** The label over the meta line's suggestions. */
+    /** The label over the suggestions. */
     suggestLabel: "使ったことのあるタグ",
     addNew: (q: string) => `「${q}」を新しく追加`,
     footHint: "本文の #タグ は本文側で編集 · ↑↓ Enter Esc",
-    /** The `+ tag` at the end of the meta line. */
     /** The dashed chip in the phone's panel screen. */
     add: "追加",
     /** A tag that comes from the body's `#tag`. It cannot be removed from here. */

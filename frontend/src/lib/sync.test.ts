@@ -28,7 +28,7 @@ const tauri = globalThis as unknown as TauriInternals;
 const CONNECTED = { bucket_url: "https://r2.example/notes", region: "auto", key_id: "key-id" };
 
 describe("syncAlertText", () => {
-  // The toast names what stopped; the reason stays one press away, on the dot
+  // The toast names what stopped; the reason stays one press away, in the status details
   it("names each way a sync can stop", () => {
     expect(syncAlertText("error")).toBe(t().sync.failed);
     expect(syncAlertText("no-key")).toBe(t().sync.noKey);
@@ -422,7 +422,7 @@ describe("createSyncState a key lost while away", () => {
     });
     expect(state.alertVersion()).toBe(1);
 
-    // Every return on desktop is a focus change. The dot keeps saying it; the toast does not
+    // Every return on desktop is a focus change. The mark at the foot stays; the toast does not
     state.resume();
     await vi.waitFor(() => {
       expect(keyChecks()).toBe(3);
@@ -1034,7 +1034,7 @@ describe("createSyncState leaving the app", () => {
   });
 
   // The keyring can take its time at launch. A round started meanwhile would end before
-  // anyone listens, and the dot would say "syncing" from then on
+  // anyone listens, and the state would read "syncing" from then on
   it("starts no round for a network that comes back before it can hear one end", async () => {
     localStorage.setItem("sync-unsent", "1");
     config.sync_on_start = false;

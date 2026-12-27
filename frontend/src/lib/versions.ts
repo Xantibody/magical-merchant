@@ -70,8 +70,8 @@ export function spanSince(time: string, now: Date): Span {
 }
 
 /**
- * The meta line's "+312 B from version 4". If unmoved, "version 4"; if none, "no versions".
- * The status dot's details get the same words, handed over through `shell.noteState`.
+ * "+312 B from version 4", for the status details and a phone's sheet. If unmoved, "version 4"; if none, "no versions".
+ * The words reach the details through `shell.noteState`.
  */
 export function versionStatusLabel(status: VersionStatus): string {
   if (status.count === 0) {

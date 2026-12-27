@@ -7,7 +7,6 @@ const nothing = (): void => {
 /** What Workspace hands the shell for an open note, for a test that opens none. */
 export function noteState(overrides: Partial<NoteState> = {}): NoteState {
   return {
-    title: "",
     kind: "note",
     writing: false,
     map: false,

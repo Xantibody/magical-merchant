@@ -29,7 +29,7 @@ interface NoteStripProps {
 export default function NoteStrip(props: NoteStripProps): JSX.Element {
   const shell = useShell();
 
-  /** The panel's name, which is also what its toggle and the phone's meta line say. */
+  /** The panel's name, which is also what its toggle says. */
   const panelLabel = (): string => (props.kind === "codex" ? t().codex.panel : t().notes.panel);
 
   return (

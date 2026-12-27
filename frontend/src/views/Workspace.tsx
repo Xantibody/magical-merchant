@@ -188,8 +188,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   /** The time of the last save that succeeded. The number in "saved at 21:40". */
   const [savedAt, setSavedAt] = createSignal("");
 
-  // The save state also shows on the status dot (AppLayout). That sits outside this screen, so it
-  // is passed through the shell. Leaving resets it to idle: carried over, a screen nobody is
+  // The save state is said outside this screen (AppLayout), so it is passed through the shell.
+  // Leaving resets it to idle: carried over, a screen nobody is
   // writing on would keep saying "saved at 21:40"
   createEffect(
     () => ({ status: saveStatus(), at: savedAt() }),
@@ -881,7 +881,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   };
 
   /**
-   * Opens the panel on its settings tab, docked. A state in the dot's details leads to its switch
+   * Opens the panel on its settings tab, docked. A state in the status details leads to its switch
    * this way, and ⌘⇧I to the details.
    */
   const openSettings = (details = false): void => {
@@ -1059,7 +1059,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     return revertable() ? undefined : t().notes.revertNeedsEdit;
   };
 
-  // The dot's details (AppLayout) say what state the note is in, so a closed panel hides nothing.
+  // The status details (AppLayout) say what state the note is in, so a closed panel hides nothing.
   // Leaving the surface clears it, the way the save state is cleared
   createEffect(
     () => {
@@ -1070,7 +1070,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       const status = kind() === "codex" ? versionStatus() : undefined;
       const compared = historyOpen() ? compareLine().join(" · ") : "";
       return {
-        title: noteTitle() || t().notes.untitled,
         kind: kind(),
         writing: writing(),
         version: status ? versionStatusLabel(status) : undefined,
@@ -1135,7 +1134,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * The keys that act on the open note. They are taken here because the target is "the one note
    * now selected": AppLayout's table holds only what means the same on every screen.
    *
-   * The keys badged here are chosen not to collide with Milkdown (#211). Even so, the editor is
+   * The keys here are chosen not to collide with Milkdown (#211). Even so, the editor is
    * given precedence (`defaultPrevented`) so that when the editor takes more keys later, this
    * does not snatch keystrokes away in the middle of writing.
    *
@@ -1754,8 +1753,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                 </Show>
 
                 {/* A save that went well is not said on a phone. One that failed is, here, since
-                    the writing screen has no word at its foot to carry the mark; a wide window's
-                    status dot says it */}
+                    the writing screen has no word at its foot to carry the mark; a wide window
+                    keeps its word there */}
                 <Show when={!twoPane() && saveStatus() === "failed"}>
                   <p class="detail-save-failed" role="alert">
                     {t().status.saveFailed}

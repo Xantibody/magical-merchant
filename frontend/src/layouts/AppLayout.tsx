@@ -17,7 +17,7 @@ import {
   watchCaptured,
 } from "../lib/capture-window";
 import SheetGrip from "../components/SheetGrip";
-import { StatusDetails, StatusLinks, faultWords, stateWords } from "../components/StatusDot";
+import { StatusDetails, StatusLinks } from "../components/StatusDetails";
 import SyncPopover from "../components/SyncPopover";
 import SyncProgressLine from "../components/SyncProgressLine";
 import UndoToast from "../components/UndoToast";
@@ -41,6 +41,7 @@ import {
 import { ROUTES, routeLabel, settingsPage } from "../lib/routes";
 import { footPlaces } from "../lib/foot-places";
 import { pageRows, placeRows } from "../lib/key-rows";
+import { faultWords, stateWords } from "../lib/state-words";
 import type { KeyRow } from "../lib/key-rows";
 import { ringChoices } from "../lib/ring";
 import { toTop } from "../lib/scrawl-scroll";
@@ -97,7 +98,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   onCleanup(() => media.removeEventListener("change", onSchemeChange));
 
   // A failure is the one thing that interrupts (ADR 0011). A toast passes on its own where the
-  // popover stood over the page; the dot stays red. Only an alert speaks, not every status
+  // popover stood over the page; the mark at the foot stays. Only an alert speaks, not every status
   createEffect(sync.alertVersion, (version) => {
     if (version > 0) {
       shell.showToast(syncAlertText(sync.status()));

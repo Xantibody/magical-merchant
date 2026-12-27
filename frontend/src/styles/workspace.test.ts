@@ -477,7 +477,6 @@ describe("the note panel", () => {
               </div>
             </div>
           </main>
-          <button class="status-dot"></button>
         </div>
       </div>`;
     return element(".note-panel");
@@ -502,13 +501,6 @@ describe("the note panel", () => {
     expect(style.visibility).toBe("hidden");
     expect(style.pointerEvents).toBe("none");
     expect(style.transform).toBe("matrix(1, 0, 0, 1, 24, 0)");
-  });
-
-  // The dot floats over the panel's corner, so what the panel ends with must stop short of it
-  it("leaves the corner to the status dot", () => {
-    const panel = mountPanel("open");
-
-    expect(Number.parseInt(getComputedStyle(panel).paddingBottom, 10)).toBeGreaterThanOrEqual(36);
   });
 });
 

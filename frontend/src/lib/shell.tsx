@@ -10,7 +10,7 @@ import type { LeaveHandlers } from "./leave";
 import type { SaveStatus } from "./note-session";
 import type { BackStage } from "./palm-gestures";
 
-/** The save state the status dot wears, and the time of the last successful save. */
+/** The save state, for the mark and the details, and the time of the last successful save. */
 interface SaveState {
   status: SaveStatus;
   /** A clock time such as "22:18". It means something only when `status` is `savedAt`. */
@@ -25,11 +25,6 @@ const IDLE_SAVE: SaveState = { status: "idle", at: "" };
  * those in AppLayout, so they meet here the way the save state does. `null` while no note is open.
  */
 export interface NoteState {
-  /**
-   * The note's title: a phone's bar, folded while the page is read, says it beside the save's
-   * words (56), so what is read and whether it is kept are one glance at the foot.
-   */
-  title: string;
   kind: NoteKind;
   /** Whether the writing screen is up. */
   writing: boolean;
@@ -198,7 +193,7 @@ export interface Shell {
   noteState: Accessor<NoteState | null>;
   setNoteState: (bar: NoteState | null) => void;
   /**
-   * Where the save landed. `Workspace` writes it and the status dot (`AppLayout`) shows it,
+   * Where the save landed. `Workspace` writes it and `AppLayout` says it (`lib/state-words.ts`),
    * so they meet here. Leaving the surface resets it to `idle`: carried over, a screen that
    * saved nothing would keep saying "saved at 22:18".
    */

@@ -80,7 +80,7 @@ let calls: { cmd: string; args: Record<string, unknown> }[];
 let refused: Set<string>;
 
 const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
-  // Connected, with its key: the first-run card stays away and the dot reads "synced"
+  // Connected, with its key: the first-run card stays away and the state reads "synced"
   get_sync_config: () => ({
     bucket_url: "https://r2.invalid/notes",
     region: "auto",

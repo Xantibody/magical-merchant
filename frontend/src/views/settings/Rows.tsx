@@ -15,7 +15,7 @@ import { ToggleGroup } from "@kobalte/core/toggle-group";
  * A choice of three or fewer. Not enough to justify a menu that opens to pick from.
  *
  * AIDEV-NOTE: do not add `data-key` inside a ToggleGroup. Kobalte looks up the
- * roving focus target by `[data-key]`, so it collides with the Cmd badge marker
+ * roving focus target by `[data-key]`, and would take ours for one of its own items
  */
 export function Seg<T extends string>(props: {
   label: string;

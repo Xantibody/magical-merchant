@@ -47,7 +47,7 @@ const SHORTCUTS = {
   noteNext: { key: "arrowdown" },
 } as const satisfies Record<string, Shortcut>;
 
-/** An arrow key's own name does not read. These are the spellings the badge prints. */
+/** An arrow key's own name does not read. These are the spellings a board prints. */
 const PRINTED: Partial<Record<string, string>> = {
   arrowup: "↑",
   arrowdown: "↓",

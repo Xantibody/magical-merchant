@@ -56,7 +56,7 @@ export interface SyncState {
   alertVersion: Accessor<number>;
 }
 
-/** What the toast says when a round stops. The reason itself stays in the dot's details. */
+/** What the toast says when a round stops. The reason itself stays in the status details. */
 export function syncAlertText(status: SyncStatus): string {
   if (status === "no-key") {
     return t().sync.noKey;
@@ -147,7 +147,7 @@ export function createSyncState(onSynced: () => void): SyncState {
   /**
    * No key that works: found out at launch, on a return, or from a round the bucket refused.
    * The alert fires once per episode, on the way in. Every return on desktop is a focus
-   * change, and repeating it on each would be nagging; the dot carries the warning in between.
+   * change, and repeating it on each would be nagging; the mark at the foot stays in between.
    * A device with both switches off syncs by hand and meets the refusal there, so it is not told
    */
   const enterNoKey = (text: string): void => {

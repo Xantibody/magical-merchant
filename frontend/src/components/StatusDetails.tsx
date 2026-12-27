@@ -4,29 +4,9 @@ import Icon from "./Icon";
 import type { IconName } from "./Icon";
 import { useShell } from "../lib/shell";
 import type { NoteState } from "../lib/shell";
-import type { SaveStatus } from "../lib/note-session";
-import type { SyncStatus } from "../lib/sync";
+import { saveLine } from "../lib/state-words";
 import { t } from "../lib/i18n";
 import { MODE_LABELS, ROUTES } from "../lib/routes";
-
-/** What the dot says: everything landed, something is on its way, or something failed. */
-export type DotTone = "ok" | "busy" | "failed";
-
-/**
- * Folds the save and the sync into one of three tones. A failure wins over work in flight,
- * because a red dot is the only one that asks for anything. `needs-setup` is not a failure:
- * a device that never asked for sync would otherwise stay red forever. Neither is `offline`: it
- * passes without the user, and until then the sync is still to come, which is what grey says.
- */
-export function dotTone(save: SaveStatus, sync: SyncStatus): DotTone {
-  if (save === "failed" || sync === "error" || sync === "no-key") {
-    return "failed";
-  }
-  if (save === "saving" || sync === "syncing" || sync === "offline") {
-    return "busy";
-  }
-  return "ok";
-}
 
 interface LinksProps {
   onScrawl: () => void;
@@ -58,79 +38,6 @@ export function StatusLinks(props: LinksProps): JSX.Element {
   );
 }
 
-/** The sync half of the status in words. Empty where there is nothing to say yet. */
-export function syncLine(sync: SyncStatus): string {
-  switch (sync) {
-    case "syncing": {
-      return t().sync.syncing;
-    }
-    case "error": {
-      return t().sync.failed;
-    }
-    case "offline": {
-      return t().sync.offline;
-    }
-    case "no-key": {
-      return t().sync.noKey;
-    }
-    case "needs-setup": {
-      // This device keeps everything to itself: no sync to speak of
-      return "";
-    }
-    default: {
-      // success, and idle (set up, nothing in flight): the details say the same
-      return t().sync.synced;
-    }
-  }
-}
-
-function saveLine(status: SaveStatus, at: string): string {
-  switch (status) {
-    case "saving": {
-      return t().common.saving;
-    }
-    case "failed": {
-      return t().status.saveFailed;
-    }
-    case "saved":
-    case "savedAt": {
-      return t().notes.savedAt(at);
-    }
-    default: {
-      return "";
-    }
-  }
-}
-
-/**
- * What failed, in words, or an empty string. It is all the page itself says of the state
- * (`FootLine`): while everything is kept there is nothing to do, so nothing is drawn. The save
- * comes first, because words that did not land are lost sooner than words that did not travel.
- */
-export function faultWords(save: SaveStatus, sync: SyncStatus): string {
-  if (dotTone(save, sync) !== "failed") {
-    return "";
-  }
-  return save === "failed" ? t().status.saveFailed : syncLine(sync);
-}
-
-/**
- * The whole state in one line, for the last row of a wide window's board. The time is the save's:
- * it is the half that changes while you write.
- */
-export function stateWords(save: { status: SaveStatus; at: string }, sync: SyncStatus): string {
-  const tone = dotTone(save.status, sync);
-  if (tone === "failed") {
-    return faultWords(save.status, sync);
-  }
-  if (tone === "busy") {
-    return sync === "offline" ? t().sync.offline : t().status.busy;
-  }
-  const kept = sync === "needs-setup" ? t().common.saved : t().status.ok;
-  const landed = save.status === "savedAt" || save.status === "saved";
-  return landed ? `${kept} ${save.at}` : kept;
-}
-
 /** A state that is on. Pressing it leads to its switch in the panel. */
 function StateRow(props: { icon: IconName; label: string; onOpen: () => void }): JSX.Element {
   return (
@@ -144,7 +51,7 @@ function StateRow(props: { icon: IconName; label: string; onOpen: () => void }):
 /**
  * The open note's part of the details: everything the bottom bar used to carry. ADR 0011 names
  * only the save time and the revert; the version, the commit and the states that are on have
- * no other home while the writing screen keeps the meta line and the panel shut (ADR 0012).
+ * no other home while the writing screen keeps the panel shut (ADR 0012).
  */
 function NoteDetails(props: { note: NoteState; run: (action: () => void) => void }): JSX.Element {
   const note = (): NoteState => props.note;
@@ -192,7 +99,7 @@ function NoteDetails(props: { note: NoteState; run: (action: () => void) => void
   );
 }
 
-/** What pressing the dot adds above the sync details. */
+/** What is kept and what is on, above the sync's own details. */
 export function StatusDetails(props: { onClose: () => void }): JSX.Element {
   const shell = useShell();
   const save = (): string => saveLine(shell.saveState().status, shell.saveState().at);

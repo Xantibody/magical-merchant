@@ -1,5 +1,5 @@
 /**
- * The actions callable from a key and from the palette. Without a single table, a badge
+ * The actions callable from a key and from the palette. Without a single table, a row
  * would say "Cmd+N" while the key does nothing. The table is also the shortcut list `?`
  * opens. Its labels follow the language, so it is built on each call and the caller memos it.
  */
