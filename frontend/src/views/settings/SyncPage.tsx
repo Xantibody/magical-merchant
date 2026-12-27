@@ -12,7 +12,7 @@ import type { Connection } from "../../lib/commands";
 import { t } from "../../lib/i18n";
 import { createWide } from "../../lib/media";
 import { useShell } from "../../lib/shell";
-import { syncErrorKind, syncErrorText } from "../../lib/sync-status";
+import { syncErrorText, unreadSettingsText } from "../../lib/sync-status";
 import { Row } from "./Rows";
 
 /** What R2 calls its one region, and most buckets anyone would type here are R2's. */
@@ -88,10 +88,10 @@ export function createSyncSettings({ setMessage, flash }: SettingsMessage): Sync
       const { bucket_url, region, key_id } = await typedInvoke("get_sync_config");
       setTyped({ bucket_url, region: region || USUAL_REGION, key_id, secret: "" });
     } catch (error) {
-      // Opened with nothing configured, it starts blank. Only a corrupt config is
-      // reported: if it looked like a blank one, connecting again would overwrite it
-      if (syncErrorKind(error) === "configCorrupt") {
-        setMessage(t().sync.configCorrupt);
+      // Opened with nothing configured, it starts blank
+      const unread = unreadSettingsText(error);
+      if (unread) {
+        setMessage(unread);
       }
     }
     try {

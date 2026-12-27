@@ -10,6 +10,7 @@ import {
   describeSyncResult,
   syncErrorKind,
   syncErrorText,
+  unreadSettingsText,
   wroteHere,
 } from "./sync-status";
 import type { SyncProgress, SyncResultPayload } from "./sync-status";
@@ -184,11 +185,10 @@ export function createSyncState(onSynced: () => void): SyncState {
         setMessage("");
       }
     } catch (error) {
-      // Showing a corrupt config as "not configured" would make the settings screen ask for
-      // it again, and that save would overwrite the file that could not be read
-      if (syncErrorKind(error) === "configCorrupt") {
+      const unread = unreadSettingsText(error);
+      if (unread) {
         setStatus("error");
-        setMessage(t().sync.configCorrupt);
+        setMessage(unread);
         return;
       }
       setStatus("needs-setup");

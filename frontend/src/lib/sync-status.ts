@@ -104,6 +104,19 @@ export function syncErrorText(err: unknown): string {
   return reasons[info.kind] ?? info.message;
 }
 
+/**
+ * What to say when the settings are there and could not be read. Null for any other failure.
+ *
+ * Shown as "not set up", they would be asked for again, and that save would overwrite them.
+ */
+export function unreadSettingsText(err: unknown): string | null {
+  const kind = syncErrorKind(err);
+  if (kind === "configCorrupt") {
+    return t().sync.configCorrupt;
+  }
+  return kind === "connectionFileUnread" ? syncErrorText(err) : null;
+}
+
 export function describeSyncError(err: unknown): SyncUiState {
   const info = toErrorInfo(err);
 

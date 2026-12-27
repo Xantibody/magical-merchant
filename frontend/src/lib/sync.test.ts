@@ -184,6 +184,22 @@ describe("createSyncState readiness", () => {
     expect(state.status()).toBe("error");
     dispose();
   });
+
+  // The device was given a connection, and nothing in the app's own settings is missing
+  it("reports a connection file that cannot be read instead of asking for setup", async () => {
+    handlers.get_sync_config = () => {
+      // oxlint-disable-next-line no-throw-literal
+      throw { kind: "connectionFileUnread", message: "Could not read the connection file" };
+    };
+
+    const { state, dispose } = mount();
+
+    await vi.waitFor(() => {
+      expect(state.message()).toBe(t().sync.reasons.connectionFileUnread);
+    });
+    expect(state.status()).toBe("error");
+    dispose();
+  });
 });
 
 describe("createSyncState auto sync after a busy result", () => {

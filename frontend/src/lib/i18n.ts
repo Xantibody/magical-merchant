@@ -432,6 +432,8 @@ const ja = {
         "バケットの URL ではありません。https:// で始まり、バケットの名前で終わるものを貼ってください",
       badConnectionCode:
         "接続コードではないか、途中で切れています。つないである端末でコピーし直してください",
+      connectionFileUnread:
+        "接続コードのファイルを読めません。Nix の設定が指す場所に、sops などがコードを置いているか確かめてください",
       notAuthenticated:
         "バケットが鍵を断りました。アクセスキー ID とシークレット、このバケットに書ける鍵かを確かめてください",
       noBucket: "その名前のバケットがありません。URL を確かめてください",
@@ -1104,6 +1106,8 @@ const en: Messages = {
         "This is not a bucket's URL. Paste the one that starts with https:// and ends with the bucket's name",
       badConnectionCode:
         "This is not a connection code, or not all of it. Copy it again on a connected device",
+      connectionFileUnread:
+        "The file with the connection code cannot be read. Check that sops, or whatever writes it, has put the code where your Nix configuration says",
       notAuthenticated:
         "The bucket refused the key. Check the access key ID, the secret, and that the key may write to this bucket",
       noBucket: "There is no bucket with that name. Check the URL",

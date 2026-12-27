@@ -16,6 +16,8 @@ let editable: boolean;
 /** What each command was called with, the reads left out. */
 let sent: [cmd: string, args: unknown][];
 let refusal: { kind: string } | null;
+/** Why the settings themselves could not be read. */
+let unread: { kind: string } | null;
 /** What a command that changes the connection waits for before it is over. */
 let pending: Promise<null> | null;
 
@@ -23,6 +25,9 @@ function mockCommands(): void {
   mockIPC((cmd, args) => {
     switch (cmd) {
       case "get_sync_config": {
+        if (unread) {
+          throw Object.assign(new Error("core's words"), unread);
+        }
         return config;
       }
       case "has_sync_key": {
@@ -85,6 +90,7 @@ describe("SyncPage", () => {
     editable = true;
     sent = [];
     refusal = null;
+    unread = null;
     pending = null;
     mockCommands();
   });
@@ -205,6 +211,18 @@ describe("SyncPage", () => {
       expect(sent).toStrictEqual([
         ["connect_sync", { connection: { ...BUCKET, secret: "secret" } }],
       ]),
+    );
+  });
+
+  // Blank fields and no word would read as a device nobody has connected yet
+  it("says that the file with the connection cannot be read", async () => {
+    unread = { kind: "connectionFileUnread" };
+    editable = false;
+
+    render(() => <Page />);
+
+    await waitFor(() =>
+      expect(screen.getByText(t().sync.reasons.connectionFileUnread)).toBeDefined(),
     );
   });
 
