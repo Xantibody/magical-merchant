@@ -6,11 +6,13 @@ import { emit } from "@tauri-apps/api/event";
 import { EVENTS } from "./events";
 import {
   AUTO_SYNC_DEBOUNCE_MS,
+  PROGRESS_AFTER_MS,
   RESUME_SYNC_INTERVAL_MS,
   createSyncState,
   syncAlertText,
 } from "./sync";
 import { typedInvoke } from "./commands";
+import type { SyncConfig } from "./commands";
 import type { SyncResultPayload } from "./sync-status";
 
 // The reason mockIPC is used instead of vi.mock is written in commands.test.ts
@@ -22,11 +24,14 @@ interface TauriInternals {
 }
 const tauri = globalThis as unknown as TauriInternals;
 
+/** The part of the settings that says a bucket was connected. */
+const CONNECTED = { bucket_url: "https://r2.example/notes", region: "auto", key_id: "key-id" };
+
 describe("syncAlertText", () => {
   // The toast names what stopped; the reason stays one press away, on the dot
   it("names each way a sync can stop", () => {
     expect(syncAlertText("error")).toBe(t().sync.failed);
-    expect(syncAlertText("signed-out")).toBe(t().sync.signedOut);
+    expect(syncAlertText("no-key")).toBe(t().sync.noKey);
     expect(syncAlertText("needs-setup")).toBe(t().sync.notConfigured);
   });
 });
@@ -97,8 +102,8 @@ describe("createSyncState readiness", () => {
   beforeEach(() => {
     calls = [];
     handlers = {
-      get_sync_config: () => ({ workers_url: "", auto_sync: false }),
-      auth_status: () => false,
+      get_sync_config: () => ({ bucket_url: "", region: "", key_id: "", auto_sync: false }),
+      has_sync_key: () => false,
     };
     mockCommands();
   });
@@ -117,17 +122,46 @@ describe("createSyncState readiness", () => {
     dispose();
   });
 
-  // The login lasts days, not forever. A device that was set up and lost it is not "local
-  // only": the user asked for sync, and needs-setup's quiet face would hide that it stopped
-  it("treats a set-up device without a login as signed out", async () => {
-    handlers.get_sync_config = () => ({ workers_url: "https://sync.example", auto_sync: true });
+  // Sync used to go through another server. A device set up for that one has no bucket, and
+  // the switches are how it still shows that its user wants to sync: they cannot be on for a
+  // device that never was. Left quiet, it would stop syncing without a word
+  it("tells a device that was asked to sync and has no bucket", async () => {
+    handlers.get_sync_config = () => ({
+      bucket_url: "",
+      region: "",
+      key_id: "",
+      auto_sync: true,
+      sync_on_start: true,
+    });
 
     const { state, dispose } = mount();
 
     await vi.waitFor(() => {
-      expect(state.status()).toBe("signed-out");
+      expect(state.alertVersion()).toBe(1);
     });
-    expect(state.message()).toBe(t().sync.notSignedIn);
+    expect(state.status()).toBe("needs-setup");
+
+    // Once a launch is enough. Every return on desktop is a focus change
+    state.resume();
+    await vi.waitFor(() => {
+      expect(calls.filter((c) => c === "get_sync_config")).toHaveLength(2);
+    });
+    expect(state.alertVersion()).toBe(1);
+    dispose();
+  });
+
+  // A backup or a config written by Nix brings the settings and not the key. That is not
+  // "local only": the user asked for sync, and needs-setup's quiet face would hide that it
+  // stopped
+  it("tells a connected device without its key apart from one never set up", async () => {
+    handlers.get_sync_config = () => ({ ...CONNECTED, auto_sync: true });
+
+    const { state, dispose } = mount();
+
+    await vi.waitFor(() => {
+      expect(state.status()).toBe("no-key");
+    });
+    expect(state.message()).toBe(t().sync.noKey);
     // Found out at launch: the popover opens, as it would for a sync that failed
     expect(state.alertVersion()).toBe(1);
     dispose();
@@ -156,8 +190,8 @@ describe("createSyncState auto sync after a busy result", () => {
   beforeEach(() => {
     calls = [];
     handlers = {
-      get_sync_config: () => ({ workers_url: "https://sync.example", auto_sync: true }),
-      auth_status: () => true,
+      get_sync_config: () => ({ ...CONNECTED, auto_sync: true }),
+      has_sync_key: () => true,
       sync_start: () => {
         // Another process was holding the same data directory. This is not a fault
         // oxlint-disable-next-line no-throw-literal
@@ -207,14 +241,14 @@ describe("createSyncState auto sync after a busy result", () => {
 });
 
 describe("createSyncState sync on start", () => {
-  let config: { workers_url: string; auto_sync: boolean; sync_on_start: boolean };
+  let config: SyncConfig;
 
   beforeEach(() => {
     calls = [];
-    config = { workers_url: "https://sync.example", auto_sync: false, sync_on_start: true };
+    config = { ...CONNECTED, auto_sync: false, sync_on_start: true };
     handlers = {
       get_sync_config: () => config,
-      auth_status: () => true,
+      has_sync_key: () => true,
       sync_start: () => null,
     };
     mockCommands();
@@ -241,21 +275,21 @@ describe("createSyncState sync on start", () => {
     const { dispose } = mount();
 
     await vi.waitFor(() => {
-      expect(listened).toContain(EVENTS.AUTH_SUCCESS);
+      expect(listened).toContain(EVENTS.SYNC_CONNECTION_CHANGED);
     });
     expect(syncStarts()).toBe(0);
     dispose();
   });
 
-  // Signed out, a sync can only fail, and the failure would pop the popover open on launch
-  it("does not sync on start before sign-in", async () => {
-    handlers.auth_status = () => false;
+  // Without the key a sync can only fail, and the failure would alert a second time
+  it("does not sync on start without the key", async () => {
+    handlers.has_sync_key = () => false;
     const { state, dispose } = mount();
 
     await vi.waitFor(() => {
-      expect(listened).toContain(EVENTS.AUTH_SUCCESS);
+      expect(listened).toContain(EVENTS.SYNC_CONNECTION_CHANGED);
     });
-    expect(state.status()).toBe("signed-out");
+    expect(state.status()).toBe("no-key");
     expect(syncStarts()).toBe(0);
     dispose();
   });
@@ -266,11 +300,11 @@ describe("createSyncState sync on return", () => {
     calls = [];
     handlers = {
       get_sync_config: () => ({
-        workers_url: "https://sync.example",
+        ...CONNECTED,
         auto_sync: false,
         sync_on_start: true,
       }),
-      auth_status: () => true,
+      has_sync_key: () => true,
       sync_start: () => null,
     };
     mockWindows("main");
@@ -339,22 +373,22 @@ describe("createSyncState sync on return", () => {
 
     // The return looks at the login first. Only once that is done can "no sync" mean anything
     await vi.waitFor(() => {
-      expect(calls.filter((c) => c === "auth_status")).toHaveLength(2);
+      expect(calls.filter((c) => c === "has_sync_key")).toHaveLength(2);
     });
     expect(syncStarts()).toBe(1);
     dispose();
   });
 });
 
-describe("createSyncState a login lost while away", () => {
-  let config: { workers_url: string; auto_sync: boolean; sync_on_start: boolean };
+describe("createSyncState a key lost while away", () => {
+  let config: SyncConfig;
 
   beforeEach(() => {
     calls = [];
-    config = { workers_url: "https://sync.example", auto_sync: true, sync_on_start: false };
+    config = { ...CONNECTED, auto_sync: true, sync_on_start: false };
     handlers = {
       get_sync_config: () => config,
-      auth_status: () => true,
+      has_sync_key: () => true,
       sync_start: () => null,
     };
     mockCommands();
@@ -364,48 +398,48 @@ describe("createSyncState a login lost while away", () => {
     clearMocks();
   });
 
-  const authChecks = (): number => calls.filter((c) => c === "auth_status").length;
+  const keyChecks = (): number => calls.filter((c) => c === "has_sync_key").length;
 
-  async function mountSignedIn(): Promise<ReturnType<typeof mount>> {
+  async function mountConnected(): Promise<ReturnType<typeof mount>> {
     const mounted = mount();
     await vi.waitFor(() => {
-      expect(authChecks()).toBe(1);
+      expect(keyChecks()).toBe(1);
     });
     expect(mounted.state.status()).toBe("idle");
     return mounted;
   }
 
-  // The login lasts days. It runs out while the phone is in a pocket, and nothing looks at it
-  // again until a sync fails. Coming back is the moment to look, and the popover is how it tells
-  it("notices on return that the login is gone and opens the popover once", async () => {
-    const { state, dispose } = await mountSignedIn();
-    handlers.auth_status = () => false;
+  // The keyring is outside the app and can be emptied while it is away. Coming back is the
+  // moment to look
+  it("notices on return that the key is gone and says so once", async () => {
+    const { state, dispose } = await mountConnected();
+    handlers.has_sync_key = () => false;
 
     state.resume();
 
     await vi.waitFor(() => {
-      expect(state.status()).toBe("signed-out");
+      expect(state.status()).toBe("no-key");
     });
     expect(state.alertVersion()).toBe(1);
 
-    // Every return on desktop is a focus change. The icon keeps saying it; the popover does not
+    // Every return on desktop is a focus change. The dot keeps saying it; the toast does not
     state.resume();
     await vi.waitFor(() => {
-      expect(authChecks()).toBe(3);
+      expect(keyChecks()).toBe(3);
     });
     expect(state.alertVersion()).toBe(1);
     dispose();
   });
 
-  it("goes back to idle when the login is there again", async () => {
-    const { state, dispose } = await mountSignedIn();
-    handlers.auth_status = () => false;
+  it("goes back to idle when the key is there again", async () => {
+    const { state, dispose } = await mountConnected();
+    handlers.has_sync_key = () => false;
     state.resume();
     await vi.waitFor(() => {
-      expect(state.status()).toBe("signed-out");
+      expect(state.status()).toBe("no-key");
     });
 
-    handlers.auth_status = () => true;
+    handlers.has_sync_key = () => true;
     state.resume();
 
     await vi.waitFor(() => {
@@ -417,15 +451,183 @@ describe("createSyncState a login lost while away", () => {
   // Someone who turned both switches off syncs by hand, and will meet the refusal there
   it("stays quiet when the user asked for no automatic sync", async () => {
     config.auto_sync = false;
-    const { state, dispose } = await mountSignedIn();
-    handlers.auth_status = () => false;
+    const { state, dispose } = await mountConnected();
+    handlers.has_sync_key = () => false;
 
     state.resume();
 
     await vi.waitFor(() => {
-      expect(state.status()).toBe("signed-out");
+      expect(state.status()).toBe("no-key");
     });
     expect(state.alertVersion()).toBe(0);
+    dispose();
+  });
+});
+
+describe("createSyncState another connection", () => {
+  beforeEach(() => {
+    calls = [];
+    handlers = {
+      get_sync_config: () => ({ ...CONNECTED, auto_sync: false, sync_on_start: false }),
+      has_sync_key: () => true,
+      sync_start: () => null,
+    };
+    mockWindows("main");
+    mockIPC(
+      (cmd) => {
+        calls.push(cmd);
+        return handlers[cmd]?.();
+      },
+      { shouldMockEvents: true },
+    );
+  });
+
+  afterEach(() => {
+    clearMocks();
+  });
+
+  const syncStarts = (): number => calls.filter((c) => c === "sync_start").length;
+
+  async function mountReady(): Promise<ReturnType<typeof mount>> {
+    const mounted = mount();
+    await vi.waitFor(() => {
+      expect(calls).toContain("has_sync_key");
+    });
+    return mounted;
+  }
+
+  // Whoever connects a bucket wants to see it work, whatever the switches say
+  it("syncs at once when a bucket was connected", async () => {
+    handlers.get_sync_config = () => ({ bucket_url: "", region: "", key_id: "" });
+    const { state, dispose } = mount();
+    await vi.waitFor(() => {
+      expect(state.status()).toBe("needs-setup");
+    });
+
+    handlers.get_sync_config = () => ({ ...CONNECTED, auto_sync: false, sync_on_start: false });
+    await vi.waitFor(async () => {
+      await emit(EVENTS.SYNC_CONNECTION_CHANGED);
+      expect(syncStarts()).toBe(1);
+    });
+    expect(state.status()).toBe("syncing");
+    dispose();
+  });
+
+  it("falls quiet when the bucket was left", async () => {
+    const { state, dispose } = await mountReady();
+
+    handlers.get_sync_config = () => ({ bucket_url: "", region: "", key_id: "" });
+    await vi.waitFor(async () => {
+      await emit(EVENTS.SYNC_CONNECTION_CHANGED);
+      expect(state.status()).toBe("needs-setup");
+    });
+
+    expect(state.alertVersion()).toBe(0);
+    expect(syncStarts()).toBe(0);
+    dispose();
+  });
+
+  // The key is on the device, only the bucket no longer takes it (revoked). Looking at the
+  // device again finds nothing wrong, and lifting the block there would fail and alert on
+  // every return
+  it("keeps a key the bucket refused as unusable until the connection changes", async () => {
+    handlers.get_sync_config = () => ({ ...CONNECTED, auto_sync: true, sync_on_start: false });
+    const { state, dispose } = await mountReady();
+    await vi.waitFor(async () => {
+      await emit(EVENTS.SYNC_ERROR, { kind: "notAuthenticated", message: "refused" });
+      expect(state.status()).toBe("no-key");
+    });
+    expect(state.alertVersion()).toBe(1);
+
+    const looked = calls.filter((c) => c === "has_sync_key").length;
+    state.resume();
+    await vi.waitFor(() => {
+      expect(calls.filter((c) => c === "has_sync_key").length).toBeGreaterThan(looked);
+    });
+    await Promise.resolve();
+    expect(state.status()).toBe("no-key");
+    expect(state.alertVersion()).toBe(1);
+
+    await emit(EVENTS.SYNC_CONNECTION_CHANGED);
+    await vi.waitFor(() => {
+      expect(state.status()).toBe("syncing");
+    });
+    dispose();
+  });
+});
+
+describe("createSyncState how far a long sync has come", () => {
+  beforeEach(() => {
+    calls = [];
+    handlers = {
+      get_sync_config: () => ({ ...CONNECTED, auto_sync: false, sync_on_start: false }),
+      has_sync_key: () => true,
+      sync_start: () => null,
+    };
+    mockWindows("main");
+    mockIPC(
+      (cmd) => {
+        calls.push(cmd);
+        return handlers[cmd]?.();
+      },
+      { shouldMockEvents: true },
+    );
+  });
+
+  afterEach(() => {
+    clearMocks();
+    vi.useRealTimers();
+  });
+
+  async function startRound(): Promise<ReturnType<typeof mount>> {
+    const mounted = mount();
+    await vi.waitFor(() => {
+      expect(calls).toContain("has_sync_key");
+    });
+    vi.useFakeTimers();
+    await vi.advanceTimersByTimeAsync(0);
+    await mounted.state.syncNow();
+    return mounted;
+  }
+
+  // Most syncs are over before anyone could read a number. One that flashes by is noise
+  it("says nothing of a sync that is over in a second", async () => {
+    const { state, dispose } = await startRound();
+
+    await emit(EVENTS.SYNC_PROGRESS, { done: 1, total: 300 });
+    await vi.advanceTimersByTimeAsync(PROGRESS_AFTER_MS - 1);
+    expect(state.progress()).toBeNull();
+
+    await finishRound();
+    await vi.advanceTimersByTimeAsync(PROGRESS_AFTER_MS);
+    expect(state.progress()).toBeNull();
+    dispose();
+  });
+
+  it("tells the numbers of one that takes longer, until it ends", async () => {
+    const { state, dispose } = await startRound();
+
+    await emit(EVENTS.SYNC_PROGRESS, { done: 40, total: 300 });
+    await vi.advanceTimersByTimeAsync(PROGRESS_AFTER_MS);
+    expect(state.progress()).toStrictEqual({ done: 40, total: 300 });
+    await emit(EVENTS.SYNC_PROGRESS, { done: 120, total: 300 });
+    expect(state.progress()).toStrictEqual({ done: 120, total: 300 });
+
+    await finishRound();
+    expect(state.progress()).toBeNull();
+    dispose();
+  });
+
+  // The next round has read nothing yet, and the numbers of the one before are not its own
+  it("starts the next round without the numbers of a failed one", async () => {
+    const { state, dispose } = await startRound();
+    await emit(EVENTS.SYNC_PROGRESS, { done: 40, total: 300 });
+    await failRound();
+
+    await state.syncNow();
+    await vi.advanceTimersByTimeAsync(PROGRESS_AFTER_MS);
+
+    expect(state.progress()).toBeNull();
     dispose();
   });
 });
@@ -435,13 +637,13 @@ describe("createSyncState a sync asked for during a sync", () => {
     calls = [];
     handlers = {
       get_sync_config: () => ({
-        workers_url: "https://sync.example",
+        ...CONNECTED,
         auto_sync: true,
         // The start-up round is the running round here. Waiting for it is also how the
         // test knows the listeners are in place
         sync_on_start: true,
       }),
-      auth_status: () => true,
+      has_sync_key: () => true,
       sync_start: () => null,
     };
     mockWindows("main");
@@ -495,12 +697,12 @@ describe("createSyncState a round that fails", () => {
     calls = [];
     handlers = {
       get_sync_config: () => ({
-        workers_url: "https://sync.example",
+        ...CONNECTED,
         auto_sync: true,
         // The start-up round is the one that fails
         sync_on_start: true,
       }),
-      auth_status: () => true,
+      has_sync_key: () => true,
       // The command resolves however the round ends. Only the event says how
       sync_start: () => null,
     };
@@ -578,14 +780,14 @@ describe("createSyncState a round that fails", () => {
 });
 
 describe("createSyncState leaving the app", () => {
-  let config: { workers_url: string; auto_sync: boolean; sync_on_start: boolean };
+  let config: SyncConfig;
 
   beforeEach(() => {
     calls = [];
-    config = { workers_url: "https://sync.example", auto_sync: true, sync_on_start: true };
+    config = { ...CONNECTED, auto_sync: true, sync_on_start: true };
     handlers = {
       get_sync_config: () => config,
-      auth_status: () => true,
+      has_sync_key: () => true,
       sync_start: () => null,
       update_note_meta: () => null,
     };
@@ -796,7 +998,7 @@ describe("createSyncState leaving the app", () => {
     // The first round starts after the last listener is in place
     await vi.advanceTimersByTimeAsync(0);
 
-    expect(calls).toContain("auth_status");
+    expect(calls).toContain("has_sync_key");
     expect(syncStarts()).toBe(0);
     next.dispose();
   });
@@ -813,7 +1015,7 @@ describe("createSyncState leaving the app", () => {
     state.leave();
     state.resume();
     await vi.waitFor(() => {
-      expect(calls.filter((c) => c === "auth_status")).toHaveLength(2);
+      expect(calls.filter((c) => c === "has_sync_key")).toHaveLength(2);
     });
 
     expect(syncStarts()).toBe(2);
@@ -826,12 +1028,12 @@ describe("createSyncState refreshing the screens after a round", () => {
     calls = [];
     handlers = {
       get_sync_config: () => ({
-        workers_url: "https://sync.example",
+        ...CONNECTED,
         auto_sync: false,
         // The start-up round is the one whose result is looked at
         sync_on_start: true,
       }),
-      auth_status: () => true,
+      has_sync_key: () => true,
       sync_start: () => null,
     };
     mockWindows("main");

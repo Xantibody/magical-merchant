@@ -103,8 +103,8 @@ it, then diff.
   rules on `hover: none` show their desktop side.
 - Shots compare on the machine that took them; fonts and the pixel ratio
   are the machine's.
-- The app keeps its sync login in memory (keyring's mock store), never in
-  this machine's keychain, so every shoot starts signed out and no keychain
+- The app keeps its sync key in memory (keyring's mock store), never in
+  this machine's keychain, so every shoot starts without one and no keychain
   prompt stops it.
 - Stopping `shoot` (Ctrl-C, SIGTERM, SIGHUP) stops the app with it.
 - A scene that cannot be reached is listed at the end and fails the run;

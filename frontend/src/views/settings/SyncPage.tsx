@@ -1,20 +1,19 @@
 /**
- * The sync page of Settings: the Workers URL this device syncs through, and the account
- * it signs in with.
+ * The sync page of Settings: the bucket this device syncs through, and the key it reaches it
+ * with. A bucket is only ever kept after it was tried, so there is nothing to save here.
  */
 
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
+import { createSignal, onMount, Show } from "solid-js";
 import type { Accessor, JSX } from "solid-js";
-import { listen } from "@tauri-apps/api/event";
-import type { UnlistenFn } from "@tauri-apps/api/event";
-import { errorText, typedInvoke } from "../../lib/commands";
-import { EVENTS } from "../../lib/events";
+import HoldButton from "../../components/HoldButton";
+import { typedInvoke } from "../../lib/commands";
+import type { Connection } from "../../lib/commands";
 import { t } from "../../lib/i18n";
-import { syncErrorKind } from "../../lib/sync-status";
+import { syncErrorKind, syncErrorText } from "../../lib/sync-status";
 import { Row } from "./Rows";
 
-/** The Workers URL field. An ID is needed to tie the row's label to it with `for`. */
-const WORKERS_URL_FIELD = "settings-workers-url";
+/** What R2 calls its one region, and most buckets anyone would type here are R2's. */
+const USUAL_REGION = "auto";
 
 /** The line at the foot of a Settings page. Settings owns it; a page only writes to it. */
 interface SettingsMessage {
@@ -25,201 +24,377 @@ interface SettingsMessage {
 }
 
 interface SyncSettings {
-  workersUrl: Accessor<string>;
-  setWorkersUrl: (url: string) => void;
-  authenticated: Accessor<boolean>;
+  /** What is in the fields. The secret stays empty until one is typed: it is never read back. */
+  typed: Accessor<Connection>;
+  type: (part: Partial<Connection>) => void;
+  /** A connection code pasted here. */
+  code: Accessor<string>;
+  setCode: (code: string) => void;
+  /** False until the device was asked. The page waits, or a connected one would flash the fields. */
+  loaded: Accessor<boolean>;
+  /** The settings name a bucket and this device holds the key's secret. */
+  connected: Accessor<boolean>;
   editable: Accessor<boolean>;
-  saving: Accessor<boolean>;
-  save: () => Promise<void>;
-  login: () => Promise<void>;
-  logout: () => Promise<void>;
+  /** The fields are open although a bucket is connected. */
+  changing: Accessor<boolean>;
+  change: () => void;
+  /** Closes the fields, and puts back what the device has. */
+  cancelChange: () => Promise<void>;
+  busy: Accessor<boolean>;
+  connect: () => Promise<void>;
+  connectWithCode: () => Promise<void>;
+  /** The connection code made for another device, once asked for. */
+  madeCode: Accessor<string>;
+  makeCode: () => Promise<void>;
+  copyCode: () => Promise<void>;
+  disconnect: () => Promise<void>;
 }
 
 /**
  * What the sync page shows and does.
  *
  * AIDEV-NOTE: Settings creates this, not SyncPage. Settings rebuilds a page on every
- * switch and this has to outlive that: the config is read once when Settings opens,
- * the auth events are heard whichever page is shown, and a URL typed but not saved is
- * still there after a look at another page
+ * switch and this has to outlive that: the config is read once when Settings opens, and
+ * what was typed but not tried yet is still there after a look at another page
  */
 export function createSyncSettings({ setMessage, flash }: SettingsMessage): SyncSettings {
-  const [workersUrl, setWorkersUrl] = createSignal("");
-  const [authenticated, setAuthenticated] = createSignal(false);
+  const [typed, setTyped] = createSignal<Connection>({
+    bucket_url: "",
+    region: USUAL_REGION,
+    key_id: "",
+    secret: "",
+  });
+  const [code, setCode] = createSignal("");
+  const [loaded, setLoaded] = createSignal(false);
+  const [connected, setConnected] = createSignal(false);
   const [editable, setEditable] = createSignal(false);
-  const [saving, setSaving] = createSignal(false);
+  const [changing, setChanging] = createSignal(false);
+  const [busy, setBusy] = createSignal(false);
+  const [madeCode, setMadeCode] = createSignal("");
 
-  const unlisteners: UnlistenFn[] = [];
+  const type = (part: Partial<Connection>): void => {
+    setTyped((now) => ({ ...now, ...part }));
+  };
 
-  onMount(async () => {
+  /** Puts the device's own connection in the fields, and forgets every secret typed or shown. */
+  const load = async (): Promise<void> => {
+    setCode("");
+    setMadeCode("");
+    setChanging(false);
     try {
-      const config = await typedInvoke("get_sync_config");
-      setWorkersUrl(config.workers_url);
+      const { bucket_url, region, key_id } = await typedInvoke("get_sync_config");
+      setTyped({ bucket_url, region: region || USUAL_REGION, key_id, secret: "" });
     } catch (error) {
       // Opened with nothing configured, it starts blank. Only a corrupt config is
-      // reported: if it looked like a blank one, a save meant as a re-entry would overwrite it
+      // reported: if it looked like a blank one, connecting again would overwrite it
       if (syncErrorKind(error) === "configCorrupt") {
         setMessage(t().sync.configCorrupt);
       }
     }
+    try {
+      setConnected(await typedInvoke("has_sync_key"));
+    } catch {
+      setConnected(false);
+    }
+  };
 
+  onMount(async () => {
     try {
       setEditable(await typedInvoke("is_sync_config_editable"));
     } catch {
       setEditable(false);
     }
-
-    try {
-      setAuthenticated(await typedInvoke("auth_status"));
-    } catch {
-      setAuthenticated(false);
-    }
-
-    // On Android the sign-in completes through a deep link, so the state is updated from events
-    unlisteners.push(
-      await listen(EVENTS.AUTH_SUCCESS, () => {
-        setAuthenticated(true);
-        flash(t().settings.signedInMessage);
-      }),
-      await listen<string>(EVENTS.AUTH_ERROR, (e) => {
-        setAuthenticated(false);
-        setMessage(t().settings.signInFailed(String(e.payload)));
-      }),
-    );
+    await load();
+    setLoaded(true);
   });
 
-  onCleanup(() => {
-    for (const unlisten of unlisteners) {
-      unlisten();
-    }
-  });
-
-  const save = async (): Promise<void> => {
-    setSaving(true);
+  const attempt = async (tryIt: () => Promise<void>): Promise<void> => {
+    setBusy(true);
     setMessage("");
     try {
-      // auto_sync belongs to the sync popover, so its current value is kept and written back
-      const current = await typedInvoke("get_sync_config");
-      await typedInvoke("save_sync_config", {
-        config: { ...current, workers_url: workersUrl() },
-      });
-      flash(t().common.saved);
+      await tryIt();
+      await load();
+      flash(t().settings.connectedMessage);
     } catch (error) {
-      setMessage(t().settings.saveFailed(errorText(error)));
+      setMessage(t().settings.connectFailed(syncErrorText(error)));
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
-  const login = async (): Promise<void> => {
-    setMessage(t().settings.continueSignIn);
+  const connect = (): Promise<void> =>
+    attempt(() => typedInvoke("connect_sync", { connection: typed() }));
+
+  const connectWithCode = (): Promise<void> =>
+    attempt(() => typedInvoke("connect_sync_with_code", { code: code() }));
+
+  const makeCode = async (): Promise<void> => {
     try {
-      // Desktop finishes the sign-in in an in-app window; the token is saved by the time the command returns.
-      // Android only opens the browser; completion is reported by the auth-success deep link
-      await typedInvoke("auth_login");
-      const status = await typedInvoke("auth_status");
-      setAuthenticated(status);
-      if (status) {
-        flash(t().settings.signedInMessage);
-      }
+      // Without a secret of its own it is made with the one the device holds
+      setMadeCode(await typedInvoke("sync_connection_code", { connection: typed() }));
     } catch (error) {
-      setMessage(t().settings.signInFailed(errorText(error)));
+      setMessage(syncErrorText(error));
     }
   };
 
-  const logout = async (): Promise<void> => {
+  const copyCode = async (): Promise<void> => {
     try {
-      await typedInvoke("auth_logout");
-      setAuthenticated(false);
-      flash(t().settings.signedOutMessage);
-    } catch (error) {
-      setMessage(t().settings.signOutFailed(errorText(error)));
+      await navigator.clipboard.writeText(madeCode());
+      flash(t().settings.connectionCodeCopied);
+    } catch {
+      setMessage(t().reach.copyFailed);
     }
   };
 
-  return { workersUrl, setWorkersUrl, authenticated, editable, saving, save, login, logout };
+  const disconnect = async (): Promise<void> => {
+    try {
+      await typedInvoke("disconnect_sync");
+      await load();
+      flash(t().settings.disconnectedMessage);
+    } catch (error) {
+      setMessage(t().settings.disconnectFailed(syncErrorText(error)));
+    }
+  };
+
+  return {
+    typed,
+    type,
+    code,
+    setCode,
+    loaded,
+    connected,
+    editable,
+    changing,
+    change: () => setChanging(true),
+    cancelChange: load,
+    busy,
+    connect,
+    connectWithCode,
+    madeCode,
+    makeCode,
+    copyCode,
+    disconnect,
+  };
 }
 
-export default function SyncPage(props: { sync: SyncSettings }): JSX.Element {
+/** One field of the connection, its name over it. */
+function Field(props: {
+  label: string;
+  value: string;
+  onType: (value: string) => void;
+  placeholder?: string;
+  /** Not shown as it is typed. */
+  secret?: boolean;
+}): JSX.Element {
+  return (
+    <label class="settings-field">
+      <span class="settings-field-label">{props.label}</span>
+      <input
+        type={props.secret ? "password" : "text"}
+        class="settings-input settings-input--mono"
+        value={props.value}
+        onInput={(e) => props.onType(e.currentTarget.value)}
+        placeholder={props.placeholder}
+        autocomplete="off"
+        autocapitalize="off"
+        autocorrect="off"
+        spellcheck={false}
+      />
+    </label>
+  );
+}
+
+/** One part of the connection that the settings file fixes. */
+function Fixed(props: { label: string; value: string }): JSX.Element {
+  return (
+    <div class="settings-field">
+      <span class="settings-field-label">{props.label}</span>
+      <p class="settings-readonly">{props.value}</p>
+    </div>
+  );
+}
+
+/** The bucket this device is connected to, and what can be done with that. */
+function ConnectedRow(props: { sync: SyncSettings }): JSX.Element {
+  return (
+    <Row label={t().settings.bucket} tall>
+      <p class="settings-status">
+        <span class="settings-dot settings-dot--on" />
+        {t().settings.connected}
+      </p>
+      <p class="settings-readonly">{props.sync.typed().bucket_url}</p>
+
+      <Show when={props.sync.madeCode()}>
+        {(made) => (
+          <>
+            <input
+              type="text"
+              class="settings-input settings-input--mono"
+              aria-label={t().settings.connectionCode}
+              value={made()}
+              readOnly
+              onFocus={(e) => e.currentTarget.select()}
+            />
+            <p class="settings-hint">{t().settings.connectionCodeHint}</p>
+          </>
+        )}
+      </Show>
+
+      <div class="settings-actions">
+        <Show
+          when={props.sync.madeCode()}
+          fallback={
+            <button
+              type="button"
+              class="button-secondary"
+              onClick={() => {
+                void props.sync.makeCode();
+              }}
+            >
+              {t().settings.makeConnectionCode}
+            </button>
+          }
+        >
+          <button
+            type="button"
+            class="button-primary"
+            onClick={() => {
+              void props.sync.copyCode();
+            }}
+          >
+            {t().settings.copyConnectionCode}
+          </button>
+        </Show>
+        <button type="button" class="button-secondary" onClick={() => props.sync.change()}>
+          {t().settings.changeConnection}
+        </button>
+        <HoldButton
+          label={t().settings.disconnect}
+          hint={t().settings.disconnectHold}
+          danger
+          onConfirm={() => {
+            void props.sync.disconnect();
+          }}
+        />
+      </div>
+    </Row>
+  );
+}
+
+/** Where a bucket is named: by another device's code, or by its values. */
+function ConnectRows(props: { sync: SyncSettings }): JSX.Element {
+  /** Everything a try needs. A secret left empty stands for the one this device holds. */
+  const complete = (): boolean => {
+    const { bucket_url, key_id, secret } = props.sync.typed();
+    return Boolean(bucket_url.trim() && key_id.trim() && (secret || props.sync.connected()));
+  };
+
   return (
     <>
       <Row
-        label={t().settings.workersUrl}
-        desc={t().settings.workersUrlDesc}
-        labelFor={props.sync.editable() ? WORKERS_URL_FIELD : undefined}
+        label={t().settings.connectionCode}
+        desc={t().settings.connectionCodeDesc}
+        labelFor="settings-connection-code"
+        tall
+      >
+        <input
+          id="settings-connection-code"
+          type="password"
+          class="settings-input settings-input--mono"
+          value={props.sync.code()}
+          onInput={(e) => props.sync.setCode(e.currentTarget.value)}
+          placeholder="mm1-…"
+          autocomplete="off"
+        />
+        <div class="settings-actions">
+          <button
+            type="button"
+            class="button-primary"
+            disabled={props.sync.busy() || !props.sync.code().trim()}
+            onClick={() => {
+              void props.sync.connectWithCode();
+            }}
+          >
+            {props.sync.busy() ? t().settings.connecting : t().settings.connect}
+          </button>
+        </div>
+      </Row>
+
+      <Row
+        label={t().settings.bucket}
+        desc={props.sync.editable() ? t().settings.bucketDesc : t().settings.bucketFixedDesc}
         tall
       >
         <Show
           when={props.sync.editable()}
           fallback={
-            // Read-only where the config file fixes it
-            <p class="settings-readonly">{props.sync.workersUrl() || t().settings.notSet}</p>
+            <>
+              <Fixed label={t().settings.bucketUrl} value={props.sync.typed().bucket_url} />
+              <Fixed label={t().settings.keyId} value={props.sync.typed().key_id} />
+            </>
           }
         >
-          <input
-            id={WORKERS_URL_FIELD}
-            type="url"
-            class="settings-input settings-input--mono"
-            value={props.sync.workersUrl()}
-            onInput={(e) => props.sync.setWorkersUrl(e.currentTarget.value)}
-            placeholder="https://....workers.dev"
+          <Field
+            label={t().settings.bucketUrl}
+            value={props.sync.typed().bucket_url}
+            onType={(bucket_url) => props.sync.type({ bucket_url })}
+            placeholder="https://….r2.cloudflarestorage.com/notes"
           />
-          <div class="settings-actions">
-            <button
-              type="button"
-              class="button-primary"
-              onClick={() => {
-                void props.sync.save();
-              }}
-              disabled={props.sync.saving()}
-            >
-              {props.sync.saving() ? t().common.saving : t().common.save}
-            </button>
-          </div>
+          <Field
+            label={t().settings.region}
+            value={props.sync.typed().region}
+            onType={(region) => props.sync.type({ region })}
+          />
+          <Field
+            label={t().settings.keyId}
+            value={props.sync.typed().key_id}
+            onType={(key_id) => props.sync.type({ key_id })}
+          />
         </Show>
-      </Row>
-
-      <Row label={t().settings.account} desc={t().settings.accountDesc} tall>
-        <p class="settings-status">
-          <span
-            class="settings-dot"
-            classList={{ "settings-dot--on": props.sync.authenticated() }}
-          />
-          {props.sync.authenticated() ? t().settings.signedIn : t().settings.notSignedIn}
-        </p>
-
+        <Field
+          label={t().settings.secret}
+          value={props.sync.typed().secret}
+          onType={(secret) => props.sync.type({ secret })}
+          placeholder={props.sync.connected() ? t().settings.secretHeld : undefined}
+          secret
+        />
         <div class="settings-actions">
-          <Show
-            when={props.sync.authenticated()}
-            fallback={
-              <button
-                type="button"
-                class="button-primary"
-                onClick={() => {
-                  void props.sync.login();
-                }}
-                disabled={!props.sync.workersUrl().trim()}
-              >
-                {t().settings.signInGoogle}
-              </button>
-            }
+          <button
+            type="button"
+            class="button-primary"
+            disabled={props.sync.busy() || !complete()}
+            onClick={() => {
+              void props.sync.connect();
+            }}
           >
+            {props.sync.busy() ? t().settings.connecting : t().settings.connect}
+          </button>
+          <Show when={props.sync.changing()}>
             <button
               type="button"
               class="button-secondary"
               onClick={() => {
-                void props.sync.logout();
+                void props.sync.cancelChange();
               }}
             >
-              {t().settings.signOut}
+              {t().common.cancel}
             </button>
           </Show>
         </div>
-
-        <Show when={!props.sync.authenticated() && !props.sync.workersUrl().trim()}>
-          <p class="settings-hint">{t().settings.signInHint}</p>
-        </Show>
       </Row>
     </>
+  );
+}
+
+export default function SyncPage(props: { sync: SyncSettings }): JSX.Element {
+  return (
+    <Show when={props.sync.loaded()}>
+      <Show
+        when={!props.sync.connected() || props.sync.changing()}
+        fallback={<ConnectedRow sync={props.sync} />}
+      >
+        <ConnectRows sync={props.sync} />
+      </Show>
+    </Show>
   );
 }

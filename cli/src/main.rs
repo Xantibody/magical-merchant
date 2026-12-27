@@ -82,7 +82,7 @@ enum Command {
         #[arg(long)]
         template: Option<String>,
     },
-    /// Send and receive notes through the sync server, without opening the app
+    /// Send and receive notes through the bucket, without opening the app
     ///
     /// Set the server up and log in from the app's Settings first; this reads
     /// the URL and the saved login. Progress is printed per round.

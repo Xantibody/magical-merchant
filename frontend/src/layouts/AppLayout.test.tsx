@@ -75,13 +75,15 @@ let calls: { cmd: string; args: Record<string, unknown> }[];
 let refused: Set<string>;
 
 const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
-  // Set up and signed in: the first-run card stays away and the dot reads "synced"
+  // Connected, with its key: the first-run card stays away and the dot reads "synced"
   get_sync_config: () => ({
-    workers_url: "https://sync.invalid",
+    bucket_url: "https://r2.invalid/notes",
+    region: "auto",
+    key_id: "key-id",
     auto_sync: false,
     sync_on_start: false,
   }),
-  auth_status: () => true,
+  has_sync_key: () => true,
   read_glyphs: () => [],
   "plugin:deep-link|get_current": () => null,
   "plugin:geolocation|check_permissions": () => ({
@@ -129,8 +131,8 @@ async function renderApp(path = "/"): Promise<void> {
     </MemoryRouter>
   ));
   await waitFor(() => expect(location?.pathname).toBe("/"));
-  // Signed in and set up: the chrome has finished reading its sync state
-  await waitFor(() => expect(calls.some((call) => call.cmd === "auth_status")).toBe(true));
+  // The chrome has finished reading its sync state
+  await waitFor(() => expect(calls.some((call) => call.cmd === "has_sync_key")).toBe(true));
   if (path !== "/") {
     navigateTo?.(path);
   }

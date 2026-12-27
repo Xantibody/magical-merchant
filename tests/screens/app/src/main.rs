@@ -1,5 +1,5 @@
-//! Entry: the real app as `tests/screens/` drives it. The `WebDriver` server it talks to, a login
-//! kept in memory, and the clock it pins so that every shot shows the same day.
+//! Entry: the real app as `tests/screens/` drives it. The `WebDriver` server it talks to, a
+//! keyring kept in memory, and the clock it pins so that every shot shows the same day.
 
 // AIDEV-NOTE: debug builds only. The embedded WebDriver server runs any script it is sent, with IPC, and checks no origin (webdriverio/desktop-mobile#1100), and only a debug app reads MAGICAL_MERCHANT_DATA_DIR
 #[cfg(not(debug_assertions))]
@@ -19,15 +19,15 @@ const NOW: &str = "MAGICAL_MERCHANT_NOW_MS";
 #[allow(clippy::expect_used)]
 fn main() {
     let now = clock::pinned_now(std::env::var(NOW).ok().as_deref()).expect(NOW);
-    keep_login_in_memory();
+    keep_secrets_in_memory();
     magical_merchant_app::run_with(|builder| plugins(builder, now));
 }
 
-/// The app reads its sync login from the keychain. The item there is this machine's real login,
-/// and a fresh build reading it stops the main thread on the OS prompt; an in-memory store
-/// starts every shoot signed out instead.
+/// The app reads the secret of its sync key from the keychain. The item there is this machine's
+/// real one, and a fresh build reading it stops the main thread on the OS prompt; an in-memory
+/// store starts every shoot without a key instead.
 // AIDEV-NOTE: keyring installs the platform store on its first Entry; store_status() makes that happen now, so the mock set after it stays
-fn keep_login_in_memory() {
+fn keep_secrets_in_memory() {
     let _ = keyring::Entry::store_status();
     if let Ok(mock) = keyring_core::mock::Store::new() {
         let store: Arc<keyring_core::CredentialStore> = mock;

@@ -30,7 +30,7 @@
 }
 
 .sync-popover[data-face="failed"] .icon,
-.sync-popover[data-face="signed-out"] .icon {
+.sync-popover[data-face="no-key"] .icon {
   color: var(--app-danger);
 }
 

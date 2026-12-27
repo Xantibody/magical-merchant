@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, mockWindows, clearMocks } from "@tauri-apps/api/mocks";
@@ -25,16 +25,9 @@ interface SavedGlyph {
 const saved: SavedGlyph[] = [];
 const deleted: string[] = [];
 const fullscreenCalls: unknown[] = [];
-let listens: number;
+let keyChecks: number;
 /** The answer to `plugin:app|version`. A test making a device that cannot read it sets null */
 let appVersion: string | null;
-
-/** Tauri's internal API has no public type. Only the shape the tests touch is written */
-interface TauriInternals {
-  __TAURI_INTERNALS__: { transformCallback: () => number };
-  __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener: () => void };
-}
-const tauri = globalThis as unknown as TauriInternals;
 
 const HANDLERS: Record<string, (args: unknown) => unknown> = {
   list_glyphs: () => [{ name: "236p", filename: "236p.svg", format: "svg", bytes: 512 }],
@@ -46,14 +39,13 @@ const HANDLERS: Record<string, (args: unknown) => unknown> = {
     deleted.push((args as { name: string }).name);
   },
   list_templates: () => [],
-  get_sync_config: () => ({ workers_url: "", auto_sync: false }),
-  is_sync_config_editable: () => false,
-  auth_status: () => false,
-  "plugin:event|listen": () => {
-    listens += 1;
-    return 1;
+  get_sync_config: () => ({ bucket_url: "", region: "", key_id: "" }),
+  is_sync_config_editable: () => true,
+  // The last thing Settings asks of the sync settings when it opens
+  has_sync_key: () => {
+    keyChecks += 1;
+    return false;
   },
-  "plugin:event|unlisten": () => null,
   "plugin:window|set_fullscreen": (args) => {
     fullscreenCalls.push(args);
     return null;
@@ -76,9 +68,6 @@ function mockCommands(): void {
     }
     return handler(args);
   });
-  // The auth events need listen / unlisten. mockIPC only replaces invoke
-  tauri.__TAURI_INTERNALS__.transformCallback = () => 1;
-  tauri.__TAURI_EVENT_PLUGIN_INTERNALS__ = { unregisterListener: () => {} };
 }
 
 /** The tests run in Chromium, so the UA is pinned to keep the host Mac's out of them. */
@@ -100,8 +89,8 @@ function ShellProbe(): null {
 }
 
 /**
- * Wait until onMount has finished listening to the two auth events. If a test ends part
- * way, clearMocks removes transformCallback and the later listen fails.
+ * Waits until onMount has read the sync settings. If a test ends part way, clearMocks takes
+ * the commands away and the later one fails.
  *
  * The width is set explicitly. Settings shows one page at a time at 767px and below, and
  * at the default width the page under test is folded away
@@ -119,7 +108,7 @@ async function renderSettings(open?: string, url = "/"): Promise<void> {
       <UndoToast />
     </ShellProvider>
   ));
-  await waitFor(() => expect(listens).toBe(2));
+  await waitFor(() => expect(keyChecks).toBe(1));
   if (open) {
     fireEvent.click(navRow(open));
   }
@@ -145,7 +134,7 @@ describe("Settings › GLYPHS", () => {
   beforeEach(() => {
     saved.length = 0;
     deleted.length = 0;
-    listens = 0;
+    keyChecks = 0;
     mockCommands();
   });
 
@@ -285,7 +274,7 @@ describe("Settings › start in fullscreen", () => {
   beforeEach(() => {
     localStorage.clear();
     fullscreenCalls.length = 0;
-    listens = 0;
+    keyChecks = 0;
     mockCommands();
   });
 
@@ -344,7 +333,7 @@ describe("Settings › start in fullscreen", () => {
 describe("Settings › THEME", () => {
   beforeEach(() => {
     localStorage.clear();
-    listens = 0;
+    keyChecks = 0;
     mockCommands();
   });
 
@@ -391,7 +380,7 @@ describe("Settings › THEME", () => {
 // all that an old build is still installed
 describe("Settings › the build", () => {
   beforeEach(() => {
-    listens = 0;
+    keyChecks = 0;
     mockCommands();
   });
 
@@ -422,7 +411,7 @@ describe("Settings › the build", () => {
 describe("Settings › the three pages", () => {
   beforeEach(() => {
     localStorage.clear();
-    listens = 0;
+    keyChecks = 0;
     mockCommands();
   });
 
@@ -454,27 +443,24 @@ describe("Settings › the three pages", () => {
     expect(screen.queryByRole("group", { name: "言語" })).toBeNull();
   });
 
-  it("holds the Workers URL and the account on 同期", async () => {
+  it("holds the connection code and the bucket on 同期", async () => {
     await renderSettings("同期");
 
-    expect(screen.getByText("Workers URL")).toBeDefined();
-    expect(screen.getByText("未ログイン")).toBeDefined();
-    expect(screen.getByRole("button", { name: "Google でログイン" })).toBeDefined();
+    expect(screen.getByLabelText("接続コード")).toBeDefined();
+    expect(screen.getByLabelText("バケットの URL")).toBeDefined();
   });
 
   // A page is rebuilt on every switch, but the sync state belongs to Settings. A URL typed
-  // and not saved yet is still there after a look at another page
-  it("keeps a Workers URL typed but not saved across a page switch", async () => {
-    const editable = vi.spyOn(HANDLERS, "is_sync_config_editable").mockReturnValue(true);
-    onTestFinished(() => editable.mockRestore());
+  // and not tried yet is still there after a look at another page
+  it("keeps a bucket's URL typed but not tried across a page switch", async () => {
     await renderSettings("同期");
-    const typed = "https://mm.example.workers.dev";
-    fireEvent.input(await screen.findByLabelText("Workers URL"), { target: { value: typed } });
+    const typed = "https://r2.example/notes";
+    fireEvent.input(screen.getByLabelText("バケットの URL"), { target: { value: typed } });
 
     fireEvent.click(navRow("一般"));
     fireEvent.click(navRow("同期"));
 
-    expect(screen.getByLabelText<HTMLInputElement>("Workers URL").value).toBe(typed);
+    expect(screen.getByLabelText<HTMLInputElement>("バケットの URL").value).toBe(typed);
   });
 
   // The sync popover's "open Settings" is about the sync page. Landing on the general page left the
@@ -483,7 +469,7 @@ describe("Settings › the three pages", () => {
     await renderSettings(undefined, "/?page=sync");
 
     expect(navRow("同期").ariaCurrent).toBe("page");
-    expect(screen.getByText("Workers URL")).toBeDefined();
+    expect(screen.getByLabelText("バケットの URL")).toBeDefined();
   });
 
   it("falls back to 一般 when the link names no page it has", async () => {
@@ -497,7 +483,7 @@ describe("Settings › the three pages", () => {
 describe("Settings › on a phone", () => {
   beforeEach(() => {
     localStorage.clear();
-    listens = 0;
+    keyChecks = 0;
     mockCommands();
   });
 
@@ -531,7 +517,7 @@ describe("Settings › on a phone", () => {
     await renderSettings(undefined, "/?page=sync");
     await page.viewport(414, 896);
 
-    expect(screen.getByText("Workers URL")).toBeDefined();
+    expect(screen.getByLabelText("バケットの URL")).toBeDefined();
     await waitFor(() => expect(shellOf?.headerBack()).toBeTypeOf("function"));
   });
 });

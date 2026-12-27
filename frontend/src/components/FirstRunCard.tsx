@@ -1,16 +1,18 @@
 import { createSignal, Show } from "solid-js";
 import type { JSX } from "solid-js";
 import Icon from "./Icon";
-import { errorText, typedInvoke } from "../lib/commands";
+import { typedInvoke } from "../lib/commands";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
+import { syncErrorText } from "../lib/sync-status";
 
 const DISMISSED_KEY = "first-run-dismissed";
 
 interface FirstRunCardProps {
   /** Shown only when sync is unconfigured. Once set up there is no point, even on first run. */
   when: boolean;
-  onConnected: () => void;
+  /** Goes to where the first device is set up: it has no code to paste yet. */
+  onFirstDevice: () => void;
 }
 
 /**
@@ -21,7 +23,7 @@ interface FirstRunCardProps {
  */
 export default function FirstRunCard(props: FirstRunCardProps): JSX.Element {
   const [dismissed, setDismissed] = createSignal(localStorage.getItem(DISMISSED_KEY) === "1");
-  const [url, setUrl] = createSignal("");
+  const [code, setCode] = createSignal("");
   const [saving, setSaving] = createSignal(false);
   const [failure, setFailure] = createSignal("");
 
@@ -31,20 +33,17 @@ export default function FirstRunCard(props: FirstRunCardProps): JSX.Element {
   };
 
   const connect = (): void => {
-    const workersUrl = url().trim();
-    if (!workersUrl || saving()) {
+    if (!code().trim() || saving()) {
       return;
     }
     setSaving(true);
     setFailure("");
     void (async () => {
       try {
-        const config = await typedInvoke("get_sync_config");
-        await typedInvoke("save_sync_config", { config: { ...config, workers_url: workersUrl } });
+        await typedInvoke("connect_sync_with_code", { code: code() });
         close();
-        props.onConnected();
       } catch (error) {
-        setFailure(errorText(error));
+        setFailure(syncErrorText(error));
       } finally {
         setSaving(false);
       }
@@ -66,11 +65,13 @@ export default function FirstRunCard(props: FirstRunCardProps): JSX.Element {
           </p>
 
           <input
-            type="url"
+            type="password"
             class="first-run-input"
-            value={url()}
-            placeholder="https://....workers.dev"
-            onInput={(e) => setUrl(e.currentTarget.value)}
+            aria-label={t().settings.connectionCode}
+            value={code()}
+            placeholder="mm1-…"
+            autocomplete="off"
+            onInput={(e) => setCode(e.currentTarget.value)}
             onKeyDown={(e) => {
               // The Enter that confirms a conversion belongs to the IME. It does not connect (#102)
               if (e.key === "Enter" && !isImeComposing(e)) {
@@ -87,10 +88,20 @@ export default function FirstRunCard(props: FirstRunCardProps): JSX.Element {
             <button
               type="button"
               class="button-primary"
-              disabled={!url().trim() || saving()}
+              disabled={!code().trim() || saving()}
               onClick={connect}
             >
               {t().firstRun.connect}
+            </button>
+            <button
+              type="button"
+              class="button-secondary"
+              onClick={() => {
+                close();
+                props.onFirstDevice();
+              }}
+            >
+              {t().firstRun.firstDevice}
             </button>
             <button type="button" class="button-secondary" onClick={close}>
               {t().firstRun.later}

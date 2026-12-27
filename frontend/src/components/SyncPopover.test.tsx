@@ -4,10 +4,12 @@ import { render, screen, fireEvent, cleanup, waitFor } from "@solidjs/testing-li
 import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
 import SyncPopover from "./SyncPopover";
 import type { SyncState, SyncStatus } from "../lib/sync";
+import type { SyncProgress } from "../lib/sync-status";
 
 /** A sync state frozen at one status. The popover only reads; nothing here needs Tauri */
-function frozen(status: SyncStatus, reason: string): SyncState {
+function frozen(status: SyncStatus, reason: string, read: SyncProgress | null): SyncState {
   const [value] = createSignal(status);
+  const [progress] = createSignal(read);
   const [off] = createSignal(false);
   const [none] = createSignal<Date | null>(null);
   const [message] = createSignal(reason);
@@ -15,6 +17,7 @@ function frozen(status: SyncStatus, reason: string): SyncState {
   return {
     status: value,
     message,
+    progress,
     lastSyncedAt: none,
     autoSync: off,
     setAutoSync: async () => {},
@@ -30,13 +33,14 @@ function frozen(status: SyncStatus, reason: string): SyncState {
 function mount(
   status: SyncStatus,
   reason = "",
+  read: SyncProgress | null = null,
 ): { history: ReturnType<typeof createMemoryHistory> } {
   const history = createMemoryHistory();
   render(() => (
     <MemoryRouter history={history}>
       <Route
         path="*"
-        component={() => <SyncPopover sync={frozen(status, reason)} onClose={() => {}} />}
+        component={() => <SyncPopover sync={frozen(status, reason, read)} onClose={() => {}} />}
       />
     </MemoryRouter>
   ));
@@ -69,17 +73,24 @@ describe("SyncPopover", () => {
     expect(screen.getByRole("button", { name: "再試行" })).toBeDefined();
   });
 
-  // A lost login is not "local only". The device was set up for sync and it has stopped,
-  // so the popover says so and the one action is to sign in again
-  it("says the login is gone and offers to sign in again", async () => {
-    const { history } = mount("signed-out");
+  // The line at the top edge passes. Whoever opens the details wants the same numbers there
+  it("says how far a long sync has come", () => {
+    mount("syncing", "", { done: 120, total: 300 });
 
-    expect(screen.getByText("ログインが切れています")).toBeDefined();
+    expect(screen.getByText("同期しています 120 / 300")).toBeDefined();
+  });
+
+  // A key that does not work is not "local only". The device was set up for sync and it has
+  // stopped, so the popover says so and the one action is to connect again
+  it("says the key does not work and offers to connect again", async () => {
+    const { history } = mount("no-key");
+
+    expect(screen.getByText("同期の鍵が使えません")).toBeDefined();
     expect(screen.queryByText(/この端末の中だけに残ります/u)).toBeNull();
     // The settings are still the user's; the switches stay in reach
     expect(screen.getByLabelText("保存時に自動同期")).toBeDefined();
 
-    fireEvent.click(screen.getByRole("button", { name: "ログインする" }));
+    fireEvent.click(screen.getByRole("button", { name: "つなぎ直す" }));
 
     await waitFor(() => expect(history.get()).toBe("/settings?page=sync"));
   });

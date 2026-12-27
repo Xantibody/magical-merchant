@@ -20,7 +20,7 @@ export type DotTone = "ok" | "busy" | "failed";
  * passes without the user, and until then the sync is still to come, which is what grey says.
  */
 export function dotTone(save: SaveStatus, sync: SyncStatus): DotTone {
-  if (save === "failed" || sync === "error" || sync === "signed-out") {
+  if (save === "failed" || sync === "error" || sync === "no-key") {
     return "failed";
   }
   if (save === "saving" || sync === "syncing" || sync === "offline") {
@@ -112,8 +112,8 @@ export function syncLine(sync: SyncStatus): string {
     case "offline": {
       return t().sync.offline;
     }
-    case "signed-out": {
-      return t().sync.signedOut;
+    case "no-key": {
+      return t().sync.noKey;
     }
     case "needs-setup": {
       // This device keeps everything to itself: no sync to speak of

@@ -97,12 +97,18 @@ describe("describeSyncError", () => {
     expect(ui.message).toContain("Sync is not set up.");
   });
 
-  // A device that was set up and lost its login is not a device that was never set up.
-  // Folding both into needs-setup gave the expired login the quiet look meant for "local only"
-  it("maps notAuthenticated to signed-out, not to needs-setup", () => {
-    const ui = describeSyncError({ kind: "notAuthenticated", message: "Not logged in." });
-    expect(ui.status).toBe("signed-out");
-    expect(ui.message).toBe("Not logged in.");
+  // A device that was set up and has no key that works is not a device that was never set up.
+  // Folding both into needs-setup would give it the quiet look meant for "local only"
+  it("maps notAuthenticated to no-key, not to needs-setup", () => {
+    const ui = describeSyncError({ kind: "notAuthenticated", message: "refused" });
+    expect(ui.status).toBe("no-key");
+  });
+
+  // core speaks English to the CLI. What the user can act on is said in the language chosen
+  it("says in the chosen language what the user can do something about", () => {
+    const ui = describeSyncError({ kind: "clockSkew", message: "This device's clock is off" });
+    expect(ui.status).toBe("error");
+    expect(ui.message).toBe(t().sync.reasons.clockSkew);
   });
 
   // Out of reach is not a failure to act on. The reason stays, because a wrong address and a

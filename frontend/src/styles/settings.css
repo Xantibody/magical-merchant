@@ -261,6 +261,11 @@
   gap: 6px;
 }
 
+/* On its own in a row, a field is as wide as the row: an address has to be read whole */
+.settings-row-control > .settings-field {
+  align-self: stretch;
+}
+
 .settings-field-label {
   font-size: 13px;
   color: var(--app-text-muted);

@@ -19,18 +19,18 @@ interface SyncPopoverProps {
 
 /**
  * The six states that decide the look and wording. The detailed sync breakdown stays out.
- * `local` is a device never set up (quiet, local only); `signed-out` is one that was set
- * up and lost its login, which is a stop the user asked not to have; `offline` is one that
- * cannot reach the server for now.
+ * `local` is a device never set up (quiet, local only); `no-key` is one that was connected
+ * and has no key that works, which is a stop the user asked not to have; `offline` is one
+ * that cannot reach the bucket for now.
  */
-type Face = "synced" | "syncing" | "local" | "offline" | "signed-out" | "failed";
+type Face = "synced" | "syncing" | "local" | "offline" | "no-key" | "failed";
 
 const FACE_ICONS: Record<Face, IconName> = {
   synced: "cloud-check",
   syncing: "cloud-arrow-up",
   local: "cloud-slash",
   offline: "cloud-slash",
-  "signed-out": "cloud-warning",
+  "no-key": "cloud-warning",
   failed: "cloud-warning",
 };
 
@@ -41,7 +41,7 @@ function faceTitle(face: Face): string {
     syncing: labels.syncing,
     local: labels.notSyncing,
     offline: labels.offline,
-    "signed-out": labels.signedOut,
+    "no-key": labels.noKey,
     failed: labels.failed,
   }[face];
 }
@@ -63,14 +63,19 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
       case "offline": {
         return "offline";
       }
-      case "signed-out": {
-        return "signed-out";
+      case "no-key": {
+        return "no-key";
       }
       default: {
         return "synced";
       }
     }
   });
+
+  const title = (): string => {
+    const read = props.sync.progress();
+    return read ? t().sync.reading(read.done, read.total) : faceTitle(face());
+  };
 
   /** The last round did not get through, so there is a reason to show and a retry to offer. */
   const stopped = (): boolean => face() === "failed" || face() === "offline";
@@ -86,14 +91,14 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
 
       <div class="sync-popover-head">
         <Icon name={FACE_ICONS[face()]} size={16} />
-        <span class="sync-popover-title">{faceTitle(face())}</span>
+        <span class="sync-popover-title">{title()}</span>
       </div>
 
       <Show when={face() === "local"}>
         <p class="sync-popover-body">{t().sync.localOnly}</p>
       </Show>
-      <Show when={face() === "signed-out"}>
-        <p class="sync-popover-body">{t().sync.signedOutBody}</p>
+      <Show when={face() === "no-key"}>
+        <p class="sync-popover-body">{t().sync.noKeyBody}</p>
       </Show>
 
       <Show when={face() === "offline"}>
@@ -158,9 +163,9 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
               {t().sync.openSettings}
             </button>
           </Match>
-          <Match when={face() === "signed-out"}>
+          <Match when={face() === "no-key"}>
             <button type="button" class="button-secondary" onClick={openSyncSettings}>
-              {t().sync.signIn}
+              {t().sync.reconnect}
             </button>
           </Match>
         </Switch>

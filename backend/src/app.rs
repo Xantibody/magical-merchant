@@ -1,8 +1,6 @@
 //! Starts the app: the plugins, what `setup` does once, the managed state, and every command
 //! the webview may call.
 
-use tauri_plugin_deep_link::DeepLinkExt as _;
-
 #[cfg(desktop)]
 use crate::shortcut;
 use crate::{commands, links};
@@ -50,22 +48,7 @@ where
                     .with_tag("magical-merchant"),
             );
 
-            // If the OS reclaims the app while the browser is authenticating, the
-            // token arrives as the launch URL. The `new-url` event only fires when
-            // the app stayed alive, so a login fails silently unless both are read.
-            //
-            // get_current is a synchronous plugin call too, so do not wait on it
-            // inside setup.
-            let launch_handle = app.handle().clone();
-            std::thread::spawn(move || {
-                if let Ok(Some(urls)) = launch_handle.deep_link().get_current() {
-                    links::on_links(&launch_handle, &urls);
-                }
-            });
-
-            let handle = app.handle().clone();
-            app.deep_link()
-                .on_open_url(move |event| links::on_links(&handle, &event.urls()));
+            links::listen(app.handle());
 
             // One key, registered with the OS, floats the one-line window over any app (38)
             #[cfg(desktop)]
@@ -132,13 +115,15 @@ where
             commands::scrawl::capture_window_sent,
             commands::search::search_all,
             commands::search::search_records,
-            commands::sync::login::auth_login,
-            commands::sync::login::auth_status,
-            commands::sync::login::auth_logout,
+            commands::sync::connection::connect_sync,
+            commands::sync::connection::connect_sync_with_code,
+            commands::sync::connection::sync_connection_code,
+            commands::sync::connection::disconnect_sync,
+            commands::sync::connection::has_sync_key,
             commands::sync::run::sync_start,
             commands::sync::run::sync_status,
             commands::sync::settings::get_sync_config,
-            commands::sync::settings::save_sync_config,
+            commands::sync::settings::save_sync_timing,
             commands::sync::settings::is_sync_config_editable,
             commands::tags::count_tags,
             commands::templates::list_templates,

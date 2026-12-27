@@ -45,7 +45,7 @@ import {
   SHORTCUT_LIST_KEY,
   startsTypedSearch,
 } from "../lib/shortcuts";
-import { ROUTES, routeLabel } from "../lib/routes";
+import { ROUTES, routeLabel, settingsPage } from "../lib/routes";
 import { ringChoices } from "../lib/ring";
 import type { RoutePath } from "../lib/routes";
 import { noteRoute, writeRoute } from "../lib/note-route";
@@ -727,7 +727,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
       <FirstRunCard
         when={sync.status() === "needs-setup"}
-        onConnected={() => navigate(ROUTES.SETTINGS)}
+        onFirstDevice={() => navigate(settingsPage("sync"))}
       />
 
       <Show when={shell.paletteOpen()}>
