@@ -77,7 +77,7 @@ stdenv.mkDerivation (finalAttrs: {
     pnpm = pnpm_10;
     sourceRoot = "${finalAttrs.src.name}/frontend";
     fetcherVersion = 3;
-    hash = "sha256-dO6ityXdnNhANg2IlcvYCSS7h/T7XoQq04f3+m5xc64=";
+    hash = "sha256-/EgzkuMR6ZVe03RsRCK3FkStHTlSjRr1y/CsVQfSYmQ=";
   };
 
   nativeBuildInputs = [
