@@ -60,7 +60,6 @@ const ja = {
   header: {
     searchPlaceholder: "検索・コマンド…",
     search: "検索",
-    jumpToDate: "日付ジャンプ",
     sync: "同期",
     settings: "設定",
   },
@@ -126,7 +125,6 @@ const ja = {
     menuLabel: "メニュー",
     menuSearch: "探す",
     menuNote: "Note を作る",
-    menuDate: "日付へ",
     newTag: (draft: string) => `+「#${draft}」を新規タグとして確定`,
   },
   browse: {
@@ -636,12 +634,7 @@ const ja = {
     later: "あとで",
   },
   calendar: {
-    prevMonth: "前の月",
-    nextMonth: "次の月",
-    /** The week starts on Monday. A weekday heading has only one character of width */
-    weekdays: ["月", "火", "水", "木", "金", "土", "日"],
     monthTitle: (year: number, month: number) => `${year}年${month + 1}月`,
-    monthDay: (month: number, day: number) => `${month}月${day}日`,
   },
   day: {
     today: "今日",
@@ -780,7 +773,6 @@ const en: Messages = {
   header: {
     searchPlaceholder: "Search or run a command…",
     search: "Search",
-    jumpToDate: "Jump to a date",
     sync: "Sync",
     settings: "Settings",
   },
@@ -845,7 +837,6 @@ const en: Messages = {
     menuLabel: "Menu",
     menuSearch: "Search",
     menuNote: "New Note",
-    menuDate: "Go to date",
     newTag: (draft: string) => `+ Use “#${draft}” as a new tag`,
   },
   browse: {
@@ -1300,11 +1291,7 @@ const en: Messages = {
     later: "Later",
   },
   calendar: {
-    prevMonth: "Previous month",
-    nextMonth: "Next month",
-    weekdays: ["M", "T", "W", "T", "F", "S", "S"],
     monthTitle: (year: number, month: number) => `${MONTHS[month] ?? String(month + 1)} ${year}`,
-    monthDay: (month: number, day: number) => `${SHORT_MONTHS[month - 1] ?? month} ${day}`,
   },
   day: {
     today: "Today",

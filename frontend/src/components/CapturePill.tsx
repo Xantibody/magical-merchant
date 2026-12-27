@@ -20,7 +20,6 @@ interface CapturePillProps {
   /** The `/` menu's rows; where there is no app around the pill they simply close it. */
   onSearch?: () => void;
   onNewNote?: () => void;
-  onJumpToDate?: (trigger: HTMLElement) => void;
 }
 
 /**
@@ -77,9 +76,6 @@ export default function CapturePill(props: CapturePillProps): JSX.Element {
           onError={props.onError}
           onSearch={() => (props.onSearch ?? props.onClose)()}
           onNewNote={() => (props.onNewNote ?? props.onClose)()}
-          onJumpToDate={(trigger) =>
-            props.onJumpToDate ? props.onJumpToDate(trigger) : props.onClose()
-          }
         />
       </div>
       <Show when={props.hint}>

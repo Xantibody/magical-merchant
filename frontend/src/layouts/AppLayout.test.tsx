@@ -333,15 +333,6 @@ describe("AppLayout › スマホの足元", () => {
     expect(here()).toBe("/notes");
   });
 
-  it("asks for a day in Scrawl, wherever it is asked from", async () => {
-    await renderApp("/notes");
-
-    await choosePlace(t().capture.menuDate);
-
-    await waitFor(() => expect(here()).toBe("/"));
-    await waitFor(() => expect(theShell().popover()).toBe("calendar"));
-  });
-
   it("is the way out on a level", async () => {
     const headerBack = vi.fn<() => void>();
     await renderApp("/notes");

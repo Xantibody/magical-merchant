@@ -149,8 +149,8 @@
   z-index: 120;
 }
 
-/* AIDEV-NOTE: what hangs off the window itself (the board, the status details, the calendar on a
-   phone) stands over the foot (foot.css, key-panel.css) instead. `.app` is the full height of the
+/* AIDEV-NOTE: what hangs off the window itself (the board, the status details) stands over
+   the foot (foot.css, key-panel.css) instead. `.app` is the full height of the
    window, so `top: 100%` of it is off screen, cropped by its overflow */
 .popover-anchor .popover {
   position: static;

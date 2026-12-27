@@ -10,8 +10,6 @@ interface ScrubberProps {
   scroller: () => HTMLElement | undefined;
   /** Let go on a day: the list goes there (loading it if it was not). */
   onJump: (iso: string) => void;
-  /** A tap without a drag: the calendar, for the one exact day. */
-  onCalendar: (trigger: HTMLElement) => void;
 }
 
 /** How long the thumb stays up after the list stops moving. */
@@ -26,8 +24,7 @@ function monthLabel(iso: string): string {
  * The thumb at Scrawl's right edge (22): drag it and a label says the month under the finger,
  * with the years marked down the track, and letting go lands on that day. Years of lines are
  * one stroke away instead of a long fling, and the thumb is where the thumb already is.
- * At rest it is a tab on the edge, never gone, so the days stay one visible press away: a tap
- * on it opens the calendar. While the list moves it draws out to a thumb.
+ * One exact day is typed into the search field instead (`lib/typed-day.ts`).
  *
  * Pointer events with capture, not the palm's touch rule: the thumb is its own drag, and the
  * mouse uses the same thumb on a wide window.
@@ -143,15 +140,11 @@ export default function ScrawlScrubber(props: ScrubberProps): JSX.Element {
               setDrag(at(e.clientY));
             }
           }}
-          onPointerUp={(e) => {
+          onPointerUp={() => {
             const target = day();
             setDrag(null);
             wake();
-            if (!moved) {
-              props.onCalendar(e.currentTarget);
-              return;
-            }
-            if (target) {
+            if (moved && target) {
               setResting(index() / (props.dates.length - 1));
               props.onJump(target);
             }

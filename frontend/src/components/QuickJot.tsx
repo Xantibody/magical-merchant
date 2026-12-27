@@ -8,7 +8,6 @@ import { t } from "../lib/i18n";
 import { toScrawlItems } from "../lib/items";
 import { writeRoute } from "../lib/note-route";
 import { useShell } from "../lib/shell";
-import { ROUTES } from "../lib/routes";
 
 interface QuickJotProps {
   /** A wide window floats it at the foot of the page, where the pointer's hand writes. */
@@ -99,10 +98,6 @@ export default function QuickJot(props: QuickJotProps): JSX.Element {
           }}
           onNewNote={() => {
             void promote("");
-          }}
-          onJumpToDate={() => {
-            props.onClose();
-            navigate(ROUTES.SCRAWL);
           }}
         />
       </div>

@@ -14,8 +14,6 @@ import type { JSX } from "@solidjs/web";
 import Icon from "../components/Icon";
 import CaptureBar from "../components/CaptureBar";
 import { createWide } from "../lib/media";
-import CalendarPopover from "../components/CalendarPopover";
-import Popover from "../components/Popover";
 import TagFilter from "../components/TagFilter";
 import ScrawlEntry from "../components/ScrawlEntry";
 import ScrawlScrubber from "../components/ScrawlScrubber";
@@ -41,7 +39,6 @@ import { places } from "../lib/places";
 import { noteRoute, writeRoute } from "../lib/note-route";
 import { scrawlDays } from "../lib/scrawl-days";
 import { awayFromNewest, toTop } from "../lib/scrawl-scroll";
-import { placeBesideTrigger } from "../lib/popover-place";
 import type { ScrawlRow } from "../lib/scrawl-days";
 import { countTags, parseTags } from "../lib/tags";
 import {
@@ -50,9 +47,8 @@ import {
   summarizeWeek,
   yearAgoToday,
 } from "../lib/weekly-digest";
-import type { DeviceContext } from "../lib/parse-scrawl";
 
-/** Days loaded into the list from the start. Days reached through the calendar are added as needed. */
+/** Days loaded into the list from the start. A day jumped to is added as needed. */
 const RECENT_DAYS = 14;
 
 /** The week (Monday's date) whose weekly digest was dismissed. Display state local to the device. */
@@ -63,12 +59,6 @@ const FRESH_MS = 1500;
 
 /** How long the line just sent can be taken back (36), like a sent mail's undo. */
 const TAKE_BACK_MS = 5000;
-
-/**
- * The calendar's height with six weeks and its foot line, the most it draws: what it needs
- * above a trigger to open there (`lib/popover-place.ts`). It is asked before the calendar mounts.
- */
-const CALENDAR_HEIGHT_PX = 320;
 
 /**
  * Returns the recent days and the full date list as one value. Split into separate
@@ -154,7 +144,7 @@ export default function Scrawl(): JSX.Element {
   const today = new Date();
 
   const [extraDates, setExtraDates] = createSignal<string[]>([]);
-  /** The day chosen in the calendar that is about to be shown. Cleared once it is on screen. */
+  /** The day asked for that is about to be shown. Cleared once it is on screen. */
   const [jumpTo, setJumpTo] = createSignal<string | null>(null);
   /** Select mode. Only while in it can an entry body be selected by clicking. */
   const [selecting, setSelecting] = createSignal(false);
@@ -236,7 +226,7 @@ export default function Scrawl(): JSX.Element {
   );
 
   // A new `dataVersion` is not the only trigger for a reread. The read depends on extraDates,
-  // so the calendar or "a year ago today" adding a day is enough to reread the whole list.
+  // so a jump to a day that was not loaded is enough to reread the whole list.
   // The fold sits on the source, not inside the function that adds days, so a new
   // caller cannot leave a gap
   createEffect(extraDates, () => dropSelectionForReload(), { defer: true });
@@ -258,18 +248,6 @@ export default function Scrawl(): JSX.Element {
   const knownTags = createMemo(() => countTags(entries().map((item) => item.text)));
 
   const days = createMemo(() => scrawlDays(entries(), read()?.notes ?? [], toIsoDate(today)));
-
-  /** The calendar opens beside whichever control asked for it: the band's button, the scrubber. */
-  const calendarPlace = createMemo(() => {
-    if (shell.popover() !== "calendar") {
-      return {};
-    }
-    return placeBesideTrigger(
-      shell.popoverTrigger()?.getBoundingClientRect(),
-      { width: globalThis.innerWidth, height: globalThis.innerHeight },
-      CALENDAR_HEIGHT_PX,
-    );
-  });
 
   // Today's section is drawn apart from the past days: it is always there, with its heading,
   // the way into select mode and the empty state, even before it has a row. It follows the
@@ -322,8 +300,8 @@ export default function Scrawl(): JSX.Element {
     setJumpTo(iso);
   };
 
-  // Landing from search or the palette (?day=). Goes down the same path as a
-  // calendar pick: add the data if older than the last 14 days, then scroll to that day's heading
+  // Landing from search or the palette (?day=): add the data if older than the last 14 days,
+  // then scroll to that day's heading
   createEffect(
     () => searchParams.day,
     (day) => {
@@ -349,11 +327,6 @@ export default function Scrawl(): JSX.Element {
       setJumpTo(null);
     },
   );
-
-  const recordedDates = createMemo(() => [...new Set((scrawl()?.items ?? []).map((i) => i.date))]);
-
-  const contextsFor = (iso: string): (DeviceContext | null)[] =>
-    (scrawl()?.items ?? []).filter((i) => i.date === iso).map((i) => i.context);
 
   /** Rereads only the day written to. Rereading every day pays one IPC per day for a single save. */
   const reloadDay = async (date: string): Promise<ScrawlItem[]> => {
@@ -577,13 +550,12 @@ export default function Scrawl(): JSX.Element {
       onNewNote={() => {
         void openNewNoteOrToast("");
       }}
-      onJumpToDate={(trigger) => shell.togglePopover("calendar", trigger)}
     />
   );
 
   /**
    * The week and the tags, at the foot over the field: pressed, a tag searches; while a line is
-   * typed, it joins the line (71). The calendar stays at the row's end, out of its scroll.
+   * typed, it joins the line (71).
    */
   const band = (): JSX.Element => (
     <div class="scrawl-head">
@@ -629,16 +601,6 @@ export default function Scrawl(): JSX.Element {
           }}
         />
       </div>
-      <button
-        type="button"
-        class="icon-button"
-        title={t().header.jumpToDate}
-        aria-label={t().header.jumpToDate}
-        aria-expanded={shell.popover() === "calendar" ? "true" : "false"}
-        onClick={(e) => shell.togglePopover("calendar", e.currentTarget)}
-      >
-        <Icon name="calendar-blank" size={16} />
-      </button>
     </div>
   );
 
@@ -839,12 +801,7 @@ export default function Scrawl(): JSX.Element {
         </button>
       </Show>
 
-      <ScrawlScrubber
-        dates={scrawl()?.dates ?? []}
-        scroller={() => scrollRef}
-        onJump={jumpToDay}
-        onCalendar={(trigger) => shell.togglePopover("calendar", trigger)}
-      />
+      <ScrawlScrubber dates={scrawl()?.dates ?? []} scroller={() => scrollRef} onJump={jumpToDay} />
 
       <Show when={selecting()}>
         <div class="capture-dock">
@@ -897,24 +854,6 @@ export default function Scrawl(): JSX.Element {
           }
         }}
       />
-
-      <Popover
-        open={shell.popover() === "calendar"}
-        onClose={() => shell.closePopovers()}
-        trigger={shell.popoverTrigger}
-        label={t().header.jumpToDate}
-        class="popover-anchor popover-anchor--calendar"
-        style={calendarPlace()}
-      >
-        <CalendarPopover
-          recordedDates={recordedDates()}
-          contextsFor={contextsFor}
-          onPick={(iso) => {
-            jumpToDay(iso);
-            shell.closePopovers();
-          }}
-        />
-      </Popover>
     </div>
   );
 }

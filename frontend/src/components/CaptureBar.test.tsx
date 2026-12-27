@@ -35,7 +35,6 @@ function renderCaptureBar() {
   const onError = vi.fn<() => void>();
   const onSearch = vi.fn<() => void>();
   const onNewNote = vi.fn<() => void>();
-  const onJumpToDate = vi.fn<(trigger: HTMLElement) => void>();
   const { container } = render(() => (
     <CaptureBar
       onSend={onSend}
@@ -43,7 +42,6 @@ function renderCaptureBar() {
       onError={onError}
       onSearch={onSearch}
       onNewNote={onNewNote}
-      onJumpToDate={onJumpToDate}
       knownTags={[{ tag: "sync", count: 2 }]}
     />
   ));
@@ -51,7 +49,7 @@ function renderCaptureBar() {
   if (!textarea) {
     throw new Error("capture-input not found");
   }
-  return { onSend, onPromote, onError, onSearch, onNewNote, onJumpToDate, textarea };
+  return { onSend, onPromote, onError, onSearch, onNewNote, textarea };
 }
 
 describe("CaptureBar", () => {
@@ -106,7 +104,6 @@ describe("CaptureBar", () => {
         onError={vi.fn<() => void>()}
         onSearch={vi.fn<() => void>()}
         onNewNote={vi.fn<() => void>()}
-        onJumpToDate={vi.fn<(trigger: HTMLElement) => void>()}
         addTag={add()}
       />
     ));
@@ -320,16 +317,15 @@ describe("CaptureBar", () => {
       expect(screen.getAllByRole("option").map((row) => row.textContent)).toStrictEqual([
         "探す",
         "Note を作る",
-        "日付へ",
       ]);
     });
 
     it("narrows by what follows the slash", () => {
       const { textarea } = renderCaptureBar();
 
-      fireEvent.input(textarea, { target: { value: "/日" } });
+      fireEvent.input(textarea, { target: { value: "/探" } });
 
-      expect(screen.getAllByRole("option").map((row) => row.textContent)).toStrictEqual(["日付へ"]);
+      expect(screen.getAllByRole("option").map((row) => row.textContent)).toStrictEqual(["探す"]);
     });
 
     // A line may well begin with a path. It is a record unless a row was offered
@@ -357,20 +353,18 @@ describe("CaptureBar", () => {
     });
 
     it("moves with the arrows", () => {
-      const { onNewNote, onJumpToDate, textarea } = renderCaptureBar();
+      const { onNewNote, onSearch, textarea } = renderCaptureBar();
       fireEvent.input(textarea, { target: { value: "/" } });
 
       fireEvent.keyDown(textarea, { key: "ArrowDown" });
       fireEvent.keyDown(textarea, { key: "Enter" });
       fireEvent.input(textarea, { target: { value: "/" } });
       fireEvent.keyDown(textarea, { key: "ArrowDown" });
-      fireEvent.keyDown(textarea, { key: "ArrowDown" });
       fireEvent.keyDown(textarea, { key: "ArrowUp" });
-      fireEvent.keyDown(textarea, { key: "ArrowDown" });
       fireEvent.keyDown(textarea, { key: "Enter" });
 
       expect(onNewNote).toHaveBeenCalledTimes(1);
-      expect(onJumpToDate).toHaveBeenCalledExactlyOnceWith(textarea);
+      expect(onSearch).toHaveBeenCalledTimes(1);
     });
 
     it("picks with the mouse", () => {

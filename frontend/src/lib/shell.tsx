@@ -94,7 +94,7 @@ interface Kept {
 }
 
 /** Only one popover can be open at a time. */
-type PopoverName = "places" | "sync" | "calendar" | "new-note-menu" | null;
+type PopoverName = "places" | "sync" | "new-note-menu" | null;
 
 interface Toast {
   message: string;

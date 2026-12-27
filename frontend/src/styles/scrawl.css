@@ -723,21 +723,12 @@
   left: 0;
 }
 
-/* The calendar hangs beside the button that opened it (Scrawl.tsx writes the offsets from
-   lib/popover-place.ts). This is where it stands when no button did */
-.popover-anchor--calendar {
-  position: fixed;
-  top: calc(var(--safe-top) + 49px);
-  right: var(--size-3);
-  z-index: 120;
-}
-
 /* ---------------- mobile ---------------- */
 
 @media (max-width: 767px) {
   /* The last record scrolls clear of the line at the foot (92px, layout.css).
      The right gutter is the scrubber tab's reach (28px, .scrubber-thumb::before), so a line's
-     last letters never lie under the box that opens the calendar */
+     last letters never lie under it */
   .scrawl-scroll {
     --scroll-pad-top: 28px;
 
@@ -761,7 +752,7 @@
 
 /* ---------------- the band: week and tags ---------------- */
 
-/* One row over the field (S4): the band scrolls sideways, the calendar stays at its end */
+/* One row over the field (S4): the band scrolls sideways */
 .scrawl-head {
   display: flex;
   align-items: center;
@@ -916,7 +907,7 @@
 }
 
 /* At rest a tab on the right edge: always there, in the
-   gutter the lines leave, so the days and the calendar (a tap) are one visible press away. A
+   gutter the lines leave, so the days are one visible press away. A
    finger on it, or the list moving, draws it out to a thumb a finger can hold */
 .scrubber-thumb {
   position: absolute;
@@ -940,7 +931,7 @@
 
 /* A tab on the screen's edge: a finger pressing it has its pad against the edge, so it lands
    within 28px of it, and that is all the box reaches in. Taller than it is drawn instead, never
-   wider: a 44px box lay 30px over the lines' last letters, whose taps opened the calendar */
+   wider: a 44px box lay 30px over the lines' last letters and took their taps */
 .scrubber-thumb::before {
   content: "";
   position: absolute;

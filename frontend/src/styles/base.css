@@ -51,7 +51,7 @@
   /* Backing for chips, the selected row and highlights. Only a trace of accent
      is mixed in */
   --app-accent-soft: color-mix(in oklab, var(--app-accent) 9%, var(--gray-0));
-  /* Words and icons on a filled --app-accent (a primary button, today in the calendar).
+  /* Words and icons on a filled --app-accent (a primary button).
      The fill turns light in the dark theme, so this turns dark with it */
   --app-on-accent: var(--gray-0);
   --app-input-bg: white;

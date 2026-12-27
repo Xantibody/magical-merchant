@@ -19,8 +19,6 @@ interface CaptureBarProps {
   /** The rows of the / menu. */
   onSearch: () => void;
   onNewNote: () => void;
-  /** The line hands itself over as the trigger: the calendar is a popover (`Popover.tsx`). */
-  onJumpToDate: (trigger: HTMLElement) => void;
   /** A line taken back after sending comes back here, to be fixed and sent again (36). */
   refill?: { text: string } | null;
   /**
@@ -37,7 +35,7 @@ interface CaptureBarProps {
 interface MenuRow {
   id: string;
   label: string;
-  run: (line: HTMLElement) => void;
+  run: () => void;
 }
 
 /** Past five lines the field scrolls: the list it writes into stays in sight above it. */
@@ -188,7 +186,6 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
     const rows: MenuRow[] = [
       { id: "search", label: t().capture.menuSearch, run: () => props.onSearch() },
       { id: "note", label: t().capture.menuNote, run: () => props.onNewNote() },
-      { id: "date", label: t().capture.menuDate, run: (line) => props.onJumpToDate(line) },
     ];
     return rows.filter((row) => row.label.toLowerCase().includes(word.toLowerCase()));
   });
@@ -202,9 +199,7 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
     setText("");
     rememberDraft("");
     queueMicrotask(autoGrow);
-    if (textareaRef) {
-      row.run(textareaRef);
-    }
+    row.run();
   };
 
   const complete = (tag: string): void => {

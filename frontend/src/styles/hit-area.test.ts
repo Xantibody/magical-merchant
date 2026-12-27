@@ -188,8 +188,7 @@ describe("the small controls on a phone", () => {
     return element(".scrubber-thumb");
   }
 
-  // Unseen at rest, so the whole edge is the lines' there: a tap must never open a calendar
-  // nobody saw a way to
+  // Unseen at rest, so the whole edge is the lines' there
   it("takes no tap on the scrubber's tab at rest", () => {
     const thumb = mountScrubber("scrubber");
     const box = thumb.getBoundingClientRect();

@@ -234,15 +234,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     requestAnimationFrame(() => shell.togglePopover("new-note-menu"));
   };
 
-  /** Scrawl's calendar: it belongs to that page, so from anywhere else the page comes first. */
-  const openCalendar = (): void => {
-    if (!isActive(ROUTES.SCRAWL)) {
-      navigate(ROUTES.SCRAWL);
-    }
-    shell.closePopovers();
-    requestAnimationFrame(() => shell.togglePopover("calendar"));
-  };
-
   // The petals of the word at the foot, held (lib/ring.ts keeps their one order). On Scrawl the
   // line is the field right there
   const ring = createMemo(() => {
@@ -569,7 +560,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     footPlaces({
       at: location.pathname,
       go: goPlace,
-      toDate: openCalendar,
       fault: fault(),
       openFault: openStatus,
     }),

@@ -227,8 +227,7 @@
   /* ---------------- the popovers called from here ---------------- */
 
   /* What called them was a row that has gone, so they stand over the word that led to it */
-  .popover-anchor--sync,
-  .popover-anchor--calendar {
+  .popover-anchor--sync {
     top: auto;
     right: auto;
     bottom: 88px;

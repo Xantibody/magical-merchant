@@ -4,7 +4,6 @@
  * three surfaces, then what is asked for less and less often.
  */
 
-import { t } from "./i18n";
 import { ROUTES, routeLabel } from "./routes";
 import type { RoutePath } from "./routes";
 
@@ -22,8 +21,6 @@ export interface FootPlaceDeps {
   /** The route's path. */
   at: string;
   go: (path: RoutePath) => void;
-  /** Scrawl's calendar. A day is a place in the journal, so it is listed among them. */
-  toDate: () => void;
   /** What failed, in words. Absent while all is well: a state that needs nothing says nothing. */
   fault?: string;
   openFault: () => void;
@@ -42,7 +39,6 @@ export function footPlaces(deps: FootPlaceDeps): FootPlace[] {
       : []),
     place(ROUTES.SETTINGS),
     place(ROUTES.TEMPLATES),
-    { id: "date", label: t().capture.menuDate, run: () => deps.toDate() },
     place(ROUTES.BROWSE),
     place(ROUTES.CODEX),
     place(ROUTES.NOTES),
