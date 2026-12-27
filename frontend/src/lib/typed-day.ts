@@ -2,7 +2,7 @@
  * A day typed as numbers. A date is asked for the way it is said, `8/3` or `0803`, so the search
  * field reads those as days and no calendar has to be paged through.
  *
- * Pure functions; the date comes in as an argument, as in `browse.ts`.
+ * Pure functions; the date comes in as an argument, as in `search-condition.ts`.
  */
 
 import { toIsoDate } from "./day-labels";

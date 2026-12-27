@@ -49,6 +49,10 @@
   padding: 10px var(--gutter) 0;
 }
 
+.foot-sheet-body:empty {
+  display: none;
+}
+
 /* A wide window's sheet is as wide as the list it stands under, and wider only for its keys */
 @media (min-width: 768px) {
   .foot-sheet:not(.foot-sheet--full) {
@@ -78,6 +82,22 @@
 
 .foot-sheet-list .list-pane {
   flex: 1;
+}
+
+/* What a search found, over what it was asked: the days as Scrawl has them, in Scrawl's column */
+.sheet-found {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* With the first day's own, its heading stands where Scrawl's does */
+  padding: 14px var(--gutter) 28px;
+  border-bottom: 1px solid var(--app-rule);
+}
+
+.sheet-found-column {
+  max-width: 600px;
+  margin-inline: auto;
 }
 
 /* ---------------- its rows ---------------- */
@@ -191,12 +211,6 @@ button.sheet-word {
 .sheet-word[aria-selected="true"],
 .sheet-word[aria-pressed="true"] {
   font-weight: 700;
-}
-
-@media (hover: hover) {
-  button.sheet-word:hover {
-    font-weight: 700;
-  }
 }
 
 /* Words among the rows that nothing happens to when they are pressed */

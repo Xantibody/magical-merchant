@@ -1,11 +1,11 @@
 import { describe, it, expect, afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
-import { render, fireEvent, cleanup, screen, waitFor } from "@solidjs/testing-library";
+import { render, fireEvent, cleanup, screen, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { page } from "vitest/browser";
 import SearchField from "./SearchField";
-import type { SearchFieldCommand } from "./SearchField";
-import type { SearchHit } from "../lib/commands";
+import type { SearchHit, TagUsage } from "../lib/commands";
 import { loadGlyphs } from "../lib/glyphs";
+import { SEARCH_CAP } from "../lib/search-condition";
 
 function hit(title: string, change: Partial<SearchHit> = {}): SearchHit {
   return {
@@ -28,30 +28,72 @@ interface Search {
   filter: { kind: string | null; from: string | null; to: string | null };
 }
 
-function renderField(hits: SearchHit[], tags: string[] = [], commands: SearchFieldCommand[] = []) {
+const TAGS: TagUsage[] = ["design", "perf", "sync"].map((tag) => ({ tag, notes: 1, entries: 1 }));
+
+/** What the core answers with; `undefined` is a search that finds nothing. */
+type Find = (asked: Search) => SearchHit[] | undefined;
+
+/** A core that cannot read for this one word. */
+const failingFor =
+  (word: string, otherwise: SearchHit[]): Find =>
+  ({ query }) => {
+    if (query === word) {
+      // oxlint-disable-next-line no-throw-literal
+      throw { kind: "io", message: "disk gone" };
+    }
+    return otherwise;
+  };
+
+/** The search, over a core that finds `find(asked)` whatever is asked. */
+function renderField(find: SearchHit[] | Find, tags = TAGS) {
   const searches: Search[] = [];
   mockIPC((cmd, args) => {
-    if (cmd === "search_records") {
-      searches.push(args as unknown as Search);
-      return hits;
+    if (cmd === "count_tags") {
+      return tags;
     }
-    return cmd === "recent_records" ? hits.slice(0, (args as { limit: number }).limit) : [];
+    const asked = args as unknown as Search;
+    searches.push(asked);
+    return (typeof find === "function" ? find(asked) : find) ?? [];
   });
   const onOpen = vi.fn<(hit: SearchHit) => void>();
   const onClose = vi.fn<() => void>();
-  render(() => (
-    <SearchField seed={{ tags }} commands={commands} onOpen={onOpen} onClose={onClose} />
-  ));
+  const { unmount } = render(() => <SearchField onOpen={onOpen} onClose={onClose} />);
   const input = screen.getByRole<HTMLInputElement>("searchbox");
-  return { searches, onOpen, onClose, input };
+  return { searches, onOpen, onClose, unmount, input };
 }
 
 function typed(input: HTMLInputElement, value: string): void {
   fireEvent.input(input, { target: { value } });
 }
 
-/** The first result's title. */
-const label = (): Element | null => document.querySelector(".palette-row-label");
+const press = (name: string | RegExp): void => {
+  fireEvent.click(screen.getByRole("button", { name }));
+};
+
+/** Presses a key where the focus is, and says where the focus went. */
+const keyed = (key: string): Element | null => {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key });
+  return document.activeElement;
+};
+
+/** Every record listed, as it reads. */
+const records = (): (string | null)[] =>
+  [...document.querySelectorAll(".record")].map((row) => row.textContent);
+
+/** The choices in sight, the ones that are on in brackets. */
+const choices = (): string[][] =>
+  screen.queryAllByRole("group").map((group) =>
+    within(group)
+      .getAllByRole("button")
+      .map((one) =>
+        one.getAttribute("aria-pressed") === "true"
+          ? `[${String(one.textContent)}]`
+          : String(one.textContent),
+      ),
+  );
+
+const KINDS = ["[すべて]", "Scrawl", "Note", "Codex"];
+const PERIODS = ["[いつでも]", "今日", "今週", "今月"];
 
 describe("SearchField", () => {
   beforeAll(() => page.viewport(1280, 800));
@@ -67,294 +109,229 @@ describe("SearchField", () => {
     expect(document.activeElement).toBe(input);
   });
 
-  // A search that could not run is not the same as one that found nothing, and the next one runs
-  it("says why a search failed, and answers the next one", async () => {
-    const { input } = renderField([hit("買い物")]);
-    await screen.findByText("買い物");
-    mockIPC(() => {
-      // oxlint-disable-next-line no-throw-literal
-      throw { kind: "io", message: "disk gone" };
-    });
-    typed(input, "メモ");
-    const alert = await screen.findByRole("alert");
-    expect(alert.textContent).toContain("disk gone");
-    expect(document.querySelector(".search-empty:not([role])")).toBeNull();
-
-    mockIPC(() => [hit("メモ帳")]);
-    typed(input, "メモ帳");
-
-    await waitFor(() => expect(label()?.textContent).toBe("メモ帳"));
-    expect(screen.queryByRole("alert")).toBeNull();
-  });
-
-  it("opens on the newest records and the chips, without searching", async () => {
+  // The page is still there under it, so nothing is listed before it is asked for
+  it("opens on what a search can be narrowed to, and asks nothing", async () => {
     const { searches } = renderField([hit("買い物")]);
 
-    await screen.findByText("買い物");
-    expect(screen.queryByRole("group", { name: "種類" })).not.toBeNull();
+    await screen.findByRole("button", { name: "#perf" });
+
+    expect(choices()).toStrictEqual([KINDS, PERIODS, ["#design", "#perf", "#sync"]]);
+    expect(records()).toStrictEqual([]);
     expect(searches).toHaveLength(0);
   });
 
-  it("stops the newest records at twenty", async () => {
-    const many = Array.from({ length: 25 }, (_, i) => hit(`記録${String(i)}`));
-    renderField(many);
+  it("offers the six tags used most", async () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ tag: `t${i}`, notes: 9 - i, entries: 0 }));
+    renderField([], many);
 
-    await screen.findByText("記録19");
-    expect(screen.queryByText("記録20")).toBeNull();
+    await screen.findByRole("button", { name: "#t5" });
+
+    expect(screen.queryByRole("button", { name: "#t6" })).toBeNull();
   });
 
-  it("lists the day a number names, then the records that say the number", async () => {
-    const { input } = renderField([]);
-    const day = `${String(new Date().getFullYear())}-01-01`;
-    const both = hit("0101 号室", { date: day });
-    const answers: { asked: string; found: SearchHit[] }[] = [
-      { asked: `/${day}/${day}`, found: [hit("元日の散歩", { date: day }), both] },
-      { asked: "0101/null/null", found: [hit("電話 0101"), both] },
-    ];
-    mockIPC((_cmd, args) => {
-      const { query, filter } = args as unknown as Search;
-      const wanted = `${query}/${String(filter.from)}/${String(filter.to)}`;
-      return answers.filter(({ asked }) => asked === wanted).flatMap(({ found }) => found);
-    });
-
-    typed(input, "0101");
-
-    await screen.findByText("元日の散歩");
-    const rows = [...document.querySelectorAll(".palette-row-label")].map((el) => el.textContent);
-    expect(rows).toStrictEqual(["元日の散歩", "0101 号室", "電話 0101"]);
-  });
-
-  it("says nothing is found only when something was asked", async () => {
-    const { input } = renderField([]);
-
-    await waitFor(() => expect(screen.queryByText(/見つかりません/u)).toBeNull());
-    typed(input, "ない");
-
-    await screen.findByText(/見つかりません/u);
-  });
-
-  // WKWebView gives a button no focus on click, so the field would see focus go nowhere and
-  // close under the pointer before the click arrived
-  it("keeps the focus when a chip is pressed with the mouse", () => {
-    renderField([]);
-
-    const notPrevented = fireEvent.mouseDown(screen.getByRole("button", { name: "Note" }));
-
-    expect(notPrevented).toBe(false);
-  });
-
-  it("lists on its own once a word is typed, and brings the chips", async () => {
+  // What was typed says what is wanted. The choices come back with an empty field
+  it("lists what a word finds, and the choices give way to it", async () => {
     const { input } = renderField([hit("買い物")]);
 
-    typed(input, "kai");
+    typed(input, "買");
 
-    await screen.findByText("買い物");
-    expect(screen.queryByRole("button", { name: "今週" })).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "Codex" })).not.toBeNull();
-  });
-
-  it("opens with the tag it was given", async () => {
-    const { searches } = renderField([hit("買い物")], ["sync"]);
-
-    await screen.findByText("買い物");
-    expect(searches[0]?.tags).toStrictEqual(["sync"]);
-  });
-
-  it("narrows by the chips, and a chip pressed again lets go", async () => {
-    const { searches } = renderField([hit("買い物")], ["sync"]);
-    await screen.findByText("買い物");
-
-    fireEvent.click(screen.getByRole("button", { name: "Codex" }));
-    fireEvent.click(screen.getByRole("button", { name: "今日" }));
-    await waitFor(() => {
-      expect(searches.at(-1)?.filter.kind).toBe("codex");
-      expect(searches.at(-1)?.filter.from).not.toBeNull();
-    });
-
-    fireEvent.click(screen.getByRole("button", { name: "今日" }));
-    fireEvent.click(screen.getByRole("button", { name: "すべて" }));
-
-    await waitFor(() => {
-      expect(searches.at(-1)?.filter).toStrictEqual({ kind: null, from: null, to: null });
-    });
-  });
-
-  // The chip stays a condition: the field does not fold around a choice still on
-  it("keeps the list when the word goes but a chip is still on", async () => {
-    const { input } = renderField([hit("買い物")]);
-    typed(input, "kai");
-    await screen.findByText("買い物");
-    fireEvent.click(screen.getByRole("button", { name: "Note" }));
+    await waitFor(() => expect(records()).toStrictEqual(["買い物 Note"]));
+    expect(choices()).toStrictEqual([]);
 
     typed(input, "");
 
-    await waitFor(() => {
-      expect(screen.getByRole("button", { name: "Note" }).getAttribute("aria-pressed")).toBe(
-        "true",
-      );
-    });
-    expect(screen.queryByText("買い物")).not.toBeNull();
+    await waitFor(() => expect(records()).toStrictEqual([]));
+    expect(choices()[0]).toStrictEqual(KINDS);
+  });
+
+  it("lists on a choice alone, and keeps them all in sight", async () => {
+    const { searches } = renderField([hit("買い物")]);
+    await screen.findByRole("button", { name: "#perf" });
+
+    press("Codex");
+    press("今日");
+    press("#perf");
+
+    await waitFor(() => expect(searches.at(-1)?.tags).toStrictEqual(["perf"]));
+    expect(searches.at(-1)?.filter.kind).toBe("codex");
+    expect(searches.at(-1)?.filter.from).toBe(searches.at(-1)?.filter.to);
+    await waitFor(() => expect(records()).toStrictEqual(["買い物 Note"]));
+    expect(choices()).toStrictEqual([
+      ["すべて", "Scrawl", "Note", "[Codex]"],
+      ["いつでも", "[今日]", "今週", "今月"],
+      ["#design", "[#perf]", "#sync"],
+    ]);
+  });
+
+  it("lets a choice go when it is pressed again, or when its line's first word is", async () => {
+    renderField([]);
+    await screen.findByRole("button", { name: "#perf" });
+    press("Codex");
+    press("今日");
+    press("#perf");
+
+    press("#perf");
+    press("今日");
+    press("すべて");
+
+    expect(choices().slice(0, 2)).toStrictEqual([KINDS, PERIODS]);
+    // Nothing is asked any more, so nothing is listed over the page
+    expect(document.querySelector(".sheet-found")).toBeNull();
+  });
+
+  // A word is narrowed further by a choice made before it, and that has to be seen
+  it("keeps the choices that narrow a word beside it", async () => {
+    const { input, searches } = renderField([hit("買い物")]);
+    press("Note");
+
+    typed(input, "買");
+
+    await waitFor(() => expect(searches.at(-1)?.query).toBe("買"));
+    expect(searches.at(-1)?.filter.kind).toBe("note");
+    expect(choices()).toStrictEqual([["[Note]"]]);
   });
 
   it("removes the last tag on Backspace in an empty field", async () => {
-    const { input, searches } = renderField([hit("買い物")], ["sync", "sf6"]);
-    await screen.findByText("買い物");
+    const { input, searches } = renderField([hit("買い物")]);
+    await screen.findByRole("button", { name: "#perf" });
+    press("#perf");
+    press("#sync");
 
     fireEvent.keyDown(input, { key: "Backspace" });
 
-    await waitFor(() => {
-      expect(searches.at(-1)?.tags).toStrictEqual(["sync"]);
-    });
+    await waitFor(() => expect(searches.at(-1)?.tags).toStrictEqual(["perf"]));
   });
 
-  it("says what to do when nothing is found", async () => {
+  it("lists the day a number names together with the records that say the number", async () => {
+    const day = `${String(new Date().getFullYear())}-01-01`;
+    const both = hit("0101 号室", { date: day });
+    const found: Record<string, SearchHit[]> = {
+      [`/${day}`]: [hit("元日の散歩", { date: day, kind: "scrawl", index: 3 }), both],
+      "0101/null": [hit("電話 0101", { date: "2020-05-05" }), both],
+    };
+    const { input } = renderField(({ query, filter }) => found[`${query}/${String(filter.from)}`]);
+
+    typed(input, "0101");
+
+    await waitFor(() =>
+      expect(records()).toStrictEqual(["0101 号室 Note", "元日の散歩", "電話 0101 Note"]),
+    );
+  });
+
+  it("says so when nothing is found, and only once something was asked", async () => {
     const { input } = renderField([]);
+    expect(screen.queryByText("見つかりません")).toBeNull();
 
     typed(input, "ない");
 
-    await expect(
-      screen.findByText("見つかりません。条件を一つ外してみてください。"),
-    ).resolves.toBeInstanceOf(HTMLElement);
+    await expect(screen.findByText("見つかりません")).resolves.toBeInstanceOf(HTMLElement);
   });
 
-  it("says the list stopped at the cap", async () => {
-    const many = Array.from({ length: 100 }, (_, i) => hit(`行 ${String(i)}`));
-    const { input } = renderField(many);
+  it("says when the list stopped at the cap", async () => {
+    const { input } = renderField(Array.from({ length: SEARCH_CAP }, (_, i) => hit(`行 ${i}`)));
 
-    typed(input, "gyo");
+    typed(input, "行");
 
-    await expect(screen.findByText("100 件まで")).resolves.toBeInstanceOf(HTMLElement);
+    await expect(screen.findByText("新しい 100 件まで")).resolves.toBeInstanceOf(HTMLElement);
+  });
+
+  // A search that could not run is not the same as one that found nothing, and the next one runs
+  it("says why a search failed, and answers the next one", async () => {
+    const { input } = renderField(failingFor("メモ", [hit("メモ帳")]));
+
+    typed(input, "メモ");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("disk gone");
+    expect(screen.queryByText("見つかりません")).toBeNull();
+    typed(input, "メモ帳");
+
+    await waitFor(() => expect(records()).toStrictEqual(["メモ帳 Note"]));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("opens the record that is pressed", async () => {
     const found = hit("買い物");
     const { input, onOpen } = renderField([found]);
-    typed(input, "kai");
+    typed(input, "買");
 
     fireEvent.click(await screen.findByRole("button", { name: /買い物/u }));
 
     expect(onOpen).toHaveBeenCalledExactlyOnceWith(found);
   });
 
-  // The results read from the top as Scrawl does: the next one is drawn below, so ↓ moves to it
-  it("opens with Enter, and the arrows move the choice", async () => {
-    const second = hit("二つ目");
-    const { input, onOpen } = renderField([hit("一つ目"), second]);
-    typed(input, "ord");
-    await waitFor(() => expect(document.querySelector(".palette-count")).not.toBeNull());
+  it("opens the first record on Enter, and nothing on one that outran the search", async () => {
+    const first = hit("一つ目");
+    const { input, onOpen } = renderField([first, hit("一つ前", { date: "2026-08-31" })]);
+    typed(input, "一つ");
 
-    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onOpen).not.toHaveBeenCalled();
+    await screen.findByRole("button", { name: /一つ前/u });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    expect(onOpen).toHaveBeenCalledExactlyOnceWith(second);
+    expect(onOpen).toHaveBeenCalledExactlyOnceWith(first);
+  });
+
+  // The next record is drawn below, so ↓ goes down to it, and over the first is the field
+  it("walks the records with the arrows, and goes back to the field with a letter", async () => {
+    const { input } = renderField([hit("一つ目"), hit("二つ目", { date: "2026-08-31" })]);
+    typed(input, "つ目");
+    const [first, second] = await screen.findAllByRole("button", { name: /つ目/u });
+
+    expect(keyed("ArrowDown")).toBe(first);
+    expect(keyed("ArrowDown")).toBe(second);
+    expect(keyed("ArrowDown")).toBe(second);
+    expect(keyed("ArrowUp")).toBe(first);
+    expect(keyed("ArrowUp")).toBe(input);
+    expect(keyed("ArrowDown")).toBe(first);
+    expect(keyed("a")).toBe(input);
   });
 
   // The Enter that confirms a conversion is the IME's, and so are the arrows choosing one (#102)
   it.each([{ isComposing: true }, { keyCode: 229 }])(
     "leaves the keys to the IME: %o",
     async (ime) => {
-      const { input, onOpen, onClose } = renderField([hit("一つ目"), hit("二つ目")]);
-      typed(input, "ord");
-      await screen.findByText("二つ目");
+      const { input, onOpen } = renderField([hit("一つ目")]);
+      typed(input, "一つ");
+      await screen.findByRole("button", { name: /一つ目/u });
 
       fireEvent.keyDown(input, { key: "ArrowDown", ...ime });
       fireEvent.keyDown(input, { key: "Enter", ...ime });
-      fireEvent.keyDown(input, { key: "Escape", ...ime });
 
+      expect(document.activeElement).toBe(input);
       expect(onOpen).not.toHaveBeenCalled();
-      expect(onClose).not.toHaveBeenCalled();
     },
   );
 
-  it("closes on Esc", () => {
-    const { input, onClose } = renderField([]);
-
-    fireEvent.keyDown(input, { key: "Escape" });
-
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
-
-  it("gives the keys back to what had them", () => {
+  it("gives the keys back to what had them, unless a record was opened", async () => {
     const before = document.createElement("textarea");
     document.body.append(before);
     before.focus();
-    const { input } = renderField([]);
+    const closed = renderField([]);
 
-    fireEvent.keyDown(input, { key: "Escape" });
-
+    closed.unmount();
     expect(document.activeElement).toBe(before);
+
+    const opened = renderField([hit("一つ目")]);
+    typed(opened.input, "一つ");
+    fireEvent.click(await screen.findByRole("button", { name: /一つ目/u }));
+    opened.unmount();
+    expect(document.activeElement).not.toBe(before);
     before.remove();
   });
 
-  describe("commands", () => {
-    const settings: SearchFieldCommand = {
-      id: "go-settings",
-      label: "設定を開く",
-      icon: "gear",
-      shortcut: "⌘,",
-      run: vi.fn<() => void>(),
-    };
+  describe("on a phone", () => {
+    beforeAll(() => page.viewport(390, 844));
 
-    afterEach(() => vi.mocked(settings.run).mockClear());
+    afterAll(() => page.viewport(1280, 800));
 
-    it("offers the places on an empty field, and Enter stays on the first record", async () => {
-      const found = hit("週次の件");
-      const scrawl: SearchFieldCommand = {
-        ...settings,
-        id: "go-scrawl",
-        label: "Scrawl",
-        place: true,
-      };
-      const { input, onOpen } = renderField([found], [], [settings, scrawl]);
+    // The keyboard goes, and what was found has its room
+    it("puts the keyboard away once a choice is made", () => {
+      const { input } = renderField([]);
 
-      await screen.findByText("週次の件");
+      press("Note");
 
-      expect(screen.queryByRole("button", { name: /Scrawl/u })).not.toBeNull();
-      expect(screen.queryByText("設定を開く")).toBeNull();
-      fireEvent.keyDown(input, { key: "Enter" });
-      expect(onOpen).toHaveBeenCalledExactlyOnceWith(found);
-    });
-
-    it("offers a command whose name matches the word", async () => {
-      const { input, onClose } = renderField([], [], [settings]);
-      typed(input, "設定");
-
-      fireEvent.click(await screen.findByRole("button", { name: /設定を開く/u }));
-
-      expect(settings.run).toHaveBeenCalledTimes(1);
-      expect(onClose).toHaveBeenCalledTimes(1);
-    });
-
-    // Enter is for the record found. A word that happens to name a command must not run it
-    it("keeps Enter on the first record when both match", async () => {
-      const found = hit("週次の件");
-      const { input, onOpen } = renderField([found], [], [settings]);
-      typed(input, "設定");
-      await waitFor(() => expect(document.querySelector(".palette-count")).not.toBeNull());
-
-      fireEvent.keyDown(input, { key: "Enter" });
-
-      expect(onOpen).toHaveBeenCalledExactlyOnceWith(found);
-      expect(settings.run).not.toHaveBeenCalled();
-    });
-
-    it("runs nothing on an Enter that outran the search", async () => {
-      const { input, onOpen } = renderField([hit("週次の件")], [], [settings]);
-      typed(input, "設定");
-
-      fireEvent.keyDown(input, { key: "Enter" });
-
-      expect(settings.run).not.toHaveBeenCalled();
-      expect(onOpen).not.toHaveBeenCalled();
-      await screen.findByText("週次の件");
-    });
-
-    it("does not offer commands once a chip narrows the search", async () => {
-      renderField([hit("週次の件")], ["sync"], [settings]);
-
-      await screen.findByText("週次の件");
-
-      expect(screen.queryByText("設定を開く")).toBeNull();
+      expect(document.activeElement).not.toBe(input);
     });
   });
 
@@ -373,138 +350,16 @@ describe("SearchField", () => {
       await loadGlyphs();
     });
 
-    it("draws a registered glyph in a result's title, as Scrawl does", async () => {
-      renderField([hit(TITLE)]);
-
-      await waitFor(() => {
-        expect(label()?.querySelector("img.glyph")?.getAttribute("src")).toBe(URL_623K);
-      });
-      // An unregistered name is not a glyph
-      expect(label()?.textContent).toBe("対空は  で取る、:foo: は字のまま");
-    });
-
-    it("still underlines the word typed beside the glyph", async () => {
+    it("draws a registered glyph in a record found, and still underlines the word", async () => {
       const { input } = renderField([hit(TITLE)]);
 
       typed(input, "取る");
 
-      await waitFor(() => {
-        expect(label()?.querySelector("mark")?.textContent).toBe("取る");
-      });
-      expect(label()?.querySelector("img.glyph")).not.toBeNull();
+      const mark = await screen.findByText("取る");
+      expect(mark.tagName).toBe("MARK");
+      expect(document.querySelector(".record img.glyph")?.getAttribute("src")).toBe(URL_623K);
+      // An unregistered name is not a glyph
+      expect(records()).toStrictEqual(["対空は  で取る、:foo: は字のまま Note"]);
     });
-  });
-
-  describe("as drawn", () => {
-    beforeAll(async () => {
-      await import("../index.css");
-    });
-
-    // The field stays at the foot, but what it finds reads from the top as Scrawl does: the
-    // places first, then the records, newest first
-    it("draws the rows in their order from the top", async () => {
-      const scrawl: SearchFieldCommand = {
-        id: "go-scrawl",
-        label: "Scrawl",
-        icon: "gear",
-        shortcut: "",
-        place: true,
-        run: vi.fn<() => void>(),
-      };
-      renderField([hit("一つ目"), hit("二つ目")], [], [scrawl]);
-      await screen.findByText("二つ目");
-
-      const tops = [...document.querySelectorAll(".palette-row")].map(
-        (row) => row.getBoundingClientRect().top,
-      );
-
-      expect(tops).toHaveLength(3);
-      expect(tops).toStrictEqual(tops.toSorted((a, b) => a - b));
-    });
-  });
-});
-
-/** Everything the field lists, each row as it reads. */
-const rowTexts = (): (string | null)[] =>
-  [...document.querySelectorAll("[data-row]")].map((row) => row.textContent);
-
-describe("SearchField on a phone", () => {
-  const settings: SearchFieldCommand = {
-    id: "sync-now",
-    label: "今すぐ同期",
-    icon: "gear",
-    shortcut: "⌘S",
-    run: vi.fn<() => void>(),
-  };
-
-  function call(options: { hits?: SearchHit[] } = {}) {
-    const asked: string[] = [];
-    mockIPC((cmd) => {
-      asked.push(cmd);
-      return cmd === "search_records" ? (options.hits ?? []) : [hit("最近の記録")];
-    });
-    const onOpen = vi.fn<(hit: SearchHit) => void>();
-    const onClose = vi.fn<() => void>();
-    render(() => <SearchField seed={{}} commands={[settings]} onOpen={onOpen} onClose={onClose} />);
-    return { asked, onOpen, onClose, input: screen.getByRole<HTMLInputElement>("searchbox") };
-  }
-
-  beforeAll(async () => {
-    await import("../index.css");
-    await page.viewport(390, 844);
-  });
-
-  afterEach(() => {
-    cleanup();
-    clearMocks();
-  });
-
-  afterAll(() => page.viewport(1280, 800));
-
-  // Nothing is lit on an empty field, so there is nothing Enter could have been aimed at
-  it("does nothing on an Enter in the empty field", () => {
-    const { input, onClose } = call();
-
-    fireEvent.keyDown(input, { key: "Enter" });
-
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it("finds by a word: the records in their own words, and the chips to narrow them", async () => {
-    const { input } = call({ hits: [hit("会議メモ"), hit("散歩", { kind: "scrawl" })] });
-
-    typed(input, "メモ");
-
-    await screen.findByText("散歩");
-    expect(rowTexts()).toStrictEqual(["会議メモ", "散歩"]);
-    expect(screen.queryByRole("group", { name: "種類" })).not.toBeNull();
-    expect(document.querySelector(".kind-dot")).toBeNull();
-    expect(document.querySelector(".palette-count")).toBeNull();
-    expect(document.querySelector(".palette-row--active")).toBeNull();
-  });
-
-  // Found in the body and not in the title, the row would otherwise not say why it is there
-  it("adds the words around a match only where the title does not hold it", async () => {
-    const { input } = call({
-      hits: [
-        hit("献立", { snippet: "金曜はカレーにする", match_start: 3, match_len: 3 }),
-        hit("旅行", { snippet: "旅行 荷物は前の日に" }),
-      ],
-    });
-
-    typed(input, "カレー");
-
-    await screen.findByText("旅行");
-    expect(rowTexts()).toStrictEqual(["献立金曜はカレーにする", "旅行"]);
-  });
-
-  // What stays behind a word: a sync by hand has no button on a phone's page
-  it("runs a command named by the word", async () => {
-    const { input } = call();
-
-    typed(input, "同期");
-    fireEvent.click(await screen.findByRole("button", { name: "今すぐ同期" }));
-
-    expect(settings.run).toHaveBeenCalledTimes(1);
   });
 });

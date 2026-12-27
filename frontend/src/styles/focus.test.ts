@@ -186,7 +186,6 @@ describe("the focus ring on screen", () => {
     await import("../index.css");
     await import("./settings.css");
     await import("./workspace.css");
-    await import("./browse.css");
   });
 
   afterEach(() => {
@@ -230,9 +229,6 @@ describe("the focus ring on screen", () => {
   // A ring 2px out would spill onto the next row's fill, or be cut off by the column
   it.each([
     ["the note list", `<button class="list-row" data-target>a</button>`],
-    ["the search results", `<button class="palette-row" data-target>a</button>`],
-    ["Browse's list", `<button class="browse-row" data-target>a</button>`],
-    ["Browse's facets", `<button class="browse-chip" data-target>a</button>`],
     ["the settings menu", `<button class="settings-nav-row" data-target>a</button>`],
   ])("draws the ring inside a row of %s", async (_place, html) => {
     const style = await tabTo(mount(html));

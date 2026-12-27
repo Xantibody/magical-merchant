@@ -8,6 +8,8 @@ interface RecordRowProps {
   onOpen: () => void;
   /** Its own words: a Note's title, a line of Scrawl. */
   children: JSX.Element;
+  /** More of it on a line below, a step quieter. */
+  below?: JSX.Element;
 }
 
 /**
@@ -23,6 +25,7 @@ export default function RecordRow(props: RecordRowProps): JSX.Element {
         {" "}
         <span class="record-kind">{MODE_LABELS[HIT_ROUTES[props.kind]]}</span>
       </Show>
+      {props.below}
     </button>
   );
 }

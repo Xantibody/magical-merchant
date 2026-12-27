@@ -54,6 +54,23 @@ button.record {
   cursor: pointer;
 }
 
+/* The word it was found by. Bold is what is chosen, so a line under it says it */
+.record mark {
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+
+/* The words around a match that the row's own do not hold */
+.record-below {
+  display: block;
+  color: var(--app-text-muted);
+  font-size: 14px;
+  line-height: 24px;
+}
+
 /* Which surface it opens on, said after its words. A line of Scrawl says nothing */
 .record-kind {
   margin-left: 8px;

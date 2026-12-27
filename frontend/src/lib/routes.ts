@@ -1,4 +1,3 @@
-import type { IconName } from "../components/Icon";
 import type { HitKind } from "./commands";
 import { t } from "./i18n";
 
@@ -8,8 +7,6 @@ export const ROUTES = {
   CODEX: "/codex",
   SETTINGS: "/settings",
   TEMPLATES: "/templates",
-  /** The screen that narrows by kind / tag / period. Finding by string is ⌘K's job, so it has none */
-  BROWSE: "/browse",
 } as const;
 
 export type RoutePath = (typeof ROUTES)[keyof typeof ROUTES];
@@ -25,15 +22,6 @@ export const SETTINGS_PAGE_PARAM = "page";
 export function settingsPage(id: SettingsPage): string {
   return `${ROUTES.SETTINGS}?${SETTINGS_PAGE_PARAM}=${id}`;
 }
-
-export const MODE_ICONS: Record<RoutePath, IconName> = {
-  [ROUTES.SCRAWL]: "scribble-loop",
-  [ROUTES.NOTES]: "note-pencil",
-  [ROUTES.CODEX]: "book",
-  [ROUTES.SETTINGS]: "gear",
-  [ROUTES.TEMPLATES]: "file-text",
-  [ROUTES.BROWSE]: "funnel",
-};
 
 /** The three surfaces, the only screens whose name is a proper noun. */
 type SurfaceRoute = typeof ROUTES.SCRAWL | typeof ROUTES.NOTES | typeof ROUTES.CODEX;
@@ -60,9 +48,6 @@ export function routeLabel(path: string): string {
     case ROUTES.TEMPLATES: {
       return t().templates.title;
     }
-    case ROUTES.BROWSE: {
-      return t().browse.title;
-    }
     case ROUTES.NOTES: {
       return MODE_LABELS[ROUTES.NOTES];
     }
@@ -75,21 +60,9 @@ export function routeLabel(path: string): string {
   }
 }
 
-/** The surface a record kind lives on. Both the mark and the name are read through here. */
+/** The surface a record kind lives on. Its name in a row is `MODE_LABELS[HIT_ROUTES[kind]]`. */
 export const HIT_ROUTES: Record<HitKind, SurfaceRoute> = {
   scrawl: ROUTES.SCRAWL,
   note: ROUTES.NOTES,
   codex: ROUTES.CODEX,
-};
-
-/**
- * The mark for a record kind, shown on the rows of search, backlinks and Browse. It takes
- * the icon of the surface the kind lives on: spelled out directly, changing a tab's mark
- * would leave the row's mark behind. The kind's name is `MODE_LABELS[HIT_ROUTES[kind]]`
- * for the same reason.
- */
-export const HIT_ICONS: Record<HitKind, IconName> = {
-  scrawl: MODE_ICONS[HIT_ROUTES.scrawl],
-  note: MODE_ICONS[HIT_ROUTES.note],
-  codex: MODE_ICONS[HIT_ROUTES.codex],
 };

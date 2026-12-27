@@ -139,7 +139,6 @@ function mountScrawl(): void {
         root={WithFoot}
         screens={{
           "/": Scrawl,
-          "/browse": () => <p>BROWSE</p>,
           "/notes": () => <p>NOTES</p>,
         }}
       />

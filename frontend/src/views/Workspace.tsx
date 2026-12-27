@@ -30,7 +30,8 @@ import { createAside } from "../lib/aside";
 import { createCodexHistory } from "../lib/codex-history";
 import { isStaleSave, typedInvoke } from "../lib/commands";
 import { resolveEditedTime } from "../lib/note-meta";
-import type { TagCount } from "../lib/tags";
+import { newestFirst } from "../lib/search-hits";
+import { readUsedTags } from "../lib/used-tags";
 import { refusedForGood } from "../lib/save-refusal";
 import { createNoteBuffer } from "../lib/note-buffer";
 import { isWriteKey, noteKeys } from "../lib/note-keys";
@@ -98,12 +99,6 @@ async function readExamples(name: string): Promise<ReadonlyMap<string, string[]>
   } catch {
     return NO_EXAMPLES;
   }
-}
-
-/** The tags used anywhere, for the suggestions under the tag input. */
-async function readUsedTags(): Promise<TagCount[]> {
-  const used = await typedInvoke("count_tags");
-  return used.map((usage) => ({ tag: usage.tag, count: usage.notes + usage.entries }));
 }
 
 /**
@@ -358,7 +353,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
 
   /**
    * Tags used anywhere, most used first: the suggestions under the tag input. Counted in core
-   * over the same records Browse reads, and only once the tags are pressed. Without them a tag
+   * over every record, and only once the tags are pressed. Without them a tag
    * can still be typed in full.
    */
   const usedTags = createAside(() => (tagEditing() ? readUsedTags() : undefined));
@@ -499,7 +494,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     session.dispose();
   });
 
-  // Refetch the data after a sync or a palette action. The first read happens by itself, so
+  // Refetch the data after a sync or a record made elsewhere. The first read happens by itself, so
   // without defer every note would be reread twice right after mount
   createEffect(
     () => shell.dataVersion(),
@@ -1086,10 +1081,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         onEscape(e);
         return;
       }
-      if (e.defaultPrevented) {
-        return;
-      }
-      if (e.target instanceof Element && e.target.closest(".palette-overlay, .search")) {
+      // The search over the note has keys of its own
+      if (e.defaultPrevented || shell.sheet() === "search") {
         return;
       }
       if (isWriteKey(e, writing())) {
@@ -1677,7 +1670,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
             <Match when={shell.sheet() === "backlinks"}>
               <FootSheet label={t().viewer.pointedFrom} onClose={shell.closeSheet}>
                 <RecordDays
-                  hits={backlinks() ?? []}
+                  hits={newestFirst(backlinks() ?? [])}
                   onOpen={(hit) => {
                     shell.closeSheet();
                     openBacklink(hit);

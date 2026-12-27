@@ -206,7 +206,7 @@ export default function Scrawl(): JSX.Element {
     setJumpTo(iso);
   };
 
-  // Landing from search or the palette (?day=): add the data if older than the last 14 days,
+  // Landing from a search (?day=): add the data if older than the last 14 days,
   // then scroll to that day's heading
   createEffect(
     () => searchParams.day,
@@ -565,7 +565,7 @@ export default function Scrawl(): JSX.Element {
               onSend={capture}
               onPromote={writeNote}
               onError={() => shell.showToast(t().capture.saveFailed)}
-              onSearch={() => shell.openSearch()}
+              onSearch={() => shell.openSheet("search")}
               onNewNote={() => {
                 void openNewNoteOrToast("");
               }}

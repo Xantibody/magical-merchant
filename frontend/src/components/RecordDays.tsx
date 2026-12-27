@@ -1,16 +1,21 @@
-import { createMemo, For } from "solid-js";
+import { createMemo, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import DayHeading from "./DayHeading";
+import GlyphText from "./GlyphText";
 import RecordRow from "./RecordRow";
-import { hitId } from "../lib/browse";
+import TagText from "./TagText";
 import type { SearchHit } from "../lib/commands";
+import { t } from "../lib/i18n";
+import { hitId } from "../lib/search-hits";
+import { matchInLabel, splitSnippet } from "../lib/snippet-highlight";
+import type { SnippetParts } from "../lib/snippet-highlight";
 
 interface RecordDaysProps {
-  /** Newest first. */
+  /** Newest first (`newestFirst`). */
   hits: SearchHit[];
+  /** The word they were found by, underlined where it stands. */
+  word?: string;
   onOpen: (hit: SearchHit) => void;
-  /** What a record says of itself, where that is more than its title or its words. */
-  children?: (hit: SearchHit) => JSX.Element;
 }
 
 interface Day {
@@ -31,6 +36,49 @@ function byDay(hits: readonly SearchHit[]): Day[] {
   return [...days].map(([date, found]) => ({ date, hits: found }));
 }
 
+/** A tag or a shortcode the word cuts through stays text: the stored text is what was searched. */
+function Marked(props: { parts: SnippetParts }): JSX.Element {
+  return (
+    <>
+      <TagText text={props.parts.before} />
+      <mark>
+        <GlyphText text={props.parts.match} />
+      </mark>
+      <TagText text={props.parts.after} />
+    </>
+  );
+}
+
+function Found(props: { hit: SearchHit; word: string; onOpen: () => void }): JSX.Element {
+  const words = (): string => props.hit.title || props.hit.snippet || t().notes.untitled;
+  const inWords = createMemo(() => matchInLabel(words(), props.word));
+  /** Found further down in it, the row would otherwise not say why it is there. */
+  const inBody = createMemo(() =>
+    props.word && !inWords()
+      ? splitSnippet(props.hit.snippet, props.hit.match_start, props.hit.match_len)
+      : null,
+  );
+  return (
+    <RecordRow
+      kind={props.hit.kind}
+      onOpen={props.onOpen}
+      below={
+        <Show when={inBody()}>
+          {(parts) => (
+            <span class="record-below">
+              <Marked parts={parts()} />
+            </span>
+          )}
+        </Show>
+      }
+    >
+      <Show when={inWords()} fallback={<TagText text={words()} />}>
+        {(parts) => <Marked parts={parts()} />}
+      </Show>
+    </RecordRow>
+  );
+}
+
 /**
  * Records found, under the days they were written on, as Scrawl draws them: what a search found,
  * what points at an open note.
@@ -45,9 +93,7 @@ export default function RecordDays(props: RecordDaysProps): JSX.Element {
           <DayHeading date={day().date} today={today} />
           <For each={day().hits} keyed={hitId}>
             {(hit) => (
-              <RecordRow kind={hit().kind} onOpen={() => props.onOpen(hit())}>
-                {props.children ? props.children(hit()) : hit().title || hit().snippet}
-              </RecordRow>
+              <Found hit={hit()} word={props.word ?? ""} onOpen={() => props.onOpen(hit())} />
             )}
           </For>
         </section>

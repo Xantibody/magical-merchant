@@ -38,6 +38,32 @@ describe("RecordDays", () => {
     ]);
   });
 
+  // Found further down in it, the row would otherwise not say why it is there
+  it("underlines the word a record was found by, and quotes it where the title has none", () => {
+    render(() => (
+      <RecordDays
+        hits={[
+          hit({ title: "カレーの日", snippet: "カレーの日", match_start: 0, match_len: 3 }),
+          hit({ title: "献立", snippet: "金曜はカレー", match_start: 3, match_len: 3, index: 1 }),
+          hit({ title: "旅行", snippet: "荷物は前の日に", index: 2 }),
+        ]}
+        word="カレー"
+        onOpen={vi.fn<(hit: SearchHit) => void>()}
+      />
+    ));
+
+    expect(
+      [...document.querySelectorAll(".record")].map((row) => [
+        row.querySelector("mark")?.textContent,
+        row.querySelector(".record-below")?.textContent,
+      ]),
+    ).toStrictEqual([
+      ["カレー", undefined],
+      ["カレー", "金曜はカレー"],
+      [undefined, undefined],
+    ]);
+  });
+
   it("opens the record that is pressed", () => {
     const onOpen = vi.fn<(hit: SearchHit) => void>();
     render(() => <RecordDays hits={HITS} onOpen={onOpen} />);

@@ -8,7 +8,6 @@ import type { Location } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
-import { NO_FILTER } from "../lib/browse";
 import { t } from "../lib/i18n";
 import { landing } from "../test-landing";
 import { TestRouter } from "../test-router";
@@ -97,10 +96,9 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   create_draft: () => NEW_FILE,
   // The one-line window rereads the day to take a line back
   read_scrawl_by_date: () => [],
-  // What the search field and the palette read the moment they open, with or without a scope
-  recent_records: () => [],
+  // What the search offers the moment it opens, and what it finds
+  count_tags: () => [],
   search_records: () => [],
-  search_all: () => [],
   list_notes: () => [],
   list_scrawl_dates: () => [],
   list_templates: () => [{ filename: "weekly.md", name: "週次", tags: [], body: "" }],
@@ -125,7 +123,7 @@ function mockCommands(): void {
   );
 }
 
-const ROUTE_PATHS = ["/", "/notes", "/codex", "/browse", "/templates", "/settings"];
+const ROUTE_PATHS = ["/", "/notes", "/codex", "/templates", "/settings"];
 
 /** Mounts the chrome at `/`, then moves to `path` the way a press inside the app would. */
 async function renderApp(path = "/"): Promise<void> {
@@ -173,23 +171,41 @@ describe("AppLayout › キーの振り分け", () => {
   beforeEach(setupApp);
   afterEach(teardownApp);
 
-  it("opens the search field on ⌘K", async () => {
+  // One search, by the app's own key and by the one every other app has
+  it.each(["k", "f"])("opens the search on ⌘%s, the keys already in its field", async (key) => {
     await renderApp("/notes");
 
-    press("k", { metaKey: true });
+    press(key, { metaKey: true });
 
-    await waitFor(() => expect(theShell().searchSeed()).toStrictEqual({}));
-    expect(document.querySelector(".search-input")).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("searchbox"));
   });
 
-  // Browse's one chosen tag is carried in, so the search stays inside what is on screen
-  it("opens the search field within the tag chosen on Browse", async () => {
-    await renderApp("/browse");
-    theShell().setBrowseFilter({ ...NO_FILTER, tags: ["sf6"] });
+  it("keeps what is in the search when its key is pressed again", async () => {
+    await renderApp("/notes");
+    press("k", { metaKey: true });
+    const field = screen.getByRole<HTMLInputElement>("searchbox");
+    fireEvent.input(field, { target: { value: "sf6" } });
+    field.blur();
 
     press("k", { metaKey: true });
 
-    await waitFor(() => expect(theShell().searchSeed()).toStrictEqual({ tags: ["sf6"] }));
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe("sf6");
+  });
+
+  it("opens the record found where it lives, and puts the search away", async () => {
+    HANDLERS.search_records = () => [
+      { kind: "scrawl", title: "朝の一行", snippet: "", date: "2026-09-03", index: 0, tags: [] },
+    ];
+    await renderApp("/notes");
+    press("k", { metaKey: true });
+    fireEvent.input(screen.getByRole("searchbox"), { target: { value: "朝" } });
+
+    fireEvent.click(await screen.findByRole("button", { name: "朝の一行" }));
+
+    await waitFor(() => expect(here()).toBe("/?day=2026-09-03"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    HANDLERS.search_records = () => [];
   });
 
   it("makes a Note from the table's ⌘N and opens it to write", async () => {
@@ -202,15 +218,6 @@ describe("AppLayout › キーの振り分け", () => {
     expect(createDrafts()[0].args).toMatchObject({ body: "", tags: [], kind: "note" });
   });
 
-  it("opens the palette on ?", async () => {
-    await renderApp("/notes");
-
-    press("?");
-
-    await waitFor(() => expect(theShell().paletteOpen()).toBe(true));
-    expect(screen.getByRole("dialog", { name: t().palette.dialogLabel })).toBeDefined();
-  });
-
   it("leaves ? to a field being typed into", async () => {
     await renderApp("/notes");
     const field = document.createElement("input");
@@ -218,26 +225,15 @@ describe("AppLayout › キーの振り分け", () => {
 
     press("?", {}, field);
 
-    expect(theShell().paletteOpen()).toBe(false);
+    expect(theShell().sheet()).toBeNull();
   });
 
-  // The palette already open keeps the scope it was opened with; a second `?` would reset it
-  it("does not reopen the palette on ? while it is open", async () => {
-    await renderApp("/notes");
-    theShell().openPalette({ tags: ["sf6"] });
-
-    press("?", {}, globalThis);
-
-    expect(theShell().paletteOpen()).toBe(true);
-    expect(theShell().paletteScope()).toStrictEqual({ tags: ["sf6"] });
-  });
-
-  it.each(["/", "/browse"])("starts a search from a typed character on %s", async (path) => {
-    await renderApp(path);
+  it("starts a search from a character typed on Scrawl", async () => {
+    await renderApp("/");
 
     press("a");
 
-    await waitFor(() => expect(theShell().searchSeed()).toStrictEqual({}));
+    expect(document.activeElement).toBe(screen.getByRole("searchbox"));
   });
 
   // A note's viewer has keys of its own (e and Enter write)
@@ -246,7 +242,7 @@ describe("AppLayout › キーの振り分け", () => {
 
     press("a");
 
-    expect(theShell().searchSeed()).toBeNull();
+    expect(theShell().sheet()).toBeNull();
   });
 
   it("closes the sheet and the page alone on Esc", async () => {
@@ -258,6 +254,16 @@ describe("AppLayout › キーの振り分け", () => {
 
     expect(theShell().sheet()).toBeNull();
     expect(theShell().paper()).toBe(false);
+  });
+
+  // A search is typed with an IME too, and its Esc cancels the conversion (#102)
+  it("leaves the Esc that cancels a conversion to the IME", async () => {
+    await renderApp("/notes");
+    press("k", { metaKey: true });
+
+    press("Escape", { isComposing: true }, screen.getByRole("searchbox"));
+
+    expect(theShell().sheet()).toBe("search");
   });
 
   // The view under the sheet listens for the same key. It must hear that the press was taken, or
@@ -309,17 +315,6 @@ describe("AppLayout › キーの振り分け", () => {
 
     expect(theShell().paper()).toBe(false);
     await waitFor(() => expect(document.querySelector(".foot-place")).not.toBeNull());
-  });
-
-  it("closes the palette and the page alone on Esc", async () => {
-    await renderApp("/notes");
-    theShell().openPalette();
-    theShell().setPaper(true);
-
-    press("Escape", {}, globalThis);
-
-    expect(theShell().paletteOpen()).toBe(false);
-    expect(theShell().paper()).toBe(false);
   });
 });
 
@@ -443,8 +438,8 @@ describe("AppLayout › 足元の 1 行", () => {
     await renderApp("/notes");
 
     await choose(t().palm.search);
-    await waitFor(() => expect(theShell().searchSeed()).toStrictEqual({}));
-    theShell().closeSearch();
+    expect(document.activeElement).toBe(screen.getByRole("searchbox"));
+    theShell().closeSheet();
 
     await choose(t().header.settings);
     await waitFor(() => expect(here()).toBe("/settings"));
@@ -734,7 +729,6 @@ describe("AppLayout › Android の戻る", () => {
     await waitFor(() => expect(android.press).toBeDefined());
     theShell().setHeaderBack(headerBack);
     theShell().setQuickJot(true);
-    theShell().openSearch();
     await holdWord();
 
     pressBack();
@@ -745,16 +739,11 @@ describe("AppLayout › Android の戻る", () => {
 
     pressBack();
     expect(theShell().quickJot()).toBe(false);
-    expect(theShell().searchSeed()).not.toBeNull();
-
-    pressBack();
-    expect(theShell().searchSeed()).toBeNull();
     expect(theShell().paper()).toBe(true);
 
-    // The palette and the search field never stand together; the palette sits under the field
-    theShell().openPalette();
+    theShell().openSheet("search");
     pressBack();
-    expect(theShell().paletteOpen()).toBe(false);
+    expect(theShell().sheet()).toBeNull();
     expect(theShell().paper()).toBe(true);
 
     pressBack();
@@ -798,6 +787,7 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
         "マップ ⌘⇧M",
         "この Note のこと ⌘.",
         "一覧をしまう・出す ⌘\\",
+        "今すぐ同期 ⌘⇧S",
         "Codex ⌘3",
         "Note ⌘2",
         "Scrawl ⌘1",
@@ -836,20 +826,40 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
     holdCommand();
 
     expect(wordsOn(await screen.findByRole("dialog")).rows).toStrictEqual([
+      "今すぐ同期 ⌘⇧S",
       "Codex ⌘3",
       "Note ⌘2",
       "Scrawl ⌘1",
     ]);
   });
 
-  it("does not come up over the search field", async () => {
+  it("does not come up over the search", async () => {
     await renderApp("/notes");
-    theShell().openSearch();
-    await waitFor(() => expect(document.querySelector(".search-input")).not.toBeNull());
+    theShell().openSheet("search");
 
     holdCommand();
     await sleep(HINT_HOLD_MS + 100);
 
-    expect(document.querySelector(".foot-sheet-layer")).toBeNull();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.queryByRole("searchbox")).not.toBeNull();
+  });
+
+  // The same rows, for a hand that would rather press one than hold a key to read them
+  it("stays up on ?, and does what is pressed on it", async () => {
+    await renderApp("/notes");
+    press("?");
+    const sheet = await screen.findByRole("dialog", { name: "キー" });
+
+    expect(wordsOn(sheet).rows).toStrictEqual([
+      "一覧をしまう・出す ⌘\\",
+      "今すぐ同期 ⌘⇧S",
+      "Codex ⌘3",
+      "Note ⌘2",
+      "Scrawl ⌘1",
+    ]);
+    fireEvent.click(within(sheet).getByRole("button", { name: /Codex/u }));
+
+    await waitFor(() => expect(here()).toBe("/codex"));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

@@ -22,10 +22,7 @@ export function claimsSelectAll(e: KeyboardEvent): boolean {
   if (!isSelectAll(e) || e.defaultPrevented || isTypingTarget(e.target)) {
     return false;
   }
-  return !(
-    e.target instanceof Element &&
-    e.target.closest('[role="dialog"], [role="menu"], .palette-overlay, .search')
-  );
+  return !(e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]'));
 }
 
 /** Selects everything inside `node`. Inside a focused editable, the editor reads it as its own. */

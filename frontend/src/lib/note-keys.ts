@@ -2,9 +2,9 @@
  * The keys that act on the open note, as a table, and the plain key that opens the writing
  * screen. Workspace's key handler tries the rows in order, and the first whose key matches runs.
  *
- * A table for the same reason as AppLayout's (`shell-commands.ts`): a chain of branches hid which
- * key does what behind its control flow, and the one key that only works on a Codex hid its
- * condition inside its branch.
+ * A table for the same reason as AppLayout's: a chain of branches hid which key does what behind
+ * its control flow, and the one key that only works on a Codex hid its condition inside its
+ * branch.
  */
 
 import { isImeComposing } from "./ime";
@@ -44,8 +44,7 @@ export function noteKeys(deps: NoteKeyDeps): NoteKey[] {
 
 /**
  * Enter or e in the viewer opens the writing screen. Not when the key belongs to something
- * else: a field, a focused button or link, or the palette (AppLayout closes it on the same Esc
- * this handler sees next, so its target is what tells).
+ * else: a field, a focused button or link, or a sheet over the page.
  */
 export function isWriteKey(e: KeyboardEvent, writing: boolean): boolean {
   if (writing || e.metaKey || e.ctrlKey || e.altKey || isImeComposing(e)) {

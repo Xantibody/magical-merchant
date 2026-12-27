@@ -11,7 +11,7 @@ interface FootSheetProps {
   words?: PickRow[];
   /** The row at the foot, where it is a field instead of words. */
   foot?: JSX.Element;
-  /** What stands over the rows, up to the top of the window: a wide window's list. */
+  /** What stands over the rows, up to the top of the window: a list, what a search found. */
   over?: JSX.Element;
   /** The whole width of the window. Without it a wide window's sheet is as wide as its list. */
   full?: boolean;
@@ -33,8 +33,10 @@ interface FootSheetProps {
  * phone its keyboard. AppLayout's one Escape closes it.
  */
 export default function FootSheet(props: FootSheetProps): JSX.Element {
-  // Read once: every read of the prop would build it again
+  // Read once each: every read of a prop would build what it holds again
   const over = createMemo(() => props.over);
+  const rows = createMemo(() => props.children);
+  const foot = createMemo(() => props.foot);
 
   return (
     <div
@@ -68,12 +70,12 @@ export default function FootSheet(props: FootSheetProps): JSX.Element {
         aria-label={props.label}
       >
         {over()}
-        <Show when={props.children}>
-          <div class="foot-sheet-body">{props.children}</div>
+        <Show when={rows()}>
+          <div class="foot-sheet-body">{rows()}</div>
         </Show>
         <div class="foot-row">
           <Show
-            when={props.foot}
+            when={foot()}
             fallback={
               <>
                 <button
@@ -101,7 +103,7 @@ export default function FootSheet(props: FootSheetProps): JSX.Element {
               </>
             }
           >
-            {props.foot}
+            {foot()}
           </Show>
         </div>
       </section>

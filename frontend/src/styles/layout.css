@@ -64,22 +64,3 @@
   color: var(--app-text-muted);
   overflow-wrap: anywhere;
 }
-
-/* ---------------- hit areas on a phone ---------------- */
-
-/* A finger needs 44px (ui-design skill). These controls are drawn smaller than that on
-   purpose: a bigger icon, pill or fill would be more chrome. So the rest is a box that paints
-   nothing, centred on the control: it looks the same, and a tap a little off still lands.
-   Where two of them stand side by side, their sheets keep them far enough apart that the
-   boxes meet without overlapping (hit-area.test.ts) */
-@media (max-width: 767px) {
-  :where(.browse-chip, .browse-clear) {
-    position: relative;
-  }
-
-  :where(.browse-chip, .browse-clear)::before {
-    content: "";
-    position: absolute;
-    inset: min(0px, (100% - 44px) / 2);
-  }
-}

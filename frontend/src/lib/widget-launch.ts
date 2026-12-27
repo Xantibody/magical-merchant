@@ -17,9 +17,9 @@ import type { WidgetAction } from "./widget-actions";
 
 export interface WidgetLaunchDeps {
   navigate: (path: string) => void;
-  /** Starts an empty note and opens its writing screen; the same as the palette's. */
+  /** Starts an empty note and opens its writing screen; the same as ⌘N. */
   newNote: () => void;
-  closePalette: () => void;
+  closeSheet: () => void;
   refreshData: () => void;
   showToast: (text: string) => void;
 }
@@ -31,7 +31,7 @@ export function createWidgetLaunch(deps: WidgetLaunchDeps): (action: WidgetActio
    * core returns it instead of creating one, so this only has to open it.
    */
   const openFromTemplate = (name: string): void => {
-    deps.closePalette();
+    deps.closeSheet();
     void (async () => {
       try {
         const created = await typedInvoke("create_from_template", {

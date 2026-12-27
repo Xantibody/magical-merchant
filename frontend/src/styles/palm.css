@@ -173,12 +173,11 @@
 /* ---------------- a wide window: one page, parted by one line ---------------- */
 
 /* The list and the page are one ground, and the line between them is all that parts them. It
-   stands at the same place on every screen that has a list (Templates, Browse, Settings, and Note
-   and Codex once theirs is called: foot-sheet.css), so a move between them moves nothing but the
+   stands at the same place on every screen that has a list (Templates, Settings, and Note and
+   Codex once theirs is called: foot-sheet.css), so a move between them moves nothing but the
    words */
 @media (min-width: 768px) {
   .workspace > .list-pane,
-  .browse-facets,
   .settings-nav {
     box-sizing: border-box;
     width: var(--list-w);

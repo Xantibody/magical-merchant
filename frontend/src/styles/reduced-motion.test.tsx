@@ -36,14 +36,14 @@ describe("reduced motion in the browser", () => {
     await motion("no-preference");
     const { container } = render(() => (
       <>
-        <div class="palette">Search</div>
+        <div class="foot-sheet">Search</div>
         <span class="switch" />
       </>
     ));
-    const palette = element(container, ".palette");
+    const sheet = element(container, ".foot-sheet");
     const toggle = element(container, ".switch");
     const moving = [
-      () => getComputedStyle(palette).animationDuration,
+      () => getComputedStyle(sheet).animationDuration,
       () => getComputedStyle(toggle, "::after").transitionDuration,
     ];
     for (const duration of moving) {

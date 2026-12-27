@@ -65,8 +65,7 @@ const WHEEL_COMMIT_PX = 110;
 const WHEEL_LEAN_PX = 28;
 
 /** Where a press must not start any of these: things with drags of their own. */
-const OWN_DRAGS =
-  ".foot-sheet-layer, .search, .palette-overlay, [role='dialog'], [data-no-gesture]";
+const OWN_DRAGS = ".foot-sheet-layer, [role='dialog'], [data-no-gesture]";
 
 const TEXT = "[contenteditable='true'], input, textarea, select";
 

@@ -32,7 +32,7 @@ interface PopoverProps {
  * responsibility next to the opening place is shorter.
  *
  * No backdrop, no scroll lock, and it does not take focus (it does not stop a writing
- * hand). Escape is handled by AppLayout in one place (it folds the palette too, so it is
+ * hand). Escape is handled by AppLayout in one place (it folds the sheet too, so it is
  * not caught twice here).
  *
  * AIDEV-NOTE: not the browser's `popover="auto"`: it folds on Escape by itself, and its top layer

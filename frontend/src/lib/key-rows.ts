@@ -1,7 +1,7 @@
 /**
- * What the open page can be asked, each with the key that does it: the rows that come up while ⌘
- * is held (`lib/hints.ts`), over the places. A key is learned where the thing it does is named,
- * and nothing of it stays on the page.
+ * What the open page can be asked, each with the key that does it: the rows that come up over the
+ * places while ⌘ is held (`lib/hints.ts`), and stay up on ?. A key is learned where the thing it
+ * does is named, and nothing of it stays on the page.
  */
 
 import { t } from "./i18n";
@@ -14,6 +14,7 @@ export interface PageRowDeps {
   note: NoteState | null;
   /** Calls up the list the page is on, or null where it is on none. */
   list: (() => void) | null;
+  syncNow: () => void;
 }
 
 function noteRows(note: NoteState): (PickRow | false)[] {
@@ -52,7 +53,7 @@ function noteRows(note: NoteState): (PickRow | false)[] {
   ];
 }
 
-export function pageRows({ note, list }: PageRowDeps): PickRow[] {
+export function pageRows({ note, list, syncNow }: PageRowDeps): PickRow[] {
   const rows: (PickRow | false)[] = [
     ...(note ? noteRows(note) : []),
     list !== null && {
@@ -61,6 +62,7 @@ export function pageRows({ note, list }: PageRowDeps): PickRow[] {
       aside: shortcutLabel("list"),
       run: list,
     },
+    { id: "sync", label: t().sync.now, aside: shortcutLabel("syncNow"), run: syncNow },
   ];
   return rows.filter((row) => row !== false);
 }

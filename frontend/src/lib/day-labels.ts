@@ -88,19 +88,9 @@ export function formatClock(date: Date): string {
   return `${hours}:${minutes}`;
 }
 
-/** Short date on the second line of lists and search results. "08/04" */
-export function formatMonthDay(iso: string): string {
-  return iso.slice(5).replace("-", "/");
-}
-
 /** The Monday a day's week starts on. "2026-08-10" */
 export function weekStart(today: Date): string {
   // getDay(): Sunday is 0. Map it to a Monday start
   const sinceMonday = (today.getDay() + 6) % 7;
   return toIsoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() - sinceMonday));
-}
-
-/** The same date a year back. A 29 February lands on 1 March, which is what Date does with it. */
-export function yearAgoDate(today: Date): string {
-  return toIsoDate(new Date(today.getFullYear() - 1, today.getMonth(), today.getDate()));
 }

@@ -10,7 +10,6 @@ import {
 } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { useLocation, useNavigate } from "@solidjs/router";
-import CommandPalette from "../components/CommandPalette";
 import FootSheet from "../components/FootSheet";
 import PickRows from "../components/PickRows";
 import SearchField from "../components/SearchField";
@@ -57,8 +56,7 @@ import type { RoutePath } from "../lib/routes";
 import { noteRoute, writeRoute } from "../lib/note-route";
 import { typedInvoke } from "../lib/commands";
 import type { NoteKind, SearchHit, Template } from "../lib/commands";
-import { paletteScopeAt } from "../lib/search-scope";
-import { commandRows, shellCommands } from "../lib/shell-commands";
+import { isImeComposing } from "../lib/ime";
 import { createWidgetLaunch, watchWidgetLaunch } from "../lib/widget-launch";
 import { getDeviceSignals, warmLocation } from "../lib/client-context";
 import { applyStartFullscreen } from "../lib/fullscreen";
@@ -124,10 +122,10 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const wide = createWide();
   /**
    * Lifts what is typed into at the foot over the keyboard: the line holding Scrawl's field, the
-   * one-line window, and the search field, which lies at the foot too.
+   * one-line window, and the search's field.
    */
   const keyboard = createKeyboardInset(
-    () => !wide() && (isActive(ROUTES.SCRAWL) || shell.quickJot() || shell.searchSeed() !== null),
+    () => !wide() && (isActive(ROUTES.SCRAWL) || shell.quickJot() || shell.sheet() === "search"),
   );
 
   createEffect(
@@ -140,31 +138,13 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     { defer: true },
   );
 
-  /**
-   * If tags are chosen on the Browse screen, search within them. To search everything,
-   * removing the chip is enough; the reverse (recalling the filter later) is hard
-   */
   const openSearch = (): void => {
-    const open = shell.searchSeed() !== null;
-    shell.openSearch(
-      open ? undefined : paletteScopeAt(location.pathname, shell.browseFilter().tags),
-    );
+    shell.openSheet("search");
     // Drawn now: what is typed next has to land in the field, not wait for it
     flush();
     // Already open with the keys elsewhere: nothing mounts, so nothing would take them back
     document.querySelector<HTMLInputElement>(".search-input")?.focus();
   };
-
-  /** The list of shortcuts. It is the palette's command section, and the palette keeps its home. */
-  const openShortcutList = (): void => {
-    shell.openPalette(paletteScopeAt(location.pathname, shell.browseFilter().tags));
-  };
-
-  /**
-   * Scrawl and Browse have no keys of their own. A note's viewer does (e and Enter write), and
-   * the window listeners there run in no useful order, so typing does not start a search on it.
-   */
-  const typingSearches = (): boolean => isActive(ROUTES.SCRAWL) || isActive(ROUTES.BROWSE);
 
   /** Switching the mode alone would mean "found it, now find it again". */
   const openHit = (hit: SearchHit): void => {
@@ -198,7 +178,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
   /** An empty record of `kind`, opened to write, from whichever screen it was asked for on. */
   const newOf = (kind: NoteKind) => (): void => {
-    shell.closePalette();
+    shell.closeSheet();
     void (async () => {
       let path;
       try {
@@ -252,7 +232,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const listCalled = (): boolean => wide() && (isActive(ROUTES.NOTES) || isActive(ROUTES.CODEX));
 
   const go = (path: RoutePath) => (): void => {
-    shell.closePalette();
+    shell.closeSheet();
     // The key of the place you are on: its list is what was asked for, and navigating to the
     // same path would show nothing new
     if (isActive(path) && listCalled()) {
@@ -262,32 +242,36 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     navigate(path);
   };
 
-  // The table is also the shortcut list `?` opens (lib/shell-commands.ts)
-  const commands = createMemo(() =>
-    shellCommands({
-      newNote,
-      go,
-      syncNow: () => {
-        shell.closePalette();
-        void sync.syncNow();
-      },
-      // The key of the word at the foot, whose sheet has the list on it
-      toggleList: () => {
-        shell.closePalette();
-        if (shell.sheet() === "places") {
-          shell.closeSheet();
-        } else {
-          shell.openSheet("places");
-        }
-      },
-    }),
-  );
-  const rows = createMemo(() => commandRows(commands()));
+  /** The word at the foot, pressed or by its key: its sheet has the list on it. */
+  const togglePlaces = (): void => {
+    if (shell.sheet() === "places") {
+      shell.closeSheet();
+    } else {
+      shell.openSheet("places");
+    }
+  };
+
+  const syncNow = (): void => {
+    void sync.syncNow();
+  };
+
+  /** The keys that mean the same on every screen. A note's own are Workspace's (`note-keys.ts`). */
+  const keys: readonly [ShortcutName, () => void][] = [
+    ["search", openSearch],
+    ["find", openSearch],
+    ["newNote", newNote],
+    ["scrawl", go(ROUTES.SCRAWL)],
+    ["notes", go(ROUTES.NOTES)],
+    ["codex", go(ROUTES.CODEX)],
+    ["settings", go(ROUTES.SETTINGS)],
+    ["list", togglePlaces],
+    ["syncNow", syncNow],
+  ];
 
   const runWidgetAction = createWidgetLaunch({
     navigate,
     newNote,
-    closePalette: () => shell.closePalette(),
+    closeSheet: shell.closeSheet,
     refreshData: () => shell.refreshData(),
     showToast: (text) => shell.showToast(text),
   });
@@ -303,7 +287,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
    */
   const editingLevel = (): boolean => writing() || (isActive(ROUTES.TEMPLATES) && canGoBack());
   /**
-   * Whether the word at the foot stands. It does on every screen, Settings, Templates and Browse
+   * Whether the word at the foot stands. It does on every screen, Settings and Templates
    * included: it is the way out of them as it is the way in (P8). On a phone not while writing,
    * since the keyboard has the foot then; a wide window has the room to keep it.
    */
@@ -321,8 +305,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     const step = systemBackStep({
       sheetOpen: sheetStanding() || shell.sheet() !== null,
       jotOpen: shell.quickJot(),
-      searchOpen: shell.searchSeed() !== null,
-      paletteOpen: shell.paletteOpen(),
       paper: shell.paper(),
       level: shell.headerBack() !== null,
       canGoBack: historyLeft,
@@ -335,14 +317,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       }
       case "jot": {
         shell.setQuickJot(false);
-        break;
-      }
-      case "search": {
-        shell.closeSearch();
-        break;
-      }
-      case "palette": {
-        shell.closePalette();
         break;
       }
       case "paper": {
@@ -463,44 +437,32 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         return;
       }
 
-      if (matchesShortcut(e, "search")) {
+      const key = keys.find(([name]) => matchesShortcut(e, name));
+      if (key) {
         e.preventDefault();
+        key[1]();
+        return;
+      }
+      // It has no modifier, so while typing it passes through as a character
+      if (e.key === SHORTCUT_LIST_KEY && !isTypingTarget(e.target)) {
+        e.preventDefault();
+        shell.openSheet("keys");
+        return;
+      }
+      // Scrawl has no keys of its own. A note's viewer does (e and Enter write), and the window
+      // listeners there run in no useful order, so typing does not start a search on it. The key
+      // is left alone: its own character is the first one in the field
+      if (isActive(ROUTES.SCRAWL) && startsTypedSearch(e) && !shell.sheet()) {
         openSearch();
         return;
       }
-      for (const command of commands()) {
-        if (command.shortcut && matchesShortcut(e, command.shortcut)) {
-          e.preventDefault();
-          command.run();
-          return;
-        }
-      }
-      // The list is the palette's command section itself; not enough content for its own screen.
-      // The key has no modifier, so while typing it passes through as a character
-      if (e.key === SHORTCUT_LIST_KEY && !shell.paletteOpen() && !isTypingTarget(e.target)) {
-        e.preventDefault();
-        openShortcutList();
-        return;
-      }
-      if (
-        typingSearches() &&
-        startsTypedSearch(e) &&
-        !shell.paletteOpen() &&
-        !shell.searchSeed() &&
-        !shell.sheet()
-      ) {
-        shell.openSearch();
-        // Drawn and focused inside the keydown, so this key's own character is the first one in it
-        flush();
-        return;
-      }
-      if (e.key === "Escape") {
+      // The Esc that cancels a conversion is the IME's
+      if (e.key === "Escape" && !isImeComposing(e)) {
         if (shell.sheet() !== null) {
           // The topmost layer takes the press: the note under the sheet keeps what it has open
           e.preventDefault();
         }
         shell.closeSheet();
-        shell.closePalette();
         // The page alone is left by the same key that leaves everything else
         shell.setPaper(false);
       }
@@ -568,19 +530,15 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   };
   /** ⌘ held is the question the keys answer. Whatever is already open has been asked for first. */
   const keysHeld = (): boolean =>
-    hints.visible() &&
-    !shell.sheet() &&
-    !shell.searchSeed() &&
-    !shell.paletteOpen() &&
-    !shell.quickJot() &&
-    !shell.paper() &&
-    !standIn();
+    hints.visible() && !shell.sheet() && !shell.quickJot() && !shell.paper() && !standIn();
+  /** The same answer, asked for with ? and left standing. */
+  const keysShown = (): boolean => keysHeld() || shell.sheet() === "keys";
   const places = createMemo(() =>
     thenClose(
       footPlaces({
         at: location.pathname,
         go: goPlace,
-        keys: keysHeld(),
+        keys: keysShown(),
         fault: fault(),
         openFault: () => shell.openSheet("sync"),
       }),
@@ -589,7 +547,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   /** Beside "close" on the places: what is asked for from anywhere and is not a place. */
   const placeWords = createMemo(() => {
     const key = (name: ShortcutName): string | undefined =>
-      keysHeld() ? shortcutLabel(name) : undefined;
+      keysShown() ? shortcutLabel(name) : undefined;
     return thenClose([
       { id: "search", label: t().palm.search, aside: key("search"), run: openSearch },
       {
@@ -607,10 +565,13 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     ]);
   });
   const pageKeys = createMemo(() =>
-    pageRows({
-      note: shell.noteState(),
-      list: listCalled() ? () => shell.openSheet("places") : null,
-    }),
+    thenClose(
+      pageRows({
+        note: shell.noteState(),
+        list: listCalled() ? () => shell.openSheet("places") : null,
+        syncNow,
+      }),
+    ),
   );
   /** A list says "make" beside its name: on a phone, and never over an open note. */
   const listing = (): boolean =>
@@ -661,21 +622,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
               </div>
             </Show>
           </div>
-
-          <Show when={shell.searchSeed()} keyed>
-            {(seed) => (
-              <SearchField
-                seed={seed}
-                commands={rows()}
-                lift={keyboard()}
-                onOpen={(hit) => {
-                  shell.closeSearch();
-                  openHit(hit);
-                }}
-                onClose={() => shell.closeSearch()}
-              />
-            )}
-          </Show>
         </main>
       </div>
 
@@ -728,12 +674,22 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             <SyncDetails sync={sync} onClose={shell.closeSheet} />
           </FootSheet>
         </Match>
-        {/* While ⌘ is held: the same sheet with every key on it, what the page itself can be
-            asked first. It is read, so nothing takes the keys or the pointer from the page */}
-        <Match when={keysHeld()}>
+        <Match when={shell.sheet() === "search"}>
+          <SearchField
+            lift={keyboard()}
+            onOpen={(hit) => {
+              shell.closeSheet();
+              openHit(hit);
+            }}
+            onClose={shell.closeSheet}
+          />
+        </Match>
+        {/* The places with every key on them, what the page itself can be asked first. While ⌘ is
+            held it is read, so nothing takes the keys or the pointer from the page */}
+        <Match when={keysShown()}>
           <FootSheet
-            label={t().library.places}
-            glance
+            label={t().library.keys}
+            glance={shell.sheet() !== "keys"}
             words={placeWords()}
             onClose={shell.closeSheet}
           >
@@ -754,18 +710,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         when={sync.status() === "needs-setup"}
         onFirstDevice={() => navigate(settingsPage("sync"))}
       />
-
-      <Show when={shell.paletteOpen()}>
-        <CommandPalette
-          scopeTags={shell.paletteScope()?.tags ?? []}
-          commands={rows()}
-          onSelectHit={(hit) => {
-            shell.closePalette();
-            openHit(hit);
-          }}
-          onClose={() => shell.closePalette()}
-        />
-      </Show>
 
       <Show when={shell.quickJot()}>
         <QuickJot lift={keyboard()} onClose={() => shell.setQuickJot(false)} />

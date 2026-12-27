@@ -41,12 +41,6 @@ const NOTE_PAGE = `<div class="workspace"><div class="detail-pane"></div></div>`
 const TEMPLATES_PAGE = `
   <div class="workspace templates">${LIST}<div class="detail-pane"></div></div>`;
 
-const BROWSE_PAGE = `
-  <div class="browse">
-    <aside class="browse-facets"></aside>
-    <div class="browse-results"></div>
-  </div>`;
-
 const SETTINGS_PAGE = `
   <div class="settings"><nav class="settings-nav"></nav><div class="settings-page"></div></div>`;
 
@@ -253,7 +247,6 @@ describe("the shell on a wide window", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
-    await import("./browse.css");
     await import("./settings.css");
     await page.viewport(1280, 800);
   });
@@ -281,7 +274,6 @@ describe("the shell on a wide window", () => {
 
   it.each([
     ["Templates", TEMPLATES_PAGE, ".list-pane"],
-    ["Browse", BROWSE_PAGE, ".browse-facets"],
     ["Settings", SETTINGS_PAGE, ".settings-nav"],
   ])("keeps the line where it is from one screen to the next (%s)", (_name, html, column) => {
     mountShell(html);
@@ -367,13 +359,12 @@ describe("what floats over the app", () => {
     document.body.innerHTML = "";
   });
 
-  // The palette, pages and the restore button all enter with one movement. If the palette
-  // appeared like something that had been there all along, pressing ? and what came up would
-  // not connect
-  it("rises the palette like every other thing that floats", () => {
-    document.body.innerHTML = `<div class="palette-overlay"><div class="palette"></div></div>`;
+  // Whatever is called up enters with one movement. If it appeared like something that had been
+  // there all along, the press and what came up would not connect
+  it("rises a sheet from the foot", () => {
+    document.body.innerHTML = `<div class="foot-sheet-layer"><div class="foot-sheet"></div></div>`;
 
-    const style = getComputedStyle(element(".palette"));
+    const style = getComputedStyle(element(".foot-sheet"));
 
     expect(style.animationName).toBe("mm-rise");
     expect(style.animationDuration).toBe("0.18s");

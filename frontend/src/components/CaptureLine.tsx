@@ -1,9 +1,9 @@
 import { createMemo, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import CaptureBar from "./CaptureBar";
-import { typedInvoke } from "../lib/commands";
 import { MODE_LABELS, ROUTES } from "../lib/routes";
 import type { TagCount } from "../lib/tags";
+import { readUsedTags } from "../lib/used-tags";
 
 interface CaptureLineProps {
   /** Records the line; a refusal is left to throw, and the line keeps what was typed. */
@@ -30,8 +30,7 @@ export default function CaptureLine(props: CaptureLineProps): JSX.Element {
   const known = createMemo<TagCount[]>(
     async () => {
       try {
-        const used = await typedInvoke("count_tags");
-        return used.map((usage) => ({ tag: usage.tag, count: usage.notes + usage.entries }));
+        return await readUsedTags();
       } catch {
         return [];
       }

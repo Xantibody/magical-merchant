@@ -84,7 +84,7 @@ export default function QuickJot(props: QuickJotProps): JSX.Element {
           onError={() => shell.showToast(t().capture.saveFailed)}
           onSearch={() => {
             props.onClose();
-            shell.openSearch();
+            shell.openSheet("search");
           }}
           onNewNote={() => {
             void promote("");

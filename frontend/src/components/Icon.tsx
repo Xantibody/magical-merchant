@@ -3,9 +3,6 @@ import type { JSX } from "@solidjs/web";
 
 const ICONS = {
   table: () => import("@phosphor-icons/core/assets/regular/table.svg?raw"),
-  "scribble-loop": () => import("@phosphor-icons/core/assets/regular/scribble-loop.svg?raw"),
-  "note-pencil": () => import("@phosphor-icons/core/assets/regular/note-pencil.svg?raw"),
-  book: () => import("@phosphor-icons/core/assets/regular/book.svg?raw"),
   list: () => import("@phosphor-icons/core/assets/regular/list.svg?raw"),
   folder: () => import("@phosphor-icons/core/assets/regular/folder.svg?raw"),
   "circle-half": () => import("@phosphor-icons/core/assets/regular/circle-half.svg?raw"),
@@ -17,8 +14,6 @@ const ICONS = {
   trash: () => import("@phosphor-icons/core/assets/regular/trash.svg?raw"),
   plus: () => import("@phosphor-icons/core/assets/regular/plus.svg?raw"),
   "cloud-check": () => import("@phosphor-icons/core/assets/regular/cloud-check.svg?raw"),
-  "cloud-arrow-up": () => import("@phosphor-icons/core/assets/regular/cloud-arrow-up.svg?raw"),
-  gear: () => import("@phosphor-icons/core/assets/regular/gear.svg?raw"),
   "battery-full": () => import("@phosphor-icons/core/assets/regular/battery-full.svg?raw"),
   "battery-high": () => import("@phosphor-icons/core/assets/regular/battery-high.svg?raw"),
   "battery-medium": () => import("@phosphor-icons/core/assets/regular/battery-medium.svg?raw"),
@@ -38,7 +33,6 @@ const ICONS = {
   "text-indent": () => import("@phosphor-icons/core/assets/regular/text-indent.svg?raw"),
   "text-outdent": () => import("@phosphor-icons/core/assets/regular/text-outdent.svg?raw"),
   "code-block": () => import("@phosphor-icons/core/assets/regular/code-block.svg?raw"),
-  "magnifying-glass": () => import("@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw"),
   "magnifying-glass-plus": () =>
     import("@phosphor-icons/core/assets/regular/magnifying-glass-plus.svg?raw"),
   "magnifying-glass-minus": () =>
@@ -46,11 +40,8 @@ const ICONS = {
   "corners-in": () => import("@phosphor-icons/core/assets/regular/corners-in.svg?raw"),
   copy: () => import("@phosphor-icons/core/assets/regular/copy.svg?raw"),
   "dots-three": () => import("@phosphor-icons/core/assets/regular/dots-three.svg?raw"),
-  "calendar-blank": () => import("@phosphor-icons/core/assets/regular/calendar-blank.svg?raw"),
   x: () => import("@phosphor-icons/core/assets/regular/x.svg?raw"),
   "file-text": () => import("@phosphor-icons/core/assets/regular/file-text.svg?raw"),
-  funnel: () => import("@phosphor-icons/core/assets/regular/funnel.svg?raw"),
-  "sidebar-simple": () => import("@phosphor-icons/core/assets/regular/sidebar-simple.svg?raw"),
   // AIDEV-NOTE: a fill weight, when one is needed, is registered as one entry with -fill on the
   // name (from assets/fill/). There is no weight argument
 } as const;

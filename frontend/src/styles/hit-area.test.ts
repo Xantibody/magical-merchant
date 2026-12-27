@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import { page } from "vitest/browser";
 
 /**
- * A finger needs 44px. On a phone the chips are 34px and the shortest word at the foot 15px wide.
+ * A finger needs 44px. On a phone the shortest word at the foot is 15px wide.
  * They keep the size they are drawn at; what grows is where a tap lands. So this taps around
  * each control, the way a thumb lands a little off, and asks what was hit: that also catches a
  * hit area cut off by a scrolling row, or covered by the next control's.
@@ -133,41 +133,42 @@ const NOTE = shell(
   `<button class="foot-word">書く</button><button class="foot-word" aria-label="この Note">…</button>`,
 );
 
-const BROWSE = shell(
-  `
-  <div class="browse">
-    <aside class="browse-facets">
-      <div class="browse-group">
-        <span class="browse-group-label">種類</span>
-        <button class="browse-chip">Codex<span class="browse-chip-count">2</span></button>
-        <button class="browse-chip">Note<span class="browse-chip-count">5</span></button>
-        <button class="browse-chip">Scrawl<span class="browse-chip-count">122</span></button>
+/** The search before anything is asked: the narrowest words stand side by side. */
+const SEARCH = `
+  <div class="foot-sheet-layer">
+    <div class="foot-sheet foot-sheet--full" role="dialog">
+      <div class="foot-sheet-body">
+        <div class="sheet-words">
+          <button class="sheet-word" aria-pressed="true">すべて</button>
+          <button class="sheet-word">Scrawl</button>
+          <button class="sheet-word">Note</button>
+          <button class="sheet-word">Codex</button>
+        </div>
+        <div class="sheet-words">
+          <button class="sheet-word" aria-pressed="true">いつでも</button>
+          <button class="sheet-word">今日</button>
+          <button class="sheet-word">今週</button>
+          <button class="sheet-word">今月</button>
+        </div>
+        <div class="sheet-words">
+          <button class="sheet-word">#fgc</button>
+          <button class="sheet-word">#perf</button>
+          <button class="sheet-word">#CognitiveBias</button>
+          <button class="sheet-word">#sync</button>
+          <button class="sheet-word">#design</button>
+        </div>
       </div>
-      <div class="browse-group browse-group--tags">
-        <span class="browse-group-label">タグ</span>
-        <button class="browse-chip">#design<span class="browse-chip-count">15</span></button>
-        <button class="browse-chip">#perf<span class="browse-chip-count">15</span></button>
-        <button class="browse-chip">#fgc<span class="browse-chip-count">14</span></button>
-        <button class="browse-chip">#CognitiveBias<span class="browse-chip-count">13</span></button>
-        <button class="browse-chip">#sync<span class="browse-chip-count">13</span></button>
+      <div class="foot-row">
+        <button class="foot-word foot-word--first">閉じる</button>
+        <input type="search" class="search-input" placeholder="探す" />
       </div>
-      <div class="browse-group">
-        <span class="browse-group-label">期間</span>
-        <button class="browse-chip" aria-pressed="true">すべて</button>
-        <button class="browse-chip">今月</button>
-        <button class="browse-chip">今週</button>
-      </div>
-      <button class="browse-clear">クリア</button>
-    </aside>
-  </div>`,
-  "絞る",
-);
+    </div>
+  </div>`;
 
 describe("the small controls on a phone", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
-    await import("./browse.css");
     await import("./tag-editor.css");
     await page.viewport(390, 844);
   });
@@ -183,7 +184,7 @@ describe("the small controls on a phone", () => {
     ["the way back and what can be done with a note", NOTE, ".foot-word"],
     ["a tag's × and the tags in use", NOTE_SHEET, ".tag-editor-remove, .tag-editor-offered *"],
     ["the rows of an open note's sheet", NOTE_SHEET, ".pick-row"],
-    ["Browse's chips", BROWSE, ".browse-chip, .browse-clear"],
+    ["what a search is narrowed by, and its field", SEARCH, ".sheet-word, .foot-word, input"],
   ])("takes a tap anywhere within 44px of %s", async (_place, html, selector) => {
     document.body.innerHTML = html;
     // A page still rising is a layer of its own, under the foot's line until it lands
@@ -222,12 +223,5 @@ describe("the small controls on a phone", () => {
       expect(thumb.contains(document.elementFromPoint(x, y))).toBe(true);
     }
     expect(thumb.contains(document.elementFromPoint(356, y))).toBe(false);
-  });
-
-  // The rule is about where a finger lands, not about drawing bigger chrome
-  it("keeps Browse's chips drawn at their own size", () => {
-    document.body.innerHTML = BROWSE;
-
-    expect(element(".browse-chip").getBoundingClientRect().height).toBeLessThan(44);
   });
 });

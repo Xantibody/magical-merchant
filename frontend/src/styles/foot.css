@@ -151,7 +151,8 @@
   min-width: 0;
 }
 
-.capture-input {
+.capture-input,
+.search-input {
   flex: 1;
   box-sizing: border-box;
   /* normalize gives a textarea two lines of height, and field-sizing a width of its placeholder */
@@ -174,9 +175,19 @@
   max-height: calc(5lh + 20px);
 }
 
+/* The browser's own frame and its clear button, which would be a mark at the right edge */
+.search-input {
+  appearance: none;
+}
+
+.search-input::-webkit-search-cancel-button {
+  display: none;
+}
+
 /* The question stays one line even where the field is narrow: wrapped, it would make the resting
    field two lines tall */
-.capture-input::placeholder {
+.capture-input::placeholder,
+.search-input::placeholder {
   color: var(--app-text-faint);
   white-space: nowrap;
   overflow: hidden;

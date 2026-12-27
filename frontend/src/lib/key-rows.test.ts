@@ -8,14 +8,21 @@ const nothing = (): void => {
   // Stands in for a press that is not under test
 };
 
+/** The one row that has nothing to do with the page: its key has no other place to be read. */
+const SYNC = `今すぐ同期 ${shortcutLabel("syncNow")}`;
+
 /** Each row as "label key", the way it reads. */
 function page(note: Parameters<typeof noteState>[0], list: PageRowDeps["list"] = null): string[] {
-  return pageRows({ note: noteState(note), list }).map((row) => `${row.label} ${row.aside}`);
+  return pageRows({ note: noteState(note), list, syncNow: nothing })
+    .map((row) => `${row.label} ${row.aside}`)
+    .filter((row) => row !== SYNC);
 }
 
 describe("pageRows", () => {
-  it("has nothing to say with no note open and no list beside it", () => {
-    expect(pageRows({ note: null, list: null })).toStrictEqual([]);
+  it("says the key of the sync alone with no note open and no list to call", () => {
+    const rows = pageRows({ note: null, list: null, syncNow: nothing });
+
+    expect(rows.map((row) => `${row.label} ${row.aside}`)).toStrictEqual([SYNC]);
   });
 
   it("lists what can be done to the note being read, then to the list", () => {

@@ -1,11 +1,8 @@
 import { createContext, createSignal, useContext, onCleanup } from "solid-js";
 import type { Accessor } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { NO_FILTER } from "./browse";
-import type { BrowseFilter } from "./browse";
 import type { NoteKind } from "./commands";
 import type { NoteItem, ScrawlDays } from "./items";
-import type { PaletteScope } from "./search-scope";
 import { createLeaveHandlers } from "./leave";
 import type { LeaveHandlers } from "./leave";
 import type { SaveStatus } from "./note-session";
@@ -55,11 +52,6 @@ export interface NoteState {
   toggleHistory: () => void;
 }
 
-/** What the search field opens with. */
-interface SearchSeed {
-  tags?: string[];
-}
-
 /**
  * What the lists read last, held while another screen is up. Coming back draws it at once and
  * the reread lands over it: an empty page filling up on every visit read as a different screen
@@ -71,7 +63,7 @@ interface Kept {
 }
 
 /**
- * What the foot can be asked (`components/FootSheet.tsx`), one at a time. The first four are the
+ * What the foot can be asked (`components/FootSheet.tsx`), one at a time. The first six are the
  * app's (AppLayout); the rest belong to the open note, and Workspace draws them.
  */
 type SheetName =
@@ -79,6 +71,8 @@ type SheetName =
   | "make"
   | "templates"
   | "sync"
+  | "search"
+  | "keys"
   | "note"
   | "versions"
   | "backlinks"
@@ -99,16 +93,6 @@ export interface Shell {
   sheet: Accessor<SheetName | null>;
   openSheet: (name: SheetName) => void;
   closeSheet: () => void;
-  paletteOpen: Accessor<boolean>;
-  /** The scope carried over when it was opened. Without one, everything is searched. */
-  paletteScope: Accessor<PaletteScope | null>;
-  openPalette: (scope?: PaletteScope) => void;
-  closePalette: () => void;
-  /** Non-null while the search field is open. A new seed starts it over. */
-  searchSeed: Accessor<SearchSeed | null>;
-  /** Without a seed, a field already open keeps what is in it. */
-  openSearch: (seed?: SearchSeed) => void;
-  closeSearch: () => void;
   /**
    * One level out. A screen with a level of its own under the route (a note opened from the
    * list, a Settings page) hands its "back" here, so the word at a phone's foot, the stroke to
@@ -162,13 +146,6 @@ export interface Shell {
    */
   saveState: Accessor<SaveState>;
   setSaveState: (state: SaveState) => void;
-  /**
-   * The three axes of the Browse screen. Held inside the screen alone, it would have to be
-   * narrowed again on every return, and the tags would not be visible from the `⌘K`
-   * handling in AppLayout.
-   */
-  browseFilter: Accessor<BrowseFilter>;
-  setBrowseFilter: (filter: BrowseFilter) => void;
   toast: Accessor<Toast | null>;
   showToast: (message: string, undo?: () => void, detail?: string) => void;
   dismissToast: () => void;
@@ -194,9 +171,6 @@ export function useShell(): Shell {
 export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const leaveHandlers = createLeaveHandlers();
   const [sheet, setSheet] = createSignal<SheetName | null>(null);
-  const [paletteOpen, setPaletteOpen] = createSignal(false);
-  const [paletteScope, setPaletteScope] = createSignal<PaletteScope | null>(null);
-  const [searchSeed, setSearchSeed] = createSignal<SearchSeed | null>(null);
   const [headerBack, setHeaderBack] = createSignal<(() => void) | null>(null);
   const [placesSlot, setPlacesSlot] = createSignal<HTMLElement | undefined>();
   const [dropAt, setDropAt] = createSignal<DropAt | null>(null);
@@ -206,7 +180,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const [listSlot, setListSlot] = createSignal<HTMLElement | undefined>();
   const [quickJot, setQuickJot] = createSignal(false);
   const [noteState, setNoteState] = createSignal<NoteState | null>(null);
-  const [browseFilter, setBrowseFilter] = createSignal<BrowseFilter>(NO_FILTER);
   const [saveState, setSaveState] = createSignal<SaveState>(IDLE_SAVE);
   const [toast, setToast] = createSignal<Toast | null>(null);
   const [dataVersion, setDataVersion] = createSignal(0);
@@ -225,22 +198,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
     sheet,
     openSheet: setSheet,
     closeSheet: () => setSheet(null),
-    paletteOpen,
-    paletteScope,
-    openPalette: (scope) => {
-      setSheet(null);
-      setPaletteScope(scope ?? null);
-      setSearchSeed(null);
-      setPaletteOpen(true);
-    },
-    closePalette: () => setPaletteOpen(false),
-    searchSeed,
-    openSearch: (seed) => {
-      setSheet(null);
-      setPaletteOpen(false);
-      setSearchSeed((open) => seed ?? open ?? {});
-    },
-    closeSearch: () => setSearchSeed(null),
     headerBack,
     // A function is a valid signal value only when wrapped: the setter would call it otherwise
     setHeaderBack: (back) => setHeaderBack(() => back),
@@ -264,8 +221,6 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
     setNoteState,
     saveState,
     setSaveState,
-    browseFilter,
-    setBrowseFilter,
     toast,
     showToast: (message, undo, detail) => {
       clearToastTimer();

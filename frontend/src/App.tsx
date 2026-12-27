@@ -14,8 +14,6 @@ const Workspace = lazy(() => import("./views/Workspace"));
 // once open, writing works the same, so there are not two screens
 const Codex = (): JSX.Element => <Workspace kind="codex" />;
 const Settings = lazy(() => import("./views/Settings"));
-// The Browse screen. Not something visible at startup
-const Browse = lazy(() => import("./views/Browse"));
 // Template management is a screen under Settings. Even fewer people open it,
 // so it is not prefetched either
 const Templates = lazy(() => import("./views/Templates"));
@@ -30,7 +28,6 @@ function prefetchLazyViews(): void {
   idle(() => {
     void import("./views/Workspace");
     void import("./views/Settings");
-    void import("./views/Browse");
   });
 }
 
@@ -39,7 +36,6 @@ const Router = createRouter({
     { path: ROUTES.SCRAWL, component: Scrawl },
     { path: ROUTES.NOTES, component: Workspace },
     { path: ROUTES.CODEX, component: Codex },
-    { path: ROUTES.BROWSE, component: Browse },
     { path: ROUTES.SETTINGS, component: Settings },
     { path: ROUTES.TEMPLATES, component: Templates },
   ],
