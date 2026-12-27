@@ -2,34 +2,28 @@
 let
   inherit (pkgs) lib;
 
-  # The one place Rust comes from. An override written per shell lets the
-  # versions drift apart without anyone noticing
-  mkRustToolchain =
-    {
-      extensions ? [ ],
-      targets ? [ ],
-    }:
-    pkgs.rust-bin.stable.latest.default.override { inherit extensions targets; };
+  # The one place Rust comes from. A version written per shell lets them drift
+  # apart without anyone noticing
+  rustStable = pkgs.rust-bin.stable.latest;
 
-  androidRustTargets = [
-    "aarch64-linux-android"
-    "armv7-linux-androideabi"
-    "i686-linux-android"
-    "x86_64-linux-android"
-  ];
-
-  rustToolchain = mkRustToolchain {
+  rustToolchain = rustStable.default.override {
     extensions = [
       "rust-src"
       "clippy"
       "rust-analyzer"
     ];
-    targets = androidRustTargets;
+    targets = [
+      "aarch64-linux-android"
+      "armv7-linux-androideabi"
+      "i686-linux-android"
+      "x86_64-linux-android"
+    ];
   };
 
-  # The minimum for CI. The Android cross targets, rust-analyzer and rust-src
-  # are not on cache.nixos.org and build from source, adding over ten minutes
-  rustToolchainCI = mkRustToolchain { extensions = [ "clippy" ]; };
+  # What CI compiles with. The minimal profile leaves out rust-docs, 700 MB
+  # that every run would download and unpack
+  rustToolchainCI = rustStable.minimal.override { extensions = [ "clippy" ]; };
+  rustToolchainAPK = rustStable.minimal.override { targets = [ "aarch64-linux-android" ]; };
 
   androidNdkVersion = "29.0.14206865";
   androidComposition = pkgs.androidenv.composeAndroidPackages {
@@ -128,7 +122,6 @@ let
   };
 
   androidToolchain = [
-    rustToolchain
     androidSdk
     pkgs.cargo-tauri
     pkgs.jdk17
@@ -139,31 +132,31 @@ in
     playwrightEnv
     // androidEnv
     // {
-      buildInputs =
-        androidToolchain
-        ++ [
-          pkgs.agent-browser
-        ]
-        ++ jsToolchain
-        ++ commentLint
-        ++ rustDevTools
-        ++ linuxTauriDeps;
+      buildInputs = [
+        rustToolchain
+      ]
+      ++ androidToolchain
+      ++ [ pkgs.agent-browser ]
+      ++ jsToolchain
+      ++ commentLint
+      ++ rustDevTools
+      ++ linuxTauriDeps;
       shellHook = rustupShimHook + linuxWebviewHook;
     }
   );
 
-  # The minimum for building the release APK. Dropping Playwright and browser
-  # automation from default keeps what CI has to fetch small
+  # The minimum for building the APK, which is arm64 only (android/justfile).
+  # Without default's Playwright, browser automation and other Rust targets
+  # there is less for CI to fetch
   android = pkgs.mkShell (
     androidEnv
     // {
-      buildInputs = androidToolchain ++ jsToolchain;
+      buildInputs = [ rustToolchainAPK ] ++ androidToolchain ++ jsToolchain;
       shellHook = rustupShimHook;
     }
   );
 
-  # CI only. default carries the Android SDK/NDK and the Rust cross targets,
-  # which build from source every time and time the job out
+  # CI only. default carries the Android SDK/NDK and the Rust cross targets
   rust = pkgs.mkShell {
     buildInputs = [
       rustToolchainCI
