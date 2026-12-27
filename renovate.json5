@@ -10,6 +10,10 @@
   schedule: ["before 6am on monday"],
   labels: ["dependencies"],
 
+  // renovate-hash.yml が Renovate のブランチに積む commit の author。これが無いと Renovate は
+  // 人が編集した PR とみなし、main に合わせて作り直すのをやめる
+  gitIgnoredAuthors: ["41898282+github-actions[bot]@users.noreply.github.com"],
+
   // nix manager は beta で既定が無効。flake.nix の入力を追うのに要る
   nix: { enabled: true },
 

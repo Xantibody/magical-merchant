@@ -26,8 +26,9 @@ comments:
 dev: frontend::dev
 
 # Rewrites pnpmDeps.hash in nix/package.nix once frontend/pnpm-lock.yaml has
-# moved; CI's nix-package fails the PR until it is done. nix-update comes from
-# flake.lock's nixpkgs, not whatever the machine's registry points at
+# moved; CI's nix-package fails the PR until it is done. On Renovate's branches
+# renovate-hash.yml runs this. nix-update comes from flake.lock's nixpkgs, not
+# whatever the machine's registry points at
 pnpm-hash:
   nix run --inputs-from . nixpkgs#nix-update -- --flake --version=skip default
 

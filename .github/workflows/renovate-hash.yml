@@ -1,0 +1,67 @@
+# Renovate moves frontend/pnpm-lock.yaml and leaves pnpmDeps.hash in
+# nix/package.nix behind: the Mend-hosted app cannot run postUpgradeTasks. This
+# does what `just pnpm-hash` does by hand and commits the result to Renovate's
+# branch, so that an update can merge with nobody looking at it.
+name: Renovate hash
+
+on:
+  pull_request:
+    paths:
+      - "frontend/pnpm-lock.yaml"
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pnpm-deps:
+    # Only Renovate's own branches: a person's branch would move under them
+    if: >-
+      github.event.pull_request.user.login == 'renovate[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      # No store cache, for the reason in ci.yml's nix-package
+      - uses: nixbuild/nix-quick-install-action@v36
+      # Runs what the branch holds, so it is a step without the token
+      - name: take the hash
+        run: nix run --inputs-from . nixpkgs#just -- pnpm-hash
+      # AIDEV-NOTE: a push made with GITHUB_TOKEN leaves its pull_request runs waiting for approval; workflow_dispatch is the exception, so CI is started by hand
+      # The API writes the commit, so no credential is stored in the checkout,
+      # and expectedHeadOid refuses when Renovate has pushed in the meantime
+      - name: commit it and start CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if git diff --quiet -- nix/package.nix; then
+            echo "the hash is current" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # shellcheck disable=SC2016 # the $names are GraphQL's
+          gh api graphql --silent \
+            -f repo="$GITHUB_REPOSITORY" \
+            -f branch="$BRANCH" \
+            -f head="$HEAD" \
+            -f contents="$(base64 -w0 nix/package.nix)" \
+            -f query='
+              mutation($repo: String!, $branch: String!, $head: GitObjectID!, $contents: Base64String!) {
+                createCommitOnBranch(input: {
+                  branch: { repositoryNameWithOwner: $repo, branchName: $branch }
+                  expectedHeadOid: $head
+                  message: { headline: "fix(nix): update pnpmDeps.hash" }
+                  fileChanges: { additions: [{ path: "nix/package.nix", contents: $contents }] }
+                }) { commit { oid } }
+              }'
+          gh workflow run ci.yml --ref "$BRANCH" -f only-changed=true

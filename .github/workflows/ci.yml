@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      only-changed:
+        description: Run only the jobs whose files differ from main, as a pull request does
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -33,7 +38,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       # workflow_dispatch では filter を回さないので空になる → 全ジョブ実行。
-      # 手で回すのは「filter を信用したくないとき」なので、そこだけは全部走らせる
+      # 手で回すのは「filter を信用したくないとき」なので、そこだけは全部走らせる。
+      # renovate-hash.yml は PR の代わりに回すので only-changed で filter を通す
       rust: ${{ steps.filter.outputs.rust || 'true' }}
       frontend: ${{ steps.filter.outputs.frontend || 'true' }}
       screens: ${{ steps.filter.outputs.screens || 'true' }}
@@ -52,7 +58,7 @@ jobs:
       # payload.before を使い、初回 push (全 0 の SHA) も自前で捌くため。
       # base: ${{ github.event.before }} と書くと後者を自分で持つことになる
       - uses: dorny/paths-filter@v4
-        if: github.event_name != 'workflow_dispatch'
+        if: github.event_name != 'workflow_dispatch' || inputs.only-changed
         id: filter
         with:
           filters: |
@@ -401,9 +407,9 @@ jobs:
   # Changing pnpm-lock.yaml leaves nix/package.nix's pnpmDeps.hash silently
   # stale, and only the nix build notices. publish cannot see it either: the
   # stale hash names the previous output, Cachix serves that, and the app
-  # builds green with the old dependencies. Renovate (the Mend-hosted app,
-  # which cannot run postUpgradeTasks) moves the lockfile every week, so
-  # this has to fail the PR, where `just pnpm-hash` fixes it.
+  # builds green with the old dependencies. So this has to fail the PR,
+  # where `just pnpm-hash` fixes it; on Renovate's branches
+  # renovate-hash.yml runs that recipe.
   # AIDEV-NOTE: runs on PRs, unlike the stage 3 builds; on main only (393f3a2) it let #407 merge green and break main
   nix-package:
     needs: [changes, lint]
@@ -459,7 +465,20 @@ jobs:
       - lint
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      statuses: write
     steps:
       - name: every job passed or was skipped
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
+      # AIDEV-NOTE: GitHub does not count a dispatched run's checks on the pull request, so the result is also written as a commit status, which it does count
+      - name: report a dispatched run to the pull request
+        if: always() && inputs.only-changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          STATE: ${{ job.status == 'success' && 'success' || 'failure' }}
+        run: |
+          gh api --silent "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state="$STATE" \
+            -f context=ci \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
