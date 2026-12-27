@@ -56,12 +56,6 @@ pub(crate) struct Excerpt {
     pub(crate) match_len: Option<usize>,
 }
 
-/// Cut the head of the text as the excerpt. It is [`snippet`] with an empty needle; nothing
-/// is matched, so no lowercased copy is needed (`lowered` is used only to find the match).
-pub(crate) fn head(text: &str, context: usize) -> String {
-    snippet(text, text, "", context).text
-}
-
 /// Cut `context` characters on each side of the hit without breaking a character
 /// boundary. `lowered` is the lowercased `text` used for matching. It is taken rather than
 /// rebuilt because this runs once per hit.
@@ -213,7 +207,6 @@ mod tests {
             cut("あいうえお", "", 3),
             ("あいう…".to_string(), None, None)
         );
-        assert_eq!(head("あいうえお", 3), "あいう…");
     }
 
     /// A match can start or end between the two characters `İ` lowercases to. The highlight

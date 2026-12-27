@@ -81,8 +81,6 @@ where
         // AIDEV-NOTE: one list for every thing; Tauri takes a single invoke handler and offers no way to join one list per thing
         .invoke_handler(tauri::generate_handler![
             commands::backlinks::find_backlinks,
-            commands::browse::browse_all,
-            commands::browse::recent_records,
             commands::codex::promote_note_to_codex,
             commands::codex::commit_note_version,
             commands::codex::list_note_versions,
@@ -114,7 +112,6 @@ where
             commands::scrawl::capture_window_show,
             commands::scrawl::capture_window_hide,
             commands::scrawl::capture_window_sent,
-            commands::search::search_all,
             commands::search::search_records,
             commands::sync::connection::connect_sync,
             commands::sync::connection::connect_sync_with_code,

@@ -17,7 +17,7 @@ use tempfile::TempDir;
 pub(crate) const DAYS: i64 = 365;
 pub(crate) const ENTRIES_PER_DAY: usize = 20;
 pub(crate) const NOTES: usize = 500;
-/// Body lines per note. `search_all` reads the full text, while the list's preview is only
+/// Body lines per note. `search_records` reads the full text, while the list's preview is only
 /// the first 100 characters, so the body must be well past that for the bench to measure a
 /// full-text scan rather than a preview-sized one.
 const NOTE_BODY_LINES: usize = 12;

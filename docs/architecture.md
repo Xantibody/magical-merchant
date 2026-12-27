@@ -77,7 +77,6 @@ core/src/
                    + usage (counting over all records)
     search/        score (how well a text fits some words)
                    + field (the search field), by_score (the MCP server's search)
-    browse.rs      Browse
     backlinks.rs   records pointing here
     device/        context, place
                    + place_names, current_context, visits
@@ -109,8 +108,8 @@ Imports between things inside `domain/`:
   its versions).
 - No cycle between files. Two things may still lean on each other, as
   `note/` and `codex/` do, while every file-level edge points one way.
-- `browse.rs` and `backlinks.rs` walk the Scrawl days and title their rows
-  through `search/field.rs`, which imports neither. The `#tag` rules are
+- `backlinks.rs` walks the Scrawl days and titles its rows through
+  `search/field.rs`, which does not import it. The `#tag` rules are
   the rule file `tags/tag.rs`, which the note list row uses; the counting in
   `tags/usage.rs` scans every note, which is why `tags/` is a directory
   rather than one file.
@@ -193,8 +192,8 @@ backend/src/
   app.rs           run(): the plugins, setup, the managed state, the one generate_handler! list;
                    run_with(), the same with plugins added first (tests/screens/app)
   commands/        what the webview calls, one file per thing in core/src/domain's words
-    note.rs  codex.rs  scrawl.rs  templates.rs  glyphs.rs  search.rs  browse.rs
-    tags.rs  backlinks.rs  device.rs  markdown.rs (the diagram export)
+    note.rs  codex.rs  scrawl.rs  templates.rs  glyphs.rs  search.rs  tags.rs
+    backlinks.rs  device.rs  markdown.rs (the diagram export)
     sync/          run.rs (one sync)  connection.rs (to a bucket and back)  settings.rs
                    (sync-config.json)
     error.rs       CommandError, the one shape every command refuses with

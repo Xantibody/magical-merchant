@@ -63,8 +63,7 @@ impl Tally {
     /// `date` is the record's day; a note without a frontmatter time has none.
     ///
     /// The row takes the spelling of the newest record, and on the same day keeps the first
-    /// one read. Fed in [`count_tags`]' reading order, that is the first spelling met in
-    /// `browse_all`'s newest-first list, which is what the screen counted before.
+    /// one read.
     fn add(&mut self, record: Record, date: Option<Day>, tags: &[String]) {
         for tag in tags {
             let row = self.rows.entry(tag::fold_tag(tag)).or_insert_with(|| Row {
@@ -97,8 +96,8 @@ impl Tally {
 
 /// Every tag carried by a Scrawl entry, a Note or a Codex, most used first.
 ///
-/// It reads what `browse_all` reads (every day file and every note), but hands back one row
-/// per tag instead of every record. A note's tags are its frontmatter's and its body's
+/// It reads every day file and every note, but hands back one row per tag instead of every
+/// record. A note's tags are its frontmatter's and its body's
 /// together, an entry's are its text's; code is not read on either side (`tag::parse`).
 /// It only reads, so a tree still on `data/timeline/` is not migrated here.
 pub fn count_tags(base_dir: &Path) -> Result<Vec<TagUsage>, CoreError> {
@@ -121,7 +120,7 @@ pub fn count_tags(base_dir: &Path) -> Result<Vec<TagUsage>, CoreError> {
         }
     }
 
-    // An unreadable note comes with no tags and adds nothing, as in `browse_all`
+    // An unreadable note comes with no tags and adds nothing: one note must not fail the count
     list::scan(base_dir, |note, _| {
         tally.add(Record::Note, note.time.map(|time| time.day()), &note.tags);
     })?;
@@ -133,10 +132,7 @@ pub fn count_tags(base_dir: &Path) -> Result<Vec<TagUsage>, CoreError> {
 mod tests {
     use super::*;
     use crate::domain::device::Context;
-    use crate::domain::note::NoteFrontmatter;
-    use crate::frontmatter;
-    use crate::utils::clock::Stamp;
-    use crate::{NoteKind, Provenance, browse_all, create_draft};
+    use crate::{NoteKind, Provenance, create_draft};
     use tempfile::TempDir;
 
     fn day(text: &str) -> Day {
@@ -338,47 +334,5 @@ mod tests {
         day_file(&tmp, "2026-01-16", "- [09:00:00] C# を読む\n");
 
         assert_eq!(count_tags(tmp.path()).unwrap(), Vec::new());
-    }
-
-    /// The suggestions used to be counted on the screen from `browse_all`'s rows, folding the
-    /// case and keeping the first spelling met. Counting here must give the same rows.
-    #[test]
-    fn counts_what_counting_the_browse_list_counted() {
-        let tmp = TempDir::new().unwrap();
-        day_file(
-            &tmp,
-            "2026-01-15",
-            "- [09:00:00] #Run #朝\n- [10:00:00] #run\n",
-        );
-        day_file(&tmp, "2026-03-01", "- [09:00:00] #MEMO\n");
-        note(&tmp, "# 題\n本文", &tags(&["設計"]));
-        let dir = tmp.path().join("data/notes");
-        let time = Stamp::new(2026, 3, 1, 9, 0, 0, 9 * 3600).unwrap();
-        let old = frontmatter::render(&NoteFrontmatter::new(time), "#Memo #RUN").unwrap();
-        std::fs::write(dir.join("20260301_090000.md"), old).unwrap();
-
-        let mut by_hand: Vec<(String, usize)> = Vec::new();
-        for hit in browse_all(tmp.path()).unwrap() {
-            for tag in hit.tags {
-                match by_hand
-                    .iter_mut()
-                    .find(|(seen, _)| seen.eq_ignore_ascii_case(&tag))
-                {
-                    Some((_, count)) => *count += 1,
-                    None => by_hand.push((tag, 1)),
-                }
-            }
-        }
-        let mut counted: Vec<(String, usize)> = count_tags(tmp.path())
-            .unwrap()
-            .into_iter()
-            .map(|t| {
-                let total = t.total();
-                (t.tag, total)
-            })
-            .collect();
-        by_hand.sort();
-        counted.sort();
-        assert_eq!(counted, by_hand);
     }
 }

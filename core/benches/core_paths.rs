@@ -14,15 +14,16 @@ use std::hint::black_box;
 
 use magical_merchant_core::domain::sync::scan::scan_local_files;
 use magical_merchant_core::{
-    HitKind, SearchFilter, browse_all, count_tags, find_backlinks, list_notes, list_scrawl_dates,
-    read_scrawl, read_scrawl_days, recent_records, search_all, search_records,
+    HitKind, SearchFilter, count_tags, find_backlinks, list_notes, list_scrawl_dates, read_scrawl,
+    read_scrawl_days, search_records,
 };
 
 fn search(c: &mut Criterion) {
     let tmp = fixture::build();
     let base = tmp.path();
 
-    let mut group = c.benchmark_group("search_all");
+    let anything = SearchFilter::default();
+    let mut group = c.benchmark_group("search_records");
     group.throughput(Throughput::Elements(
         u64::try_from(fixture::DAYS).unwrap() * u64::try_from(fixture::ENTRIES_PER_DAY).unwrap(),
     ));
@@ -32,14 +33,14 @@ fn search(c: &mut Criterion) {
         ("common", fixture::COMMON_NEEDLE),
     ] {
         group.bench_with_input(BenchmarkId::from_parameter(label), needle, |b, needle| {
-            b.iter(|| search_all(black_box(base), black_box(needle), &[]).unwrap());
+            b.iter(|| search_records(black_box(base), black_box(needle), &[], &anything).unwrap());
         });
     }
     group.finish();
 }
 
 /// Runs every time a note is opened. It has no index and scans the full text each time, as
-/// `search_all` does, so both hit the same ceiling: measure them together.
+/// `search_records` does, so both hit the same ceiling: measure them together.
 fn backlinks(c: &mut Criterion) {
     let tmp = fixture::build();
     let base = tmp.path();
@@ -50,42 +51,18 @@ fn backlinks(c: &mut Criterion) {
     });
 }
 
-/// What the search field reads the moment it opens (and Browse, and the tag suggestions):
-/// every Scrawl day and every note, with no needle to stop early on. `search_records` with a
-/// kind alone is the other no-needle path, taken when a kind chip is pressed in the field.
-fn browsing(c: &mut Criterion) {
+/// What is read with no needle to stop early on: the tags in use, which the search field and
+/// the tag suggestions ask for as they open, and the records of one kind, asked for when that
+/// kind alone is chosen in the field.
+fn without_a_needle(c: &mut Criterion) {
     let tmp = fixture::build();
     let base = tmp.path();
 
-    c.bench_function("browse_all", |b| {
-        b.iter(|| browse_all(black_box(base)).unwrap());
-    });
-
-    // The search field opens on `recent_records`. The scan is the same; what differs is the
-    // payload the Tauri command serializes and the webview parses, so that is measured too,
-    // and its size is printed once because criterion has no column for it.
-    c.bench_function("recent_records/20", |b| {
-        b.iter(|| recent_records(black_box(base), 20).unwrap());
-    });
-    let all = browse_all(base).unwrap();
-    let recent = recent_records(base, 20).unwrap();
-    eprintln!(
-        "payload: browse_all {} bytes, recent_records/20 {} bytes",
-        serde_json::to_string(&all).unwrap().len(),
-        serde_json::to_string(&recent).unwrap().len()
-    );
-    c.bench_function("browse_all/to_json", |b| {
-        b.iter(|| serde_json::to_string(black_box(&all)).unwrap());
-    });
-    c.bench_function("recent_records/20/to_json", |b| {
-        b.iter(|| serde_json::to_string(black_box(&recent)).unwrap());
-    });
-
-    // The tag suggestions counted `browse_all`'s rows on the screen. `count_tags` reads the
-    // same store and carries one row per tag.
     c.bench_function("count_tags", |b| {
         b.iter(|| count_tags(black_box(base)).unwrap());
     });
+    // What the Tauri command serializes and the webview parses, printed once because
+    // criterion has no column for it
     let tags = count_tags(base).unwrap();
     eprintln!(
         "payload: count_tags {} bytes ({} tags)",
@@ -139,5 +116,12 @@ fn sync_scan(c: &mut Criterion) {
     });
 }
 
-criterion_group!(benches, search, backlinks, browsing, listing, sync_scan);
+criterion_group!(
+    benches,
+    search,
+    backlinks,
+    without_a_needle,
+    listing,
+    sync_scan
+);
 criterion_main!(benches);

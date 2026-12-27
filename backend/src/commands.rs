@@ -1,7 +1,6 @@
 //! What the webview calls: one file per thing, in the words of `core/src/domain`.
 
 pub(crate) mod backlinks;
-pub(crate) mod browse;
 pub(crate) mod codex;
 pub(crate) mod device;
 pub(crate) mod error;
