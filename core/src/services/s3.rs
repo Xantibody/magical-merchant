@@ -198,8 +198,10 @@ impl From<Refusal> for SyncError {
             refusal.status,
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
         );
-        // AIDEV-NOTE: judged by the clocks and not by the code. R2 says `ExpiredRequest` and AWS `AccessDenied`, which also stands for a key that may not do this
-        if refused && refusal.clock_off > CLOCK_LEEWAY {
+        // These two are about the key alone: a signature is checked against the time it names
+        let key_is_wrong = matches!(code, "InvalidAccessKeyId" | "SignatureDoesNotMatch");
+        // AIDEV-NOTE: any other code is judged by the clocks. R2 says `ExpiredRequest` and AWS `AccessDenied`, which also stands for a key that may not do this
+        if refused && !key_is_wrong && refusal.clock_off > CLOCK_LEEWAY {
             return Self::new(
                 "clockSkew",
                 format!(
@@ -373,7 +375,16 @@ mod tests {
             (at("ExpiredRequest", Duration::from_hours(2)), "clockSkew"),
             (at("AccessDenied", Duration::from_mins(16)), "clockSkew"),
             (
-                at("SignatureDoesNotMatch", Duration::from_secs(3)),
+                at("AccessDenied", Duration::from_secs(3)),
+                "notAuthenticated",
+            ),
+            // These are about the key whatever the clock says, and setting it would not help
+            (
+                at("InvalidAccessKeyId", Duration::from_hours(2)),
+                "notAuthenticated",
+            ),
+            (
+                at("SignatureDoesNotMatch", Duration::from_hours(2)),
                 "notAuthenticated",
             ),
         ] {
