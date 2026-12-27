@@ -301,10 +301,13 @@ describe("Scrawl › 入力行", () => {
   it("floats no way back to the newest over a phone's records", async () => {
     await page.viewport(390, 844);
     await openScrawl(true);
-    // No stylesheet here: the scroll area is given its scrolling by hand, a short one
+    // No stylesheet here: the scroll area is given its scrolling by hand, a short one, and the
+    // records a height of their own, since what they take differs with the machine's font
     const scroll = document.querySelector(".scrawl-scroll") as HTMLElement;
     scroll.style.overflowY = "auto";
     scroll.style.height = "100px";
+    const records = scroll.querySelector(".scrawl-column") as HTMLElement;
+    records.style.minHeight = "1000px";
 
     scroll.scrollTop = 200;
     fireEvent.scroll(scroll);
