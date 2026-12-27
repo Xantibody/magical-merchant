@@ -201,6 +201,7 @@ backend/src/
                    (sync-config.json)
     error.rs       CommandError, the one shape every command refuses with
   links.rs         entry: the OS opened a magical-merchant:// link (a Scrawl line)
+  outside_links.rs entry: a link in a record leads to a web page, which the browser opens
   shortcut.rs      entry: the desktop's global key that floats the one-line window
   widget/          entry: the Android widget, through JNI
     bridge.rs      the JNI symbols
@@ -216,9 +217,10 @@ backend/src/
 ```
 
 - **An entry is named after what calls it**: the webview (`commands/`), the
-  OS opening a link (`links.rs`), the global key (`shortcut.rs`), the
-  widget (`widget/`). An entry only reads its input, calls core and the
-  services, and answers.
+  OS opening a link (`links.rs`), a page about to leave the app
+  (`outside_links.rs`), the global key (`shortcut.rs`), the widget
+  (`widget/`). An entry only reads its input, calls core and the services,
+  and answers.
 - **`services/` talks to one outside party and only communicates**, named
   after the party (`geocoder.rs`, not `places.rs`). An entry that needs one
   names it, and a core operation that needs one takes it as a parameter

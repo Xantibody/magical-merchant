@@ -3,7 +3,7 @@
 
 #[cfg(desktop)]
 use crate::shortcut;
-use crate::{commands, links};
+use crate::{commands, links, outside_links};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -26,6 +26,7 @@ where
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_geolocation::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(outside_links::plugin())
         // Diagram export: the save dialog, and writing to content:// on Android
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
