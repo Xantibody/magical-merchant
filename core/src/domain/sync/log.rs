@@ -325,7 +325,7 @@ mod tests {
     use super::super::storage::SNAPSHOTS;
     use super::*;
     use crate::services::s3::{Address, Bucket};
-    use magical_merchant_test_bucket::{KEY_ID, NAME, REGION, SECRET, TestBucket};
+    use magical_merchant_test_bucket::{KEY_ID, REGION, SECRET, TestBucket};
     use std::collections::BTreeMap;
     use std::fs;
     use std::future::Future;
@@ -344,9 +344,8 @@ mod tests {
     impl Device {
         fn new(server: &TestBucket) -> Self {
             let address = Address {
-                endpoint: &server.endpoint,
+                url: &server.url,
                 region: REGION,
-                bucket: NAME,
             };
             Self {
                 dir: tempfile::tempdir().unwrap(),
@@ -488,9 +487,8 @@ mod tests {
         let bucket = Bucket::new(
             reqwest::Client::new(),
             Address {
-                endpoint: "http://127.0.0.1:1",
+                url: "http://127.0.0.1:1/notes",
                 region: REGION,
-                bucket: NAME,
             },
             KEY_ID,
             SECRET,

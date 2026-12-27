@@ -16,7 +16,7 @@ use tempfile::TempDir;
 use tokio::net::TcpListener;
 use tokio::sync::Mutex;
 
-pub const NAME: &str = "notes";
+const NAME: &str = "notes";
 pub const REGION: &str = "auto";
 pub const KEY_ID: &str = "test-key";
 pub const SECRET: &str = "test-secret";
@@ -24,7 +24,7 @@ pub const SECRET: &str = "test-secret";
 /// Runs as long as the test's runtime does.
 #[derive(Debug)]
 pub struct TestBucket {
-    pub endpoint: String,
+    pub url: String,
     root: TempDir,
 }
 
@@ -51,7 +51,7 @@ impl TestBucket {
         });
 
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let endpoint = format!("http://{}", listener.local_addr().unwrap());
+        let url = format!("http://{}/{NAME}", listener.local_addr().unwrap());
         tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
                 let service = service.clone();
@@ -63,7 +63,7 @@ impl TestBucket {
             }
         });
 
-        Self { endpoint, root }
+        Self { url, root }
     }
 
     /// Where the objects lie as files, for a test that looks at or tampers with one behind

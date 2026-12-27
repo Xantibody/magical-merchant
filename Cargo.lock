@@ -3213,6 +3213,7 @@ dependencies = [
  "criterion",
  "futures-util",
  "hostname",
+ "httpdate",
  "iana-time-zone",
  "jiff 1.1.1",
  "jsonwebtoken",
