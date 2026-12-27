@@ -81,7 +81,8 @@ core/src/
     backlinks.rs   records pointing here
     device/        context, place
                    + place_names, current_context, visits
-    sync/          diff, entry, merge, rounds, conflict_copy, token, result
+    sync/          connection, diff, entry, merge, rounds, conflict_copy, token,
+                   result
                    + run, log, catch_up, base, storage, login, settings,
                    scan, state
   services/        files.rs  worker.rs  s3.rs  keyring.rs  os.rs
@@ -135,7 +136,9 @@ Imports between things inside `domain/`:
   (reading what was missed, from a snapshot when it is long), `base.rs` (what
   was last agreed on, in `.sync-base/`), `storage.rs` (what these ask of the
   bucket, and the names in it), and the rule files `entry.rs` (one entry
-  of the log) and `merge.rs` (what a file becomes when both sides wrote it).
+  of the log), `merge.rs` (what a file becomes when both sides wrote it) and
+  `connection.rs` (what a device needs to reach the bucket, and the one line
+  it travels to another device as).
   The rule files of the first are `diff.rs` (what to
   upload, download, delete or keep as a conflict, and the records it
   compares: `LocalFile`, `RemoteFile`, `SyncState`), `rounds.rs` (how many of
