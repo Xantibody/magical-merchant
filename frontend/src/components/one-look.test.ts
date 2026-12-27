@@ -1,0 +1,92 @@
+import { describe, expect, it } from "vitest";
+
+/**
+ * The same thing looks the same wherever it is called from. Each surface used to bring its own
+ * button, menu and dialog, and no test saw it: every one of them worked. This reads the
+ * components instead, so a second look for something that has one fails by name.
+ */
+
+const sources = Object.entries(
+  import.meta.glob(["../**/*.tsx", "!../**/*.test.tsx"], {
+    query: "?raw",
+    import: "default",
+    eager: true,
+  }) as Record<string, string>,
+);
+
+/** What is pressed, by the class that draws it. */
+const PRESSED = {
+  // Words: a row of a sheet, one on the row at the foot, one of a few on a line
+  words: ["foot-word", "pick-row", "sheet-word"],
+  // What was written: a line of a list, a record under its day
+  records: ["list-row", "record"],
+  // The one place each is needed
+  single: [
+    // The act a stroke to the left uncovers, and the press that has to be held
+    "swipe-action",
+    "hold-button",
+    // Takes back the words just sent, and undoes what a toast tells of
+    "entry-take-back",
+    "undo-toast-action",
+    // Notation over the keyboard, drawn because its words would not fit
+    "markdown-toolbar-tool",
+    // The × after a tag
+    "sheet-own-remove",
+    // The days beside the list
+    "scrubber-thumb",
+    // The browser harness's stand-in for the desktop under the one-line window
+    "capture-stand-in-scrim",
+  ],
+};
+
+function files(pattern: RegExp): string[] {
+  return sources
+    .filter(([, code]) => pattern.test(code))
+    .map(([file]) => file.replace(/^.*\//u, ""))
+    .toSorted();
+}
+
+/** Each `<button` with the first class it wears. */
+function buttons(): { file: string; wears: string }[] {
+  return sources.flatMap(([file, code]) =>
+    code
+      .split(/<button\b/u)
+      .slice(1)
+      .map((tag) => ({
+        file,
+        wears: /class=(?:\{\[?\s*)?["`](?<first>[\w-]+)/u.exec(tag)?.groups?.first ?? "no class",
+      })),
+  );
+}
+
+describe("one look for one thing", () => {
+  it("reads the components", () => {
+    expect(sources.length).toBeGreaterThan(30);
+    expect(buttons().length).toBeGreaterThan(30);
+  });
+
+  it("draws what is pressed in one of the ways there are", () => {
+    const known = new Set(Object.values(PRESSED).flat());
+
+    expect(buttons().filter(({ wears }) => !known.has(wears))).toStrictEqual([]);
+  });
+
+  it("raises everything called up on the one sheet", () => {
+    expect(files(/role="dialog"|<dialog/u)).toStrictEqual(["FootSheet.tsx"]);
+    expect(files(/role="(?:menu|tooltip|tablist)"|<select/u)).toStrictEqual([]);
+  });
+
+  // A note's tags are words on a line, and so is what one being typed there could be
+  it("lists what a word being typed could be in rows, or on the line of the tags", () => {
+    expect(files(/role="listbox"/u)).toStrictEqual(["FieldRows.tsx", "TagEditor.tsx"]);
+  });
+
+  // The app says what it does in words. The rest draws a × beside the thing it takes off
+  it("draws an icon only where words do not fit", () => {
+    expect(files(/<Icon\b/u)).toStrictEqual([
+      "GlyphSheet.tsx",
+      "MarkdownToolbar.tsx",
+      "TagEditor.tsx",
+    ]);
+  });
+});
