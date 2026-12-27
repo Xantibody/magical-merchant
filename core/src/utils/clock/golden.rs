@@ -28,10 +28,6 @@ fn stamp(text: &str) -> Stamp {
     text.parse().unwrap()
 }
 
-fn utc(text: &str) -> UtcStamp {
-    text.parse().unwrap()
-}
-
 /// The fraction is written with 0, 3, 6 or 9 digits, the fewest that hold it; the offset is
 /// rounded to the minute, and `Z` (only in `rfc3339_z`) is decided before that rounding.
 #[test]
@@ -249,24 +245,6 @@ const RELAXED: &[(&str, &str)] = &[
         "err input is out of range",
     ),
 ];
-
-/// The same grammar into UTC: any offset is turned into UTC, nothing else changes.
-#[test]
-fn relaxed_rfc3339_reads_into_utc() {
-    check(
-        &[
-            (
-                "2026-08-05T09:00:00.120+09:00",
-                "ok 2026-08-05T00:00:00.120+00:00",
-            ),
-            ("2026-08-05T00:00:00Z", "ok 2026-08-05T00:00:00+00:00"),
-            ("2026-03-20T14:30:60+09:00", "ok 2026-03-20T05:30:60+00:00"),
-            ("+262142-12-31T23:59:59Z", "ok +262142-12-31T23:59:59+00:00"),
-            ("bad", "err input contains invalid characters"),
-        ],
-        |text| shown(text.parse::<UtcStamp>(), |at| at.rfc3339()),
-    );
-}
 
 /// The strict grammar repair and a metadata edit read with.
 #[test]
@@ -494,15 +472,6 @@ fn every_printer_spells_edge_values() {
         leap.wall().second(),
         serde_json::to_string(&leap).unwrap(),
     ));
-    let leap_utc = utc("2026-03-20T23:59:60.5Z");
-    got.push(format!(
-        "{} {} {} {} {}",
-        leap_utc.conflict_stamp(),
-        leap_utc.unix_seconds(),
-        leap_utc.subsec_nanos(),
-        leap_utc.unix_millis(),
-        serde_json::to_string(&leap_utc).unwrap(),
-    ));
 
     assert_eq!(
         got,
@@ -512,7 +481,6 @@ fn every_printer_spells_edge_values() {
             "0999-01-02 0999-01-02 \"0999-01-02\" 09990102_000000",
             "+10000-01-01 +10000-01-01 \"+10000-01-01\" +100000101_000000",
             "20260320_235960 2026-03-20 23:59 03/20 23:59:60 59 \"2026-03-20T23:59:60.500+09:00\"",
-            "20260320-235960 1774051199 1500000000 1774051200500 \"2026-03-20T23:59:60.500Z\"",
         ]
     );
 }
@@ -530,7 +498,6 @@ fn seconds_and_days_step_exactly() {
         leap.plus_seconds(0).rfc3339(),
         late.plus_seconds(1).rfc3339(),
         late.plus_seconds(-86_400 * 365).rfc3339(),
-        utc("2026-08-05T00:00:00.120Z").plus_seconds(-30).rfc3339(),
         wall.plus_seconds(3600).id_stem(),
         wall.plus_seconds(86_400 + 3600).id_stem(),
         format!(
@@ -569,7 +536,6 @@ fn seconds_and_days_step_exactly() {
             "2026-03-20T14:30:60.500+09:00",
             "2027-01-01T00:00:00+09:00",
             "2025-12-31T23:59:59+09:00",
-            "2026-08-04T23:59:30.120+00:00",
             "20240229_000000",
             "20240301_000000",
             "Some(\"2024-02-29\")",
@@ -590,11 +556,6 @@ fn stamps_compare_by_instant() {
     );
     assert!(stamp("2026-03-20T23:59:60Z") > stamp("2026-03-20T23:59:59.999999999Z"));
     assert!(stamp("2026-03-20T23:59:60.999Z") < stamp("2026-03-21T00:00:00Z"));
-    assert!(utc("2026-03-20T23:59:60Z") > utc("2026-03-20T23:59:59.999999999Z"));
-    assert_eq!(
-        utc("2026-03-20T14:30:45+09:00"),
-        utc("2026-03-20T05:30:45Z")
-    );
 }
 
 /// A stamp's wall clock and date are its own offset's; a fixed zone places a wall clock.
@@ -630,7 +591,7 @@ fn walls_days_and_fixed_zones() {
         format!("{:?}", Time::new(23, 59, 60).map(|t| t.hms())),
         format!(
             "{:?}",
-            UtcStamp::new(2026, 3, 20, 24, 0, 0).map(|s| s.rfc3339())
+            UtcStamp::new(2026, 3, 20, 24, 0, 0).map(|s| s.rfc3339_z())
         ),
     ];
 
@@ -662,8 +623,9 @@ fn system_times_read_exactly() {
     .map(|t| {
         let at = UtcStamp::from_system_time(*t);
         format!(
-            "{} {} {}",
-            at.rfc3339(),
+            "{} {} {} {}",
+            serde_json::to_string(&at).unwrap(),
+            at.conflict_stamp(),
             at.unix_seconds(),
             at.unix_millis()
         )
@@ -673,8 +635,8 @@ fn system_times_read_exactly() {
     assert_eq!(
         got,
         vec![
-            "1970-01-01T00:00:01.234567891+00:00 1 1234",
-            "1969-12-31T23:59:59.998500+00:00 -1 -2",
+            "\"1970-01-01T00:00:01.234567891Z\" 19700101-000001 1 1234",
+            "\"1969-12-31T23:59:59.998500Z\" 19691231-235959 -1 -2",
         ]
     );
 }
@@ -684,9 +646,6 @@ fn system_times_read_exactly() {
 fn serde_errors_name_what_was_expected() {
     let got = vec![
         serde_json::from_str::<Stamp>("12").unwrap_err().to_string(),
-        serde_json::from_str::<UtcStamp>("12")
-            .unwrap_err()
-            .to_string(),
         serde_json::from_str::<Day>("12").unwrap_err().to_string(),
         serde_json::from_str::<Stamp>("\"2026-13-01T00:00:00Z\"")
             .unwrap_err()
@@ -694,20 +653,15 @@ fn serde_errors_name_what_was_expected() {
         serde_json::from_str::<Day>("\"2026-13-01\"")
             .unwrap_err()
             .to_string(),
-        serde_json::from_str::<UtcStamp>("\"2026-08-05T09:00:00+09:00\"")
-            .unwrap()
-            .rfc3339_z(),
     ];
 
     assert_eq!(
         got,
         vec![
             "invalid type: integer `12`, expected an RFC 3339 formatted date and time string at line 1 column 2",
-            "invalid type: integer `12`, expected an RFC 3339 formatted date and time string at line 1 column 2",
             "invalid type: integer `12`, expected a formatted date string at line 1 column 2",
             "input is out of range at line 1 column 22",
             "input is out of range at line 1 column 12",
-            "2026-08-05T00:00:00Z",
         ]
     );
 }
