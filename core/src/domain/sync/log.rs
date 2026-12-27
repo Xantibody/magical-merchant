@@ -11,12 +11,11 @@ use std::path::{Path, PathBuf};
 use super::base::{BASE_DIR, Base};
 use super::catch_up::{Missed, SNAPSHOT_EVERY, leave_snapshot, missed};
 use super::conflict_copy::{conflict_copy_path, conflict_filename};
-use super::entry::{Change, Entry};
+use super::entry::{Change, Entry, is_safe_key};
+use super::lock::SyncLock;
 use super::merge::{Outcome, Versions, settle};
-use super::run::{
-    STALE_TMP_AGE, SyncLock, WHOLESALE_DELETION_THRESHOLD, is_safe_key, repair_tree, stalled,
-    sweep_stale_temp_files, write_under,
-};
+use super::repair::repair_tree;
+use super::run::{WHOLESALE_DELETION_THRESHOLD, stalled, write_under};
 use super::scan;
 use super::storage::{LOG, Storage, name_of, read_entry, unreadable};
 use super::{SyncIssue, SyncProgress, SyncResult};
@@ -52,8 +51,6 @@ async fn run_over<S: Storage + Sync, P: FnMut(SyncProgress) + Send>(
     // Bind it to a name: `let _ = ` would release it immediately
     let _lock = SyncLock::acquire(base_dir)?;
 
-    sweep_stale_temp_files(base_dir);
-    files::sweep_temp_files(&base_dir.join(BASE_DIR), true, STALE_TMP_AGE);
     repair_tree(base_dir);
 
     let mut sync = LogSync {

@@ -3,6 +3,8 @@
 //! It names no sender. A device whose write got no answer looks at what the log holds under
 //! that number: when it says the same, it makes no difference who wrote it.
 
+use std::path::{Component, Path};
+
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 use serde::{Deserialize, Serialize};
@@ -59,6 +61,22 @@ impl Entry {
                 .collect::<Result<_, _>>()?,
         })
     }
+}
+
+/// Whether the key cannot point outside the data directory.
+///
+/// The danger is the **path component** `..`, not dots next to each other in a name.
+/// Rejecting on a substring match would also catch `<stem>.sync-conflict-20260511-031336..md`
+/// (a name with one dot too many, found in copies made by early versions), and a device
+/// holding such a copy would fail every sync. Reading it through `Path` makes the separator
+/// handling match the OS.
+#[must_use]
+pub fn is_safe_key(key: &str) -> bool {
+    !key.is_empty()
+        && !key.contains('\0')
+        && Path::new(key)
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
 }
 
 #[derive(Deserialize)]
@@ -130,7 +148,7 @@ impl TryFrom<WrittenChange> for Change {
 
 #[cfg(test)]
 mod tests {
-    use super::{Change, Entry, EntryError};
+    use super::{Change, Entry, EntryError, is_safe_key};
 
     fn change(key: &str, content: Option<&[u8]>) -> Change {
         Change {
@@ -207,6 +225,19 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn a_key_with_a_doubled_dot_in_a_name_points_nowhere_else() {
+        assert!(is_safe_key(
+            "projects/a/done/20260417_023550.sync-conflict-20260511-031336..md"
+        ));
+        assert!(is_safe_key("notes/..md"));
+
+        assert!(!is_safe_key("../escape.md"));
+        assert!(!is_safe_key("notes/../../escape.md"));
+        assert!(!is_safe_key("/etc/passwd"));
+        assert!(!is_safe_key("notes/a\0.md"));
     }
 
     #[test]

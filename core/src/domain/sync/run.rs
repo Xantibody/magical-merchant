@@ -6,19 +6,22 @@
 //! comments. A second copy would drift without fail, so do not fork it.
 
 use std::collections::{HashMap, HashSet};
-use std::path::{Component, Path};
+use std::path::Path;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
 
 use super::conflict_copy;
 use super::diff::{self, FileSyncRecord, LocalFile, RemoteFile, SyncAction, SyncState};
+use super::entry::is_safe_key;
+use super::lock::SyncLock;
+use super::repair::repair_tree;
 use super::rounds::{self, BULK_OPERATION_BUDGET};
 use super::scan;
 use super::{SyncIssue, SyncResult};
 use crate::domain::data;
 use crate::domain::note::conflicts::conflicts_dir;
-use crate::services::files::{self, LockFile};
+use crate::services::files;
 use crate::services::worker::{
     BulkRequest, BulkResponse, DownloadedFile, HttpClient, ServerSyncState, SyncTransport,
     WireConflictOp, WireUpload,
@@ -74,7 +77,6 @@ async fn run_over<T: SyncTransport + Sync, F: FnMut(RoundProgress)>(
     // Bind it to a name: `let _ = ` would release it immediately
     let _lock = SyncLock::acquire(base_dir)?;
 
-    sweep_stale_temp_files(base_dir);
     repair_tree(base_dir);
 
     let result = run_rounds(client, base_dir, budget, &mut on_round).await;
@@ -85,31 +87,6 @@ async fn run_over<T: SyncTransport + Sync, F: FnMut(RoundProgress)>(
         let _ = crate::relocate_duplicate_ids(base_dir);
     }
     result
-}
-
-/// Mending of the tree that happens before the scan. Each side that starts a sync used
-/// to call this itself; it moved here because a repair moves files, and outside the lock
-/// it would rewrite the tree while the other process is scanning it. A moved note looks
-/// to the other side like a local disappearance, and the remote copy gets deleted too
-/// (#250).
-///
-/// Sync works even when a repair fails, so failures are swallowed and not even logged.
-/// Stopping the sync because a repair did not succeed would cost more.
-///
-/// AIDEV-NOTE: Taking the lock on the caller's side is not an option. flock is per fd, so
-/// the engine's acquire returns busy
-pub(super) fn repair_tree(base_dir: &Path) {
-    // `data/timeline/` from before the rename. Unless it moves before the scan, the sync
-    // builds on the old keys
-    let _ = crate::migrate_scrawl_dir(base_dir);
-    // Garbled metadata that past edits mixed into the head of the body
-    let _ = crate::repair_notes(base_dir);
-    // Conflict copies an old version put in `data/`. Unless they move out before the
-    // scan, the leftovers get handed to every device as new notes
-    let _ = crate::relocate_conflict_copies(base_dir);
-    // When another device's promotion and our offline edit overlap, the same ID is in
-    // both `notes/` and `codex/`. The Codex side is the real one; the `notes/` side becomes a copy
-    let _ = crate::relocate_duplicate_ids(base_dir);
 }
 
 /// Until the rounds run out. Split out of `run_over` so what happens while the lock is
@@ -286,24 +263,6 @@ async fn sync_once<T: SyncTransport + Sync>(
     })
 }
 
-/// A `.sync-tmp-*` older than this counts as left behind by a writer that crashed.
-/// A live write holds one only for the instant between `fs::write` and `rename`
-pub(super) const STALE_TMP_AGE: std::time::Duration = std::time::Duration::from_hours(1);
-
-/// The temp file of `write_atomic` remains when the process dies before the rename. It
-/// sits next to its target: directly under `<base>` for the sync's own files, and in the
-/// directories under `data/` for notes, day files, Codex versions and downloads. The scan
-/// leaves it out of the sync, so nobody else ever removes it; it is picked up here.
-///
-/// Filtering by age is so a temp file another write is about to rename does not get
-/// deleted, which would make that save fail. A failed cleanup has no bearing on the
-/// sync, so it goes on in silence.
-pub(super) fn sweep_stale_temp_files(base_dir: &Path) {
-    // Only the top of `<base>`: below it, `history/` and `conflicts/` are not the sync's
-    files::sweep_temp_files(base_dir, false, STALE_TMP_AGE);
-    files::sweep_temp_files(&data::data_dir(base_dir), true, STALE_TMP_AGE);
-}
-
 /// Below this, assume the user really deleted them and let it through.
 /// A wholesale delete of 1 or 2 files can be recovered from even if it is an accident
 pub(super) const WHOLESALE_DELETION_THRESHOLD: usize = 3;
@@ -346,21 +305,6 @@ fn server_state_to_remote_files(state: &ServerSyncState) -> Vec<RemoteFile> {
             })
         })
         .collect()
-}
-
-/// Whether the key cannot point outside the data directory.
-///
-/// The danger is the **path component** `..`, not dots next to each other in a name.
-/// Rejecting on a substring match would also catch `<stem>.sync-conflict-20260511-031336..md`
-/// (a name with one dot too many, found in copies from before server-driven sync), and a
-/// device holding such a copy would fail every sync. Reading it through `Path` makes the
-/// separator handling match the OS.
-pub(super) fn is_safe_key(key: &str) -> bool {
-    !key.is_empty()
-        && !key.contains('\0')
-        && Path::new(key)
-            .components()
-            .all(|c| matches!(c, Component::Normal(_)))
 }
 
 fn build_bulk_request(
@@ -677,75 +621,11 @@ fn save_local_state(
         .map_err(|e| e.to_string())
 }
 
-/// Kept outside `data/`. Inside, the lock file itself would become a sync target.
-const LOCK_FILENAME: &str = ".sync.lock";
-
-/// Cross-process mutual exclusion for sync. Syncing is allowed only while this is alive;
-/// dropping it releases the lock.
-///
-/// The app's "syncing" flag (`AtomicBool`) only works inside one process.
-/// When two syncs run at once, they overwrite `.sync-state.json` last-writer-wins, and a
-/// key that `to_local_state` dropped as "not on disk" vanishes from the other's state.
-/// On the next sync it comes back as a difference and becomes a false conflict copy
-/// (`diff.rs`). The exclusion has to span processes, so it lives on the filesystem.
-///
-/// Two things start a sync, the app and the CLI's `sync`, and they can run at the same
-/// time from separate processes. The one that comes second is refused with `kind: "busy"`.
-///
-/// The lock itself is an advisory lock on the open file descriptor, so the OS reliably
-/// removes it whether the process dies from a panic or gets killed.
-/// Nobody has to delete "a lock file left over from the last crash" by hand.
-#[derive(Debug)]
-pub struct SyncLock {
-    // Held for its drop, which releases the lock
-    _file: LockFile,
-}
-
-impl SyncLock {
-    /// Returns `busy` without waiting when the lock cannot be taken.
-    /// The next write runs a sync again anyway, so skipping is cheaper than freezing in a queue.
-    pub fn acquire(base_dir: &Path) -> Result<Self, SyncError> {
-        let path = base_dir.join(LOCK_FILENAME);
-        // Right after the first launch the app data directory itself may not exist yet
-        files::ensure_dir(&path).map_err(|e| {
-            SyncError::other(format!(
-                "Failed to prepare the sync lock directory ({}): {}",
-                base_dir.display(),
-                e.plain_message()
-            ))
-        })?;
-
-        let file = LockFile::open(&path).map_err(|e| {
-            SyncError::other(format!(
-                "Failed to open the sync lock ({}): {}",
-                path.display(),
-                e.plain_message()
-            ))
-        })?;
-
-        match file.try_lock() {
-            Ok(true) => Ok(Self { _file: file }),
-            Ok(false) => Err(SyncError::new(
-                "busy",
-                "Another sync is already running. Try again in a moment.",
-            )),
-            // No sync when it is unclear whether the lock was taken.
-            // Going ahead without exclusion costs more
-            Err(e) => Err(SyncError::other(format!(
-                "Failed to lock {}: {}",
-                path.display(),
-                e.plain_message()
-            ))),
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::services::worker::ServerFileRecord;
     use std::fs::{self, File};
-    use std::process::Command;
 
     fn local_file(key: &str, hash: &str) -> LocalFile {
         LocalFile {
@@ -978,23 +858,6 @@ mod tests {
             .files
             .is_empty()
         );
-    }
-
-    /// What escapes is the path component `..`, not dots next to each other in a name.
-    /// Copies from before server-driven sync can carry a name with one dot too many,
-    /// such as `<stem>.sync-conflict-20260511-031336..md`, and rejecting on a substring
-    /// match would make every sync fail with "unsafe name".
-    #[test]
-    fn a_doubled_dot_inside_a_filename_is_not_traversal() {
-        assert!(is_safe_key(
-            "projects/a/done/20260417_023550.sync-conflict-20260511-031336..md"
-        ));
-        assert!(is_safe_key("notes/..md"));
-
-        assert!(!is_safe_key("../escape.md"));
-        assert!(!is_safe_key("notes/../../escape.md"));
-        assert!(!is_safe_key("/etc/passwd"));
-        assert!(!is_safe_key("notes/a\0.md"));
     }
 
     #[test]
@@ -1500,7 +1363,7 @@ mod tests {
         let in_flight = dir.path().join(".sync-tmp-1000-0");
         fs::write(&stale, "half written").unwrap();
         fs::write(&in_flight, "being renamed right now").unwrap();
-        set_age(&stale, STALE_TMP_AGE * 2);
+        set_age(&stale, std::time::Duration::from_hours(2));
 
         // An unreachable destination. The sweep is right after the lock, before the network
         let client = HttpClient::new(reqwest::Client::new(), "http://127.0.0.1:1", "token");
@@ -1531,8 +1394,8 @@ mod tests {
         for path in [&stale_note, &stale_version, &in_flight] {
             fs::write(path, "half written").unwrap();
         }
-        set_age(&stale_note, STALE_TMP_AGE * 2);
-        set_age(&stale_version, STALE_TMP_AGE * 2);
+        set_age(&stale_note, std::time::Duration::from_hours(2));
+        set_age(&stale_version, std::time::Duration::from_hours(2));
 
         let client = HttpClient::new(reqwest::Client::new(), "http://127.0.0.1:1", "token");
         let _ = run(&client, dir.path()).await;
@@ -1903,88 +1766,5 @@ mod tests {
         let err = run_over(&server, dir.path(), 0, |_| {}).await.unwrap_err();
 
         assert_eq!(err.kind, "stalled");
-    }
-
-    // ──────────── the lock ────────────
-
-    /// Tells the child process which directory to try to lock.
-    const CHILD_DIR_ENV: &str = "MM_SYNC_LOCK_TEST_DIR";
-
-    /// The binary relaunches itself, so the test name is the child process's entry point.
-    /// Built from where this module sits, minus the crate name the harness leaves out, so
-    /// moving the module does not leave the child running nothing.
-    fn child_test() -> String {
-        let module = module_path!();
-        let module = module.split_once("::").map_or(module, |(_, rest)| rest);
-        format!("{module}::a_second_process_cannot_take_a_held_lock")
-    }
-
-    #[test]
-    fn the_lock_file_lives_outside_the_synced_tree() {
-        let dir = tempfile::tempdir().unwrap();
-        let _lock = SyncLock::acquire(dir.path()).unwrap();
-
-        assert!(dir.path().join(LOCK_FILENAME).exists());
-        assert!(!dir.path().join("data").exists());
-    }
-
-    #[test]
-    fn the_lock_is_released_on_drop() {
-        let dir = tempfile::tempdir().unwrap();
-        {
-            let _lock = SyncLock::acquire(dir.path()).unwrap();
-        }
-
-        assert!(SyncLock::acquire(dir.path()).is_ok());
-    }
-
-    /// Running two threads would not prove "across processes", so this launches one more
-    /// copy of the test binary and runs this same test as the child.
-    #[test]
-    fn a_second_process_cannot_take_a_held_lock() {
-        // The side launched as the child. It tries the lock and reports the result to the parent
-        if let Ok(dir) = std::env::var(CHILD_DIR_ENV) {
-            match SyncLock::acquire(Path::new(&dir)) {
-                Ok(_) => println!("child: acquired"),
-                Err(e) => println!("child: {}", e.kind),
-            }
-            return;
-        }
-
-        let dir = tempfile::tempdir().unwrap();
-        let _held = SyncLock::acquire(dir.path()).unwrap();
-
-        let out = Command::new(std::env::current_exe().unwrap())
-            .args([child_test().as_str(), "--exact", "--nocapture"])
-            .env(CHILD_DIR_ENV, dir.path())
-            .output()
-            .unwrap();
-
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        assert!(
-            stdout.contains("child: busy"),
-            "the child process should have been refused; it said:\n{stdout}{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
-    }
-
-    /// So the test above cannot degrade into "meant to launch a child but ran nothing",
-    /// this also checks that the child can take the lock when it is free.
-    #[test]
-    fn a_second_process_takes_a_free_lock() {
-        let dir = tempfile::tempdir().unwrap();
-
-        let out = Command::new(std::env::current_exe().unwrap())
-            .args([child_test().as_str(), "--exact", "--nocapture"])
-            .env(CHILD_DIR_ENV, dir.path())
-            .output()
-            .unwrap();
-
-        let stdout = String::from_utf8_lossy(&out.stdout);
-        assert!(
-            stdout.contains("child: acquired"),
-            "the child process should have taken the free lock; it said:\n{stdout}{}",
-            String::from_utf8_lossy(&out.stderr)
-        );
     }
 }

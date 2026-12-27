@@ -26,9 +26,13 @@ pub mod entry;
 #[cfg(feature = "sync-client")]
 pub mod key;
 #[cfg(feature = "sync-client")]
+mod lock;
+#[cfg(feature = "sync-client")]
 pub mod log;
 #[cfg(feature = "sync-client")]
 pub mod login;
+#[cfg(feature = "sync-client")]
+mod repair;
 #[cfg(feature = "sync-client")]
 pub mod rounds;
 #[cfg(feature = "sync-client")]
