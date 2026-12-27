@@ -134,15 +134,16 @@ jobs:
               - 'nix/nixos-test.nix'
               - 'flake.nix'
               - 'flake.lock'
-            # core/** はここに入れない。core が壊れれば rust ジョブが先に落ちるし、
-            # 15 分のビルドを core の変更のたびに足すと待ち時間だけが増える。
-            # backend/src/widget/bridge.rs, built only for android, sits under backend/ and is caught
+            # core/src is here because the rust job compiles neither what core has
+            # for android alone (the key file) nor the widgets' calls into core.
             # このジョブの定義そのものを変えたときは workflow_dispatch で回す。
             # 手動実行だけは filter を通さないので全ジョブが走る。
             # ci.yml をここに入れると、フロントのジョブを 1 行直しただけで
             # APK のビルドが乗る
             android:
               - 'backend/**'
+              - 'core/src/**'
+              - 'core/Cargo.toml'
               - '.github/actions/**'
               - 'android/justfile'
               - 'Cargo.lock'
