@@ -499,6 +499,14 @@ impl From<Version> for CodexVersionInfo {
 }
 
 #[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct RestoredVersionOutput {
+    pub(crate) filename: String,
+    /// Fingerprint of the body now on disk; the `revision` for a further
+    /// `update_note`. The draft it replaced is the newest version now.
+    pub(crate) revision: String,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
 pub(crate) struct CodexVersionOutput {
     pub(crate) id: String,
     /// Markdown body of that version, without the frontmatter.
