@@ -447,6 +447,8 @@ const ja = {
       conditionIgnored:
         "この保存先は、すでにあるファイルへの上書きを断れません (If-None-Match に対応していません)。2 台の書き込みを守れないので使えません",
       tooOld: "もっと新しい版のアプリが書いたバケットです。この端末のアプリを更新してください",
+      settingsFixed:
+        "同期の設定ファイルは読み取り専用です。Nix の設定など、書いた側で変えてください",
     },
     justNow: "たった今",
     minutesAgo: (minutes: number) => `${minutes}分前`,
@@ -1154,6 +1156,8 @@ const en: Messages = {
       conditionIgnored:
         "This storage cannot refuse to overwrite a file that exists (no If-None-Match), so it cannot keep two devices' writes apart",
       tooOld: "A newer version of the app wrote to this bucket. Update the app on this device",
+      settingsFixed:
+        "The sync settings file is read-only. Change it where it is written, such as in your Nix configuration",
     },
     justNow: "just now",
     minutesAgo: (minutes: number) => `${minutes} min ago`,

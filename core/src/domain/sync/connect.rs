@@ -34,6 +34,19 @@ pub async fn connect<K: Secrets + Sync>(
     connection: &Connection,
     secrets: &K,
 ) -> Result<(), SyncError> {
+    let connected = |config: &SyncConfig| SyncConfig {
+        bucket_url: connection.bucket_url.clone(),
+        region: connection.region.clone(),
+        key_id: connection.key_id.clone(),
+        ..config.clone()
+    };
+    // Before the secret is kept: for settings that will not name the key it would lie there
+    // for nothing
+    let config = SyncConfig::load(base_dir)?.unwrap_or_default();
+    if connected(&config) != config {
+        SyncConfig::check_editable(base_dir)?;
+    }
+
     let address = Address {
         url: &connection.bucket_url,
         region: &connection.region,
@@ -46,16 +59,12 @@ pub async fn connect<K: Secrets + Sync>(
     secrets
         .keep(&connection.key_id, &connection.secret)
         .map_err(|e| SyncError::other(format!("The secret could not be kept: {e}")))?;
+    // Read again: when to sync may have been changed while the bucket was tried
     let config = SyncConfig::load(base_dir)?.unwrap_or_default();
-    let connected = SyncConfig {
-        bucket_url: connection.bucket_url.clone(),
-        region: connection.region.clone(),
-        key_id: connection.key_id.clone(),
-        ..config.clone()
-    };
+    let connected = connected(&config);
     // Where Nix writes the file there is nothing to change in it, only the secret to add
     if connected != config {
-        connected.save(base_dir).map_err(SyncError::other)?;
+        connected.save(base_dir)?;
     }
     // An empty ID is no key, and some keyrings take it for any key
     if !config.key_id.is_empty() && config.key_id != connected.key_id {
@@ -141,9 +150,7 @@ pub fn disconnect<K: Secrets>(base_dir: &Path, secrets: &K) -> Result<(), SyncEr
         secrets.forget(&config.key_id).map_err(SyncError::other)?;
     }
     if SyncConfig::is_editable(base_dir) {
-        SyncConfig::default()
-            .save(base_dir)
-            .map_err(SyncError::other)?;
+        SyncConfig::default().save(base_dir)?;
     }
     Ok(())
 }
@@ -234,6 +241,24 @@ mod tests {
         );
     }
 
+    /// Keeps the secret, and that is the last thing the device gets to do.
+    struct CutOff<'a>(&'a FileSecrets);
+
+    impl Secrets for CutOff<'_> {
+        fn keep(&self, key_id: &str, secret: &str) -> Result<(), String> {
+            self.0.keep(key_id, secret)?;
+            Err("the app was put away".to_string())
+        }
+
+        fn read(&self, key_id: &str) -> Result<Option<String>, String> {
+            self.0.read(key_id)
+        }
+
+        fn forget(&self, key_id: &str) -> Result<(), String> {
+            self.0.forget(key_id)
+        }
+    }
+
     /// The disk is full, or the app is put away at the wrong moment.
     #[tokio::test]
     async fn a_move_to_another_key_that_stops_halfway_leaves_the_one_before_working() {
@@ -247,13 +272,12 @@ mod tests {
         };
         before.save(device.dir.path()).unwrap();
         device.secrets.keep("key-before", "secret-before").unwrap();
-        // Unreadable from here on, so the settings cannot be saved over it
-        let settings = device.dir.path().join("sync-config.json");
-        let readable = std::fs::read(&settings).unwrap();
-        std::fs::write(&settings, "{ cut off").unwrap();
 
-        device.connect(&to(&server)).await.unwrap_err();
-        std::fs::write(&settings, readable).unwrap();
+        let http = reqwest::Client::new();
+        let secrets = CutOff(&device.secrets);
+        connect(device.dir.path(), http, &to(&server), &secrets)
+            .await
+            .unwrap_err();
 
         assert_eq!(device.config(), Some(before));
         let held = device.secrets.read("key-before").unwrap();
@@ -317,6 +341,34 @@ mod tests {
         device.connect(&to(&server)).await.unwrap();
 
         assert_eq!(std::fs::read_to_string(&path).unwrap(), theirs);
+        assert!(device.open().is_ok());
+    }
+
+    /// The code of a device on another bucket, pasted where Nix says which bucket it is.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn settings_that_are_fixed_take_the_secret_and_no_other_bucket() {
+        use std::os::unix::fs::PermissionsExt as _;
+
+        let server = TestBucket::start().await;
+        let device = Device::new();
+        let given = SyncConfig {
+            bucket_url: server.url.clone(),
+            region: REGION.to_string(),
+            key_id: KEY_ID.to_string(),
+            ..SyncConfig::default()
+        };
+        given.save(device.dir.path()).unwrap();
+        let path = device.dir.path().join("sync-config.json");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
+        let elsewhere = TestBucket::start().await;
+
+        let refused = device.connect(&to(&elsewhere)).await.unwrap_err();
+        assert_eq!(refused.kind, "settingsFixed");
+        assert_eq!(device.secrets.read(KEY_ID).unwrap(), None);
+
+        device.connect(&to(&server)).await.unwrap();
+        assert_eq!(device.config(), Some(given));
         assert!(device.open().is_ok());
     }
 

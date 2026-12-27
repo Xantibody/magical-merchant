@@ -5,7 +5,13 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 import { onLocalMutation, typedInvoke } from "./commands";
 import { EVENTS } from "./events";
 import { t } from "./i18n";
-import { describeSyncError, describeSyncResult, syncErrorKind, wroteHere } from "./sync-status";
+import {
+  describeSyncError,
+  describeSyncResult,
+  syncErrorKind,
+  syncErrorText,
+  wroteHere,
+} from "./sync-status";
 import type { SyncProgress, SyncResultPayload } from "./sync-status";
 
 export type SyncStatus =
@@ -40,6 +46,8 @@ export interface SyncState {
   syncNow: () => Promise<void>;
   syncOnStart: Accessor<boolean>;
   setSyncOnStart: (on: boolean) => Promise<void>;
+  /** Why the last switch of the two did not stay. Empty once one does. */
+  timingError: Accessor<string>;
   /** The app came back to the foreground. Syncs when the setting asks for it. */
   resume: () => void;
   /** The user is leaving the app. Syncs at once if something was saved since the last round. */
@@ -414,23 +422,26 @@ export function createSyncState(onSynced: () => void): SyncState {
     }
   });
 
-  const setAutoSync = async (on: boolean): Promise<void> => {
-    setAutoSyncSignal(on);
+  const [timingError, setTimingError] = createSignal("");
+  const saveTiming = async (putBack: () => void): Promise<void> => {
     try {
-      await typedInvoke("save_sync_timing", { autoSync: on, syncOnStart: syncOnStart() });
-    } catch {
+      await typedInvoke("save_sync_timing", { autoSync: autoSync(), syncOnStart: syncOnStart() });
+      setTimingError("");
+    } catch (error) {
       // If it cannot be saved, put the on-screen state back too
-      setAutoSyncSignal(!on);
+      putBack();
+      setTimingError(syncErrorText(error));
     }
   };
 
-  const setSyncOnStart = async (on: boolean): Promise<void> => {
+  const setAutoSync = (on: boolean): Promise<void> => {
+    setAutoSyncSignal(on);
+    return saveTiming(() => setAutoSyncSignal(!on));
+  };
+
+  const setSyncOnStart = (on: boolean): Promise<void> => {
     setSyncOnStartSignal(on);
-    try {
-      await typedInvoke("save_sync_timing", { autoSync: autoSync(), syncOnStart: on });
-    } catch {
-      setSyncOnStartSignal(!on);
-    }
+    return saveTiming(() => setSyncOnStartSignal(!on));
   };
 
   return {
@@ -443,6 +454,7 @@ export function createSyncState(onSynced: () => void): SyncState {
     syncNow,
     syncOnStart,
     setSyncOnStart,
+    timingError,
     resume,
     leave,
     alertVersion,

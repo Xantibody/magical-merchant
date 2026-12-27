@@ -274,18 +274,19 @@ The status dot turns grey while the bucket cannot be reached, and red when
 something needs you. Its details say in words what it is. In the code these
 are the kinds of a `SyncError`:
 
-| Kind               | What it means                                                                                                        |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------- |
-| `notConfigured`    | No bucket is connected                                                                                               |
-| `notAuthenticated` | The bucket refused the key, or this device has no secret for it. Check the ID, the secret and the token's permission |
-| `noBucket`         | There is no bucket with that name                                                                                    |
-| `badBucketUrl`     | The URL is not `https://…/<bucket>`                                                                                  |
-| `clockSkew`        | The device's clock is off. Requests are signed with the time, and the storage refuses old ones                       |
-| `conditionIgnored` | The storage ignores `If-None-Match`, so two devices could overwrite each other. It cannot be used                    |
-| `tooOld`           | A newer version of the app wrote to the bucket. Update this one; nothing was changed                                 |
-| `unsafeDeletion`   | All files are gone from this device. To get them back, delete `.sync-base/` and sync again                           |
-| `stalled`          | Other devices kept writing at the same moment. Sync again                                                            |
-| `network`          | The bucket could not be reached. It is tried again by itself if sync is automatic                                    |
+| Kind               | What it means                                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `notConfigured`    | No bucket is connected                                                                                                     |
+| `notAuthenticated` | The bucket refused the key, or this device has no secret for it. Check the ID, the secret and the token's permission       |
+| `noBucket`         | There is no bucket with that name                                                                                          |
+| `badBucketUrl`     | The URL is not `https://…/<bucket>`                                                                                        |
+| `clockSkew`        | The device's clock is off. Requests are signed with the time, and the storage refuses old ones                             |
+| `conditionIgnored` | The storage ignores `If-None-Match`, so two devices could overwrite each other. It cannot be used                          |
+| `tooOld`           | A newer version of the app wrote to the bucket. Update this one; nothing was changed                                       |
+| `settingsFixed`    | `sync-config.json` is read-only, as Nix leaves it. Change it where it is written; the secret alone can be added in the app |
+| `unsafeDeletion`   | All files are gone from this device. To get them back, delete `.sync-base/` and sync again                                 |
+| `stalled`          | Other devices kept writing at the same moment. Sync again                                                                  |
+| `network`          | The bucket could not be reached. It is tried again by itself if sync is automatic                                          |
 
 The CLI prints the reason and exits non-zero. It does so for `busy` too, because
 a command that printed nothing and returned 0 would read as a sync that happened.

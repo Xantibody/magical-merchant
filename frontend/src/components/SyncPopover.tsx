@@ -141,6 +141,9 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
           />
           <span class="switch" aria-hidden="true" />
         </label>
+        <Show when={props.sync.timingError()}>
+          {(reason) => <p class="sync-popover-body">{reason()}</p>}
+        </Show>
       </Show>
 
       <div class="sync-popover-actions">

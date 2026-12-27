@@ -24,6 +24,7 @@ function frozen(status: SyncStatus, reason: string, read: SyncProgress | null): 
     syncNow: async () => {},
     syncOnStart: off,
     setSyncOnStart: async () => {},
+    timingError: () => "",
     resume: () => {},
     leave: () => {},
     alertVersion: zero,

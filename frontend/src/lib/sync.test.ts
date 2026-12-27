@@ -779,6 +779,55 @@ describe("createSyncState a round that fails", () => {
   });
 });
 
+describe("createSyncState when to sync", () => {
+  let refusal: { kind: string } | null;
+
+  beforeEach(() => {
+    calls = [];
+    refusal = null;
+    handlers = {
+      get_sync_config: () => ({ ...CONNECTED, auto_sync: false, sync_on_start: true }),
+      has_sync_key: () => true,
+      sync_start: () => null,
+      save_sync_timing: () => {
+        if (refusal) {
+          throw Object.assign(new Error("core's words"), refusal);
+        }
+        return null;
+      },
+    };
+    mockCommands();
+  });
+
+  afterEach(() => {
+    clearMocks();
+  });
+
+  // Nix writes the file on some devices. A switch that springs back without a word reads as
+  // a press that was not felt
+  it("says why a switch did not stay, until one does", async () => {
+    const { state, dispose } = mount();
+    await vi.waitFor(() => {
+      expect(state.syncOnStart()).toBe(true);
+    });
+    refusal = { kind: "settingsFixed" };
+
+    await state.setAutoSync(true);
+    expect(state.autoSync()).toBe(false);
+    expect(state.timingError()).toBe(t().sync.reasons.settingsFixed);
+
+    await state.setSyncOnStart(false);
+    expect(state.syncOnStart()).toBe(true);
+    expect(state.timingError()).toBe(t().sync.reasons.settingsFixed);
+
+    refusal = null;
+    await state.setAutoSync(true);
+    expect(state.autoSync()).toBe(true);
+    expect(state.timingError()).toBe("");
+    dispose();
+  });
+});
+
 describe("createSyncState leaving the app", () => {
   let config: SyncConfig;
 
