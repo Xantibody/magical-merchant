@@ -22,6 +22,7 @@ device-probe = ["dep:battery", "dep:hostname"]
 sync-client = [
   "dep:base64",
   "dep:futures-util",
+  "dep:httpdate",
   "dep:jsonwebtoken",
   "dep:keyring",
   "dep:reqwest",
@@ -76,6 +77,8 @@ reqwest = { version = "0.13", default-features = false, features = [
 futures-util = { version = "0.3", default-features = false, features = [
   "alloc",
 ], optional = true }
+# Reads the `Date` of an answer, to tell a wrong key from a wrong clock
+httpdate = { version = "1", optional = true }
 # Signs requests for an S3-compatible bucket and sends none, so the `reqwest::Client` that
 # Android has to build its own way serves here too. `rustcrypto` is the sha2 already here
 rusty-s3 = { version = "0.12", default-features = false, features = [

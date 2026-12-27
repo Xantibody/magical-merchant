@@ -4,9 +4,10 @@
 //! The `reqwest::Client` is received, not built here: Android alone has to build it with a
 //! TLS setup of its own, and that decision can only live on the app side.
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use reqwest::StatusCode;
+use reqwest::header::DATE;
 use rusty_s3::actions::ListObjectsV2;
 use rusty_s3::{Credentials, S3Action, UrlStyle};
 use url::Url;
@@ -16,6 +17,10 @@ use crate::utils::error::{SyncError, describe};
 /// How long a signature holds. It carries the device's clock, and a clock that runs slow
 /// has used up some of this before the request is even sent.
 const SIGNATURE_LIFE: Duration = Duration::from_hours(1);
+
+/// How far off a clock may be before a refusal is blamed on it. AWS lets a quarter of an hour
+/// pass.
+const CLOCK_LEEWAY: Duration = Duration::from_mins(10);
 
 /// For one request as a whole. Long enough for the first upload of every note over a slow
 /// line, short enough that a dead one is not a sync that never ends.
@@ -77,12 +82,11 @@ impl Bucket {
             let content = answer.bytes().await.map_err(network_error)?;
             return Ok(Some(content.into()));
         }
-        let status = answer.status();
-        let body = answer.text().await.unwrap_or_default();
-        if status == StatusCode::NOT_FOUND && error_code(&body) == Some("NoSuchKey") {
+        let refusal = Refusal::read(answer).await;
+        if refusal.code.as_deref() == Some("NoSuchKey") {
             return Ok(None);
         }
-        Err(refusal(status, &body))
+        Err(refusal.into())
     }
 
     /// Every name under `prefix` that sorts after `after`, in order.
@@ -98,11 +102,10 @@ impl Bucket {
             }
             let request = self.http.get(action.sign(SIGNATURE_LIFE));
             let answer = self.send(request).await?;
-            let status = answer.status();
-            let body = answer.text().await.map_err(network_error)?;
-            if !status.is_success() {
-                return Err(refusal(status, &body));
+            if !answer.status().is_success() {
+                return Err(Refusal::read(answer).await.into());
             }
+            let body = answer.text().await.map_err(network_error)?;
             let page = ListObjectsV2::parse_response(&body)
                 .map_err(|e| SyncError::other(format!("Not a list of objects: {e}")))?;
             names.extend(page.contents.into_iter().map(|object| object.key));
@@ -130,7 +133,7 @@ impl Bucket {
             // 409: AWS while another write of the name is under way, R2 for a name under a
             // bucket lock
             StatusCode::PRECONDITION_FAILED | StatusCode::CONFLICT => Ok(false),
-            status => Err(refusal(status, &answer.text().await.unwrap_or_default())),
+            _ => Err(Refusal::read(answer).await.into()),
         }
     }
 
@@ -165,15 +168,67 @@ fn network_error(e: reqwest::Error) -> SyncError {
     )
 }
 
-fn refusal(status: StatusCode, body: &str) -> SyncError {
-    let code = error_code(body).unwrap_or("no reason given");
-    if status == StatusCode::UNAUTHORIZED || status == StatusCode::FORBIDDEN {
-        return SyncError::new(
-            "notAuthenticated",
-            format!("The bucket refused the access key ({code})."),
-        );
+/// An answer that is not a success, with what tells one reason from another.
+#[derive(Debug)]
+struct Refusal {
+    status: StatusCode,
+    code: Option<String>,
+    /// How far this device's clock is from the server's, in either direction.
+    clock_off: Duration,
+}
+
+impl Refusal {
+    async fn read(answer: reqwest::Response) -> Self {
+        let date = answer.headers().get(DATE).and_then(|d| d.to_str().ok());
+        let clock_off = clock_off(date, SystemTime::now());
+        let status = answer.status();
+        let body = answer.text().await.unwrap_or_default();
+        Self {
+            status,
+            code: error_code(&body).map(str::to_string),
+            clock_off,
+        }
     }
-    SyncError::other(format!("The bucket answered {status} ({code})."))
+}
+
+impl From<Refusal> for SyncError {
+    fn from(refusal: Refusal) -> Self {
+        let code = refusal.code.as_deref().unwrap_or("no reason given");
+        let refused = matches!(
+            refusal.status,
+            StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+        );
+        // AIDEV-NOTE: judged by the clocks and not by the code. R2 says `ExpiredRequest` and AWS `AccessDenied`, which also stands for a key that may not do this
+        if refused && refusal.clock_off > CLOCK_LEEWAY {
+            return Self::new(
+                "clockSkew",
+                format!(
+                    "This device's clock is {} minutes off, so the bucket refuses what it \
+                     signs ({code}). Set the clock.",
+                    refusal.clock_off.as_secs() / 60
+                ),
+            );
+        }
+        if refused {
+            return Self::new(
+                "notAuthenticated",
+                format!("The bucket refused the access key ({code})."),
+            );
+        }
+        if code == "NoSuchBucket" {
+            return Self::new("noBucket", "There is no such bucket. Check its URL.");
+        }
+        Self::other(format!("The bucket answered {} ({code}).", refusal.status))
+    }
+}
+
+/// Zero when the answer does not say what time it is there.
+fn clock_off(date: Option<&str>, now: SystemTime) -> Duration {
+    let Some(there) = date.and_then(|date| httpdate::parse_http_date(date).ok()) else {
+        return Duration::ZERO;
+    };
+    now.duration_since(there)
+        .unwrap_or_else(|behind| behind.duration())
 }
 
 /// `<Code>` of an S3 error document.
@@ -184,9 +239,11 @@ fn error_code(body: &str) -> Option<&str> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Address, Bucket, error_code};
+    use super::{Address, Bucket, Refusal, clock_off, error_code};
     use crate::utils::error::SyncError;
     use magical_merchant_test_bucket::{KEY_ID, REGION, SECRET, TestBucket};
+    use reqwest::StatusCode;
+    use std::time::{Duration, UNIX_EPOCH};
 
     fn open(url: &str, secret: &str) -> Result<Bucket, SyncError> {
         let address = Address {
@@ -287,6 +344,56 @@ mod tests {
                 refused.message.contains("SignatureDoesNotMatch"),
                 "{refused}"
             );
+        }
+    }
+
+    /// A setting to correct, not an empty log: read as one, a device would start over.
+    #[tokio::test]
+    async fn a_bucket_that_does_not_exist_is_said_to_be_missing() {
+        let server = TestBucket::start().await;
+        let url = server.url.replace("/notes", "/other");
+        let bucket = open(&url, SECRET).unwrap();
+
+        let refused = bucket.list("log/", "").await.unwrap_err();
+
+        assert_eq!(refused.kind, "noBucket");
+    }
+
+    /// The signature carries the device's clock. Told that the key is wrong, the reader
+    /// would make a new one, and that would be refused as well.
+    #[test]
+    fn a_refusal_with_the_clock_far_off_is_blamed_on_the_clock() {
+        let at = |code: &str, off| Refusal {
+            status: StatusCode::FORBIDDEN,
+            code: Some(code.to_string()),
+            clock_off: off,
+        };
+
+        for (refusal, kind) in [
+            (at("ExpiredRequest", Duration::from_hours(2)), "clockSkew"),
+            (at("AccessDenied", Duration::from_mins(16)), "clockSkew"),
+            (
+                at("SignatureDoesNotMatch", Duration::from_secs(3)),
+                "notAuthenticated",
+            ),
+        ] {
+            let told = format!("{refusal:?}");
+            assert_eq!(SyncError::from(refusal).kind, kind, "{told}");
+        }
+    }
+
+    #[test]
+    fn the_clock_is_compared_with_the_date_of_the_answer() {
+        let now = UNIX_EPOCH + Duration::from_secs(1_798_361_722);
+
+        for (date, off) in [
+            (Some("Sun, 27 Dec 2026 08:55:22 GMT"), 0),
+            (Some("Sun, 27 Dec 2026 10:55:22 GMT"), 7_200),
+            (Some("Sun, 27 Dec 2026 06:55:22 GMT"), 7_200),
+            (Some("yesterday"), 0),
+            (None, 0),
+        ] {
+            assert_eq!(clock_off(date, now), Duration::from_secs(off), "{date:?}");
         }
     }
 
