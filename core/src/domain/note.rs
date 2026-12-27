@@ -16,7 +16,6 @@ pub(crate) mod kind;
 pub(crate) mod list;
 pub(crate) mod merge;
 mod open;
-mod repair;
 mod revision;
 mod row;
 #[cfg(feature = "search-by-score")]
@@ -37,6 +36,5 @@ pub use list::list_notes;
 #[cfg(feature = "search-by-score")]
 pub use open::read_note_section;
 pub use open::{OpenedNote, locate_note, open_note, read_note_by_filename, read_note_meta};
-pub use repair::repair_notes;
 pub use revision::Revision;
 pub use row::Summary as NoteSummary;

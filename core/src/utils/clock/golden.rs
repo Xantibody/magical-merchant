@@ -246,7 +246,7 @@ const RELAXED: &[(&str, &str)] = &[
     ),
 ];
 
-/// The strict grammar repair and a metadata edit read with.
+/// The strict grammar a metadata edit is read with.
 #[test]
 fn strict_rfc3339_reads() {
     check(
