@@ -171,7 +171,6 @@
    max-width mermaid puts on the SVG (its natural size) */
 .milkdown-editor .mermaid-editor-preview {
   display: flex;
-  justify-content: center;
   margin-top: var(--size-2);
   user-select: none;
 }

@@ -5,8 +5,7 @@
   inset: 0 0 auto;
   z-index: 130;
   display: flex;
-  justify-content: center;
-  padding-top: calc(var(--safe-top) + 8px);
+  padding: calc(var(--safe-top) + 6px) var(--gutter) 0;
   pointer-events: none;
   animation: mm-rise 200ms var(--app-ease);
 }
@@ -23,10 +22,7 @@
 }
 
 .sync-progress-words {
-  padding: 4px 10px;
-  border-radius: 999px;
   background: var(--app-surface);
-  box-shadow: var(--shadow-pop);
   color: var(--app-text-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;

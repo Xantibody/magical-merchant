@@ -204,7 +204,7 @@
 .scrubber-label {
   position: fixed;
   top: calc(var(--safe-top) + 14px);
-  left: 50%;
+  left: var(--gutter);
   z-index: 40;
   padding: 8px 18px;
   border-radius: 999px;
@@ -213,7 +213,6 @@
   font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
-  transform: translateX(-50%);
 }
 
 /* A wide window has room beside the thumb, and the pointer hides nothing there */

@@ -226,13 +226,14 @@
    on the editor side) */
 .markdown-preview .mermaid-block {
   display: block;
+  /* normalize centres what a figure holds, and a browser does that in a block as well */
+  place-items: normal;
   position: relative;
   cursor: zoom-in;
 }
 
 .markdown-preview .mermaid-figure {
   display: flex;
-  justify-content: center;
 }
 
 .markdown-preview .mermaid-block svg {
