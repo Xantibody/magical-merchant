@@ -420,7 +420,6 @@ export default function Settings(): JSX.Element {
   return (
     <div class={["settings", { "settings--page": pageOpen() }]} ref={rootRef}>
       <nav class="settings-nav" aria-label={t().settings.title} ref={navRef}>
-        <h1 class="settings-title">{t().settings.title}</h1>
         <For each={SETTINGS_PAGES}>
           {(id) => (
             <button

@@ -405,7 +405,7 @@ describe("Settings › the build", () => {
 
     await renderSettings();
 
-    expect(screen.getByText("設定")).toBeDefined();
+    expect(screen.getByRole("navigation", { name: "設定" })).toBeDefined();
     await waitFor(() => expect(screen.queryByText(/Magical Merchant/u)).toBeNull());
   });
 });

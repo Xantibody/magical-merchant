@@ -1,7 +1,77 @@
-/* The foot of a phone's screen: the one word that says where you are (FootLine.tsx), and what a
-   surface sets beside it. No box and no shadow: a line over it and the tone say these are not
-   the writing. Everything here is 48px high, so the word, the field and a page's buttons lie on
-   one row, at the same height on every screen. A wide window mounts none of it */
+/* The foot of the screen: the one word that says where you are (FootLine.tsx), and what a surface
+   sets beside it. No box and no shadow: the tone says these are not the writing */
+.foot-word {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--app-text-muted);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.foot-fault {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--app-danger);
+}
+
+/* ---------------- a wide window's ---------------- */
+
+/* The word stands under the titles of the list, on their left edge and in their tone, and a
+   list's + at the other end of the same row (workspace.css). No line over it: the list is one
+   column down to its foot, and the only line is the one beside it */
+@media (min-width: 768px) {
+  .foot-line {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    height: var(--foot-h);
+    padding: 0 12px 0 28px;
+    /* What scrolls under it is out of sight there */
+    background: var(--app-surface);
+  }
+
+  /* With a column over it, the row is the column's whole width, less the line */
+  :is(.browse, .settings) ~ .foot-line {
+    box-sizing: border-box;
+    width: calc(var(--list-w) - 1px);
+  }
+
+  .foot-word {
+    height: 36px;
+    font-size: 14px;
+  }
+
+  .foot-word:hover {
+    color: var(--app-text);
+  }
+
+  .foot-slot {
+    display: none;
+  }
+
+  /* The details stand where the board that led to them did */
+  .popover-anchor--sync {
+    top: auto;
+    bottom: 10px;
+    left: 10px;
+  }
+}
+
+/* ---------------- a phone's ---------------- */
+
+/* Everything here is 48px high, so the word, the field and a page's buttons lie on one row, at the
+   same height on every screen. A line parts it from the page */
 @media (max-width: 767px) {
   .foot-line {
     position: absolute;
@@ -21,29 +91,10 @@
   }
 
   .foot-word {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 8px;
     /* The shortest word is narrower than a finger */
     min-width: 44px;
     height: 48px;
-    padding: 0;
-    border: none;
-    background: none;
-    color: var(--app-text-muted);
-    font: inherit;
     font-size: 16px;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .foot-fault {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--app-danger);
   }
 
   .foot-slot {

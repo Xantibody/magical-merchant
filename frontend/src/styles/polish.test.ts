@@ -38,21 +38,13 @@ function name(rule: Rule): string {
   return `${rule.file} ${rule.selector}`;
 }
 
-/** The size that is a glyph drawn inside a 14px mark, not text anyone reads as a line. */
-const SMALL_SIZE_EXCEPTIONS = new Set(["./workspace.css .page-mark-count"]);
-
 function shadowOf(rule: Rule): string {
   return /box-shadow:\s*(?<value>[^;]+)/u.exec(rule.body)?.groups?.value.trim() ?? "";
 }
 
 function isUndersized(rule: Rule): boolean {
   const size = /font-size:\s*(?<px>[\d.]+)px/u.exec(rule.body)?.groups?.px;
-  return (
-    size !== undefined &&
-    Number(size) < 13 &&
-    Number(size) !== 12 &&
-    !SMALL_SIZE_EXCEPTIONS.has(name(rule))
-  );
+  return size !== undefined && Number(size) < 13 && Number(size) !== 12;
 }
 
 function usesLineColourForWords(rule: Rule): boolean {

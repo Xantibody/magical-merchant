@@ -5,7 +5,6 @@ import {
   toIsoDate,
   daysBetween,
   formatDayHeading,
-  formatNoteGroupLabel,
   formatDayLine,
   formatMonthLine,
 } from "./day-labels";
@@ -23,12 +22,6 @@ describe("in english", () => {
       label: "Today",
       date: "Aug 4 Tuesday",
     });
-  });
-
-  it("names the note group in english", () => {
-    setLocale("en");
-    flush();
-    expect(formatNoteGroupLabel("2026-07-20", TODAY)).toBe("Earlier");
   });
 });
 
@@ -129,35 +122,5 @@ describe("formatDayHeading", () => {
 
   it("passes unparsable input through untouched", () => {
     expect(formatDayHeading("garbage", TODAY)).toStrictEqual({ label: "garbage", date: "" });
-  });
-});
-
-describe("formatNoteGroupLabel", () => {
-  // The notes being written now should sit together at the head of the list. Mixed into
-  // "this week", the one made a moment ago has to be found among seven days of them
-  it("keeps today's notes in their own group", () => {
-    expect(formatNoteGroupLabel("2026-08-04", TODAY)).toBe("今日");
-  });
-
-  it("groups the six days before that as this week", () => {
-    expect(formatNoteGroupLabel("2026-08-03", TODAY)).toBe("今週");
-    expect(formatNoteGroupLabel("2026-07-29", TODAY)).toBe("今週");
-  });
-
-  it("groups the seven days before that as last week", () => {
-    expect(formatNoteGroupLabel("2026-07-28", TODAY)).toBe("先週");
-    expect(formatNoteGroupLabel("2026-07-22", TODAY)).toBe("先週");
-  });
-
-  it("groups anything older together", () => {
-    expect(formatNoteGroupLabel("2026-07-21", TODAY)).toBe("それ以前");
-  });
-
-  it("treats a future date as this week", () => {
-    expect(formatNoteGroupLabel("2026-08-10", TODAY)).toBe("今週");
-  });
-
-  it("labels a note with no date", () => {
-    expect(formatNoteGroupLabel("", TODAY)).toBe("日付なし");
   });
 });

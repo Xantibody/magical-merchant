@@ -1,12 +1,6 @@
 import { untrack } from "solid-js";
 import type { Note, NoteKind } from "./commands";
-import {
-  daysBetween,
-  formatMonthDay,
-  formatMonthLine,
-  formatNoteGroupLabel,
-  parseIsoDate,
-} from "./day-labels";
+import { formatMonthLine, parseIsoDate } from "./day-labels";
 import { t } from "./i18n";
 import { parseScrawlEntry } from "./parse-scrawl";
 import { isPreservedEmptyLine } from "./preserved-empty-line";
@@ -38,10 +32,6 @@ export interface NoteItem {
   origin?: string;
   /** Name of the template it was born from. Used to look up the examples when it is opened. */
   template?: string;
-  /** Number of committed versions. Only a Codex row has it; it shows on the folded-corner page mark. */
-  versionCount?: number;
-  /** Whether the draft has moved on from the latest version. Codex rows only. */
-  dirty?: boolean;
 }
 
 export type Item = ScrawlItem | NoteItem;
@@ -96,8 +86,6 @@ export function toNoteItems(notes: Note[]): NoteItem[] {
     preview: note.preview,
     origin: note.origin,
     template: note.template,
-    versionCount: note.version_count,
-    dirty: note.dirty,
   }));
 }
 
@@ -213,11 +201,7 @@ export function neighborOf(items: readonly { id: string }[], id: string): string
   return items[at - 1]?.id ?? items[at + 1]?.id ?? null;
 }
 
-export function groupNotes(items: NoteItem[], today: Date): ItemGroup[] {
-  return groupBy(items, (item) => formatNoteGroupLabel(item.date, today));
-}
-
-/** The groups of a phone's list, where the heading is the only date said: a month each. */
+/** The groups of a list, where the heading is the only date said: a month each. */
 export function groupNotesByMonth(items: NoteItem[], today: Date): ItemGroup[] {
   return groupBy(items, (item) => formatMonthLine(item.date, today));
 }
@@ -247,16 +231,6 @@ export function stepNote(
 ): string | undefined {
   const index = items.findIndex((item) => item.id === id);
   return index === -1 ? undefined : items[index + step]?.id;
-}
-
-/**
- * The one value at the right edge of a list row: the time for today's notes,
- * the date for older ones. Showing "08/04" on today's note says nothing the
- * heading does not already say; the time tells which one was written just now.
- */
-export function noteRowStamp(item: NoteItem, today: Date): string {
-  const date = parseIsoDate(item.date);
-  return date && daysBetween(date, today) === 0 ? item.time : formatMonthDay(item.date);
 }
 
 export function itemTitle(item: Item): string {

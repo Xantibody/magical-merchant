@@ -86,6 +86,21 @@ describe("FootLine", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
+  // A phone's word opens no board, so a screen reader is not told of one that is closed
+  it("says whether its board stands only where it has one", () => {
+    const [open, setOpen] = createSignal<boolean | undefined>();
+    render(() => <FootLine word="Note" out={false} choices={[]} onPress={none} open={open()} />);
+    expect(word().hasAttribute("aria-expanded")).toBe(false);
+
+    setOpen(false);
+    flush();
+    expect(word().getAttribute("aria-expanded")).toBe("false");
+
+    setOpen(true);
+    flush();
+    expect(word().getAttribute("aria-expanded")).toBe("true");
+  });
+
   // Scrawl's field is carried into the slot; one left behind would take it to a line gone
   it("hands its slot over and takes it back when it goes", () => {
     const slots: (HTMLElement | undefined)[] = [];

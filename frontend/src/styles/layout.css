@@ -8,7 +8,7 @@
   overflow: hidden;
 }
 
-/* The one column: the body, beside the rail on a wide window, the whole glass on a phone */
+/* The one column: the body, the whole window */
 .app-column {
   flex: 1;
   min-width: 0;
@@ -113,8 +113,8 @@
 
 /* The page's one mark on the line at the foot (foot.css), low on the right where a thumb rests
    (R2): a list's + blooms the ring, a note's pencil opens it to write. In the tone of the word
-   opposite it, with no ground of its own. A wide window has the field and "+ new" instead, so it
-   is a phone's alone. It sits inside .app, which already ends above the system's bottom bar
+   opposite it, with no ground of its own. A wide window has the field and the list's own + instead,
+   so it is a phone's alone. It sits inside .app, which already ends above the system's bottom bar
    (--safe-bottom is html's padding) */
 .compose-fab {
   display: none;
@@ -149,17 +149,9 @@
   z-index: 120;
 }
 
-/* Only one status container hangs off the window. There are two entry points, the top of the
-   rail (wide window) and the foot of a phone (foot.css), but they open the same container.
-   The base rule that hangs from the bottom edge of its anchor (`top: 100%`) cannot be used
-   here: `.app` is the full height of the window, so straight below it is off screen,
-   cropped by its overflow, and nothing would be visible. The rail's status line has the
-   details hang under it, beside the rail */
-.popover-anchor--sync {
-  top: 96px;
-  left: 8px;
-}
-
+/* AIDEV-NOTE: what hangs off the window itself (the board, the status details, the calendar on a
+   phone) stands over the foot (foot.css, key-panel.css) instead. `.app` is the full height of the
+   window, so `top: 100%` of it is off screen, cropped by its overflow */
 .popover-anchor .popover {
   position: static;
 }

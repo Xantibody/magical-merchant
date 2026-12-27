@@ -1,7 +1,7 @@
-/* ---------------- status dot ---------------- */
+/* ---------------- the state of the save and the sync ---------------- */
 
-/* The dot's mark lives at the top of the rail, its words beside it (`.status-line` in
-   library.css). A phone draws no mark while all is well; what fails is on its foot (foot.css) */
+/* Nothing is drawn of it while all is well; what fails is on the word at the foot (foot.css).
+   These are the details whoever asks is shown */
 .status-link {
   white-space: nowrap;
   padding: 2px 4px;
@@ -16,14 +16,6 @@
 .status-link:hover {
   background: var(--app-surface-2);
   color: var(--app-text);
-}
-
-.status-dot-mark {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background-color: var(--app-ok);
-  transition: background-color 250ms var(--app-ease);
 }
 
 /* ---------------- details ---------------- */
@@ -75,8 +67,8 @@
   background: var(--app-hairline);
 }
 
-/* The way around, at every width. A wide window has the rail for the places, but the keys
-   link (the shortcut list) has no other visible door: hidden here, only `?` would reach it */
+/* The way around, at every width. The keys link (the shortcut list) has no other visible door:
+   hidden here, only `?` would reach it */
 .sync-popover-foot {
   display: flex;
   align-items: center;

@@ -513,9 +513,9 @@ describe("the note panel", () => {
 });
 
 /**
- * The list is the middle pane of three: a fixed column between the shelf's rail and the
- * body, out unless the note's grip has tucked it. An invisible edge that opens it on hover
- * would leave a wide window with no visible way to the other notes (D1, D2).
+ * The list is a fixed column beside the body, out unless the note's grip has tucked it. An
+ * invisible edge that opens it on hover would leave a wide window with no visible way to the
+ * other notes (D1, D2).
  */
 function mountList(detail = false, panel = false): HTMLElement {
   document.body.innerHTML = `
@@ -525,7 +525,7 @@ function mountList(detail = false, panel = false): HTMLElement {
           <div class="workspace ${detail ? "workspace--detail" : ""}">
             <div class="list-pane">
               <div class="list-scroll"></div>
-              <div class="list-pane-head list-pane-foot"></div>
+              <div class="list-pane-foot"></div>
             </div>
             <div class="detail-pane ${panel ? "detail-pane--panel" : ""}"></div>
           </div>
@@ -546,16 +546,16 @@ describe("the list column", () => {
     await page.viewport(1280, 800);
   });
 
-  it("stands 280px wide and pushes the body to its right", async () => {
+  it("stands 300px wide and pushes the body to its right", async () => {
     await page.viewport(1280, 800);
     const pane = mountList();
 
     const rect = pane.getBoundingClientRect();
     const detail = element(".detail-pane").getBoundingClientRect();
 
-    expect(rect.width).toBeCloseTo(280, 0);
-    // Two sheets on the shelf's ground, a strip of it showing between them (palm.css)
-    expect(detail.left - rect.right).toBeCloseTo(12, 0);
+    expect(rect.width).toBeCloseTo(300, 0);
+    // One page: only the line on the list's own edge parts the two (palm.css)
+    expect(detail.left - rect.right).toBeCloseTo(0, 0);
   });
 
   it("runs down to the bottom of the page", async () => {
@@ -574,7 +574,7 @@ describe("the list column", () => {
     expect(getComputedStyle(mountList()).position).toBe("relative");
   });
 
-  // Rail + list + docked panel would leave the body too little at 860. While the panel
+  // List + docked panel would leave the body too little at 860. While the panel
   // is docked on a window that narrow, the list steps aside; with room it stays
   it.each([
     [860, "none"],

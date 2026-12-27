@@ -29,22 +29,6 @@ export function dotTone(save: SaveStatus, sync: SyncStatus): DotTone {
   return "ok";
 }
 
-/** The dot in words, for the tooltip and the screen reader. */
-export function dotLabel(tone: DotTone, sync: SyncStatus): string {
-  if (tone === "failed") {
-    return t().status.failed;
-  }
-  if (tone === "busy") {
-    return sync === "offline" ? t().sync.offline : t().status.busy;
-  }
-  return sync === "needs-setup" ? t().common.saved : t().status.ok;
-}
-
-interface DotProps {
-  sync: SyncStatus;
-  onOpen: (trigger: HTMLElement) => void;
-}
-
 interface LinksProps {
   onScrawl: () => void;
   onSearch: () => void;
@@ -120,19 +104,9 @@ function saveLine(status: SaveStatus, at: string): string {
 }
 
 /**
- * The save half, never blank: with no save on this screen a word stands in. That is "saved"
- * while all is well or only the network is missing, because the sync half says its own part.
- */
-function saveHalf(save: { status: SaveStatus; at: string }, sync: SyncStatus): string {
-  const tone = dotTone(save.status, sync);
-  const quiet = tone === "ok" || sync === "offline";
-  return saveLine(save.status, save.at) || (quiet ? t().common.saved : dotLabel(tone, sync));
-}
-
-/**
- * What failed, in words, or an empty string. It is all a phone says of the state (`FootLine`):
- * while everything is kept there is nothing to do, so nothing is drawn. The save comes first,
- * because words that did not land are lost sooner than words that did not travel.
+ * What failed, in words, or an empty string. It is all the page itself says of the state
+ * (`FootLine`): while everything is kept there is nothing to do, so nothing is drawn. The save
+ * comes first, because words that did not land are lost sooner than words that did not travel.
  */
 export function faultWords(save: SaveStatus, sync: SyncStatus): string {
   if (dotTone(save, sync) !== "failed") {
@@ -142,34 +116,20 @@ export function faultWords(save: SaveStatus, sync: SyncStatus): string {
 }
 
 /**
- * The dot with its words, at the top of the shelf's rail (R5): the save and the sync are read
- * without pressing anything. The colour keeps its meaning; the words say which half it is
- * about. Pressing it opens the details. The mark is a child, not `::after`, because `::after` is
- * where the hint layer draws its badge.
+ * The whole state in one line, for the last row of a wide window's board. The time is the save's:
+ * it is the half that changes while you write.
  */
-export function StatusLine(props: DotProps): JSX.Element {
-  const shell = useShell();
-  const tone = (): DotTone => dotTone(shell.saveState().status, props.sync);
-  const label = (): string => `${t().status.label}: ${dotLabel(tone(), props.sync)}`;
-
-  return (
-    <button
-      type="button"
-      class="status-line"
-      data-tone={tone()}
-      title={label()}
-      aria-label={label()}
-      aria-expanded={shell.popover() === "sync" ? "true" : "false"}
-      data-hint-key={shortcutLabel("syncNow")}
-      onClick={(e) => props.onOpen(e.currentTarget)}
-    >
-      <span class="status-dot-mark" />
-      <span class="status-line-text">
-        <span class="status-line-save">{saveHalf(shell.saveState(), props.sync)}</span>
-        <Show when={syncLine(props.sync)}>{(line) => <span>{line()}</span>}</Show>
-      </span>
-    </button>
-  );
+export function stateWords(save: { status: SaveStatus; at: string }, sync: SyncStatus): string {
+  const tone = dotTone(save.status, sync);
+  if (tone === "failed") {
+    return faultWords(save.status, sync);
+  }
+  if (tone === "busy") {
+    return sync === "offline" ? t().sync.offline : t().status.busy;
+  }
+  const kept = sync === "needs-setup" ? t().common.saved : t().status.ok;
+  const landed = save.status === "savedAt" || save.status === "saved";
+  return landed ? `${kept} ${save.at}` : kept;
 }
 
 /** A state that is on. Pressing it leads to its switch in the panel. */

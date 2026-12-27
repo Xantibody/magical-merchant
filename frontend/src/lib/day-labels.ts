@@ -92,23 +92,3 @@ export function formatClock(date: Date): string {
 export function formatMonthDay(iso: string): string {
   return iso.slice(5).replace("-", "/");
 }
-
-export function formatNoteGroupLabel(iso: string, today: Date): string {
-  const date = parseIsoDate(iso);
-  if (!date) {
-    return t().day.noDate;
-  }
-  const diff = daysBetween(date, today);
-  if (diff === 0) {
-    return t().day.today;
-  }
-  // A note dated in the future (device clock off, or placed there on purpose)
-  // is folded into this week. Calling it "today" would be a lie
-  if (diff < 7) {
-    return t().day.thisWeek;
-  }
-  if (diff < 14) {
-    return t().day.lastWeek;
-  }
-  return t().day.earlier;
-}

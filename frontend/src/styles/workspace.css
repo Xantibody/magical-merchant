@@ -21,61 +21,47 @@
 
 /* ---------------- list pane ---------------- */
 
-/* The middle pane of three, between the shelf's rail and the body, unless the note's grip has
-   tucked it under the page (palm.css). Seeing the list is how you know where you are */
+/* The titles under the months they were made in, and nothing else. A wide window stands it beside
+   the page (palm.css has the line between them), unless the grip on that line has tucked it away.
+   Seeing the list is how you know where you are */
 .list-pane {
-  width: 280px;
-  background: var(--app-sidebar);
+  background: var(--app-surface);
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--app-hairline);
   position: relative;
   min-height: 0;
 }
 
-.list-pane-head {
+/* The row the word at the foot stands on (foot.css), with the list's + at its other end */
+.list-pane-foot {
+  /* Over the word's own row, which lies across it */
+  z-index: 26;
   display: flex;
+  flex: none;
   align-items: center;
-  justify-content: space-between;
-  padding: 14px 10px 8px 16px;
+  align-self: flex-end;
+  height: var(--foot-h);
+  padding-right: 18px;
 }
 
-.list-pane-actions {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
-/* The only pressable thing in the pane, so it is found without a frame around it */
+/* A mark and no words: it is the only thing in the list that is not a title */
 .new-note {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 9px;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
   border: none;
   border-radius: var(--radius-2);
   background: none;
   color: var(--app-text-muted);
-  font-size: 12px;
-  font-weight: 600;
-  font-family: inherit;
   cursor: pointer;
 }
 
 .new-note:hover {
-  background: var(--app-surface-2);
   color: var(--app-text);
-}
-
-/* AIDEV-NOTE: all-caps is CSS's job. Writing the string as "NOTES" splits the surface
-   name between MODE_LABELS and one more place, and the screen reader says N-O-T-E-S */
-.list-pane-title {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--app-text-faint);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .list-scroll {
@@ -83,43 +69,31 @@
   overflow-y: auto;
 }
 
-/* A group's name is shown by text alone. A rule line would add one more layer to a
-   one-row separation. While scrolling a long group, where you are stays at the top */
+/* A month is a name over its titles, no louder than they are */
 .list-group-label {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  background: var(--app-sidebar);
-  padding: 18px 16px 2px;
+  padding: 16px 28px 0;
   font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: var(--app-text-faint);
+  line-height: 24px;
+  color: var(--app-text-muted);
 }
 
-/* A row is one line. Only the title and the time, aligned on the baseline */
+.list-group-label:first-child {
+  padding-top: 34px;
+}
+
+/* A row is one title, from edge to edge of the column: no box shows where a row ends */
 .list-row {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  width: calc(100% - 12px);
-  margin: 0 6px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 28px;
   text-align: start;
-  padding: 8px 10px;
-  border-radius: var(--radius-2);
   background: none;
   border: none;
   cursor: pointer;
   font-family: inherit;
-}
-
-.list-row:hover {
-  background: var(--app-hairline);
-}
-
-/* The selected row is signalled by background alone. Adding bold would say the same thing twice */
-.list-row--selected {
-  background: var(--app-accent-soft);
 }
 
 /* While stepping with the arrow keys, the current row is visible. The ring (base.css) is
@@ -133,100 +107,27 @@
   flex: 1;
   min-width: 0;
   font-size: 13.5px;
-  font-weight: 500;
   color: var(--app-text);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.list-row .icon {
-  flex-shrink: 0;
-  color: var(--app-text-faint);
-}
+/* Beside its page, the open one is told by its words, which are as bright as the page they
+   belong to. The others wait a step back */
+@media (min-width: 768px) {
+  .list-row-title {
+    color: var(--app-text-muted);
+  }
 
-.list-row-stamp {
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--app-text-muted);
-  font-variant-numeric: tabular-nums;
-}
+  .list-row:hover .list-row-title,
+  .list-row--selected .list-row-title {
+    color: var(--app-text);
+  }
 
-/* A Codex row. The folded-corner page sits left of the date, so align on the box
-   centre rather than the text, and trim 1px top and bottom to keep the same height
-   as a Note row */
-.list-row--codex {
-  align-items: center;
-  padding: 7px 10px;
-}
-
-/* The folded-corner page, with the version count inside. The shape is clip-path only:
-   no image, no extra dependency. The outer span is the frame colour, the inner span
-   the same shape as the face, and a triangle for the fold at the top right */
-.page-mark {
-  position: relative;
-  flex-shrink: 0;
-  display: inline-block;
-  width: 14px;
-  height: 17px;
-  background: var(--app-border);
-  clip-path: polygon(0 0, 64% 0, 100% 30%, 100% 100%, 0 100%);
-}
-
-.page-mark-face {
-  position: absolute;
-  inset: 1px;
-  background: var(--app-sidebar);
-  clip-path: polygon(0 0, 64% 0, 100% 30%, 100% 100%, 0 100%);
-}
-
-.page-mark-fold {
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 5px;
-  height: 5px;
-  background: var(--app-border);
-  clip-path: polygon(0 0, 0 100%, 100% 100%);
-}
-
-.page-mark-count {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 2px;
-  text-align: center;
-  font-size: 8.5px;
-  font-weight: 700;
-  line-height: 1;
-  color: var(--app-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* With versions: the frame is faint, the count readable. When the draft has moved on, the frame darkens */
-.page-mark[data-state="clean"] {
-  background: var(--app-text-faint);
-}
-
-.page-mark[data-state="clean"] .page-mark-fold {
-  background: var(--app-text-faint);
-}
-
-.page-mark[data-state="clean"] .page-mark-face,
-.page-mark[data-state="dirty"] .page-mark-face {
-  background: var(--app-input-bg);
-}
-
-.page-mark[data-state="dirty"] {
-  background: var(--app-accent);
-}
-
-.page-mark[data-state="dirty"] .page-mark-fold {
-  background: var(--app-accent);
-}
-
-.page-mark[data-state="dirty"] .page-mark-count {
-  color: var(--app-text);
+  .list-row--selected .list-row-title {
+    font-weight: 600;
+  }
 }
 
 .notes-empty {
@@ -393,8 +294,6 @@
   width: calc(100% - var(--panel-w));
   height: 52px;
   padding: 0 16px;
-  /* Parted from the page by its backing, not a rule (ADR 0013) */
-  background: var(--app-sidebar);
   transition: width 220ms var(--app-ease);
 }
 
@@ -509,7 +408,7 @@
 .detail-map {
   flex: 0 0 400px;
   min-width: 0;
-  border-left: 1px solid var(--app-hairline);
+  border-left: 1px solid var(--app-rule);
   overflow: hidden;
 }
 
@@ -561,9 +460,8 @@
   font-size: var(--font-size-0);
 }
 
-/* Under 1100px the shelf's rail (64) + list (280) + docked panel (320) leave the body too
-   little. While the panel is docked the list steps aside; closing the panel brings it
-   straight back. The rail never folds */
+/* Under 1100px the list (300) and the docked panel (320) leave the body too little. While the
+   panel is docked the list steps aside; closing the panel brings it straight back */
 @media (min-width: 768px) and (max-width: 1099px) {
   .workspace:has(.detail-pane--panel) .list-pane {
     display: none;
@@ -579,16 +477,12 @@
 
   .list-pane {
     width: 100%;
-    border-right: none;
     /* Unless it fills the remaining height, the capture bar floats in mid-air */
     flex: 1;
   }
 
-  /* The + low on the right makes the new one here, and the word at the foot names the surface,
-     so a Note / Codex list has no head of its own on a phone. Templates' head (no actions
-     group) is put away in palm.css */
-  .list-pane-actions .new-note,
-  .list-pane-head:has(.list-pane-actions) {
+  /* A phone's + is on the line at the foot (.compose-fab) */
+  .list-pane-foot {
     display: none;
   }
 
@@ -645,16 +539,12 @@
   /* A month, as quiet as Scrawl's days. It scrolls away with its titles: stuck to the top it
      would be the one thing standing still over them */
   .list-group-label {
-    position: static;
     display: flex;
     align-items: center;
     gap: 14px;
     padding: 22px 20px 6px;
     font-size: 13px;
-    font-weight: 400;
     line-height: 20px;
-    letter-spacing: 0;
-    color: var(--app-text-muted);
   }
 
   .list-group-label::after {
@@ -878,7 +768,6 @@
 
   /* The title alone, from edge to edge of the text: no box shows where a row ends */
   .list-swipe .list-row {
-    align-items: center;
     margin: 0;
     width: 100%;
     height: 47px;
@@ -888,7 +777,6 @@
 
   .list-swipe .list-row-title {
     font-size: 16px;
-    font-weight: 400;
   }
 
   .list-swipe .swipe-actions {
@@ -911,9 +799,8 @@
   flex-direction: column;
   box-sizing: border-box;
   width: 320px;
-  border-left: 1px solid var(--app-hairline);
-  border-radius: 0 14px 14px 0;
-  background: var(--app-sidebar);
+  border-left: 1px solid var(--app-rule);
+  background: var(--app-surface);
   overflow: hidden;
   animation: mm-rise 180ms var(--app-ease);
 }

@@ -4,19 +4,6 @@
 
 /* ---------------- a list's foot ---------------- */
 
-/* A wide window's list sheet ends on its name and its "+ new": the + that blooms the ring sits
-   at the foot, where every control is */
-@media (min-width: 768px) {
-  .list-pane-foot {
-    padding: 10px 10px 12px 16px;
-    border-top: 1px solid var(--app-hairline);
-  }
-
-  .workspace > .list-pane .list-group-label:first-child {
-    padding-top: 14px;
-  }
-}
-
 /* The phone's + opposite the word. Its mark turns to × while the ring stands */
 .list-plus-mark {
   display: flex;

@@ -144,6 +144,11 @@ function saveButton(): HTMLButtonElement {
   return screen.getByRole<HTMLButtonElement>("button", { name: "保存" });
 }
 
+/** The + at the list's foot. The phone's own + answers to the same name, after it. */
+function newTemplate(): HTMLElement {
+  return screen.getAllByRole("button", { name: "新規" })[0];
+}
+
 function bodyInput(container: HTMLElement): HTMLTextAreaElement {
   const el = container.querySelector<HTMLTextAreaElement>(".templates-body-input");
   if (!el) {
@@ -539,7 +544,7 @@ describe("Templates", () => {
   it("asks for a name when a new template without one is saved", async () => {
     renderTemplates();
     await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-    fireEvent.click(screen.getByText("新規"));
+    fireEvent.click(newTemplate());
     fireEvent.input(screen.getByLabelText("Note のタイトル"), { target: { value: "週次" } });
     fireEvent.focus(screen.getByLabelText("Note のタイトル"));
 
@@ -731,7 +736,7 @@ describe("Templates", () => {
     renderTemplates();
     await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
 
-    fireEvent.click(screen.getByText("新規"));
+    fireEvent.click(newTemplate());
     fireEvent.input(screen.getByLabelText("テンプレート名"), { target: { value: "daily" } });
 
     await waitFor(() => expect(screen.getByText("同じ名前のテンプレートがあります")).toBeDefined());
@@ -745,7 +750,7 @@ describe("Templates", () => {
     renderTemplates();
     await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
 
-    fireEvent.click(screen.getByText("新規"));
+    fireEvent.click(newTemplate());
 
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByLabelText("テンプレート名")),
@@ -756,7 +761,7 @@ describe("Templates", () => {
     renderTemplates();
     await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
 
-    fireEvent.click(screen.getByText("新規"));
+    fireEvent.click(newTemplate());
     fireEvent.input(screen.getByLabelText("テンプレート名"), { target: { value: "weekly" } });
     fireEvent.input(screen.getByLabelText("Note のタイトル"), {
       target: { value: "週次 {{date}}" },
@@ -861,7 +866,7 @@ describe("Templates", () => {
     renderTemplates();
     await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
 
-    fireEvent.click(screen.getByText("新規"));
+    fireEvent.click(newTemplate());
     fireEvent.input(screen.getByLabelText("テンプレート名"), { target: { value: "weekly" } });
     fireEvent.input(screen.getByLabelText("Note のタイトル"), { target: { value: "週次" } });
 
@@ -873,7 +878,7 @@ describe("Templates", () => {
   it("moves a new template's draft when its name changes", async () => {
     renderTemplates();
     await waitFor(() => expect(screen.getByText("daily")).toBeDefined());
-    fireEvent.click(screen.getByText("新規"));
+    fireEvent.click(newTemplate());
     const name = screen.getByLabelText("テンプレート名");
     fireEvent.input(name, { target: { value: "week" } });
     await waitFor(() => expect(drafts.has("week.md")).toBe(true));

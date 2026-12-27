@@ -304,15 +304,6 @@ describe("AppLayout › スマホの足元", () => {
 
     expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
     expect(document.querySelector(".app-route")?.querySelectorAll("button")).toHaveLength(1);
-    expect(document.querySelector(".library")).toBeNull();
-  });
-
-  it("leaves a wide window to its rail", async () => {
-    await page.viewport(1280, 800);
-    await renderApp("/notes");
-
-    expect(document.querySelector(".foot-line")).toBeNull();
-    expect(document.querySelector(".library")).not.toBeNull();
   });
 
   it("lists the places on a press, and goes to the one chosen", async () => {
@@ -415,13 +406,24 @@ describe("AppLayout › スマホの足元", () => {
   });
 });
 
-/** A wide window's rail row for one place. */
-function railRow(name: string): HTMLElement {
-  const rail = document.querySelector<HTMLElement>(".library");
-  if (!rail) {
-    throw new Error("the rail is not mounted");
+/** The board that names the places, or null while nobody has asked for it. */
+const placeBoard = (): HTMLElement | null =>
+  document.querySelector<HTMLElement>(".popover-anchor--places .key-panel");
+
+/** One row of that board, called by a press on the word at the foot. */
+async function boardRow(label: string): Promise<HTMLElement> {
+  const word = footWord();
+  if (!word) {
+    throw new Error("the foot's word is not mounted");
   }
-  return within(rail).getByRole("button", { name });
+  fireEvent.click(word);
+  await waitFor(() => expect(placeBoard()).not.toBeNull());
+  const board = placeBoard();
+  if (!board) {
+    throw new Error("the board did not open");
+  }
+  // A row says its key after its name
+  return within(board).getByRole("button", { name: new RegExp(`^${label}`, "u") });
 }
 
 /**
@@ -440,29 +442,100 @@ function listBeside(tucked: boolean): Mock<(tucked: boolean) => void> {
   return tuck;
 }
 
-/** Opens the rail's ring with a press let go where it was made, then taps one of its choices. */
-function chooseFromRing(label: string): void {
-  const plus = document.querySelector<HTMLElement>(".library-ring");
-  if (!plus) {
-    throw new Error("the rail's + is not mounted");
+/** Holds the word at the foot until its ring blooms, and lets go where it was pressed. */
+async function standRing(): Promise<void> {
+  const word = footWord();
+  if (!word) {
+    throw new Error("the foot's word is not mounted");
   }
-  const box = plus.getBoundingClientRect();
+  const box = word.getBoundingClientRect();
   const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
-  fireEvent.pointerDown(plus, { button: 0, pointerId: 1, ...at });
-  fireEvent.pointerUp(plus, { button: 0, pointerId: 1, ...at });
+  fireEvent.pointerDown(word, { button: 0, pointerId: 1, ...at });
+  await waitFor(() => expect(screen.queryByRole("menu", { name: t().reach.ring })).not.toBeNull());
+  fireEvent.pointerUp(word, { button: 0, pointerId: 1, ...at });
+}
+
+async function chooseFromRing(label: string): Promise<void> {
+  await standRing();
   fireEvent.click(screen.getByRole("menuitem", { name: label }));
 }
+
+describe("AppLayout › 広い窓の足元", () => {
+  beforeEach(setupApp);
+  afterEach(teardownApp);
+
+  it("says where you are in one word, and nothing else stands over the page", async () => {
+    await renderApp("/notes");
+
+    expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
+    expect(document.querySelector(".app-route")?.querySelectorAll("button")).toHaveLength(1);
+    expect(placeBoard()).toBeNull();
+  });
+
+  it("opens the board of places over itself, and folds it on the same press", async () => {
+    await renderApp("/notes");
+
+    const note = await boardRow("Note");
+    expect(note.getAttribute("aria-current")).toBe("page");
+    expect(footWord()?.getAttribute("aria-expanded")).toBe("true");
+
+    footWord()?.click();
+    await waitFor(() => expect(placeBoard()).toBeNull());
+  });
+
+  it("goes to the place chosen and puts the board away", async () => {
+    await renderApp("/notes");
+
+    fireEvent.click(await boardRow("Codex"));
+
+    await waitFor(() => expect(here()).toBe("/codex"));
+    await waitFor(() => expect(placeBoard()).toBeNull());
+  });
+
+  it("opens the search field from the board", async () => {
+    await renderApp("/notes");
+
+    fireEvent.click(await boardRow(t().palm.search));
+
+    await waitFor(() => expect(theShell().searchSeed()).toStrictEqual({}));
+    expect(theShell().popover()).toBeNull();
+  });
+
+  // Quiet while all is well: only what failed marks the page
+  it("marks a failure on the word, and says it on the board, which leads to its details", async () => {
+    await renderApp("/notes");
+    expect(document.querySelector(".foot-fault")).toBeNull();
+
+    theShell().setSaveState({ status: "failed", at: "" });
+    await waitFor(() => expect(document.querySelector(".foot-fault")).not.toBeNull());
+    const state = await boardRow(t().status.saveFailed);
+    expect(state.dataset.tone).toBe("failed");
+    fireEvent.click(state);
+
+    await waitFor(() => expect(theShell().popover()).toBe("sync"));
+  });
+
+  // The list is still there while a note is written, so the word under it is too
+  it("stays while a note is written, and goes away for the page alone", async () => {
+    await renderApp("/notes?file=a.md&edit=1");
+    expect(footWord()).not.toBeNull();
+
+    theShell().setPaper(true);
+
+    await waitFor(() => expect(footWord()).toBeNull());
+  });
+});
 
 describe("AppLayout › 場所の移動と作成", () => {
   beforeEach(setupApp);
   afterEach(teardownApp);
 
   // The place you are on, pressed again with its list tucked: the list is what was asked for
-  it("brings the tucked list back instead of moving when the rail's Note is pressed on /notes", async () => {
+  it("brings the tucked list back instead of moving when the board's Note is pressed on /notes", async () => {
     await renderApp("/notes?file=a.md");
     const tuck = listBeside(true);
 
-    fireEvent.click(railRow("Note"));
+    fireEvent.click(await boardRow("Note"));
 
     expect(tuck).toHaveBeenCalledExactlyOnceWith(false);
     // The router commits a move inside a transition, a few ms after the click (the next test
@@ -475,7 +548,7 @@ describe("AppLayout › 場所の移動と作成", () => {
     await renderApp("/notes?file=a.md");
     const tuck = listBeside(false);
 
-    fireEvent.click(railRow("Note"));
+    fireEvent.click(await boardRow("Note"));
 
     await waitFor(() => expect(here()).toBe("/notes"));
     expect(tuck).not.toHaveBeenCalled();
@@ -485,7 +558,7 @@ describe("AppLayout › 場所の移動と作成", () => {
     await renderApp("/codex?file=a.md");
     const tuck = listBeside(true);
 
-    fireEvent.click(railRow("Note"));
+    fireEvent.click(await boardRow("Note"));
 
     await waitFor(() => expect(here()).toBe("/notes"));
     expect(tuck).not.toHaveBeenCalled();
@@ -494,7 +567,7 @@ describe("AppLayout › 場所の移動と作成", () => {
   it("makes a Codex from the ring and opens it to write", async () => {
     await renderApp("/notes");
 
-    chooseFromRing(t().reach.newCodex);
+    await chooseFromRing(t().reach.newCodex);
 
     await waitFor(() => expect(here()).toBe(`/codex?file=${NEW_FILE}&edit=1`));
     expect(createDrafts()).toHaveLength(1);
@@ -504,7 +577,7 @@ describe("AppLayout › 場所の移動と作成", () => {
   it("makes a Note from the ring with its kind named", async () => {
     await renderApp("/");
 
-    chooseFromRing(t().reach.newNote);
+    await chooseFromRing(t().reach.newNote);
 
     await waitFor(() => expect(here()).toBe(`/notes?file=${NEW_FILE}&edit=1`));
     expect(createDrafts()[0].args).toMatchObject({ kind: "note" });
@@ -514,7 +587,7 @@ describe("AppLayout › 場所の移動と作成", () => {
     refused.add("create_draft");
     await renderApp("/notes");
 
-    chooseFromRing(t().reach.newCodex);
+    await chooseFromRing(t().reach.newCodex);
 
     await waitFor(() => expect(theShell().toast()?.message).toBe(t().codex.createFailed));
     expect(here()).toBe("/notes");
@@ -524,7 +597,7 @@ describe("AppLayout › 場所の移動と作成", () => {
     refused.add("create_draft");
     await renderApp("/notes");
 
-    chooseFromRing(t().reach.newNote);
+    await chooseFromRing(t().reach.newNote);
 
     await waitFor(() => expect(theShell().toast()?.message).toBe(t().notes.createFailed));
     expect(here()).toBe("/notes");
@@ -544,7 +617,7 @@ describe("AppLayout › 場所の移動と作成", () => {
   it("opens the template sheet over the Note list from Scrawl, a frame later", async () => {
     await renderApp("/");
 
-    chooseFromRing(t().palm.fromTemplate);
+    await chooseFromRing(t().palm.fromTemplate);
 
     expect(theShell().popover()).toBeNull();
     await waitFor(() => expect(here()).toBe("/notes"));
@@ -554,7 +627,7 @@ describe("AppLayout › 場所の移動と作成", () => {
   it("opens the template sheet where it is on /codex", async () => {
     await renderApp("/codex");
 
-    chooseFromRing(t().palm.fromTemplate);
+    await chooseFromRing(t().palm.fromTemplate);
 
     await waitFor(() => expect(theShell().popover()).toBe("new-note-menu"));
     expect(here()).toBe("/codex");
@@ -563,16 +636,6 @@ describe("AppLayout › 場所の移動と作成", () => {
 
 const ANDROID_UA =
   "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36";
-
-/** Opens the rail's ring and leaves it standing for a tap, as a press let go in place does. */
-function standRing(): void {
-  const plus = document.querySelector<HTMLElement>(".library-ring");
-  if (!plus) {
-    throw new Error("the rail's + is not mounted");
-  }
-  fireEvent.pointerDown(plus, { button: 0, pointerId: 1 });
-  fireEvent.pointerUp(plus, { button: 0, pointerId: 1 });
-}
 
 /** One press of Android's back, the WebView saying whether it has history behind it. */
 function pressBack(canGoBack = false): void {
@@ -603,15 +666,15 @@ describe("AppLayout › Android の戻る", () => {
     await renderApp("/notes");
     await waitFor(() => expect(android.press).toBeDefined());
     theShell().setHeaderBack(headerBack);
-    theShell().setPaper(true);
     theShell().setQuickJot(true);
     theShell().openSearch();
-    standRing();
-    await waitFor(() => expect(screen.getByRole("menu", { name: t().reach.ring })).toBeDefined());
+    await standRing();
 
     pressBack();
     await waitFor(() => expect(screen.queryByRole("menu", { name: t().reach.ring })).toBeNull());
     expect(theShell().quickJot()).toBe(true);
+    // The page alone takes the word away, so its ring can only have stood before
+    theShell().setPaper(true);
 
     pressBack();
     expect(theShell().quickJot()).toBe(false);

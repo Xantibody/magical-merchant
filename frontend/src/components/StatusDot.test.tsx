@@ -1,15 +1,7 @@
 import { describe, it, expect, afterEach, vi } from "vitest";
 import type { JSX } from "@solidjs/web";
 import { render, screen, fireEvent, cleanup } from "@solidjs/testing-library";
-import {
-  StatusDetails,
-  StatusLine,
-  StatusLinks,
-  dotLabel,
-  dotTone,
-  faultWords,
-  syncLine,
-} from "./StatusDot";
+import { StatusDetails, StatusLinks, dotTone, faultWords, stateWords, syncLine } from "./StatusDot";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { NoteState, Shell } from "../lib/shell";
 import { landing } from "../test-landing";
@@ -80,19 +72,6 @@ describe("dotTone", () => {
   });
 });
 
-describe("dotLabel", () => {
-  it("does not claim a sync on a device that has none", () => {
-    expect(dotLabel("ok", "needs-setup")).toBe("保存しました");
-    expect(dotLabel("ok", "success")).toBe("保存・同期済み");
-  });
-
-  // Grey is also the tone of work in flight, and "syncing…" would never come true
-  it("says offline rather than syncing", () => {
-    expect(dotLabel("busy", "offline")).toBe("オフライン");
-    expect(dotLabel("busy", "syncing")).toBe("保存・同期中…");
-  });
-});
-
 describe("syncLine", () => {
   it("names the sync in words, as the details do", () => {
     expect(syncLine("success")).toBe("すべて同期済み");
@@ -129,57 +108,29 @@ describe("faultWords", () => {
   });
 });
 
-// R5: the state can be read without pressing anything
-describe("StatusLine", () => {
-  afterEach(() => {
-    cleanup();
+// The board's last row: the whole state in one line, asked for rather than always there
+describe("stateWords", () => {
+  const saved = { status: "savedAt", at: "14:02" } as const;
+  const idle = { status: "idle", at: "" } as const;
+
+  it("says both halves in one phrase, and when the save landed", () => {
+    expect(stateWords(saved, "success")).toBe("保存・同期済み 14:02");
+    expect(stateWords(idle, "success")).toBe("保存・同期済み");
+    expect(stateWords({ status: "saving", at: "14:02" }, "success")).toBe("保存・同期中…");
   });
 
-  it("says the save time and the sync in words beside the dot", () => {
-    const shell = inShell(() => <StatusLine sync="success" onOpen={() => {}} />);
-
-    shell.setSaveState({ status: "savedAt", at: "14:02" });
-
-    expect(screen.getByText("14:02 に保存")).toBeDefined();
-    expect(screen.getByText("すべて同期済み")).toBeDefined();
+  it("does not claim a sync on a device that has none", () => {
+    expect(stateWords(saved, "needs-setup")).toBe("保存しました 14:02");
   });
 
-  it("falls back to the dot's own word where nothing was saved on this screen", () => {
-    inShell(() => <StatusLine sync="needs-setup" onOpen={() => {}} />);
-
-    expect(screen.getByText("保存しました")).toBeDefined();
+  // "Syncing…" would never come true
+  it("says offline rather than syncing", () => {
+    expect(stateWords(saved, "offline")).toBe("オフライン");
   });
 
-  // With no save on this screen the save half borrows the dot's words, which are the sync's here
-  it("says offline once, beside a save that is on the device", () => {
-    inShell(() => <StatusLine sync="offline" onOpen={() => {}} />);
-
-    expect(screen.getByText("保存しました")).toBeDefined();
-    expect(screen.getAllByText("オフライン")).toHaveLength(1);
-  });
-
-  it("wears the tone of the save", () => {
-    const shell = inShell(() => <StatusLine sync="success" onOpen={() => {}} />);
-    const line = screen.getByRole("button", { name: /保存と同期/u });
-
-    expect(line.dataset.tone).toBe("ok");
-
-    shell.setSaveState({ status: "saving", at: "" });
-    expect(line.dataset.tone).toBe("busy");
-
-    shell.setSaveState({ status: "failed", at: "" });
-    expect(line.dataset.tone).toBe("failed");
-  });
-
-  it("turns red with the failure and opens the details", () => {
-    const onOpen = vi.fn<(trigger: HTMLElement) => void>();
-    inShell(() => <StatusLine sync="error" onOpen={onOpen} />);
-    const line = screen.getByRole("button", { name: /保存と同期/u });
-
-    expect(line.dataset.tone).toBe("failed");
-    expect(screen.getByText("同期に失敗しました")).toBeDefined();
-    fireEvent.click(line);
-    expect(onOpen).toHaveBeenCalledWith(line);
+  it("says what failed", () => {
+    expect(stateWords(saved, "error")).toBe("同期に失敗しました");
+    expect(stateWords({ status: "failed", at: "" }, "success")).toBe("保存できませんでした");
   });
 });
 

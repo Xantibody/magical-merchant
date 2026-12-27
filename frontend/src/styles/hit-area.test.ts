@@ -92,16 +92,11 @@ const NOTE_LIST = shell(
   `
   <div class="workspace">
     <div class="list-pane">
-      <div class="list-pane-head">
-        <span class="list-pane-title">Note</span>
-        <div class="list-pane-actions">
-          <button class="new-note"><span class="icon" style="display: inline-flex; width: 12px; height: 12px"></span>新規</button>
-        </div>
-      </div>
       <div class="list-scroll">
-        <div class="list-group-label">それ以前</div>
+        <div class="list-group-label">9月</div>
         <button class="list-row"><span class="list-row-title">短いメモ</span></button>
       </div>
+      <div class="list-pane-foot"><button class="new-note" aria-label="新規">${SMALL_ICON}</button></div>
       <button class="compose-fab" aria-label="Note を作る">${ICON}</button>
     </div>
   </div>`,
@@ -130,7 +125,6 @@ const BROWSE = shell(
   `
   <div class="browse">
     <aside class="browse-facets">
-      <h1 class="browse-title">絞る</h1>
       <div class="browse-group">
         <span class="browse-group-label">種類</span>
         <button class="browse-chip">Codex<span class="browse-chip-count">2</span></button>
@@ -227,11 +221,11 @@ describe("the small controls on a phone", () => {
     expect(element(selector).getBoundingClientRect().height).toBeLessThan(44);
   });
 
-  // The list's "+ new" gives way to the compose button low on the right (R2)
-  it("leaves the list head's new-note button to the compose button", () => {
+  // The + at the foot of a wide window's list gives way to the one on the foot's line (R2)
+  it("leaves the list's own + to the one on the foot's line", () => {
     document.body.innerHTML = NOTE_LIST;
 
-    expect(getComputedStyle(element(".list-pane-actions .new-note")).display).toBe("none");
+    expect(element(".new-note").getBoundingClientRect().height).toBe(0);
   });
 
   // A phone reads a note from the veil and the foot; the strip on top has nothing left to carry

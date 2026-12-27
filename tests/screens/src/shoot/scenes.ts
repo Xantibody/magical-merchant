@@ -72,9 +72,9 @@ async function click(browser: WebdriverIO.Browser, selector: string): Promise<vo
   await clickOn(browser, element);
 }
 
-/** The + that opens the ring: the rail's on a wide window, the list's on a phone. */
+/** The + that opens the ring: at the list's foot on a wide window, on the foot's line on a phone. */
 function ringButton(width: Width): string {
-  return width === "wide" ? ".library .library-ring" : ".list-pane .list-plus";
+  return width === "wide" ? ".list-pane .new-note" : ".list-pane .list-plus";
 }
 
 /** The ring's petals in their fixed order (`lib/ring.ts`): Scrawl, Note, Codex, template. */
@@ -175,10 +175,21 @@ export const scenes: Scene[] = [
     ready: ".template-picker",
   },
   {
+    // The places and the state, behind the word at the foot
+    name: "places-board",
+    widths: ["wide"],
+    url: note,
+    act: (browser) => click(browser, ".foot-line .foot-word"),
+    ready: ".key-panel .key-panel-row",
+  },
+  {
     name: "status-details",
     widths: ["wide"],
     url: codex,
-    act: (browser) => click(browser, ".library .status-line"),
+    act: async (browser) => {
+      await click(browser, ".foot-line .foot-word");
+      await click(browser, ".key-panel-row[data-tone]");
+    },
     ready: ".sync-popover .status-details",
   },
   { name: "notes-list", widths: ["phone"], url: "/notes", ready: ".list-pane .list-row" },
@@ -218,7 +229,7 @@ export const scenes: Scene[] = [
     storage: { "list-tucked": "tucked" },
     ready: ".workspace--tucked",
   },
-  { name: "codex-list", widths: ["phone"], url: "/codex", ready: ".list-row--codex" },
+  { name: "codex-list", widths: ["phone"], url: "/codex", ready: ".list-pane .list-row" },
   { name: "codex-viewer", widths: both, url: codex, ready: ".note-title-view" },
   {
     name: "codex-history",

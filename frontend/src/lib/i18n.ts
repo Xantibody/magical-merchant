@@ -65,11 +65,9 @@ const ja = {
     settings: "設定",
   },
   status: {
-    label: "保存と同期",
     keys: "キー",
     ok: "保存・同期済み",
     busy: "保存・同期中…",
-    failed: "失敗しました",
     saveFailed: "保存できませんでした",
   },
   theme: {
@@ -81,7 +79,6 @@ const ja = {
     pill: (modifier: string) => `${modifier} を離すと消える · ? で一覧`,
   },
   library: {
-    title: "ライブラリ",
     places: "場所",
     toggle: "一覧をしまう・出す",
     /** The compose button on a list: what it makes is the surface's own proper noun. */
@@ -154,7 +151,7 @@ const ja = {
     new: "新規",
     noSelection: "項目がありません",
     readOnly: "読み取り専用",
-    /** The right panel's name. Upper case is CSS's job (`.list-pane-title`). */
+    /** The right panel's name. */
     panel: "この Note",
     view: "表示",
     map: "マップ",
@@ -279,13 +276,6 @@ const ja = {
     },
     /** "After 7 days". The toast right after a version is committed. */
     sinceDays: (days: number) => `${days} 日ぶり`,
-    /** The description of the folded-corner page in the list. */
-    pageMark: (count: number, dirty: boolean): string => {
-      if (count === 0) {
-        return "版なし";
-      }
-      return dirty ? `版 ${count} · 変更あり` : `版 ${count}`;
-    },
     /** The second line of the draft row. Which number it becomes once committed. */
     nextVersion: (n: number) => `刻めば版 ${n}`,
     /** When the draft has not moved from the latest version. */
@@ -538,7 +528,7 @@ const ja = {
     glyphDeleted: "特殊文字を削除しました",
     glyphSaved: (name: string) => `:${name}: を登録しました`,
     glyphSaveFailed: (reason: string) => `登録できませんでした: ${reason}`,
-    // A phone's row only: a wide window opens the same details from the rail's status line
+    // A phone's row only: a wide window opens the same details from the last row of its board
     autoSync: "自動同期",
     autoSyncDesc: "保存時と起動時の切り替え、最終同期、今すぐ同期",
     autoSyncOpen: "開く",
@@ -650,9 +640,6 @@ const ja = {
     today: "今日",
     yesterday: "昨日",
     noDate: "日付なし",
-    thisWeek: "今週",
-    lastWeek: "先週",
-    earlier: "それ以前",
     weekdays: ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"],
     /** The calendar date shown on a day group's heading. */
     monthDay: (month: number, day: number) => `${month}月${day}日`,
@@ -665,7 +652,7 @@ const ja = {
     month: (month: number) => `${month + 1}月`,
   },
   palm: {
-    /** The way into search on a wide window: the rail's row, the button on Scrawl's empty field. */
+    /** The way into search on a wide window: the board's row, the button on Scrawl's empty field. */
     search: "探す",
     /** 68: one line into Scrawl over whatever is open, from the ring. */
     jot: "Scrawl に 1 行",
@@ -793,11 +780,9 @@ const en: Messages = {
     settings: "Settings",
   },
   status: {
-    label: "Save and sync",
     keys: "Keys",
     ok: "Saved and synced",
     busy: "Saving and syncing…",
-    failed: "Something failed",
     saveFailed: "Could not save",
   },
   theme: {
@@ -809,7 +794,6 @@ const en: Messages = {
     pill: (modifier: string) => `Let go of ${modifier} to hide · ? for the list`,
   },
   library: {
-    title: "Library",
     places: "Places",
     toggle: "Tuck the list away or bring it back",
     create: (name: string) => `New ${name}`,
@@ -971,13 +955,6 @@ const en: Messages = {
         : `${versions} today`;
     },
     sinceDays: (days: number) => `after ${days} day${days === 1 ? "" : "s"}`,
-    pageMark: (count: number, dirty: boolean): string => {
-      if (count === 0) {
-        return "No versions";
-      }
-      const versions = `${count} version${count === 1 ? "" : "s"}`;
-      return dirty ? `${versions} · changed` : versions;
-    },
     nextVersion: (n: number) => `commit and it is v${n}`,
     sameAsVersion: (n: number) => `same as v${n}`,
     firstVersion: (bytes: number) => `first version · ${sizeOf(bytes)}`,
@@ -1321,9 +1298,6 @@ const en: Messages = {
     today: "Today",
     yesterday: "Yesterday",
     noDate: "No date",
-    thisWeek: "This week",
-    lastWeek: "Last week",
-    earlier: "Earlier",
     weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     monthDay: (month: number, day: number) => `${SHORT_MONTHS[month - 1] ?? month} ${day}`,
     fullDate: (year: number, month: number, day: number) =>

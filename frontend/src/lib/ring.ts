@@ -8,8 +8,8 @@
  * AIDEV-NOTE: the first build drew a true ring, round petals on an arc with their names floated
  * further out along each ray. From a phone's corner a quarter circle has no room for four
  * Japanese names: they were pushed apart until each stood beside the wrong petal, and on a wide
- * window they lay over the shelf's rows (round-1 review). A fan keeps the press-and-slide and the
- * one order, and its names cannot leave their pills.
+ * window they lay over the rows beside it (round-1 review). A fan keeps the press-and-slide and
+ * the one order, and its names cannot leave their pills.
  *
  * The first choice stands nearest the thumb, whichever corner the fan opens from, so the hand
  * learns one order. Pure geometry in screen coordinates (y grows downward); `Ring.tsx` draws it.
@@ -46,9 +46,9 @@ export interface RingActions {
 /**
  * The choices, in their one order (the first nearest the thumb): the line, the two kinds, the
  * templates. Every control that opens the fan builds it here, so a row means the same thing from
- * the word at the foot, a list's + and a wide window's shelf. Search is not one of them: a tap on
- * that same word already opens it, as the shelf and Scrawl's own `/` do, and a fifth row would
- * put the last choice out of a thumb's reach.
+ * the word at the foot and a list's +. Search is not one of them: a tap on that same word already
+ * leads to it, as Scrawl's own `/` does, and a fifth row would put the last choice out of a
+ * thumb's reach.
  */
 export function ringChoices(actions: RingActions): RingChoice[] {
   return [

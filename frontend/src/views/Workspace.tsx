@@ -48,7 +48,6 @@ import { sameEntries } from "../lib/same-entries";
 import { examplesShown, extractExamples, setExamplesShown } from "../lib/template-examples";
 import { useShell } from "../lib/shell";
 import {
-  groupNotes,
   groupNotesByMonth,
   neighborOf,
   noteCreatedLabel,
@@ -304,11 +303,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const kindOf = (filename: string): NoteKind | undefined =>
     notes()?.find((item) => item.filename === filename)?.kind;
 
-  // A phone's rows say no date of their own, so its headings name the month; a wide window's
-  // rows do, and its headings say how long ago
-  const groups = createMemo<ItemGroup[]>(() =>
-    (twoPane() ? groupNotes : groupNotesByMonth)(visibleItems(), today),
-  );
+  // A row says no date of its own, so the headings name the month
+  const groups = createMemo<ItemGroup[]>(() => groupNotesByMonth(visibleItems(), today));
 
   /** The note being looked at, and whether the body on screen is its (`lib/note-selection.ts`). */
   const { setSelectedId, selected, selectedKey, loaded } = createNoteSelection(
@@ -1681,7 +1677,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         items={visibleItems()}
         selectedId={selected()?.id}
         templates={templates() ?? []}
-        today={today}
         onSelect={select}
         onStep={stepTo}
         onCreate={() => {

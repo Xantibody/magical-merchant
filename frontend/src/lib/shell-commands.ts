@@ -103,8 +103,8 @@ export function shellCommands(deps: ShellCommandDeps): ShellCommand[] {
       place: true,
       run: deps.go(ROUTES.SETTINGS),
     },
-    // The shelf holds only the places, so Templates is found where Settings is: in the
-    // empty search field's places and the palette
+    // A wide window's board lists only the four places written in or looked across, so Templates
+    // is found where Settings is: in the empty search field's places and the palette
     {
       id: "go-templates",
       label: t().palette.openTemplates,

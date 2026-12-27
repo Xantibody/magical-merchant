@@ -27,26 +27,74 @@ function mountShell(inner: string): HTMLElement {
   return element(".app");
 }
 
-/** The shell as AppLayout builds it on a wide window: the rail of places, then the page. */
-function mountWide(): HTMLElement {
-  return mountShell(`
-      <nav class="library">
-        <div class="library-top">
-          <button class="status-line" data-tone="ok"><span class="status-dot-mark"></span><span class="status-line-text">保存しました</span></button>
+const NOTE_PAGE = `
+  <div class="workspace">
+    <div class="list-pane">
+      <div class="list-scroll">
+        <div class="list-group-label">8月</div>
+        <div class="swipe-row list-swipe">
+          <button class="list-row swipe-face list-row--selected"><span class="list-row-title">開いた Note</span></button>
         </div>
-        <div class="library-foot">
-          <button class="library-row"><span class="icon"></span><span class="library-row-label">Note</span></button>
+        <div class="swipe-row list-swipe">
+          <button class="list-row swipe-face" id="other"><span class="list-row-title">ほかの Note</span></button>
         </div>
-      </nav>
-      <div class="app-column">
-        <main class="app-main"><div class="view"></div></main>
       </div>
-      <button class="compose-fab"></button>`);
+      <div class="list-pane-foot"><button class="new-note">+</button></div>
+    </div>
+    <div class="detail-pane"><button class="sheet-grip"><span class="sheet-grip-bar"></span></button></div>
+  </div>`;
+
+const BROWSE_PAGE = `
+  <div class="browse">
+    <aside class="browse-facets"></aside>
+    <div class="browse-results"></div>
+  </div>`;
+
+const SETTINGS_PAGE = `
+  <div class="settings"><nav class="settings-nav"></nav><div class="settings-page"></div></div>`;
+
+const SCRAWL_PAGE = `
+  <div class="scrawl">
+    <div class="scrawl-scroll"></div>
+    <div class="scrawl-composer"><div class="capture-bar"></div></div>
+  </div>`;
+
+/** A note read to its last line with no list beside it: its words fill the page down to the foot. */
+const alone = (workspace: string, pane: string): string => `
+  <div class="workspace ${workspace}">
+    <div class="list-pane"></div>
+    <div class="detail-pane ${pane}">
+      <div class="detail-panes">
+        <div class="detail-body"><div class="markdown-preview" style="height: 100%"></div></div>
+      </div>
+    </div>
+  </div>`;
+const PANEL_PAGE = alone("", "detail-pane--panel");
+const TUCKED_PAGE = alone("workspace--tucked", "");
+
+/** Whether the two lie over each other anywhere. */
+function meet(one: HTMLElement, other: HTMLElement): boolean {
+  const a = one.getBoundingClientRect();
+  const b = other.getBoundingClientRect();
+  return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
 /**
- * The shell on a phone. It mounts another shape, not a hidden copy of the wide one: no rail, one
- * word at the foot and the page's own mark opposite it.
+ * The shell as AppLayout builds it on a wide window: the page, and the word at its foot. The page
+ * is a note beside its list unless another is given.
+ */
+function mountWide(route = NOTE_PAGE): HTMLElement {
+  return mountShell(`
+      <div class="app-column">
+        <main class="app-main"><div class="app-route">
+          ${route}
+          <div class="foot-line"><button class="foot-word">Note</button><div class="foot-slot"></div></div>
+        </div></main>
+      </div>`);
+}
+
+/**
+ * The shell on a phone: one word at the foot and the page's own mark opposite it.
  */
 function mountPhone(): HTMLElement {
   return mountShell(`
@@ -90,6 +138,21 @@ describe("app shell inside the system bars", () => {
   });
 });
 
+/** What a colour token computes to, for comparing with a drawn colour. */
+function token(name: string): string {
+  const probe = document.createElement("i");
+  probe.style.color = `var(${name})`;
+  document.body.append(probe);
+  const { color } = getComputedStyle(probe);
+  probe.remove();
+  return color;
+}
+
+/** What a press on the middle of the box reaches. */
+function underMiddle(box: DOMRect): Element | null {
+  return document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+}
+
 function mountAction(): HTMLElement {
   document.body.innerHTML = `<button class="icon-button" data-hint-key="⌘N"></button>`;
   return element("[data-hint-key]");
@@ -103,6 +166,9 @@ function badge(target: HTMLElement): string {
 describe("the shell on a wide window", () => {
   beforeAll(async () => {
     await import("../index.css");
+    await import("./workspace.css");
+    await import("./browse.css");
+    await import("./settings.css");
     await page.viewport(1280, 800);
   });
 
@@ -111,55 +177,94 @@ describe("the shell on a wide window", () => {
     await page.viewport(1280, 800);
   });
 
-  // The first pane: the rail of places stands at the left edge, 64px at every wide width, and
-  // the body keeps the rest of the window, its foot included (R1, R6). The body is a sheet
-  // lying on the rail's ground, so a strip of the ground shows round it
+  // Nothing beside the page and no margin round it: what was written has the whole window
+  it("gives the page the window from edge to edge", () => {
+    mountWide();
+    const main = element(".app-main").getBoundingClientRect();
+
+    expect([main.left, main.top, main.right, main.bottom]).toStrictEqual([0, 0, 1280, 800]);
+  });
+
+  // One ground, one line. A shadow, a corner or a second tone would be another thing to read
+  it("parts the list from the page by a line and nothing else", () => {
+    mountWide();
+    const list = getComputedStyle(element(".list-pane"));
+    const note = getComputedStyle(element(".detail-pane"));
+
+    expect(list.borderRightWidth).toBe("1px");
+    expect(list.borderRightColor).toBe(token("--app-rule"));
+    expect(list.backgroundColor).toBe(note.backgroundColor);
+    expect([list.borderRadius, note.borderRadius, note.boxShadow]).toStrictEqual([
+      "0px",
+      "0px",
+      "none",
+    ]);
+  });
+
   it.each([
-    [1280, 800],
-    [1024, 768],
-  ])(
-    "stands the rail at the left edge and gives the body the rest (%i wide)",
-    async (width, height) => {
-      await page.viewport(width, height);
-      mountWide();
+    ["Note", NOTE_PAGE, ".list-pane"],
+    ["Browse", BROWSE_PAGE, ".browse-facets"],
+    ["Settings", SETTINGS_PAGE, ".settings-nav"],
+  ])("keeps the line where it is from one screen to the next (%s)", (_name, html, column) => {
+    mountWide(html);
+    const box = element(column).getBoundingClientRect();
 
-      const library = element(".library").getBoundingClientRect();
-      const main = element(".app-main").getBoundingClientRect();
-
-      expect(library.left).toBeCloseTo(0, 0);
-      expect(library.width).toBeCloseTo(64, 0);
-      expect(main.left).toBeCloseTo(64 + 14, 0);
-      expect(main.bottom).toBeCloseTo(globalThis.innerHeight - 10, 0);
-    },
-  );
-
-  // The places are icons a finger's size; a name is a hover or a focus away
-  it("keeps the rail's names for hover or focus", () => {
-    mountWide();
-
-    expect(element(".library-row").getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-    expect(getComputedStyle(element(".library-row-label")).opacity).toBe("0");
-    expect(getComputedStyle(element(".status-line-text")).opacity).toBe("0");
+    expect([box.left, box.right, box.bottom]).toStrictEqual([0, 300, 800]);
+    expect(getComputedStyle(element(column)).borderRightColor).toBe(token("--app-rule"));
   });
 
-  // The compose button is a phone's; a wide window writes on the line and with "+ new"
-  it("shows no compose button", () => {
+  it("lines the word up with the titles, and the + with their other end", () => {
     mountWide();
+    const word = element(".foot-word").getBoundingClientRect();
+    const plus = element(".new-note").getBoundingClientRect();
 
-    expect(getComputedStyle(element(".compose-fab")).display).toBe("none");
+    expect(word.left).toBeCloseTo(
+      element("#other .list-row-title").getBoundingClientRect().left,
+      0,
+    );
+    expect(plus.right).toBeLessThan(300);
+    // One row, and each takes its own press
+    expect(Math.abs(plus.top + plus.height / 2 - (word.top + word.height / 2))).toBeLessThan(1);
+    expect(underMiddle(plus)).toBe(element(".new-note"));
+    expect(underMiddle(word)).toBe(element(".foot-word"));
   });
 
-  it("draws the mark in each tone", () => {
+  // Where you are is brighter, not boxed: a ground under one row would be a second mark
+  it("tells the open note from the others by its words alone", () => {
     mountWide();
-    const button = element(".status-line");
-    // The tone fades in; computed style would still read the one before it
-    element(".status-dot-mark").style.transition = "none";
-    const color = (tone: string): string => {
-      button.dataset.tone = tone;
-      return getComputedStyle(element(".status-dot-mark")).backgroundColor;
-    };
+    const open = getComputedStyle(element(".list-row--selected .list-row-title"));
+    const other = getComputedStyle(element("#other .list-row-title"));
 
-    expect(new Set([color("ok"), color("busy"), color("failed")]).size).toBe(3);
+    expect([open.color, open.fontWeight]).toStrictEqual([token("--app-text"), "600"]);
+    expect([other.color, other.fontWeight]).toStrictEqual([token("--app-text-muted"), "400"]);
+    expect(getComputedStyle(element(".list-row--selected")).backgroundColor).toBe(
+      getComputedStyle(element("#other")).backgroundColor,
+    );
+  });
+
+  // The word stands over whatever the page has at that corner, so the page keeps clear of it
+  it.each([
+    ["Scrawl's field", 800, SCRAWL_PAGE, ".capture-bar"],
+    ["Scrawl's field", 920, SCRAWL_PAGE, ".capture-bar"],
+    ["Scrawl's field", 1024, SCRAWL_PAGE, ".capture-bar"],
+    // Under 1100px the docked panel has taken the list's place, and the words run to that corner
+    ["a note beside its panel", 800, PANEL_PAGE, ".markdown-preview"],
+    ["a note beside its panel", 1099, PANEL_PAGE, ".markdown-preview"],
+    ["a note with its list tucked", 800, TUCKED_PAGE, ".markdown-preview"],
+  ])("keeps %s clear of the word at %ipx", async (_name, width, html, words) => {
+    await page.viewport(width, 768);
+    mountWide(html);
+
+    expect(meet(element(words), element(".foot-word"))).toBe(false);
+  });
+
+  // The line is all there is to see until the pointer is on it
+  it("draws no grip on the line at rest", () => {
+    mountWide();
+    const grip = element(".sheet-grip").getBoundingClientRect();
+
+    expect(getComputedStyle(element(".sheet-grip-bar")).opacity).toBe("0");
+    expect(grip.left + grip.width / 2).toBeCloseTo(300, 0);
   });
 });
 
@@ -309,8 +414,7 @@ describe("the hint layer", () => {
 });
 
 /**
- * Only one status popover hangs off the window. There are two entry points, the status line
- * at the top of the rail (wide window) and the foot of a phone, but both open the same popover.
+ * Only one status popover hangs off the window, over the word at the foot on both widths.
  *
  * The base that hangs it under its anchor (`.popover-anchor { top: 100% }`) cannot be used
  * here. `.app` is the full height of the window, so straight below it is off screen and its
@@ -319,7 +423,6 @@ describe("the hint layer", () => {
 function mountSyncPopover(): HTMLElement {
   document.body.innerHTML = `
     <div class="app">
-      <nav class="library"></nav>
       <div class="app-column">
         <main class="app-main"><div class="view"></div></main>
       </div>
@@ -340,15 +443,13 @@ describe("the sync panel", () => {
     await page.viewport(1280, 800);
   });
 
-  // The rail keeps its places at the foot (library.css): the state, a rare thing, is at its
-  // top, and its details hang straight under it
-  it("opens straight under the library's status line on a wide window", async () => {
+  // Where the board that led to it stood
+  it("opens at the window's foot on a wide window", async () => {
     await page.viewport(1280, 800);
     const rect = mountSyncPopover().getBoundingClientRect();
 
-    expect(rect.top).toBeCloseTo(96, 0);
-    expect(rect.bottom).toBeLessThanOrEqual(800);
-    expect(rect.left).toBeCloseTo(8, 0);
+    expect(rect.left).toBeCloseTo(10, 0);
+    expect(rect.bottom).toBeCloseTo(790, 0);
   });
 
   it("opens inside the window on a phone", async () => {

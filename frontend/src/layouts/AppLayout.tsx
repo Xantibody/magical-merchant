@@ -6,7 +6,7 @@ import Icon from "../components/Icon";
 import CommandPalette from "../components/CommandPalette";
 import Popover from "../components/Popover";
 import SearchField from "../components/SearchField";
-import Library from "../components/Library";
+import KeyPanel from "../components/KeyPanel";
 import QuickJot from "../components/QuickJot";
 import CaptureStandIn from "../components/CaptureStandIn";
 import {
@@ -17,7 +17,7 @@ import {
   watchCaptured,
 } from "../lib/capture-window";
 import SheetGrip from "../components/SheetGrip";
-import { StatusDetails, StatusLinks, faultWords } from "../components/StatusDot";
+import { StatusDetails, StatusLinks, faultWords, stateWords } from "../components/StatusDot";
 import SyncPopover from "../components/SyncPopover";
 import SyncProgressLine from "../components/SyncProgressLine";
 import UndoToast from "../components/UndoToast";
@@ -41,6 +41,8 @@ import {
 } from "../lib/shortcuts";
 import { ROUTES, routeLabel, settingsPage } from "../lib/routes";
 import { footPlaces } from "../lib/foot-places";
+import { placeRows } from "../lib/key-rows";
+import type { KeyRow } from "../lib/key-rows";
 import { ringChoices } from "../lib/ring";
 import { toTop } from "../lib/scrawl-scroll";
 import type { RoutePath } from "../lib/routes";
@@ -180,10 +182,14 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     },
   );
 
-  const openStatus = (trigger: HTMLElement): void => shell.togglePopover("sync", trigger);
   const closeAnd = (run: () => void) => (): void => {
     shell.closePopovers();
     run();
+  };
+  /** The state's details, called by a row that goes away as it is pressed. */
+  const openStatus = (): void => {
+    shell.closePopovers();
+    requestAnimationFrame(() => shell.togglePopover("sync"));
   };
 
   const newNote = (): void => {
@@ -247,8 +253,8 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     requestAnimationFrame(() => shell.togglePopover("calendar"));
   };
 
-  // The ring's petals from a phone's foot and a wide window's shelf (lib/ring.ts keeps their
-  // one order). On Scrawl the line is the field right there
+  // The petals of the word at the foot, held (lib/ring.ts keeps their one order). On Scrawl the
+  // line is the field right there
   const ring = createMemo(() => {
     const onScrawl = isActive(ROUTES.SCRAWL);
     return ringChoices({
@@ -310,15 +316,15 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
    */
   const editingLevel = (): boolean => writing() || (isActive(ROUTES.TEMPLATES) && canGoBack());
   /**
-   * Whether the word at a phone's foot stands. It does on every screen, Settings, Templates and
-   * Browse included: it is the way out of them as it is the way in (P8). Not while writing: the
-   * keyboard has the foot then.
+   * Whether the word at the foot stands. It does on every screen, Settings, Templates and Browse
+   * included: it is the way out of them as it is the way in (P8). On a phone not while writing,
+   * since the keyboard has the foot then; a wide window has the room to keep it.
    */
   const footShown = (): boolean =>
-    !wide() && !editingLevel() && !shell.placesAway() && !shell.paper() && !shell.quickJot();
+    !shell.paper() && (wide() || (!editingLevel() && !shell.placesAway() && !shell.quickJot()));
   /**
-   * What failed, in words, or nothing. A phone draws no state while all is well: saved and
-   * synced is what is expected of it, and the details say when for whoever asks.
+   * What failed, in words, or nothing. No state is drawn while all is well: saved and synced is
+   * what is expected of the app, and the details say when for whoever asks.
    */
   const fault = (): string | undefined =>
     faultWords(shell.saveState().status, sync.status()) || undefined;
@@ -430,7 +436,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
           back: () => shell.backStage()?.() ?? null,
           sheet: () => shell.noteState()?.openSettings(),
           paper: () => shell.setPaper(!shell.paper()),
-          // The page's own levels (writing, the list). The shelf is a rail that never moves
+          // The page's own levels (writing, the list)
           wide: {
             active: wide,
             out: () => shell.pageLevels()?.out() ?? null,
@@ -546,10 +552,14 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   /** The sheet beside a wide window's page (a note's list), which the page's grip moves. */
   const beside = () => shell.pageLevels()?.beside ?? null;
   /**
-   * The word at a phone's foot, pressed: on a level it is the way out, the same as a stroke to
-   * the right; at the top of a surface, the list of everywhere else.
+   * The word at the foot, pressed: the list of everywhere else. On a phone's level it is the way
+   * out instead, the same as a stroke to the right.
    */
-  const pressFoot = (): void => {
+  const pressFoot = (word: HTMLElement): void => {
+    if (wide()) {
+      shell.togglePopover("places", word);
+      return;
+    }
     const out = shell.headerBack();
     if (out) {
       out();
@@ -571,11 +581,26 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       go: goPlace,
       toDate: openCalendar,
       fault: fault(),
-      openFault: () => {
-        shell.closePopovers();
-        requestAnimationFrame(() => shell.togglePopover("sync"));
-      },
+      openFault: openStatus,
     }),
+  );
+  /** A board's rows: whatever is pressed, the board has done its work and goes. */
+  const thenClose = (groups: KeyRow[][]): KeyRow[][] =>
+    groups.map((group) => group.map((row) => ({ ...row, run: closeAnd(row.run) })));
+  const placeBoard = createMemo(() =>
+    thenClose(
+      placeRows({
+        at: location.pathname,
+        go,
+        search: openSearch,
+        newNote,
+        state: {
+          words: stateWords(shell.saveState(), sync.status()),
+          failed: fault() !== undefined,
+        },
+        openState: openStatus,
+      }),
+    ),
   );
 
   return (
@@ -588,17 +613,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       ]}
       ref={appRef}
     >
-      {/* The first of the three panes. A phone has none: its places are behind the foot's word */}
-      <Show when={wide()}>
-        <Library
-          sync={sync.status()}
-          onOpenStatus={openStatus}
-          onGo={(path) => go(path)()}
-          onSearch={openSearch}
-          choices={ring()}
-        />
-      </Show>
-
       <div class="app-column">
         {/* A note's page lies on its list, and the grip at the note's own edge (Workspace hands
             it over) tucks that list under the page; the wrapper adds no box of its own there.
@@ -618,19 +632,19 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             )}
           </Show>
         </Show>
-        {/* A phone has no bar at the top: nothing up there is pressed, so nothing has to be
-            reached for. The page runs to the top edge and fades there (58); every control is
-            at the foot, where the thumb is (foot.css) */}
+        {/* There is no bar at the top on either width: nothing up there is pressed, so nothing
+            has to be reached for. A phone's page runs to the top edge and fades there (58) */}
         <main class="app-main">
           <div class="app-route">
             {props.children}
-            {/* The whole of a phone's chrome: one word, the same on every screen. The places,
-                the search, the way back and a failure are all behind it */}
+            {/* The whole of the chrome: one word, the same on every screen. The places, the
+                search, the way back and a failure are all behind it */}
             <Show when={footShown()}>
               <FootLine
                 word={routeLabel(location.pathname)}
-                out={canGoBack()}
+                out={!wide() && canGoBack()}
                 fault={fault()}
+                open={wide() ? shell.popover() === "places" : undefined}
                 onPress={pressFoot}
                 slot={shell.setPlacesSlot}
                 lift={keyboard()}
@@ -676,6 +690,17 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       </Show>
 
       <SyncProgressLine progress={sync.progress()} />
+
+      {/* A wide window's list of everywhere else, over the word that was pressed for it */}
+      <Popover
+        open={shell.popover() === "places"}
+        onClose={() => shell.closePopovers()}
+        trigger={shell.popoverTrigger}
+        label={t().library.places}
+        class="popover-anchor popover-anchor--places"
+      >
+        <KeyPanel groups={placeBoard()} />
+      </Popover>
 
       {/* One status container hangs off the window, whatever opened it */}
       <Popover

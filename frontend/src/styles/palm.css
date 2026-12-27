@@ -23,20 +23,7 @@
   }
 }
 
-/* ---------------- a page's name is said once (a phone's) ---------------- */
-
-/* The word at the foot is the page's name, so no page says it again in large type */
 @media (max-width: 767px) {
-  .settings .settings-title,
-  .browse .browse-title {
-    display: none;
-  }
-
-  /* Templates' wide head (its name, + new) gives way to that word and the + beside it */
-  .workspace.templates .list-pane-head {
-    display: none;
-  }
-
   /* The rows start where every list's do, and clear the line at the foot */
   .workspace.templates .list-scroll {
     padding: 24px 0 96px;
@@ -219,7 +206,6 @@
 .app--paper .compose-fab,
 .app--paper .palm-actions,
 .app--paper .note-strip,
-.app--paper .library,
 .app--paper .list-pane,
 .app--paper .scrawl-newest {
   display: none;
@@ -289,62 +275,46 @@
   flex-shrink: 0;
 }
 
-/* ---------------- a wide window: sheets lying on the shelf (20, 60, 25) ---------------- */
+/* ---------------- a wide window: one page, parted by one line ---------------- */
 
-/* The same stack a phone holds one sheet of at a time, laid out flat: the shelf is the ground,
-   the list and the page are sheets lying on it, the page on top. A note with its list beside
-   it has one grip on its left edge to push it over the list or pull it back; two fingers on a
-   trackpad do the same (palm-gestures.ts). The gaps between them are the ground showing through */
+/* The list and the page are one ground, and the line between them is all that parts them. It
+   stands at the same place on every screen that has a list (Note, Codex, Templates, Browse,
+   Settings), so a move between them moves nothing but the words. Scrawl has no list, and so no
+   line. A note's list goes under its page by the grip on the line, or by two fingers on a
+   trackpad (palm-gestures.ts) */
 @media (min-width: 768px) {
-  .app {
-    background: var(--app-ground);
-  }
-
-  .app > .library {
-    background: transparent;
-    border-right: none;
-  }
-
-  .app-column {
-    box-sizing: border-box;
-    padding: 10px 10px 10px 14px;
-  }
-
-  .app-route > .scrawl,
-  .app-route > .settings,
-  .app-route > .browse,
   .workspace > .list-pane,
+  .browse-facets,
+  .settings-nav {
+    box-sizing: border-box;
+    width: var(--list-w);
+    border-right: 1px solid var(--app-rule);
+  }
+
+  /* What is slid over the list carries the page's ground with it */
   .workspace > .detail-pane {
     background: var(--app-surface);
-    border-radius: 14px;
-  }
-
-  /* Rows and sticky headings carry the sheet's own ground, so its corners stay round */
-  .app-route > .scrawl,
-  .workspace > .list-pane {
-    overflow: hidden;
-  }
-
-  .workspace {
-    gap: 12px;
-  }
-
-  .workspace > .list-pane {
-    border-right: none;
-  }
-
-  .workspace > .list-pane .list-group-label {
-    background: var(--app-surface);
-  }
-
-  /* The page lies on top: the one sheet that wears the shadow */
-  .workspace > .detail-pane {
-    box-shadow: var(--shadow-pop);
   }
 
   /* Tucked, the list lies under the note, which takes its room */
   .workspace--tucked > .list-pane {
     display: none;
+  }
+}
+
+/* Between these widths the page's own column comes down to where the word at the foot stands, once
+   no list keeps them apart. The word gets a row of its own there */
+@media (min-width: 768px) and (max-width: 920px) {
+  .scrawl,
+  .workspace--tucked .detail-panes {
+    margin-bottom: var(--foot-h);
+  }
+}
+
+/* A docked panel sends the list away under 1100px (workspace.css), with the same end */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .detail-pane--panel .detail-panes {
+    margin-bottom: var(--foot-h);
   }
 }
 
@@ -358,10 +328,12 @@
 }
 
 @media (min-width: 768px) {
-  /* A handle, not a line: something a pointer takes hold of. Faint at rest, plain on hover */
+  /* On the line itself, half way down. The line is all there is to see until a pointer comes
+     near; then it thickens into something to take hold of */
   .sheet-grip {
     position: absolute;
     top: 50%;
+    left: -7px;
     z-index: 30;
     display: flex;
     align-items: center;
@@ -380,33 +352,30 @@
     cursor: grabbing;
   }
 
+  /* Tucked, the line is gone with the list and the grip waits at the window's edge */
+  .workspace--tucked .sheet-grip {
+    left: 0;
+  }
+
   .sheet-grip-bar {
     width: 4px;
     height: 40px;
     border-radius: 2px;
     background: var(--app-text-faint);
+    opacity: 0;
+    transition: opacity 120ms var(--app-ease);
   }
 
   .sheet-grip:hover .sheet-grip-bar,
   .sheet-grip:focus-visible .sheet-grip-bar {
-    background: var(--app-text-muted);
-  }
-
-  /* On a note's page, in the ground at its left: beside the list while it is out, beside the
-     shelf once the list is under the note. It is the only grip, so it never needs moving clear */
-  .sheet-grip--list {
-    left: -13px;
+    opacity: 1;
   }
 }
 
-@media (min-width: 768px) {
-  /* The strip is the top of the note's sheet: it follows the sheet's rounded corner */
-  .workspace > .detail-pane > .note-strip {
-    border-top-left-radius: 14px;
-  }
-
-  .workspace > .detail-pane:not(.detail-pane--panel) > .note-strip {
-    border-top-right-radius: 14px;
+/* A finger has nothing to come near with, so the bar is there to be found */
+@media (min-width: 768px) and (hover: none) {
+  .sheet-grip-bar {
+    opacity: 0.6;
   }
 }
 
@@ -418,13 +387,6 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-  }
-}
-
-@media (min-width: 768px) {
-  /* The search field lies over the page as one more sheet, the same shape as the one under it */
-  .app-main > .search {
-    border-radius: 14px;
   }
 }
 

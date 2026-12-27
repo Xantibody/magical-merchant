@@ -9,13 +9,11 @@ import TemplatePicker from "./TemplatePicker";
 import { closeSwipedRows, createArmed } from "../lib/palm-gestures";
 import type { NoteKind, Template } from "../lib/commands";
 import { t } from "../lib/i18n";
-import { itemTitle, noteRowStamp, stepNote } from "../lib/items";
-import { createWide } from "../lib/media";
+import { itemTitle, stepNote } from "../lib/items";
 import { ringChoices } from "../lib/ring";
 import type { ItemGroup, NoteItem } from "../lib/items";
 import { MODE_LABELS, ROUTES } from "../lib/routes";
 import { useShell } from "../lib/shell";
-import { shortcutLabel } from "../lib/shortcuts";
 
 /**
  * The keys that move to the neighbouring row, and their direction through `items` (newest
@@ -24,7 +22,7 @@ import { shortcutLabel } from "../lib/shortcuts";
 const LIST_STEP_KEYS: Readonly<Record<string, 1 | -1>> = { ArrowUp: -1, ArrowDown: 1 };
 
 interface NoteListProps {
-  /** Which surface. A Codex row carries its version count; only a Note offers templates. */
+  /** Which surface: it decides what a new one is and what stands behind a row. */
   kind: NoteKind;
   groups: ItemGroup[];
   /** The surface's notes in list order. Up and Down step through them. */
@@ -32,8 +30,6 @@ interface NoteListProps {
   /** The note being looked at. Undefined while there is none. */
   selectedId: string | undefined;
   templates: Template[];
-  /** The day a row's stamp is measured from: today's notes show the time, older ones the date. */
-  today: Date;
   onSelect: (item: NoteItem) => void;
   /**
    * Up or Down moved to the neighboring row. The focus has already moved; the selection follows
@@ -68,56 +64,27 @@ function EmptyNotes(props: { kind: NoteKind }): JSX.Element {
   );
 }
 
-/**
- * The folded-corner page at the right end of a list row, left of the date. The version count sits
- * inside. The frame's color says "no versions / has versions / the draft has moved on". No words
- * are added: the row stays one line.
- */
-function PageMark(props: { count: number; dirty: boolean }): JSX.Element {
-  const state = (): "none" | "clean" | "dirty" => {
-    if (props.count === 0) {
-      return "none";
-    }
-    return props.dirty ? "dirty" : "clean";
-  };
-  return (
-    <span
-      class="page-mark"
-      data-state={state()}
-      title={t().codex.pageMark(props.count, props.dirty)}
-      aria-hidden="true"
-    >
-      <span class="page-mark-face" />
-      <Show when={props.count > 0}>
-        <span class="page-mark-fold" />
-        <span class="page-mark-count">{props.count}</span>
-      </Show>
-    </span>
-  );
-}
-
 /** What the + says: it blooms the ring, and carried it adds to a note. */
 function plusLabel(): string {
   return `${t().reach.ring} · ${t().reach.dragPlus}`;
 }
 
 /**
- * The list of Note and Codex: the middle pane of three on a wide window, a page of its own on a
- * phone. It reads as Scrawl does, newest first from the top. A phone's rows are their titles under
- * the month they were made in and nothing more: the day and the version count are said by the
- * note's sheet, and a wide window has the room to say them here. What is pressed stays at the
- * foot, the + that blooms the ring. Which popover is open is the app's, so it reads that from the
- * shell; what a press does to the selection is the surface's, so it hands that back.
+ * The list of Note and Codex: beside the page on a wide window, a page of its own on a phone. It
+ * reads as Scrawl does, newest first from the top. The rows are their titles under the month they
+ * were made in and nothing more: the day, the tags and the version count are kept, and said by the
+ * note's panel. What is pressed stays at the foot, the + that blooms the ring. Which popover is
+ * open is the app's, so it reads that from the shell; what a press does to the selection is the
+ * surface's, so it hands that back.
  */
 export default function NoteList(props: NoteListProps): JSX.Element {
   const shell = useShell();
-  const wide = createWide();
 
   let listScrollRef: HTMLDivElement | undefined;
   /** The + that opened the ring: the template sheet hangs from it, and a press on it is not outside. */
   let menuTrigger: HTMLButtonElement | undefined;
 
-  /** The surface's own name: a wide window's foot says it, and the + of either width. */
+  /** The surface's own name, said by a phone's + to whoever cannot see the word at the foot. */
   const name = (): string => MODE_LABELS[props.kind === "codex" ? ROUTES.CODEX : ROUTES.NOTES];
 
   /**
@@ -186,7 +153,7 @@ export default function NoteList(props: NoteListProps): JSX.Element {
     props.onStep(next);
   };
 
-  /** The + on either width: a wide window's "+ new" at the list's foot, a phone's round one. */
+  /** The + on either width: at the list's foot beside a page, on the foot's line on a phone. */
   const plusPress = {
     ...ring.handlers,
     onPointerDown: (e: PointerEvent & { currentTarget: HTMLElement }): void => {
@@ -303,26 +270,12 @@ export default function NoteList(props: NoteListProps): JSX.Element {
                             "list-row swipe-face",
                             {
                               "list-row--selected": props.selectedId === item.id,
-                              "list-row--codex": props.kind === "codex",
                             },
                           ]}
                           data-id={item.id}
                           onClick={() => props.onSelect(item as NoteItem)}
                         >
                           <span class="list-row-title">{itemTitle(item)}</span>
-                          {/* Only a Codex row puts the version count on a folded-corner page.
-                              The first of the differences from Note */}
-                          <Show when={wide() && props.kind === "codex"}>
-                            <PageMark
-                              count={(item as NoteItem).versionCount ?? 0}
-                              dirty={(item as NoteItem).dirty ?? false}
-                            />
-                          </Show>
-                          <Show when={wide()}>
-                            <span class="list-row-stamp">
-                              {noteRowStamp(item as NoteItem, props.today)}
-                            </span>
-                          </Show>
                         </button>
                       </div>
                     );
@@ -334,26 +287,19 @@ export default function NoteList(props: NoteListProps): JSX.Element {
         </Show>
       </div>
 
-      {/* A wide window's foot of the list sheet: its name and the + the ring blooms from. The
-          + is "new" on both widths, so ⌘N's badge stands on it (a Note's only: ⌘N makes a
-          Note, and pressing it on the Codex surface would make something else elsewhere) */}
-      <div class="list-pane-head list-pane-foot">
-        <span class="list-pane-title">{name()}</span>
-        <div class="list-pane-actions">
-          <button
-            type="button"
-            class="new-note ring-trigger"
-            title={plusLabel()}
-            aria-label={t().notes.new}
-            aria-haspopup="menu"
-            aria-expanded={ring.open() ? "true" : "false"}
-            data-hint-key={props.kind === "codex" ? undefined : shortcutLabel("newNote")}
-            {...plusPress}
-          >
-            <Icon name="plus" size={12} />
-            {t().notes.new}
-          </button>
-        </div>
+      {/* A wide window's +, at the other end of the row the place's word stands on (FootLine) */}
+      <div class="list-pane-foot">
+        <button
+          type="button"
+          class="new-note ring-trigger"
+          title={plusLabel()}
+          aria-label={t().notes.new}
+          aria-haspopup="menu"
+          aria-expanded={ring.open() ? "true" : "false"}
+          {...plusPress}
+        >
+          <Icon name="plus" size={18} />
+        </button>
       </div>
 
       {/* A phone's +, low on the right where the thumb is (R2), opposite the place's word */}

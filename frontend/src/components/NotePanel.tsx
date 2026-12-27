@@ -410,7 +410,7 @@ export default function NotePanel(props: NotePanelProps): JSX.Element {
           <div class={["note-panel-head", { "note-panel-head--tabs": props.kind === "codex" }]}>
             <Show
               when={props.kind === "codex"}
-              fallback={<span class="list-pane-title">{label()}</span>}
+              fallback={<span class="note-panel-title">{label()}</span>}
             >
               {tabs()}
             </Show>

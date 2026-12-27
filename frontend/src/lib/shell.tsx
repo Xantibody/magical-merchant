@@ -50,7 +50,7 @@ export interface NoteState {
 /**
  * A wide window's levels beside the page, as the page knows them (Workspace: writing over
  * reading, the list beside the note). Each answers what one more step would do, or null when
- * there is no such step here. The shelf is not among them: it is a rail that never moves.
+ * there is no such step here.
  */
 interface PageLevels {
   /** One level out: writing back to reading, a tucked list back beside the note. */
@@ -58,9 +58,9 @@ interface PageLevels {
   /** The mirror: the level beside the page tucked under it. */
   cover: () => (() => void) | null;
   /**
-   * The sheet lying between the page and the shelf (a note's list), which the page's one grip
-   * moves; the grip stands on `edge`, the page's own left side. Without it there is no grip:
-   * nothing lies beside the page for one to move.
+   * The list beside the page, which the page's one grip moves; the grip stands on `edge`, the
+   * page's own left side. Without it there is no grip: nothing lies beside the page for one to
+   * move.
    */
   beside?: {
     tucked: () => boolean;
@@ -77,7 +77,7 @@ interface SearchSeed {
 }
 
 /** Only one popover can be open at a time. */
-type PopoverName = "sync" | "calendar" | "new-note-menu" | null;
+type PopoverName = "places" | "sync" | "calendar" | "new-note-menu" | null;
 
 interface Toast {
   message: string;
