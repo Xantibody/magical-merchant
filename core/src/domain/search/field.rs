@@ -65,17 +65,17 @@ pub struct SearchFilter {
 }
 
 impl SearchFilter {
-    fn is_empty(&self) -> bool {
+    pub(super) fn is_empty(&self) -> bool {
         *self == Self::default()
     }
 
-    fn takes(&self, kind: HitKind) -> bool {
+    pub(super) fn takes(&self, kind: HitKind) -> bool {
         self.kind.is_none_or(|wanted| wanted == kind)
     }
 
     /// A note whose frontmatter has no time cannot be placed in a period, so naming one
     /// drops it. Browse treats it the same way.
-    fn covers(&self, date: Option<Day>) -> bool {
+    pub(super) fn covers(&self, date: Option<Day>) -> bool {
         if self.from.is_none() && self.to.is_none() {
             return true;
         }

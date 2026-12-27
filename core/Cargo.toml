@@ -16,6 +16,9 @@ autobenches = false
 # 端末を計って Context を埋める部分 (services::os と domain::device::probe)。書き込みの入り口
 # だけが要るもので、ノートを読み書きするだけなら hostname も battery も要らない。
 device-probe = ["dep:battery", "dep:hostname"]
+# The search for an agent (the CLI's MCP server) and the reading of one section. The app has
+# neither, and the segmenter's dictionaries are megabytes.
+search-by-score = ["dep:icu_segmenter", "dep:pulldown-cmark"]
 # HTTP を話す同期エンジン。Android の JNI ビルド (widget) と MCP-only の CLI は
 # ノートを読み書きするだけなので、reqwest / keyring を引き込まないでいられるよう
 # 既定では外している。
@@ -58,6 +61,10 @@ thiserror = "2"
 
 # ── device-probe only ──
 hostname = { version = "0.4", optional = true }
+
+# ── search-by-score only ──
+icu_segmenter = { version = "2.2", optional = true }
+pulldown-cmark = { version = "0.13", default-features = false, optional = true }
 
 # ── sync-client only ──
 base64 = { version = "0.23", optional = true }

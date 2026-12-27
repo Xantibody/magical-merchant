@@ -63,7 +63,7 @@ core/src/
   lib.rs           the three layers, then the re-exported names (utils, then domain)
   domain/
     data.rs        where data/ is; each kind's directory hangs off it
-    note/          file, id, kind, merge (two copies of a note), revision, row
+    note/          file, id, kind, merge (two copies of a note), revision, row, section
                    + create, open, list, edit, details, delete, history, conflicts, repair
     codex/         version
                    + draft, commit, compare, restore, promote
@@ -75,7 +75,8 @@ core/src/
                    + register, lookup
     tags/          tag (the #tag rules)
                    + usage (counting over all records)
-    search/       field (the search field)
+    search/        score (how well a text fits some words)
+                   + field (the search field), by_score (the MCP server's search)
     browse.rs      Browse
     backlinks.rs   records pointing here
     device/        context, place
@@ -113,6 +114,10 @@ Imports between things inside `domain/`:
   the rule file `tags/tag.rs`, which the note list row uses; the counting in
   `tags/usage.rs` scans every note, which is why `tags/` is a directory
   rather than one file.
+- `search/by_score.rs` is for a reader who cannot scroll, an agent: the best match
+  first instead of the newest. It and `note/section.rs` sit behind the
+  `search-by-score` feature, which only the CLI turns on, so the app carries
+  neither the word segmenter's dictionaries nor the Markdown parser.
 - `device/` is where and with what a record was written. Its rule files are
   `context.rs` (the device block a record keeps, split into the day file's
   head and each line's tail, the entry point that wrote it, and how the
