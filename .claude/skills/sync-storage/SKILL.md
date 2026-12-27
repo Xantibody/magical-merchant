@@ -127,8 +127,9 @@ this is what a change must not break. The code is `core/src/domain/sync/`
   the bucket is told once per launch); `no-key` is one that was connected and
   has no secret, or whose key the bucket refused: the word at the foot gets a
   red mark (`faultWords`) and a toast says so once on the way in
-  (`syncAlertText`); the popover never opens itself (ADR 0011). It leads to
-  `settingsPage("sync")` (`/settings?page=sync`), which Settings reads at open
+  (`syncAlertText`); no sheet opens itself (ADR 0011). The reason, at the top of
+  the places, leads to `CONNECTION_ROUTE` (`/settings?ask=connection`,
+  `lib/routes.ts`), which Settings reads at open and raises the bucket's sheet
 - **A connection is four values** (`connection.rs`): the bucket's URL, its
   region, the key's ID and its secret. The first three are in
   `sync-config.json`, which Nix may write; the secret never is (`key.rs`: the

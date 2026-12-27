@@ -6,93 +6,86 @@ and in Japanese.
 
 ## Getting around
 
-The page has the whole window. At its foot, on the left, stands one word: the
-name of the place you are in. On a wide window (768px and up) pressing it opens
-a board of everything else — Scrawl, Note, Codex, 絞る, 探す, 新規 Note, and how
-the save and the sync stand — each with its key; holding ⌘ calls the same board
-without a press (see [Keyboard](#keyboard)). One line parts the list from the
-page, and it stands at the same place on every screen that has a list. A phone
-has no header either; the word at its foot lists its places (see
-[Mobile](#mobile)).
+What is open is the page and one word at its foot, on the left: the name of the
+place you are in. Everything else the app knows is a press away and is not drawn
+until it is asked for.
 
-Every list reads the same way, newest first from the top: Scrawl, the Note
-and Codex lists, Browse's records and the search field's results.
+Pressing the word raises a sheet with the three places, Codex, Note and Scrawl,
+the one you are on in bold. Beside 閉じる stand the three things that are not
+places: 探す, 作る and 設定. On a wide window (768px and up) a Note's, a Codex's
+or a template's list stands over the places on the same sheet, so the page is
+the note alone. `⌘\` calls the same sheet.
 
-### The ring — one way to make a record
+![The places, with the list of Notes over them](images/places.png)
 
-Pressing a list's + or holding the word at the foot
-opens a fan of labelled pills out of it: a line to Scrawl
-(ここに書く on Scrawl itself, where the field is right there, Scrawl に 1 行
-anywhere else), Note を作る, Codex を作る, テンプレートから. Slide onto one and
-let go, or let go first and tap. It is the one way to make a record from
-anywhere, and the choices keep their order whichever control opened it.
+Whatever is called up is that one sheet: what can be made, a note's own
+actions, the versions, the settings, a search. It has words from the left edge
+down, each a thing to press, and 閉じる, Esc or a press on the page puts it
+away.
 
-![The ring, opened from a list's +](images/ring.png)
+Every list reads the same way, newest first from the top: Scrawl, the lists of
+Notes, Codexes and templates, and what a search found.
+
+### Making something
+
+作る lists what can be made: テンプレートから作る, Codex を作る, Note を作る and
+Scrawl に 1 行. Holding the word at the foot lists the same from any screen, and
+a phone's list has 作る beside its name. Slide onto one and let go, or let go
+first and tap.
+
+![What can be made](images/make.png)
 
 ## Scrawl — a journal that captures first
 
 Scrawl (formerly Timeline) is a single-column, day-grouped journal that reads
 newest first: today at the top, older days below. The input field at the foot
 of the page is always ready: type, send, and the entry lands at the top of
-today with a timestamp. Entries record the device context they were written
-in (device, network, battery, and a place name resolved from the coordinate).
-Tags typed as `#tag` gather as chips in a band just over the field; pressing
-one opens the search field with that tag, so the journal itself never filters,
-and while a line is being typed it joins the line instead. The calendar at the
-band's end jumps to any recorded day, the thumb on the right edge scrubs
-through them, and the line's `/` menu (探す · Note を作る · 日付へ)
-reaches the same places without leaving the keyboard — it answers to those
-row names only, so `/tmp` stays a record.
+today.
+
+What is on the page is the day and your words. When, where and on what an entry
+was written (device, network, battery, and a place name resolved from the
+coordinate) is recorded with it and said once you press it, with コピー,
+Note にする, 選択 and 削除. A line just sent can be taken back for a few seconds.
+
+While a `#tag` is being typed, the tags you have used before are listed over
+the field. A `/` at the start of the line lists 探す and Note を作る; it answers
+to those row names only, so `/tmp` stays a record. A thumb on the right edge,
+seen while the list moves, travels through every recorded day.
 
 ![Scrawl](images/scrawl.png)
 
-In the same band, a **weekly digest** appears once per week: one line saying
-how many entries on how many days and — when that day has entries — a jump to
-_one year ago today_. Dismissing it hides it for the rest of the week, per
-device.
-
 Records are read-only: an entry can be copied, deleted, or grown into a Note,
 but never rewritten. Notes and Codexes sit among the entries of the day they
-were made, as a filled dot and a bold title — unless the chip under the entry
-they grew from already leads to them.
+were made, by their titles and with which of the two they are — unless a
+pressed entry already leads to them.
 
 ### Mobile
 
-On a phone the screen holds what you wrote, and a tool is not there until it is
-called. Scrawl is the day and the lines under it; pressing a line says when,
-where and on what it was written, with コピー, Note にする, 選択 and 削除. A
-Note or Codex list is the titles under the month they were made in, and an open
-note is its title and its text; the day, the tags, the versions and the map are
-in the sheet behind its `…`.
-
-At the foot stands one word, the name of the place. Pressing it lists all the
-others — Scrawl, Note, Codex, 絞る, a date to jump to, テンプレート, 設定 —
-over the search field. On a level — an open note, a Settings page — it reads ‹
-and goes one back instead. On Scrawl the input field stands after it, and the
-tags come up over the field while a line is being typed. At the lower right a
-list has its +, and a note its `…` and the pencil.
+A phone has the same page and the same word. A Note or Codex list is a page of
+its own there, the titles under the month they were made in, and a note opens
+over it. On a level — an open note, Settings — the word reads ‹ and goes one
+back instead of raising the places.
 
 Nothing says that all is well. When a save or a sync fails, the word carries a
-red mark and the list it opens starts with the reason. The details of a sync
-that went well are in Settings, under 自動同期. The weekly digest and the count
-of the day are a wide window's.
+red mark and the places start with the reason. How the last sync went is in
+Settings, under 同期.
 
 ![Scrawl on a phone](images/mobile-scrawl.png)
 ![A note on a phone](images/mobile-note.png)
 
-Strokes do what the buttons do: one to the right goes a level back, one to
-the left opens a row's actions, and one up on the bar raises the note's
-sheet; Android's back peels the same layers. Every stroke has a visible
-control that does the same, so none of them has to be found by accident.
+Strokes do what the words do: one to the right goes a level back, one to the
+left opens a row's actions, and one up on the foot raises the note's sheet;
+Android's back peels the same layers. Every stroke has a visible control that
+does the same, so none of them has to be found by accident.
 
 ### Promote an entry into a note
 
-When a quick capture grows into something bigger, promote it: hover an entry
-(PC), or long-press it or stroke it to the left (touch), and choose
-Note にする. The app asks first, and the record stays in Scrawl as it was. A
+When a quick capture grows into something bigger, promote it: press the entry
+and choose Note にする (on a phone, holding the entry or a stroke to the left
+does the same). The app asks first, and the record stays in Scrawl as it was. A
 new note opens ready to write, carrying the entry text and tags. The note's
-frontmatter records the origin entry, and Scrawl shows a chip (📄 title →)
-under that entry linking to the note — derived on every render, so reordering
+frontmatter records the origin entry, and pressing that entry shows the note
+under it, with 外す to let the two go — derived on every render, so reordering
 or deleting entries never breaks the link.
 
 ### A line from outside the app
@@ -105,93 +98,80 @@ window at all, which is what a Shortcut run from Spotlight opens. On Android
 the launcher icon held down offers Scrawl に 1 行 and 新しい Note, and Share
 hands text from another app to Scrawl; the line and the shared text both go
 through the sheet the capture widget opens, without starting the app. The key
-and the link are shown, and can be tried, in Settings → 記録 under
-アプリの外から.
+and the link are shown, and can be tried, in Settings → アプリの外から.
 
 ## Note — a Typora-style Markdown workspace
 
-Note (formerly Notes) holds plain Markdown files. The **list** stands beside
-the page: the titles under the month they were made in, the newest at the top
-as on Scrawl, with the open one in bold. The grip on the line between them, or
-`⌘\`, tucks it under the page to read wide and brings it back. On a phone the
-list is the page, and a note opens over it. A note opens
-in the **viewer**: the title as a heading, the rendered body, then the records
-pointing here. When it was made and its tags are in the note's panel.
+Note (formerly Notes) holds plain Markdown files. A note opens in the
+**viewer**: the title as a heading and the rendered body, and nothing else on
+the page. The list, the titles under the month they were made in, is a phone's
+first page and a wide window's places (`⌘\`). What can be done with the open
+note is two words beside the one at the foot, 書く and `…`; a wide window shows
+them when the pointer comes to the foot.
 
-Enter, `e`, a double click or 書く on the board ⌘ calls opens the
-**writing screen**: the Milkdown editor under a **title field** that _is_ the
-body's leading `# heading` — there is no separate title in the frontmatter,
-so the file stays readable in any Markdown tool and the heading can never
-drift from the title. Esc or the check comes back to the viewer, and the URL
-carries which one you are on (`edit=1`), so back and forward move between
-them. Saving is automatic (debounced), and the first content-changing save of
-a session keeps the pre-edit body on the device, so 編集前に戻す (`⌘⇧R`) can
-undo an accidental edit — press it again to swap back. It sits in the note's
-panel, and in a wide window's status details whenever there is something to go
-back to.
+書く, Enter, `e` or a double click opens the **writing screen**: the Milkdown
+editor under a **title field** that _is_ the body's leading `# heading` — there
+is no separate title in the frontmatter, so the file stays readable in any
+Markdown tool and the heading can never drift from the title. Esc or 完了 comes
+back to the viewer, and the URL carries which one you are on (`edit=1`), so
+back and forward move between them. Saving is automatic (debounced), and the
+first content-changing save of a session keeps the pre-edit body on the device,
+so 編集前に戻す (`⌘⇧R`) can undo an accidental edit — press it again to swap
+back.
 
-Note-level settings and actions live in a **panel at the right edge**,
-because none of it is used often enough to sit in the way of writing. `⌘.`, or
-the `…` in the strip of buttons over the page, docks it so the body makes room;
-the writing screen has no way into it. The strip itself is only seen while the
-pointer is up there or the panel is open. The panel holds the tags, the view
-switches
-(マップ, 紙だけ, and 記入例 for a note from a template), the note's details,
-and the rare actions: revert, Codex にする and delete — the last two a held
-press rather than a click, so neither happens by accident. 紙だけ leaves the
-page alone on the screen, without the list, the strip or the word, until
-操作を戻す brings them back. On a phone the panel is a sheet that rises from
-the foot.
+Everything a note keeps, and everything that can be done to it, is on the
+**note's sheet**: `…`, or `⌘.`. It holds the tags, 詳細, ここを指す記録, マップ,
+記入例 for a note from a template, 紙だけ, 編集前に戻す, Codex にする and 削除 —
+the last two a held press rather than a click, so neither happens by accident.
+A row is there only while pressing it would do something. 紙だけ leaves the page
+alone on the screen, without even the word, until 操作を戻す brings it back.
 
-![The note panel docked beside a note](images/note-panel.png)
+![A note's sheet](images/note-sheet.png)
 
 Nothing on the page says that all is well, on either width. When a save or a
-sync fails, the word at the foot carries a red mark. The last row of the board
-that word opens says how both stand, and pressing it opens the details: the
-save time, every state that is on — press one to open the panel on its switch —
-and the sync. Being out of reach of the bucket is not a failure: what you
-wrote is on the device, and it syncs once the bucket can be reached.
+sync fails, the word at the foot carries a red mark, and the places open with
+the reason, which leads to the details. Being out of reach of the bucket is not
+a failure: what you wrote is on the device, and it syncs once the bucket can be
+reached.
 
-Tags are edited in the panel: chips, with the tags you have used before
-offered as you type. A `#tag` written in the body shows there without an ×; it
-lives in the body and is removed there.
+Tags are edited on the sheet, with the tags you have used before offered as you
+type. A `#tag` written in the body shows there without an ×; it lives in the
+body and is removed there.
 
-The panel's 詳細 (`⌘⇧I`) is where a note's records live: the creation time
-(editable), the device context it was captured on, and — once the body has
-been rewritten at least once — the **update time**. Creation time is
-pinned to the filename order, so the update time is the only place a rewrite
-shows up. Changing metadata or the view mode is not a rewrite and leaves it
-alone.
+詳細 (`⌘⇧I`) unfolds where a note's records live: the creation time (editable),
+the device context it was captured on, and — once the body has been rewritten
+at least once — the **update time**. Creation time is pinned to the filename
+order, so the update time is the only place a rewrite shows up. Changing
+metadata or the view mode is not a rewrite and leaves it alone.
 
 There is no read-only mode to park a note in: every note opens as a rendered
 page and is written only after you ask. A frontmatter `view: preview` left by
 an older release stays in the file and now means nothing more than the
 default.
 
-![The writing screen, with its format bar at the foot](images/editor-links.png)
+![The writing screen](images/editor-links.png)
 
-The writing screen's **format bar** floats at the foot of the page, over the
-keyboard on a phone: lists, a checklist, indent and outdent, a link to a
-record, a code block, a table, and the check that goes back to the viewer.
-Its table button inserts a table at the cursor. Inside a table a button
-stands beside the selected row; opening its menu highlights the target
-row and column, including when inserting in the middle of a table. Inside a
-cell, the same menu adds or deletes rows and columns, aligns a column,
-exits the table, or deletes it. Undo is available in the menu on phones as
-well as through the usual keyboard shortcut. The header and the last body
-row are protected; delete the whole table when it is no longer needed.
-Tab and Shift-Tab move between cells, and Tab in the last cell adds a row.
-Enter moves below the table; Shift-Enter adds a line break within a cell.
+The writing screen's **format bar** is at the foot, over the keyboard on a
+phone: lists, a checklist, indent and outdent, a link to a record, a code
+block, a table, and 完了. A wide window shows it when the pointer comes to the
+foot. Its table button inserts a table at the cursor; inside one it raises the
+table's sheet, which adds or deletes rows and columns, aligns a column, leaves
+the table or deletes it, with the row and the column it would act on marked in
+the text. The header and the last body row are protected; delete the whole
+table when it is no longer needed. Tab and Shift-Tab move between cells, and
+Tab in the last cell adds a row. Enter moves below the table; Shift-Enter adds
+a line break within a cell.
 
 Code blocks are highlighted with Shiki; a ` ```diff ` fence colours its `+`
-and `-` lines instead. ` ```mermaid ` fences render as diagrams, and a leading
-`%% caption: …` comment inside the fence becomes the figure's caption —
-mermaid skips `%%` lines, so the note still draws anywhere else. Hovering a
-code block or a figure reveals a small toolbar: copy the code, or open the
-diagram full screen and save it as SVG or PNG (the file is named after the
-note and the diagram's position). The full-screen view zooms around the
-cursor with the wheel or a pinch, drags to pan, and closes with Esc. A
-per-note **map** — the panel's マップ switch (`⌘⇧M`), frontmatter `view: mindmap` —
+and `-` lines instead. コピー appears over a code block while the pointer is on
+it. ` ```mermaid ` fences render as diagrams, and a leading `%% caption: …`
+comment inside the fence becomes the figure's caption — mermaid skips `%%`
+lines, so the note still draws anywhere else. Pressing a diagram raises it to
+the whole window, to zoom around the cursor with the wheel or a pinch, drag, or
+save as SVG or PNG (the file is named after the note and the diagram's
+position).
+
+A per-note **map** — マップ on the sheet (`⌘⇧M`), frontmatter `view: mindmap` —
 turns the heading and list structure into a markmap. It is laid _alongside_
 the body rather than in place of it, so the text you are reading it against
 stays on screen; only below 1100px, where there is no room for two, does it
@@ -203,21 +183,20 @@ The map itself is the same on either surface, Note or Codex.
 
 ## Note links and backlinks
 
-Type `[[` in the editor and an autocomplete popup offers your notes. The
-stored form is `[[YYYYMMDD_HHMMSS]]` — the filename is an immutable ID, so
+Type `[[` in the editor and your notes are listed by the line you are writing.
+The stored form is `[[YYYYMMDD_HHMMSS]]` — the filename is an immutable ID, so
 links survive title changes. The editor and the viewer render links as the
 target's current title. Pressing one while reading does not leave the page:
-the record it points to is shown beside it — lifted over it on a phone — with
-開く to go there. Write
+the record it points to is raised over it, with 開く to go there. Write
 `[[YYYYMMDD_HHMMSS|display text]]` when the title does not fit the sentence —
 the link still points at the same note. A link whose target is gone stays
 visible as its raw stored form rather than pretending to be a note.
 
 ![A pressed link shows the record it points to](images/note-links.png)
 
-Every note shows the records that link to it — other notes and Scrawl
-entries alike — under ここを指す記録 at the end of the page. Backlinks are
-derived by scanning at read time; there is no index to corrupt or sync.
+A note that other records link to — other notes and Scrawl entries alike —
+has them under ここを指す記録 on its sheet. Backlinks are derived by scanning at
+read time; there is no index to corrupt or sync.
 
 ![The records that point at a note](images/backlinks.png)
 
@@ -225,7 +204,7 @@ derived by scanning at read time; there is no index to corrupt or sync.
 
 Some notes are never finished: a reading log, a project journal, a page you
 keep adding to. Codex is its own surface (`⌘3`, `/codex`) for exactly
-those. Any Note becomes a Codex from its panel; the file keeps its ID and
+those. Any Note becomes a Codex from its sheet; the file keeps its ID and
 every link to it, it just moves from `data/notes/` to `data/codex/`. The move
 is one-way — a Codex is defined by the history it accumulates, and that
 history has nowhere to go if the document turns back into a plain Note.
@@ -233,36 +212,27 @@ history has nowhere to go if the document turns back into a plain Note.
 A Codex opens the same way as a Note — the same viewer, the same writing
 screen on Enter, the same autosave. What it adds is on purpose: the body is a
 draft until you commit a version, and the versions travel with the file
-through sync, so the history is the same on every device.
+through sync, so the history is the same on every device. Its sheet has two
+rows more, 版を刻む while the draft has moved on since the newest version, with
+how far (`+312 B`), and 履歴.
 
-A Codex reads like a Note until you ask, and what tells them apart is in the
-panel. It gets a second tab, 履歴, topped by how often you commit: 9 か月で 4 回
-刻んだ ("4 versions in 9 months"). The version list is in there, and how far the
-draft has travelled — 版 4 から +312 B ("+312 B since v4"), 版 4 when it matches
-the newest version, 版なし before the first — is in the status details as well.
-
-Nothing is committed for you, and committing asks nothing of you. 版を刻む —
-in the panel, and in a wide window's status details whenever the draft has
-moved on (`⌘⇧K`) — flushes whatever save is still in flight and writes the
+Nothing is committed for you, and committing asks nothing of you. 版を刻む
+(`⌘⇧K`) flushes whatever save is still in flight and writes the
 version at once — no message prompt, because a version is named by its number
 and its day, and being asked for a sentence is what stops people committing at
 all. The toast that follows does the summarising (版 5 を刻みました · 版 4 から
 +312 B · 7 日ぶり) and carries an Undo that deletes the file just written.
 
-The panel's second tab, 履歴 (`⌘⇧H`), docks the panel and opens the version
-list beside the body rather than replacing it; the panel always opens on its
-first tab, so a comparison never appears in passing. The body stays where it
-is, read as it was, and the difference between the version you picked and the
-draft appears in its margin: a `+` beside every block that changed, a `−`
-beside every block that is gone — struck through and faint, in the place it
-used to occupy. Walk the versions in the list and the marks move with them;
-`Esc` closes the history. On a phone the history is the panel screen's second
-tab and a compare bar sits under the body. 版 N に戻す, under the version you
-picked, makes that version the draft again, and the draft you are leaving is
-committed first as _before restore_, so a restore is itself undoable from the
-same list.
+履歴 (`⌘⇧H`) lists the versions. Pressing one compares it: the body stays where
+it is, read as it was, and the difference between that version and the draft
+appears in its margin — a `+` beside every block that changed, a `−` beside
+every block that is gone, struck through and faint, in the place it used to
+occupy. The foot says which version it is, 版 1 と比較中, and pressing that
+chooses another. 戻す makes the version the draft again, and the draft you are
+leaving is committed first as _before restore_, so a restore is itself undoable
+from the same list. やめる, or Esc, ends the comparison.
 
-![A Codex's history: the draft compared with its first version](images/codex-history.png)
+![A Codex's draft compared with its first version](images/codex-history.png)
 
 On disk a version is
 `data/codex/<id>/<YYYYMMDD_HHMMSS>-<first 8 hex of the body's SHA-256>.md`:
@@ -288,7 +258,7 @@ are part of the document and sync with it.
 
 Some things have no character: fighting-game command notation, a custom
 mark, a logo. Register a small PNG or SVG under a short name in
-Settings → 記録 → 特殊文字 and write `:name:` anywhere — a Note or a Scrawl entry —
+Settings → 特殊文字 and write `:name:` anywhere — a Note or a Scrawl entry —
 to show it inline, the way an emoji shortcode works. The preview, the
 editor and Scrawl all render it; the editor shows the source text
 again when the caret touches it, so the stored Markdown stays plain text.
@@ -303,110 +273,81 @@ several files) — each PNG/SVG is named after its file stem, an existing name
 is overwritten, and anything unusable is counted as skipped; files dropped
 straight into `data/glyphs/` are picked up as well.
 
-## Search field
+## Search
 
-`⌘K` opens the search field. It is hidden until called and floats over
-whatever you were on, so an open note stays where it was; Esc gives the keys
-back. The field itself lies at the foot, with its kind and period chips just
-over it. Before you type anything it lists the places and the newest records
-above them, so it can be browsed by hand. Typing on Scrawl or Browse opens
-it too, as does `/ 探す` on Scrawl's input line and 探す on the board at the
-foot.
-Results highlight the matched text in a context snippet, and the only thing a
-result does is open — a note opens that note, a Scrawl hit scrolls to that
-day; Enter takes the first.
+探す (`⌘K` or `⌘F`) is the one way to look across the three surfaces. Typing on
+Scrawl opens it too, as does `/ 探す` on its input line. The field stands at the
+foot over whatever you were on, so an open note stays where it was; Esc gives
+the keys back.
 
-![The search field before anything is typed](images/search.png)
+Before you type, the sheet offers what a search can be narrowed by: the kind,
+the period, and the tags you use most. Any of them lists records on its own,
+and pressing it again lets it go. What is found stands under the days it was
+written on, as Scrawl draws them, with the word underlined. The only thing a
+result does is open — a note opens that note, a Scrawl line goes to its day;
+Enter takes the first.
 
-Searches can be scoped to tags, from any screen. Every `#tag` you type counts
-as scope rather than text: `#SF6 #ベガ #置き攻め` lists every note and entry
-carrying all three tags (AND), and `#sf6 コンボ` looks for "コンボ" only
-inside `#sf6`. Tags are matched the way the chips are, so `#SF6` and `#sf6`
-are the same tag. Pressing a tag chip on Scrawl opens the field with that
-chip already set; a chip is removed by clicking it, or with Backspace in an
-empty field (last chip first). A bare word also answers with the app's
-commands above the records, and the empty field lists the places — Scrawl ·
-Note · Codex · 絞る · 設定 · テンプレート — which is how the other screens are
-reached on a phone.
+![What a search found](images/search.png)
 
-## Browse
+**A date is typed as numbers.** `8/3`, `0803`, `2026/8/3` or `8月3日` brings
+that day's records, and `2026/8` a whole month's; without a year it is the
+latest such day behind you. Records that hold the number itself are among them,
+since a number can also be what was written.
 
-絞る (`⌘F`, `/browse`) is one screen that looks _across_ the three surfaces
-by kind, tag and period, for the record whose words you cannot recall. The
-chips on the left carry counts, taken over the other axes, so a chip's number
-is always "how many if I press this"; several kinds or tags can be chosen at
-once (OR, where the search field is AND). The matching records list newest
-first, and the one selected is shown in full on the right. **It has no text
-search** — typing on it opens the search field. Every row leads back to the
-surface the record lives on; a phone drops the preview column.
-
-![Browse, narrowed to Notes and Codexes](images/browse.png)
-
-## Command palette
-
-`?`, pressed anywhere you are not typing, opens the palette on the app's
-**commands** — new note, the three surfaces, Browse, Templates, the list
-beside a note, sync now, settings — each with its key down the right-hand side, with a full-text search below.
-
-![Command palette](images/palette.png)
+Every `#tag` you type counts as scope rather than text: `#SF6 #ベガ #置き攻め`
+lists every note and entry carrying all three tags, and `#sf6 コンボ` looks for
+"コンボ" only inside `#sf6`. Case is ignored, so `#SF6` and `#sf6` are the same
+tag. A search lists the newest 100 and says so when there are more.
 
 ## Keyboard
 
 There is no cheat sheet to look up, because the app shows you the keys when you
-reach for one. Hold ⌘ (Ctrl on anything that is not a Mac) for a moment and two
-boards come up: at the foot the places, the search and a new Note, and at the
-top right what the open page can be asked — 書く, マップ, この Note のこと, a
-Codex's 履歴, 版を刻む and 編集前に戻す when they would do something, and the
-list beside it. Every row is a name with its key, and can be pressed as well.
-Let go and they are gone. And `?`, pressed anywhere you are not typing, opens
-the palette on the command list.
+reach for one. Hold ⌘ (Ctrl on anything that is not a Mac) for a moment and the
+places come up with their keys, and over them what the open page can be asked,
+each a name with its key. Let go and they are gone. `?`, pressed anywhere you
+are not typing, raises the same sheet and leaves it up.
 
-![The two boards while ⌘ is held](images/boards.png)
+![The keys, called up over a note](images/keys.png)
 
 The ones worth learning first:
 
-| Key                | What it does                    |
-| ------------------ | ------------------------------- |
-| `⌘K`               | The search field                |
-| `⌘F`               | Browse                          |
-| `⌘N`               | A new note                      |
-| `⌘1` / `⌘2` / `⌘3` | Scrawl / Note / Codex           |
-| `⌘\`               | Tuck the list, or bring it back |
-| `⌘.`               | Dock or fold the note's panel   |
-| `⌘⇧S`              | Sync now                        |
+| Key                | What it does                        |
+| ------------------ | ----------------------------------- |
+| `⌘K`               | Search                              |
+| `⌘N`               | A new note                          |
+| `⌘1` / `⌘2` / `⌘3` | Scrawl / Note / Codex               |
+| `⌘\`               | The places, with the list over them |
+| `⌘.`               | The open note's sheet               |
+| `⌘⇧S`              | Sync now                            |
 
-The palette's command section holds the nine global commands and nothing
-else — a new note, the three surfaces, Browse, Templates, the list beside a
-note, sync now, and `⌘,` for Settings. The keys that need a note open are not in it: they are written
-beside the rows of the note's own panel, the one `⌘.` docks — `⌘⇧M` for the
-map, `⌘⇧R` to revert, `⌘⇧I` for its details, `⌘⇧K` to commit a Codex version,
-`⌘⇧H` for a Codex's history. `⌘↑` / `⌘↓` walk the list and are printed nowhere
-at all; they answer only while the caret is outside every field you can type
-in — not just the title and the body, but the search field, the tag input in
-the panel and the created time in 詳細 as well — so they step through notes
-once you have clicked away from what you are writing. With the caret in any
-of them they are left alone, and stay the jump to the top or the bottom of
-what you are typing. Where a Mac reads ⌘⇧, every other platform reads
+The keys that need a note open are listed only while one is: `E` to write,
+`⌘⇧M` for the map, `⌘⇧R` to revert, `⌘⇧K` to commit a Codex version, `⌘⇧H` for
+its history. `⌘↑` / `⌘↓` walk the list and are printed nowhere at all; they
+answer only while the caret is outside every field you can type in — so they
+step through notes once you have clicked away from what you are writing. With
+the caret in a field they are left alone, and stay the jump to the top or the
+bottom of what you are typing. Where a Mac reads ⌘⇧, every other platform reads
 Ctrl+Shift.
 
-The boards, the palette's right-hand column, the keys in the note's panel and
-the key handling itself all read one table in
+The sheet and the key handling itself read one table in
 [`frontend/src/lib/shortcuts.ts`](../frontend/src/lib/shortcuts.ts),
 so a key that is written in two places cannot come to mean two things.
 
-## Language
+## Settings
+
+Each setting is one word with what it is set to after it, and pressing it raises
+its choices from the foot.
 
 The interface speaks Japanese or English. It follows the system language on
-first launch and can be pinned either way in Settings → 一般 → 言語; the choice
-takes effect immediately, without a restart. Place names follow it too: the
-OS geocoder is asked in the chosen language, and the cache remembers which
-language each answer came from. Only the interface changes — what you wrote
-stays exactly as you wrote it, and so do your tags and the coordinates behind
-those place names.
+first launch and can be pinned either way under 言語; the choice takes effect
+immediately, without a restart. Place names follow it too: the OS geocoder is
+asked in the chosen language, and the cache remembers which language each answer
+came from. Only the interface changes — what you wrote stays exactly as you
+wrote it, and so do your tags and the coordinates behind those place names.
 
-The same page holds the theme — system, light or dark — and, on macOS,
-起動時に全画面: the app opens in the native fullscreen (its own Space, like
-the green button) from the next launch.
+テーマ is system, light or dark, and on macOS there is 起動時に全画面: the app
+opens in the native fullscreen (its own Space, like the green button) from the
+next launch. テンプレート, 特殊文字, アプリの外から and 同期 have the rest.
 
 ## Sync (optional)
 
@@ -464,7 +405,7 @@ the app, by a sync, by an agent). Nothing typed is lost: the edited text
 stays in a scratch file whose path is printed. Closing the editor without
 changes writes nothing. The app, in turn, refuses to overwrite a note the
 CLI changed while it was open, reloads it, and keeps the typed text behind
-its Revert button.
+編集前に戻す.
 
 `import` is the way in for notes written somewhere else. A note's filename
 is its creation time and its permanent ID, so anything moved in would

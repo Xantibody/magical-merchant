@@ -14,15 +14,20 @@
 
 ## Features
 
+- **What is open, and one word** — the page has the whole window, and the name
+  of the place you are in stands at its foot. Pressing it lists the other
+  places, the search, what can be made and the settings. Whatever you call up
+  is the same sheet with the same rows, and every word on it starts at the left
 - **Scrawl** (formerly Timeline) — a day-grouped capture journal that reads
-  newest first, with its input field always at the foot: tags, device/place
-  context, a calendar jump, a thumb that scrubs through the days, and a
-  weekly digest (including _one year ago today_)
-- **Note** (formerly Notes) — Markdown files that open as a rendered page
-  and switch to a Typora-style Milkdown editor on Enter, `e` or a double
-  click. A title field that is the body's own `# heading`, autosave with a
-  local one-step revert, Shiki code highlighting, Mermaid diagrams, and a
-  per-note markmap laid alongside the text
+  newest first, with its input field always at the foot. On the page are the
+  day and your words; the time, the place and the device are kept with each
+  record and said when you press it. A thumb at the edge scrubs through the days
+- **Note** (formerly Notes) — Markdown files that open as a rendered page, the
+  title and the text alone, and switch to a Typora-style Milkdown editor on
+  Enter, `e` or a double click. A title field that is the body's own
+  `# heading`, autosave with a local one-step revert, Shiki code highlighting,
+  Mermaid diagrams, and a per-note markmap laid alongside the text. The tags,
+  the dates and everything that can be done to a Note are on its sheet (`⌘.`)
 - **Scrawl grows into Note** — promote a Scrawl entry into a note; the two
   stay linked through the note's `origin` frontmatter
 - **Note grows into Codex** — a document you keep adding to; it has a
@@ -32,30 +37,21 @@
   autocomplete, optionally with `|display text`; every note lists the records
   that point at it, and a link pressed while reading shows the record it
   points to before going there
-- **One word at the foot** — the page has the whole window, and the name of the
-  place you are in stands at its foot. Pressing it lists every other place and
-  the search. On a phone a stroke also goes back, opens a row's actions or
-  raises the note's sheet — each with a visible control that does the same
-- **The screen shows what you wrote** — a Note's list is its titles, and an open
-  Note is its title and its text; on a phone a record is its words alone. The
-  time, the place, the tags and the versions are all kept, and said when you ask
-- **One + makes every record** — pressing a + (or holding the word at the foot)
-  opens a fan of labelled pills: a line to Scrawl, a Note, a Codex, or one
-  from a template
+- **One list makes everything** — a line to Scrawl, a Note, a Codex or one from
+  a template; holding the word at the foot calls it from any screen. On a phone
+  a stroke also goes back, opens a row's actions or raises the note's sheet,
+  each with a visible control that does the same
 - **A line from outside the app** — on the desktop `⌘⇧Space` floats a small
   field over whatever app is in front, and a `magical-merchant://scrawl?text=…`
   link writes a line with no window at all; on Android the launcher icon's
   long-press menu and Share lead to the same sheet the capture widget opens
-- **`⌘K` search field** — hidden until called; it opens on the places, the
-  kind and period chips and the newest records, then searches the full text
-  with highlighted matches and lands exactly on the note or the day.
-  **Browse** (`⌘F`) narrows across the three surfaces by kind, tag and
-  period, for the record whose words you cannot recall
-- **Keys you are shown, not told** — hold ⌘ and two boards name what can be done
-  from here, each with its key: the places and the search at the foot, and what
-  the open note can be asked at the top right. `?` opens the palette on its
-  command list — the nine global commands, and only those. `⌘↑` / `⌘↓`, which
-  step through the list, are printed nowhere
+- **One search (`⌘K`)** — hidden until called; it looks through the full text of
+  all three surfaces and lands on the note or the day. Kind, period and tag
+  narrow it, for the record whose words you cannot recall, and a date typed as
+  numbers (`8/3`, `0803`) brings that day's records
+- **Keys you are shown, not told** — hold ⌘, or press `?`, and the sheet names
+  what can be done from here, each with its key: the places, and over them what
+  the open note can be asked
 - **Optional sync** — through a storage bucket of your own (Cloudflare R2 or
   anything else that speaks S3), with no server to run. Edits made on two
   devices are merged, and where they cannot be, both versions are kept

@@ -161,7 +161,7 @@ Names:
 - A first-level name is the same thing in every layer; the layer directory
   says which side of it a file is.
 - Proper nouns and actions are singular (`note`, `codex`, `scrawl`, `sync`,
-  `search`, `browse`); collections are plural after their `data/` directory
+  `search`); collections are plural after their `data/` directory
   (`templates`, `glyphs`, `conflicts`, `backlinks`).
 - A module's entry file (`note.rs`) holds only `mod` lines and `pub use`.
 - `lib.rs` re-exports keep their public names. Callers in `backend/` and
@@ -283,16 +283,16 @@ parties and app-agnostic code are shared.
 ```
 frontend/src/
   main.tsx  capture.tsx  env.d.ts  test-setup.ts  index.css  capture.css  __mocks__/  styles/
-  views/       the screens: AppLayout, Scrawl, Workspace (Note / Codex), Browse,
-               Templates, CaptureWindow, Settings (+ Settings/ pages)
-  <thing>/     note/ codex/ scrawl/ templates/ glyphs/ tags/ search/ browse/
+  views/       the screens: AppLayout, Scrawl, Workspace (Note / Codex),
+               Templates, CaptureWindow, Settings (+ settings/ sheets)
+  <thing>/     note/ codex/ scrawl/ templates/ glyphs/ tags/ search/
                backlinks/ device/ sync/ editor/ markdown/ shell/ i18n/ theme/
-  ui/          components that belong to no thing (Icon, Popover, HoldButton, …)
+  ui/          components that belong to no thing (FootSheet, PickRows, HoldButton, …)
   services/    one outside party each: backend.ts (Tauri invoke and the wire
                types), window.ts, app.ts, deep-link.ts, geolocation.ts, os.ts,
                local-storage.ts, clipboard.ts, vibration.ts
-  utils/       knows nothing about this app: clock, calendar, diff, text,
-               debounce, platform, media, …
+  utils/       knows nothing about this app: clock, diff, text, debounce,
+               platform, media, …
 ```
 
 A thing uses the same first-level word as `core/src/domain` where it is the

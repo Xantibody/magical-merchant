@@ -93,10 +93,9 @@ never see the on-disk compression.
 ```mermaid
 flowchart TD
     App["App.tsx (Router)"]
-    Layout["AppLayout<br/>word at the foot, boards, search field, ring, palette, save and sync state"]
+    Layout["AppLayout<br/>word at the foot, the one sheet, search, save and sync state"]
     Scrawl["Scrawl (eager — launch view)"]
     Workspace["Workspace (lazy)<br/>serves /notes and /codex"]
-    Browse["Browse (lazy)"]
     Settings["Settings / Templates (lazy)"]
     Editor["MilkdownEditor + MarkdownToolbar (lazy)<br/>Milkdown / ProseMirror / Shiki"]
     Preview["MarkdownPreview<br/>markdown-it + Shiki + Mermaid"]
@@ -104,7 +103,6 @@ flowchart TD
     App --> Layout
     Layout --> Scrawl
     Layout --> Workspace
-    Layout --> Browse
     Layout --> Settings
     Workspace --> Preview
     Workspace -. "the writing screen<br/>(edit=1)" .-> Editor
@@ -113,9 +111,10 @@ flowchart TD
 One view serves both Markdown surfaces: `/codex` is `Workspace` with
 `kind="codex"`, reading a different directory. A note opens in the
 **viewer** (`MarkdownPreview`), and the editor mounts only on the **writing
-screen**, which Enter, `e`, a double click or the pencil opens and Esc leaves;
-the URL carries which one is showing (`edit=1`). A Codex whose history is
-open stays in the viewer, with diff marks in the gutter.
+screen**, which Enter, `e`, a double click or 書く (Write) at the foot opens
+and Esc leaves;
+the URL carries which one is showing (`edit=1`). A Codex being compared with
+one of its versions stays in the viewer, with diff marks in the margin.
 
 Scrawl is the launch view, so everything the editor drags in
 (Milkdown, ProseMirror, Shiki) is split out of the startup bundle and

@@ -56,8 +56,9 @@ sends every file the device has.
 
 ### 5. Connect the others
 
-On a connected device, Settings → Sync makes a **connection code**: one line
-with all four values. Paste it on the next device.
+On a connected device, Settings → Sync → **Bucket** makes a **connection
+code**: one line with all four values. Paste it on the next device, in
+Settings → Sync.
 
 > [!WARNING]
 > The code holds the key. Whoever has it can read and write the bucket, so send
@@ -68,10 +69,8 @@ with all four values. Paste it on the next device.
 
 A connected device syncs when you ask it to. Two switches, **Sync automatically
 on save** and **Sync when the app opens**, make it do so on its own; both are
-off until you turn them on, on each device. They are in the details of the
-sync: on a wide window, press the word at the foot and then the last row of the
-board; on a phone, press **Open** beside **Auto-sync** on the sync page of
-Settings.
+off until you turn them on, on each device. They are the first two rows of
+Settings → Sync.
 
 ### With Nix
 
