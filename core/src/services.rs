@@ -11,4 +11,6 @@ pub mod keyring;
 pub mod os;
 // The Android JNI build and the MCP-only CLI need no HTTP, so reqwest stays behind the feature.
 #[cfg(feature = "sync-client")]
+pub mod s3;
+#[cfg(feature = "sync-client")]
 pub mod worker;

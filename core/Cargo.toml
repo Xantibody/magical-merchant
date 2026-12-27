@@ -24,6 +24,7 @@ sync-client = [
   "dep:jsonwebtoken",
   "dep:keyring",
   "dep:reqwest",
+  "dep:rusty-s3",
   "dep:url",
 ]
 
@@ -70,6 +71,11 @@ reqwest = { version = "0.13", default-features = false, features = [
   "json",
   "rustls",
 ], optional = true }
+# Signs requests for an S3-compatible bucket and sends none, so the `reqwest::Client` that
+# Android has to build its own way serves here too. `rustcrypto` is the sha2 already here
+rusty-s3 = { version = "0.12", default-features = false, features = [
+  "rustcrypto",
+], optional = true }
 url = { version = "2", optional = true }
 # Android には battery クレートの実装が無く、ネイティブからは電源が見えない。
 # そちらは WebView / ウィジェットが渡してくる値で埋める。
@@ -83,6 +89,7 @@ assert_fs = "1"
 criterion = { version = "0.8.2", default-features = false, features = [
   "cargo_bench_support",
 ] }
+magical-merchant-test-bucket = { path = "../tests/bucket" }
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "macros"] }
 

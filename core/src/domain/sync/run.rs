@@ -98,7 +98,7 @@ async fn run_over<T: SyncTransport + Sync, F: FnMut(RoundProgress)>(
 ///
 /// AIDEV-NOTE: Taking the lock on the caller's side is not an option. flock is per fd, so
 /// the engine's acquire returns busy
-fn repair_tree(base_dir: &Path) {
+pub(super) fn repair_tree(base_dir: &Path) {
     // `data/timeline/` from before the rename. Unless it moves before the scan, the sync
     // builds on the old keys
     let _ = crate::migrate_scrawl_dir(base_dir);
@@ -150,7 +150,7 @@ async fn run_rounds<T: SyncTransport + Sync, F: FnMut(RoundProgress)>(
 /// For when it is clear that looping on will never finish. No action exceeds the budget
 /// (even a conflict's 3 fits in 40), so getting here means a bug, or the same key
 /// jamming over and over. Better to stop and show it than to spin in silence.
-fn stalled(what_happened: &str) -> SyncError {
+pub(super) fn stalled(what_happened: &str) -> SyncError {
     SyncError::new(
         "stalled",
         format!("{what_happened} Try again; if it keeps happening, report it."),
@@ -288,7 +288,7 @@ async fn sync_once<T: SyncTransport + Sync>(
 
 /// A `.sync-tmp-*` older than this counts as left behind by a writer that crashed.
 /// A live write holds one only for the instant between `fs::write` and `rename`
-const STALE_TMP_AGE: std::time::Duration = std::time::Duration::from_hours(1);
+pub(super) const STALE_TMP_AGE: std::time::Duration = std::time::Duration::from_hours(1);
 
 /// The temp file of `write_atomic` remains when the process dies before the rename. It
 /// sits next to its target: directly under `<base>` for the sync's own files, and in the
@@ -298,7 +298,7 @@ const STALE_TMP_AGE: std::time::Duration = std::time::Duration::from_hours(1);
 /// Filtering by age is so a temp file another write is about to rename does not get
 /// deleted, which would make that save fail. A failed cleanup has no bearing on the
 /// sync, so it goes on in silence.
-fn sweep_stale_temp_files(base_dir: &Path) {
+pub(super) fn sweep_stale_temp_files(base_dir: &Path) {
     // Only the top of `<base>`: below it, `history/` and `conflicts/` are not the sync's
     files::sweep_temp_files(base_dir, false, STALE_TMP_AGE);
     files::sweep_temp_files(&data::data_dir(base_dir), true, STALE_TMP_AGE);
@@ -306,7 +306,7 @@ fn sweep_stale_temp_files(base_dir: &Path) {
 
 /// Below this, assume the user really deleted them and let it through.
 /// A wholesale delete of 1 or 2 files can be recovered from even if it is an accident
-const WHOLESALE_DELETION_THRESHOLD: usize = 3;
+pub(super) const WHOLESALE_DELETION_THRESHOLD: usize = 3;
 
 /// When the server's sync state is corrupt and empty, the diff sees a wholesale local delete.
 /// Every local note vanishing in one sync is almost never the intended result, so stop it.
@@ -355,7 +355,7 @@ fn server_state_to_remote_files(state: &ServerSyncState) -> Vec<RemoteFile> {
 /// (a name with one dot too many, found in copies from before server-driven sync), and a
 /// device holding such a copy would fail every sync. Reading it through `Path` makes the
 /// separator handling match the OS.
-fn is_safe_key(key: &str) -> bool {
+pub(super) fn is_safe_key(key: &str) -> bool {
     !key.is_empty()
         && !key.contains('\0')
         && Path::new(key)
@@ -444,7 +444,7 @@ fn build_bulk_request(
     })
 }
 
-fn write_under(data_dir: &Path, key: &str, content: &[u8]) -> Result<(), SyncIssue> {
+pub(super) fn write_under(data_dir: &Path, key: &str, content: &[u8]) -> Result<(), SyncIssue> {
     if !is_safe_key(key) {
         return Err(SyncIssue::UnsafeKey {
             key: key.to_string(),
