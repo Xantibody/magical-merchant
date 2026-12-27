@@ -182,16 +182,17 @@ pub(crate) fn import(
     )
 }
 
-/// Opens a scratch file holding only `seed` in the editor and returns the whole text if
-/// anything was written. `None` when it is still empty or still the seed. Creating the
-/// record before opening would leave an empty record behind when the editor is merely
-/// closed, so the record is created only after something is written.
-pub(crate) fn write_in_editor(
+/// Opens a scratch file holding only `seed` in the editor and hands the whole text to
+/// `save` if anything was written. `None` when it is still empty or still the seed.
+/// Creating the record before opening would leave an empty record behind when the editor
+/// is merely closed, so the record is created only after something is written.
+pub(crate) fn write_in_editor<T>(
     scratch: &Path,
     name: &str,
     seed: &str,
     open: impl FnOnce(&Path) -> Result<(), String>,
-) -> Result<Option<String>, EditError> {
+    save: impl FnOnce(&str) -> Result<T, CoreError>,
+) -> Result<Option<T>, EditError> {
     fs::create_dir_all(scratch).map_err(CoreError::from)?;
     let scratch_file = scratch.join(format!("{name}-{}.md", WallClock::now_local().id_stem()));
     fs::write(&scratch_file, seed).map_err(CoreError::from)?;
@@ -203,11 +204,21 @@ pub(crate) fn write_in_editor(
         });
     }
     let text = fs::read_to_string(&scratch_file).map_err(CoreError::from)?;
+    let saved = if text.trim().is_empty() || text == seed {
+        None
+    } else {
+        match save(&text) {
+            Ok(saved) => Some(saved),
+            Err(e) => {
+                return Err(EditError::Refused {
+                    reason: e.into(),
+                    kept: scratch_file,
+                });
+            }
+        }
+    };
     let _ = fs::remove_file(&scratch_file);
-    if text.trim().is_empty() || text == seed {
-        return Ok(None);
-    }
-    Ok(Some(text))
+    Ok(saved)
 }
 
 /// Opens an empty scratch file (or one holding only a `# Title`) in the editor and turns
@@ -218,10 +229,8 @@ pub(crate) fn compose(
     seed: &str,
     open: impl FnOnce(&Path) -> Result<(), String>,
 ) -> Result<Option<NoteFilename>, EditError> {
-    match write_in_editor(scratch, "new", seed, open)? {
-        Some(body) => Ok(create(data_dir, &body)?),
-        None => Ok(None),
-    }
+    let created = write_in_editor(scratch, "new", seed, open, |body| create(data_dir, body))?;
+    Ok(created.flatten())
 }
 
 #[cfg(test)]
@@ -404,6 +413,25 @@ mod tests {
         let filename = some.unwrap();
         assert_eq!(body_of(tmp.path(), &filename), "# Idea\n\nbody");
         assert_eq!(list(tmp.path()).unwrap().len(), 1);
+    }
+
+    /// The scratch file is the only copy until the note is there.
+    #[test]
+    fn what_was_typed_is_kept_when_it_cannot_be_saved() {
+        let tmp = TempDir::new().unwrap();
+        fs::write(tmp.path().join("data"), "in the way of the directory").unwrap();
+        let scratch = tmp.path().join("scratch");
+
+        let err = compose(tmp.path(), &scratch, "", typing("# Idea\n\nbody")).unwrap_err();
+
+        let EditError::Refused { kept, .. } = &err else {
+            panic!("{err:?}");
+        };
+        assert_eq!(fs::read_to_string(kept).unwrap(), "# Idea\n\nbody");
+        assert!(
+            err.to_string().contains(&kept.display().to_string()),
+            "{err}"
+        );
     }
 
     #[test]

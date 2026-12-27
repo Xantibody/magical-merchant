@@ -233,23 +233,25 @@ async fn main() -> anyhow::Result<()> {
 fn run_scrawl(data_dir: &Path, command: ScrawlCommand) -> anyhow::Result<()> {
     match command {
         ScrawlCommand::Add { message } => {
-            let text = match message {
-                Some(text) => Some(text),
+            let add = |text: &str| scrawl::add(data_dir, text, Source::Cli);
+            let added = match message {
+                Some(text) => add(&text)?,
                 None if std::io::stdin().is_terminal() => {
                     let editor = editor::command_from_env();
-                    commands::write_in_editor(&commands::scratch_dir(), "entry", "", |path| {
-                        editor::open(&editor, path)
-                    })?
+                    commands::write_in_editor(
+                        &commands::scratch_dir(),
+                        "entry",
+                        "",
+                        |path| editor::open(&editor, path),
+                        add,
+                    )?
+                    .unwrap_or(false)
                 }
                 None => {
                     let mut text = String::new();
                     std::io::stdin().read_to_string(&mut text)?;
-                    Some(text)
+                    add(&text)?
                 }
-            };
-            let added = match text {
-                Some(text) => scrawl::add(data_dir, &text, Source::Cli)?,
-                None => false,
             };
             if added {
                 eprintln!("added to today's scrawl");
