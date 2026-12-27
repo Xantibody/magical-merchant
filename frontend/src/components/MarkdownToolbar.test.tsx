@@ -6,7 +6,7 @@ import { listenerCtx } from "@milkdown/kit/plugin/listener";
 import { Schema } from "@milkdown/kit/prose/model";
 import { EditorState, TextSelection } from "@milkdown/kit/prose/state";
 import type { Editor } from "@milkdown/kit/core";
-import type { Selection, Transaction } from "@milkdown/kit/prose/state";
+import type { Transaction } from "@milkdown/kit/prose/state";
 import MarkdownToolbar from "./MarkdownToolbar";
 import { setLocale } from "../lib/i18n";
 
@@ -64,11 +64,17 @@ function createMockEditor(
 
   const fired: unknown[] = [];
   const dispatched: Transaction[] = [];
-  const selectionListeners: ((ctx: unknown, selection: Selection) => void)[] = [];
+  const stateListeners: ((ctx: unknown, state: EditorState) => void)[] = [];
   const view = {
     state: stateWithCursorIn(options.cursorIn ?? "paragraph"),
     dispatch: (tr: Transaction) => dispatched.push(tr),
     dom: body,
+  };
+  const moveTo = (block: Block): void => {
+    view.state = stateWithCursorIn(block);
+    for (const fn of stateListeners) {
+      fn(undefined, view.state);
+    }
   };
   const ctx = {
     get: (slice: unknown) => {
@@ -82,19 +88,16 @@ function createMockEditor(
         return {
           call: (key: unknown) => {
             fired.push(key);
-            // The real createCodeBlockCommand changes only the node type and
-            // leaves the selection alone, so the listener hears nothing. That
-            // silence is reproduced here
             if (options.commandRetypesTo) {
-              view.state = stateWithCursorIn(options.commandRetypesTo);
+              moveTo(options.commandRetypesTo);
             }
           },
         };
       }
       if (slice === listenerCtx) {
         return {
-          selectionUpdated: (fn: (ctx: unknown, selection: Selection) => void) =>
-            selectionListeners.push(fn),
+          stateUpdated: (fn: (ctx: unknown, state: EditorState) => void) =>
+            stateListeners.push(fn),
         };
       }
       throw new Error("unexpected ctx slice");
@@ -110,10 +113,7 @@ function createMockEditor(
     fired,
     dispatched,
     moveCursorTo: (block) => {
-      view.state = stateWithCursorIn(block);
-      for (const fn of selectionListeners) {
-        fn(ctx, view.state.selection);
-      }
+      moveTo(block);
       flush();
     },
   };

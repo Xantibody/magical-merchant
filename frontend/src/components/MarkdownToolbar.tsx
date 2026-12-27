@@ -127,7 +127,8 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
     },
   );
 
-  // Track where the caret is. A listener subscription cannot be removed, but it
+  // Track where the caret is. `selectionUpdated` is told while the transaction is still being
+  // applied, and hears nothing when a press turns a paragraph into a code block. A listener subscription cannot be removed, but it
   // attaches to an instance discarded with the editor, so it does not pile up.
   // live shuts it so nothing is written after teardown
   createEffect(
@@ -140,11 +141,10 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
       }
       let live = true;
       editor.action((ctx) => {
-        const view = ctx.get(editorViewCtx);
-        readCaret(view.state);
-        ctx.get(listenerCtx).selectionUpdated(() => {
+        readCaret(ctx.get(editorViewCtx).state);
+        ctx.get(listenerCtx).stateUpdated((_ctx, state) => {
           if (live) {
-            readCaret(view.state);
+            readCaret(state);
           }
         });
       });
@@ -160,11 +160,6 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
       return;
     }
     button.run(editor);
-    // Re-check right away whether the press moved the caret's location. Making
-    // or unmaking a code block changes only the node type and leaves the
-    // selection alone, so `selectionUpdated` never fires; waiting on it, "exit"
-    // would not appear or disappear until the caret moves
-    editor.action((ctx) => readCaret(ctx.get(editorViewCtx).state));
     if (!button.releases) {
       bodyElement(editor)?.focus();
     }
