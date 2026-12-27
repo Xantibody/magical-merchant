@@ -7,7 +7,7 @@
 use std::time::{Duration, SystemTime};
 
 use reqwest::StatusCode;
-use reqwest::header::DATE;
+use reqwest::header::{CONTENT_LENGTH, DATE};
 use rusty_s3::actions::ListObjectsV2;
 use rusty_s3::{Credentials, S3Action, UrlStyle};
 use url::Url;
@@ -126,6 +126,8 @@ impl Bucket {
             .http
             .put(action.sign(SIGNATURE_LIFE))
             .header("if-none-match", "*")
+            // Said here because hyper leaves it out where there is nothing in the body
+            .header(CONTENT_LENGTH, content.len())
             .body(content);
         let answer = self.send(request).await?;
         match answer.status() {
@@ -282,6 +284,19 @@ mod tests {
             bucket.get("log/0000000001").await.unwrap(),
             Some(b"one\0\xff".to_vec())
         );
+    }
+
+    /// What a connection is tried with. R2 refuses a write that does not say how long it is,
+    /// and hyper says nothing of a body with nothing in it.
+    #[tokio::test]
+    async fn an_object_can_be_empty() {
+        let server = TestBucket::start().await;
+        let bucket = open(&server.url, SECRET).unwrap();
+
+        assert!(bucket.create("probe", Vec::new()).await.unwrap());
+        assert!(!bucket.create("probe", Vec::new()).await.unwrap());
+
+        assert_eq!(bucket.get("probe").await.unwrap(), Some(Vec::new()));
     }
 
     #[tokio::test]

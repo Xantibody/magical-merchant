@@ -4,9 +4,10 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use hyper::Request;
 use hyper::body::Incoming;
+use hyper::header::CONTENT_LENGTH;
 use hyper::service::{Service, service_fn};
+use hyper::{Method, Request, Response, StatusCode};
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use hyper_util::server::conn::auto::Builder;
 use s3s::auth::SimpleAuth;
@@ -20,6 +21,13 @@ const NAME: &str = "notes";
 pub const REGION: &str = "auto";
 pub const KEY_ID: &str = "test-key";
 pub const SECRET: &str = "test-secret";
+
+fn length_required() -> Response<s3s::Body> {
+    let document = "<Error><Code>MissingContentLength</Code></Error>".to_string();
+    let mut answer = Response::new(s3s::Body::from(document));
+    *answer.status_mut() = StatusCode::LENGTH_REQUIRED;
+    answer
+}
 
 /// Runs as long as the test's runtime does.
 #[derive(Debug)]
@@ -45,6 +53,12 @@ impl TestBucket {
         let service = service_fn(move |request: Request<Incoming>| {
             let (s3, turn) = (s3.clone(), Arc::clone(&turn));
             async move {
+                // R2 refuses these, and s3s takes them as empty
+                if request.method() == Method::PUT
+                    && !request.headers().contains_key(CONTENT_LENGTH)
+                {
+                    return Ok(length_required());
+                }
                 let _turn = turn.lock().await;
                 Service::call(&s3, request).await
             }
