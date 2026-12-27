@@ -64,6 +64,26 @@ describe("SearchField", () => {
     expect(document.activeElement).toBe(input);
   });
 
+  // A search that could not run is not the same as one that found nothing, and the next one runs
+  it("says why a search failed, and answers the next one", async () => {
+    const { input } = renderField([hit("買い物")]);
+    await screen.findByText("買い物");
+    mockIPC(() => {
+      // oxlint-disable-next-line no-throw-literal
+      throw { kind: "io", message: "disk gone" };
+    });
+    typed(input, "メモ");
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("disk gone");
+    expect(document.querySelector(".search-empty:not([role])")).toBeNull();
+
+    mockIPC(() => [hit("メモ帳")]);
+    typed(input, "メモ帳");
+
+    await waitFor(() => expect(label()?.textContent).toBe("メモ帳"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("opens on the newest records and the chips, without searching", async () => {
     const { searches } = renderField([hit("買い物")]);
 

@@ -1,13 +1,4 @@
-import {
-  createDeferred,
-  createEffect,
-  createMemo,
-  isPending,
-  createSignal,
-  For,
-  onSettled,
-  Show,
-} from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import GlyphText from "./GlyphText";
 import Icon from "./Icon";
@@ -18,6 +9,7 @@ import { typedInvoke } from "../lib/commands";
 import type { SearchHit } from "../lib/commands";
 import { formatMonthDay } from "../lib/day-labels";
 import { createDebouncedAccessor } from "../lib/debounce";
+import { createSearchHits } from "../lib/search-hits";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import { HIT_ROUTES, MODE_LABELS } from "../lib/routes";
@@ -161,14 +153,11 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
   });
   const listing = (): boolean => hasCondition(condition());
 
-  const hits = createDeferred<SearchHit[] | undefined>(
-    () => runSearch({ text: word(), tags: tags(), kind: kind(), period: period() }),
-    { loadingValue: undefined },
+  const { found, landed, failed } = createSearchHits(() =>
+    runSearch({ text: word(), tags: tags(), kind: kind(), period: period() }),
   );
-  const found = (): SearchHit[] => hits() ?? [];
   /** Whether what is on screen answers what is in the field. */
-  const settled = (): boolean =>
-    word() === text() && hits() !== undefined && !isPending(() => hits());
+  const settled = (): boolean => word() === text() && landed();
 
   const searchWord = createMemo(() => searchRequest(word(), [])?.query ?? "");
 
@@ -314,7 +303,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
               </button>
             )}
           </For>
-          <Show when={listing() && settled()}>
+          <Show when={listing() && settled() && !failed()}>
             <span class="palette-count">{countLabel()}</span>
           </Show>
           <button
@@ -415,8 +404,19 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
               </For>
             </section>
           </Show>
-          <Show when={listing() && settled() && rowCount() === 0}>
-            <p class="search-empty">{t().search.empty}</p>
+          <Show
+            when={failed()}
+            fallback={
+              <Show when={listing() && settled() && rowCount() === 0}>
+                <p class="search-empty">{t().search.empty}</p>
+              </Show>
+            }
+          >
+            {(reason) => (
+              <p class="search-empty" role="alert">
+                {t().search.failed(reason())}
+              </p>
+            )}
           </Show>
         </div>
       </div>

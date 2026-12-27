@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { render, fireEvent, cleanup, waitFor } from "@solidjs/testing-library";
+import { render, fireEvent, cleanup, screen, waitFor } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import CommandPalette from "./CommandPalette";
 import type { Note, SearchHit } from "../lib/commands";
@@ -292,6 +292,21 @@ describe("CommandPalette results grouped by kind", () => {
 
     expect(snippets.map((s) => s.textContent)).toStrictEqual(["… ベガ の下段が読めない"]);
     expect(snippets[0]?.querySelector("mark")?.textContent).toBe("ベガ");
+  });
+
+  it("says why a search failed, and answers the next one", async () => {
+    const { input, rows } = renderPalette([], MIXED);
+    mockIPC(() => {
+      // oxlint-disable-next-line no-throw-literal
+      throw { kind: "io", message: "disk gone" };
+    });
+    await search(input, "ベガ", () =>
+      expect(screen.getByRole("alert").textContent).toContain("disk gone"),
+    );
+
+    mockIPC(() => MIXED);
+    await search(input, "ベガの", () => expect(rows()).toHaveLength(3));
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   // The hints at the foot. That you choose with `↑↓` and open with `↩` cannot be known until

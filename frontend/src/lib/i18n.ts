@@ -554,6 +554,7 @@ const ja = {
     records: "記録",
     places: "移動",
     empty: "見つかりません。条件を一つ外してみてください。",
+    failed: (reason: string) => `探せませんでした: ${reason}`,
     capped: (count: number) => `${count} 件まで`,
   },
   palette: {
@@ -1229,6 +1230,7 @@ const en: Messages = {
     records: "Records",
     places: "Go to",
     empty: "Nothing found. Try removing one condition.",
+    failed: (reason: string) => `The search did not run: ${reason}`,
     capped: (count: number) => `First ${count}`,
   },
   palette: {
