@@ -13,13 +13,13 @@
     "webdriverio": "~10.2.0"
   },
   "devDependencies": {
-    "@types/node": "^26.0.0",
+    "@types/node": "^22.0.0",
     "@types/pngjs": "^6.0.5",
     "knip": "^6.31.0",
     "typescript": "^7.0.0",
     "vitest": "^5.1.0"
   },
   "engines": {
-    "node": ">=22.18"
+    "node": ">=22.19"
   }
 }
