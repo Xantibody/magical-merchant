@@ -75,7 +75,7 @@ core/src/
                    + register, lookup
     tags/          tag (the #tag rules)
                    + usage (counting over all records)
-    search.rs      the search field
+    search/       field (the search field)
     browse.rs      Browse
     backlinks.rs   records pointing here
     device/        context, place
@@ -109,7 +109,7 @@ Imports between things inside `domain/`:
 - No cycle between files. Two things may still lean on each other, as
   `note/` and `codex/` do, while every file-level edge points one way.
 - `browse.rs` and `backlinks.rs` walk the Scrawl days and title their rows
-  through `search.rs`; `search.rs` imports neither. The `#tag` rules are
+  through `search/field.rs`, which imports neither. The `#tag` rules are
   the rule file `tags/tag.rs`, which the note list row uses; the counting in
   `tags/usage.rs` scans every note, which is why `tags/` is a directory
   rather than one file.

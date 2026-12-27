@@ -3,7 +3,7 @@
 use std::path::Path;
 
 use crate::domain::note::{NoteFilename, list};
-use crate::domain::search::{
+use crate::domain::search::field::{
     MAX_HITS, SNIPPET_CONTEXT, SearchFilter, SearchHit, first_line, scrawl_hits,
 };
 use crate::utils::error::CoreError;
@@ -85,7 +85,7 @@ mod tests {
     use super::*;
     use crate::domain::device::{Context, Source};
     use crate::domain::note::{NoteKind, Provenance};
-    use crate::domain::search::HitKind;
+    use crate::domain::search::field::HitKind;
     use crate::{create_draft, save_scrawl_entry};
     use tempfile::TempDir;
 
