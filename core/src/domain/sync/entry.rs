@@ -1,4 +1,7 @@
 //! One entry of the change log: what one device changed, sent in one piece.
+//!
+//! It names no sender. A device whose write got no answer looks at what the log holds under
+//! that number: when it says the same, it makes no difference who wrote it.
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -10,9 +13,6 @@ const FORMAT: u32 = 1;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
-    /// Made up by the sender for each entry. It is how a device knows its own entry again
-    /// when the answer to its write got lost on the way.
-    pub id: String,
     pub changes: Vec<Change>,
 }
 
@@ -37,7 +37,6 @@ impl Entry {
     pub fn render(&self) -> Result<Vec<u8>, EntryError> {
         let written = Written {
             format: FORMAT,
-            id: self.id.clone(),
             changes: self.changes.iter().map(WrittenChange::from).collect(),
         };
         serde_json::to_vec(&written).map_err(|e| EntryError::Malformed(e.to_string()))
@@ -53,7 +52,6 @@ impl Entry {
         }
         let written: Written = serde_json::from_slice(content).map_err(malformed)?;
         Ok(Self {
-            id: written.id,
             changes: written
                 .changes
                 .into_iter()
@@ -71,7 +69,6 @@ struct WrittenFormat {
 #[derive(Serialize, Deserialize)]
 struct Written {
     format: u32,
-    id: String,
     changes: Vec<WrittenChange>,
 }
 
@@ -147,7 +144,6 @@ mod tests {
     #[test]
     fn an_entry_is_written_in_this_exact_form() {
         let entry = Entry {
-            id: "b1946ac9".to_string(),
             changes: vec![
                 change(
                     "notes/20261226_101500.md",
@@ -158,7 +154,7 @@ mod tests {
             ],
         };
         let written = concat!(
-            r#"{"format":1,"id":"b1946ac9","changes":["#,
+            r#"{"format":1,"changes":["#,
             r##"{"op":"put","key":"notes/20261226_101500.md","text":"# 買い物\n牛乳\n"},"##,
             r#"{"op":"put","key":"glyphs/party.png","base64":"iVBOR/8="},"#,
             r#"{"op":"delete","key":"notes/20260101_000000.md"}]}"#,
@@ -172,7 +168,6 @@ mod tests {
     #[test]
     fn an_empty_file_is_not_a_deleted_one() {
         let entry = Entry {
-            id: "a".to_string(),
             changes: vec![change("scrawl/2026-12-26.md", Some(b""))],
         };
 
@@ -181,7 +176,7 @@ mod tests {
 
     #[test]
     fn a_newer_format_is_told_apart_from_damage() {
-        let newer = br#"{"format":2,"id":"a","changes":[{"op":"append","key":"x","at":3}]}"#;
+        let newer = br#"{"format":2,"changes":[{"op":"append","key":"x","at":3}]}"#;
 
         assert_eq!(Entry::parse(newer), Err(EntryError::TooNew(2)));
     }
@@ -190,22 +185,19 @@ mod tests {
     fn what_is_not_a_whole_entry_is_refused() {
         let rows: [(&str, &[u8]); 6] = [
             ("nothing", b""),
-            (
-                "cut short",
-                br#"{"format":1,"id":"a","changes":[{"op":"put""#,
-            ),
-            ("no format", br#"{"id":"a","changes":[]}"#),
+            ("cut short", br#"{"format":1,"changes":[{"op":"put""#),
+            ("no format", br#"{"changes":[]}"#),
             (
                 "an op nobody defined",
-                br#"{"format":1,"id":"a","changes":[{"op":"move","key":"x"}]}"#,
+                br#"{"format":1,"changes":[{"op":"move","key":"x"}]}"#,
             ),
             (
                 "a put with no content",
-                br#"{"format":1,"id":"a","changes":[{"op":"put","key":"x"}]}"#,
+                br#"{"format":1,"changes":[{"op":"put","key":"x"}]}"#,
             ),
             (
                 "bytes that do not decode",
-                br#"{"format":1,"id":"a","changes":[{"op":"put","key":"x","base64":"!"}]}"#,
+                br#"{"format":1,"changes":[{"op":"put","key":"x","base64":"!"}]}"#,
             ),
         ];
 
@@ -219,12 +211,11 @@ mod tests {
 
     #[test]
     fn a_field_added_later_is_passed_over() {
-        let entry = br#"{"format":1,"id":"a","device":"mac","changes":[]}"#;
+        let entry = br#"{"format":1,"device":"mac","changes":[]}"#;
 
         assert_eq!(
             Entry::parse(entry),
             Ok(Entry {
-                id: "a".to_string(),
                 changes: Vec::new()
             })
         );
