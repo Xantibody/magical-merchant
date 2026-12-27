@@ -969,7 +969,7 @@ describe("createSyncState leaving the app", () => {
       deleted_remote: 0,
       deleted_local: 0,
       conflicts: 0,
-      errors: [{ kind: "missing_local_file", key: "notes/20260101_000000.md" }],
+      errors: [{ kind: "unsafe_key", key: "../20260101_000000.md" }],
     });
 
     await vi.advanceTimersByTimeAsync(RESUME_SYNC_INTERVAL_MS);

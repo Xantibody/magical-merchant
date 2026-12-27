@@ -49,8 +49,9 @@ pub(crate) fn init() {
 /// the Gradle wiring stay for that.
 ///
 /// What this gives up: custom CAs installed on the device, and revocation checking.
-/// The sync endpoint is one Worker of our own, and revocation checking effectively
-/// depended on OCSP inside the device verifier too, so neither is needed.
+/// The bucket of a public service has a certificate from a public CA, and revocation
+/// checking effectively depended on OCSP inside the device verifier too. A server of one's
+/// own needs such a certificate as well.
 pub(crate) fn sync_tls_config() -> Result<rustls::ClientConfig, rustls::Error> {
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());

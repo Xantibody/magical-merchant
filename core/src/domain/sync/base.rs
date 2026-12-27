@@ -8,9 +8,8 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::diff::LocalFile;
 use super::entry::Entry;
-use super::scan;
+use super::scan::{self, LocalFile};
 use crate::services::files;
 use crate::utils::error::CoreError;
 

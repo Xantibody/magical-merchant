@@ -5,7 +5,6 @@ use std::time::{Duration, SystemTime};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::diff::LocalFile;
 use crate::CoreError;
 use crate::domain::data;
 use crate::services::files;
@@ -18,6 +17,13 @@ const CACHE_FILENAME: &str = ".scan-cache.json";
 /// "right after recording, with the same mtime" (the racily-clean problem of the git index).
 /// Leaving freshly made files out means that window always closes on the next scan.
 const RACY_MARGIN: Duration = Duration::from_secs(2);
+
+/// A file as the scan found it, its path under the scanned directory as the key.
+#[derive(Debug, Clone)]
+pub struct LocalFile {
+    pub key: String,
+    pub content_hash: String,
+}
 
 /// The result of the last scan. A file whose mtime and size match reuses its hash, with
 /// no re-read and no SHA-256. Sync runs on every write, so re-reading every file goes
@@ -95,8 +101,7 @@ pub(crate) fn scan_tree(root: &Path, cache: &Path) -> Result<Vec<LocalFile>, Cor
             .to_string();
 
         let modified_at = walked.modified.unwrap_or(SystemTime::UNIX_EPOCH);
-        let modified = UtcStamp::from_system_time(modified_at);
-        let mtime_ms = modified.unix_millis();
+        let mtime_ms = UtcStamp::from_system_time(modified_at).unix_millis();
         let size = walked.size;
 
         let hash = if let Some(hash) = reuse(cached.files.get(&key), mtime_ms, size) {
@@ -121,7 +126,6 @@ pub(crate) fn scan_tree(root: &Path, cache: &Path) -> Result<Vec<LocalFile>, Cor
 
         found.push(LocalFile {
             key,
-            last_modified: modified,
             content_hash: hash,
         });
     }
@@ -148,17 +152,14 @@ fn cacheable(now: SystemTime, modified: SystemTime) -> bool {
         .is_ok_and(|elapsed| elapsed >= RACY_MARGIN)
 }
 
-/// The sync machinery itself is not synced. Conflict copies do not show up here: they
-/// live outside `data/` (in `conflicts/`), so the scan never reaches them.
+/// The temp file `write_atomic` puts down just before the rename; a crash leaves it behind.
+/// Conflict copies do not show up here: they live outside `data/` (in `conflicts/`), so the
+/// scan never reaches them.
 fn is_excluded(file_name: &str) -> bool {
-    file_name == ".sync-state.json"
-        // The temp file `write_atomic` puts down just before the rename. A crash leaves it behind
-        || file_name.starts_with(files::TEMP_PREFIX)
+    file_name.starts_with(files::TEMP_PREFIX)
 }
 
-/// The sync hash is made only here. What the engine recomputes right before a delete
-/// goes through the same function: with two definitions, one version keeps looking "changed"
-pub(crate) fn compute_hash(content: &[u8]) -> String {
+fn compute_hash(content: &[u8]) -> String {
     const HEX: &[u8; 16] = b"0123456789abcdef";
 
     let mut hasher = Sha256::new();
@@ -198,14 +199,11 @@ mod tests {
         assert!(files.is_empty());
     }
 
-    /// The sync machinery (the state file and a half-written temp file) is not synced even
-    /// when it sits inside data. If it were, devices would overwrite each other's state.
     #[test]
-    fn sync_state_and_temp_files_inside_data_are_not_scanned() {
+    fn a_half_written_temp_file_is_not_scanned() {
         let dir = tempfile::tempdir().unwrap();
         let data = dir.path().join("data");
         seed_note(dir.path(), "a.md", "hello");
-        fs::write(data.join(".sync-state.json"), "{}").unwrap();
         fs::write(data.join(".sync-tmp-1-0"), "half written").unwrap();
 
         let files = scan_local_files(dir.path()).unwrap();
@@ -248,7 +246,7 @@ mod tests {
         assert_ne!(h1, compute_hash(b"different"));
     }
 
-    /// The hash is compared against the server's, so a dropped digit or uppercase breaks sync.
+    /// Another spelling would match no hash in the cache an earlier version left.
     #[test]
     fn compute_hash_is_lowercase_zero_padded_hex() {
         assert_eq!(
@@ -439,23 +437,10 @@ mod tests {
 
         let mut seen: Vec<String> = files
             .iter()
-            .map(|f| {
-                format!(
-                    "{} {} {}",
-                    f.key,
-                    cache.files[&f.key].mtime_ms,
-                    f.last_modified.rfc3339()
-                )
-            })
+            .map(|f| format!("{} {}", f.key, cache.files[&f.key].mtime_ms))
             .collect();
         seen.sort();
-        assert_eq!(
-            seen,
-            vec![
-                "notes/after.md 1234 1970-01-01T00:00:01.234567891+00:00",
-                "notes/before.md -2 1969-12-31T23:59:59.998500+00:00",
-            ]
-        );
+        assert_eq!(seen, vec!["notes/after.md 1234", "notes/before.md -2",]);
     }
 
     /// The cache lives outside data. Under data it would become a sync target itself.

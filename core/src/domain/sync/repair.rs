@@ -20,7 +20,7 @@ const STALE_TEMP_AGE: Duration = Duration::from_hours(1);
 /// Stopping the sync because a repair did not succeed would cost more.
 ///
 /// AIDEV-NOTE: Taking the lock on the caller's side is not an option. flock is per fd, so
-/// the engine's acquire returns busy
+/// the sync's own acquire returns busy
 pub(super) fn repair_tree(base_dir: &Path) {
     sweep_temp_files(base_dir);
     // `data/timeline/` from before the rename. Unless it moves before the scan, the sync

@@ -15,7 +15,6 @@ use super::entry::{Change, Entry, is_safe_key};
 use super::lock::SyncLock;
 use super::merge::{Outcome, Versions, settle};
 use super::repair::repair_tree;
-use super::run::{WHOLESALE_DELETION_THRESHOLD, stalled, write_under};
 use super::scan;
 use super::storage::{LOG, Storage, name_of, read_entry, unreadable};
 use super::{SyncIssue, SyncProgress, SyncResult};
@@ -29,6 +28,9 @@ use crate::utils::error::{CoreError, SyncError};
 
 /// How often another device may take the number this one was about to write.
 const MAX_TURNS: usize = 20;
+
+/// With fewer files than this, assume the user really deleted them all and let it through.
+const WHOLESALE_DELETION_THRESHOLD: usize = 3;
 
 /// One sync. `on_progress` hears how far reading has come when there is more than one entry
 /// to read, so a device that was away for long does not look stuck.
@@ -107,8 +109,10 @@ impl<S: Storage + Sync, P: FnMut(SyncProgress) + Send> LogSync<'_, S, P> {
                 self.receive().await?;
             }
         }
-        Err(stalled(
-            "Sync gave up: other devices kept writing at the same moment.",
+        Err(SyncError::new(
+            "stalled",
+            "Sync gave up: other devices kept writing at the same moment. Try again; if it \
+             keeps happening, report it.",
         ))
     }
 
@@ -174,8 +178,7 @@ impl<S: Storage + Sync, P: FnMut(SyncProgress) + Send> LogSync<'_, S, P> {
         for (key, content) in arriving.into_iter().chain(leaving) {
             // A file that cannot be brought in stops the sync here. Counted as read, the
             // entry would never be looked at again and the file would stay behind for good
-            self.take(&key, content.as_deref())
-                .map_err(|issue| SyncError::other(issue.to_string()))?;
+            self.take(&key, content.as_deref())?;
         }
         // Promoted to a Codex there and edited here: the same ID in both places. Before
         // the changes are gathered, so that the leftover is not sent to every device
@@ -187,7 +190,7 @@ impl<S: Storage + Sync, P: FnMut(SyncProgress) + Send> LogSync<'_, S, P> {
 
     /// Brings one file to what both sides did to it. The file is read here and not in a
     /// scan before the download, so an edit made while waiting for the network counts.
-    fn take(&mut self, key: &str, theirs: Option<&[u8]>) -> Result<(), SyncIssue> {
+    fn take(&mut self, key: &str, theirs: Option<&[u8]>) -> Result<(), SyncError> {
         if !is_safe_key(key) {
             self.result.errors.push(SyncIssue::UnsafeKey {
                 key: key.to_string(),
@@ -195,14 +198,10 @@ impl<S: Storage + Sync, P: FnMut(SyncProgress) + Send> LogSync<'_, S, P> {
             return Ok(());
         }
         let path = self.data_dir.join(key);
-        let unread = |e: CoreError| SyncIssue::ReadFailed {
-            key: key.to_string(),
-            detail: e.plain_message(),
+        let failed = |step: &'static str| {
+            move |e: CoreError| SyncError::other(format!("{step} {key}: {}", e.plain_message()))
         };
-        let unwritten = |e: CoreError| SyncIssue::WriteFailed {
-            key: key.to_string(),
-            detail: e.plain_message(),
-        };
+        let (unread, unwritten) = (failed("read"), failed("write"));
         let ours = files::read_bytes_if_present(&path).map_err(unread)?;
         let base = self.base.read(key).map_err(unread)?;
 
@@ -217,14 +216,13 @@ impl<S: Storage + Sync, P: FnMut(SyncProgress) + Send> LogSync<'_, S, P> {
                 if ours.is_some() && ours != base {
                     self.keep_in_history(key).map_err(unwritten)?;
                 }
-                write_under(&self.data_dir, key, &content)?;
+                files::ensure_dir(&path).map_err(unwritten)?;
+                // Overwriting in place, a crash while writing would leave half a note
+                files::write_atomic(&path, content).map_err(unwritten)?;
                 self.result.downloaded += 1;
             }
             Outcome::Delete => {
-                files::remove_if_present(&path).map_err(|e| SyncIssue::DeleteFailed {
-                    key: key.to_string(),
-                    detail: e.plain_message(),
-                })?;
+                files::remove_if_present(&path).map_err(failed("delete"))?;
                 self.result.deleted_local += 1;
             }
             Outcome::Conflict => {
@@ -491,6 +489,28 @@ mod tests {
             SECRET,
         );
         spawnable(&run(&bucket.unwrap(), Path::new(""), |_| {}));
+    }
+
+    /// The app and the CLI run as separate processes over one directory. The second to come
+    /// leaves the files alone too: a repair moves them while the first is reading them.
+    #[tokio::test]
+    async fn a_sync_beside_a_running_one_is_refused_before_it_touches_anything() {
+        let server = TestBucket::start().await;
+        let device = Device::new(&server);
+        let copy = "notes/20260320_033440.sync-conflict-20260511-031336.md";
+        device.write(copy, BODY);
+        let running = SyncLock::acquire(device.dir.path()).unwrap();
+        let line = Line::new(&device, Fault::None);
+
+        let refused = sync_over(&line, &device).await.unwrap_err();
+
+        assert_eq!(refused.kind, "busy");
+        assert_eq!(line.requests(), Vec::<String>::new());
+        assert_eq!(device.read(copy).as_deref(), Some(BODY));
+
+        drop(running);
+        sync_over(&line, &device).await.unwrap();
+        assert_eq!(device.read(copy), None);
     }
 
     #[tokio::test]

@@ -12,10 +12,9 @@ const LOCK_FILENAME: &str = ".sync.lock";
 /// dropping it releases the lock.
 ///
 /// The app's "syncing" flag (`AtomicBool`) only works inside one process.
-/// When two syncs run at once, they overwrite `.sync-state.json` last-writer-wins, and a
-/// key that `to_local_state` dropped as "not on disk" vanishes from the other's state.
-/// On the next sync it comes back as a difference and becomes a false conflict copy
-/// (`diff.rs`). The exclusion has to span processes, so it lives on the filesystem.
+/// Two syncs at once would both write `.sync-base/`: the copies would hold one's entries
+/// and the mark the other's number, and what lies between is never read again. The
+/// exclusion has to span processes, so it lives on the filesystem.
 ///
 /// Two things start a sync, the app and the CLI's `sync`, and they can run at the same
 /// time from separate processes. The one that comes second is refused with `kind: "busy"`.

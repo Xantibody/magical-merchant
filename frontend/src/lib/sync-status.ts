@@ -1,21 +1,17 @@
 import { t } from "./i18n";
 
 /**
- * The record of one item failing in the middle of a sync (core's `SyncIssue`).
+ * A file the sync passed over while it went on (core's `SyncIssue`): its name points
+ * outside the data directory. Anything else that goes wrong stops the sync.
  *
- * core composes no sentences. It is also called from the CLI and MCP and has nowhere
- * to keep a translation table, so only `kind` and the material arrive. The Japanese
- * wording is `sync.result.issue` in `i18n.ts`.
+ * core composes no sentences. It is also called from the CLI and has nowhere to keep a
+ * translation table, so only `kind` and the material arrive. The wording is
+ * `sync.result.issue` in `i18n.ts`.
  */
-export type SyncIssue =
-  | { kind: "unsafe_key"; key: string }
-  | { kind: "missing_local_file"; key: string }
-  | { kind: "read_failed"; key: string; detail: string }
-  | { kind: "write_failed"; key: string; detail: string }
-  | { kind: "decode_failed"; key: string; detail: string }
-  | { kind: "delete_failed"; key: string; detail: string }
-  | { kind: "delete_skipped_changed"; key: string }
-  | { kind: "download_skipped_changed"; key: string };
+export interface SyncIssue {
+  kind: "unsafe_key";
+  key: string;
+}
 
 export interface SyncResultPayload {
   uploaded: number;
