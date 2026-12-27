@@ -70,8 +70,8 @@ ready to record the moment it opens (widgets exist for exactly this).
   actions, up on the bar raises the note's sheet. Android's back peels the same layers
   (`lib/system-back.ts`). Every stroke has a visible control that does the same
 - **Status** (`components/StatusDot.tsx`, `styles/status-dot.css`): green (saved, synced), grey
-  (saving or syncing), red (a failed save or sync, a lost login); a device never set up stays
-  green. It is one dot on both widths: at the top of the rail on a wide window, where its words
+  (saving, syncing, or out of reach of the server), red (a failed save or sync, a lost login); a
+  device never set up stays green. It is one dot on both widths: at the top of the rail on a wide window, where its words
   (the save, then the sync) show beside it on hover and focus like a place's name, and in the top
   right corner on a phone. Pressing either opens the details (`SyncPopover` + `StatusDetails`): the save
   time, and for the open note the version, 比較中, every view state that is **on**

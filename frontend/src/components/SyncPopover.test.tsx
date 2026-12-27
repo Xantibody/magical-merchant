@@ -6,15 +6,15 @@ import SyncPopover from "./SyncPopover";
 import type { SyncState, SyncStatus } from "../lib/sync";
 
 /** A sync state frozen at one status. The popover only reads; nothing here needs Tauri */
-function frozen(status: SyncStatus): SyncState {
+function frozen(status: SyncStatus, reason: string): SyncState {
   const [value] = createSignal(status);
   const [off] = createSignal(false);
   const [none] = createSignal<Date | null>(null);
-  const [empty] = createSignal("");
+  const [message] = createSignal(reason);
   const [zero] = createSignal(0);
   return {
     status: value,
-    message: empty,
+    message,
     lastSyncedAt: none,
     autoSync: off,
     setAutoSync: async () => {},
@@ -27,11 +27,17 @@ function frozen(status: SyncStatus): SyncState {
   };
 }
 
-function mount(status: SyncStatus): { history: ReturnType<typeof createMemoryHistory> } {
+function mount(
+  status: SyncStatus,
+  reason = "",
+): { history: ReturnType<typeof createMemoryHistory> } {
   const history = createMemoryHistory();
   render(() => (
     <MemoryRouter history={history}>
-      <Route path="*" component={() => <SyncPopover sync={frozen(status)} onClose={() => {}} />} />
+      <Route
+        path="*"
+        component={() => <SyncPopover sync={frozen(status, reason)} onClose={() => {}} />}
+      />
     </MemoryRouter>
   ));
   return { history };
@@ -50,6 +56,17 @@ describe("SyncPopover", () => {
     fireEvent.click(screen.getByRole("button", { name: "設定を開く" }));
 
     await waitFor(() => expect(history.get()).toBe("/settings?page=sync"));
+  });
+
+  // Nothing to do but wait, so it says what will happen. The reason is shown as it came: a
+  // mistyped address looks the same from here, and only the reason gives it away
+  it("says it is offline, what happens next, and why", () => {
+    mount("offline", "Network error: dns error");
+
+    expect(screen.getByText("オフライン")).toBeDefined();
+    expect(screen.getByText(/つながったら/u)).toBeDefined();
+    expect(screen.getByText("Network error: dns error")).toBeDefined();
+    expect(screen.getByRole("button", { name: "再試行" })).toBeDefined();
   });
 
   // A lost login is not "local only". The device was set up for sync and it has stopped,
