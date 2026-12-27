@@ -9,6 +9,7 @@
 mod app;
 mod commands;
 mod links;
+mod outside_links;
 mod services;
 #[cfg(desktop)]
 mod shortcut;
