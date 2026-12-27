@@ -26,6 +26,7 @@ import {
   dotTone,
 } from "../components/StatusDot";
 import SyncPopover from "../components/SyncPopover";
+import SyncProgressLine from "../components/SyncProgressLine";
 import UndoToast from "../components/UndoToast";
 import FirstRunCard from "../components/FirstRunCard";
 import PlaceSwitch from "../components/PlaceSwitch";
@@ -686,6 +687,8 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
           {t().palm.paperBack}
         </button>
       </Show>
+
+      <SyncProgressLine progress={sync.progress()} />
 
       {/* One status container hangs off the window, whichever dot opened it */}
       <Popover
