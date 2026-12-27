@@ -247,8 +247,10 @@ fn run_scrawl(data_dir: &Path, command: ScrawlCommand) -> anyhow::Result<()> {
                     Some(text)
                 }
             };
-            let added =
-                text.is_some_and(|t| scrawl::add(data_dir, &t, Source::Cli).is_ok_and(|a| a));
+            let added = match text {
+                Some(text) => scrawl::add(data_dir, &text, Source::Cli)?,
+                None => false,
+            };
             if added {
                 eprintln!("added to today's scrawl");
             } else {
