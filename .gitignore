@@ -28,7 +28,7 @@ dist/
 *.tsbuildinfo
 
 # Tauri
-backend/gen/
+backend/gen/schemas/
 
 # Android signing — never commit secrets
 *.jks
