@@ -5,6 +5,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::connection::Connection;
 use crate::services::files;
 use crate::utils::error::SyncError;
 
@@ -20,6 +21,10 @@ pub struct SyncConfig {
     pub region: String,
     #[serde(default)]
     pub key_id: String,
+    /// A file with a connection code in it (`connection.rs`), such as the one sops writes.
+    /// Where one is named, the three above come from it, and so does the secret.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub connection_file: String,
     /// Whether to sync automatically after a successful save. Existing config files lack
     /// it, so default.
     #[serde(default)]
@@ -35,6 +40,16 @@ impl SyncConfig {
     /// treated as "not configured", the settings screen opens blank, and the moment the
     /// user connects again, a config that was merely corrupt gets overwritten.
     pub fn load(base_dir: &Path) -> Result<Option<Self>, SyncError> {
+        Ok(Self::load_given(base_dir)?.map(|(config, _)| config))
+    }
+
+    /// The same, with the connection a file gives where the settings name one.
+    ///
+    /// Both come out of one reading of that file. It can be replaced at any moment, and the
+    /// URL of one connection with the secret of another would reach the wrong bucket.
+    pub(super) fn load_given(
+        base_dir: &Path,
+    ) -> Result<Option<(Self, Option<Connection>)>, SyncError> {
         let corrupt = |e: &dyn std::fmt::Display| {
             SyncError::new(
                 "configCorrupt",
@@ -46,9 +61,37 @@ impl SyncConfig {
         let Some(content) = content else {
             return Ok(None);
         };
-        serde_json::from_str(&content)
+        let mut config: Self = serde_json::from_str(&content).map_err(|e| corrupt(&e))?;
+        let given = config.connection_in_file()?;
+        if let Some(connection) = &given {
+            config.bucket_url.clone_from(&connection.bucket_url);
+            config.region.clone_from(&connection.region);
+            config.key_id.clone_from(&connection.key_id);
+        }
+        Ok(Some((config, given)))
+    }
+
+    /// The whole connection, for settings that name a file with one. `None` for those that do
+    /// not. A file that is not there is an error: it was named, so somebody meant to sync.
+    fn connection_in_file(&self) -> Result<Option<Connection>, SyncError> {
+        if self.connection_file.is_empty() {
+            return Ok(None);
+        }
+        let unread = |why: &str| {
+            SyncError::new(
+                "connectionFileUnread",
+                format!(
+                    "Could not read the connection file {}: {why}",
+                    self.connection_file
+                ),
+            )
+        };
+        let code = files::read_if_present(Path::new(&self.connection_file))
+            .map_err(|e| unread(&e.plain_message()))?
+            .ok_or_else(|| unread("it is not there"))?;
+        Connection::from_code(&code)
             .map(Some)
-            .map_err(|e| corrupt(&e))
+            .map_err(|e| unread(&e.message))
     }
 
     pub fn save(&self, base_dir: &Path) -> Result<(), SyncError> {

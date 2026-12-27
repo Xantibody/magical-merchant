@@ -421,6 +421,7 @@ const ja = {
     lastSync: (when: string) => `最終同期 ${when}`,
     autoSync: "保存時に自動同期",
     syncOnStart: "起動時に同期",
+    timingFixed: "この 2 つは設定ファイルが決めています。変えるときは Nix の設定などで",
     now: "今すぐ同期",
     openSettings: "設定を開く",
     notConfigured: "同期は未設定です。設定でバケットにつないでください",
@@ -432,6 +433,10 @@ const ja = {
         "バケットの URL ではありません。https:// で始まり、バケットの名前で終わるものを貼ってください",
       badConnectionCode:
         "接続コードではないか、途中で切れています。つないである端末でコピーし直してください",
+      connectionFileUnread:
+        "接続コードのファイルを読めません。Nix の設定が指す場所に、sops などがコードを置いているか確かめてください",
+      connectionFileChanged:
+        "接続コードのファイルが、表示している接続とは別のものになっています。この画面を開き直してください",
       notAuthenticated:
         "バケットが鍵を断りました。アクセスキー ID とシークレット、このバケットに書ける鍵かを確かめてください",
       noBucket: "その名前のバケットがありません。URL を確かめてください",
@@ -483,6 +488,7 @@ const ja = {
     bucket: "バケット",
     bucketDesc: "1 台目はこちら。R2 の画面に出る値を貼る",
     bucketFixedDesc: "行き先は設定ファイルが決めている。この端末に足すのは鍵だけ",
+    bucketGivenDesc: "行き先も鍵も設定ファイルが決めている。変えるときは Nix の設定などで",
     bucketUrl: "バケットの URL",
     region: "リージョン",
     keyId: "アクセスキー ID",
@@ -1095,6 +1101,7 @@ const en: Messages = {
     lastSync: (when: string) => `Last synced ${when}`,
     autoSync: "Sync automatically on save",
     syncOnStart: "Sync when the app opens",
+    timingFixed: "The settings file decides these two. Change them there, such as in Nix",
     now: "Sync now",
     openSettings: "Open settings",
     notConfigured: "Sync is not set up. Connect a bucket in settings",
@@ -1104,6 +1111,10 @@ const en: Messages = {
         "This is not a bucket's URL. Paste the one that starts with https:// and ends with the bucket's name",
       badConnectionCode:
         "This is not a connection code, or not all of it. Copy it again on a connected device",
+      connectionFileUnread:
+        "The file with the connection code cannot be read. Check that sops, or whatever writes it, has put the code where your Nix configuration says",
+      connectionFileChanged:
+        "The file with the connection code now gives another connection than the one shown here. Open this page again",
       notAuthenticated:
         "The bucket refused the key. Check the access key ID, the secret, and that the key may write to this bucket",
       noBucket: "There is no bucket with that name. Check the URL",
@@ -1151,6 +1162,8 @@ const en: Messages = {
     bucket: "Bucket",
     bucketDesc: "For the first device: the values R2 shows you",
     bucketFixedDesc: "The settings file says where to sync. Only the key is added on this device",
+    bucketGivenDesc:
+      "The settings file decides the bucket and the key. Change them there, such as in Nix",
     bucketUrl: "Bucket URL",
     region: "Region",
     keyId: "Access key ID",

@@ -27,7 +27,7 @@ in
       example = "alice";
       description = ''
         The user whose data directory gets sync-config.json. Needed only when
-        bucketUrl is set; the app and the CLI look for it under that user's
+        bucketUrl or connectionFile is set; the app and the CLI look for it under that user's
         ~/.local/share/com.magical-merchant.app.
       '';
     };
@@ -40,11 +40,11 @@ in
         assertions = common.assertions path cfg;
       }
 
-      (lib.mkIf (cfg.bucketUrl != "") {
+      (lib.mkIf (common.connected cfg) {
         assertions = [
           {
             assertion = cfg.user != null;
-            message = "services.magical-merchant.user must be set when bucketUrl is.";
+            message = "services.magical-merchant.user must be set when bucketUrl or connectionFile is.";
           }
         ];
 

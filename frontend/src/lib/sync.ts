@@ -10,6 +10,7 @@ import {
   describeSyncResult,
   syncErrorKind,
   syncErrorText,
+  unreadSettingsText,
   wroteHere,
 } from "./sync-status";
 import type { SyncProgress, SyncResultPayload } from "./sync-status";
@@ -48,6 +49,8 @@ export interface SyncState {
   setSyncOnStart: (on: boolean) => Promise<void>;
   /** Why the last switch of the two did not stay. Empty once one does. */
   timingError: Accessor<string>;
+  /** The two are decided in a file the app may not write, as on a device Nix sets up. */
+  timingFixed: Accessor<boolean>;
   /** The app came back to the foreground. Syncs when the setting asks for it. */
   resume: () => void;
   /** The user is leaving the app. Syncs at once if something was saved since the last round. */
@@ -184,11 +187,10 @@ export function createSyncState(onSynced: () => void): SyncState {
         setMessage("");
       }
     } catch (error) {
-      // Showing a corrupt config as "not configured" would make the settings screen ask for
-      // it again, and that save would overwrite the file that could not be read
-      if (syncErrorKind(error) === "configCorrupt") {
+      const unread = unreadSettingsText(error);
+      if (unread) {
         setStatus("error");
-        setMessage(t().sync.configCorrupt);
+        setMessage(unread);
         return;
       }
       setStatus("needs-setup");
@@ -367,7 +369,17 @@ export function createSyncState(onSynced: () => void): SyncState {
     }
   };
 
+  const [timingFixed, setTimingFixed] = createSignal(false);
+  const checkTiming = async (): Promise<void> => {
+    try {
+      setTimingFixed(!(await typedInvoke("is_sync_config_editable")));
+    } catch {
+      // The switches stay as they are, and a press that cannot be saved says why
+    }
+  };
+
   const start = async (): Promise<void> => {
+    void checkTiming();
     await checkReadiness();
 
     unlisteners.push(
@@ -473,6 +485,7 @@ export function createSyncState(onSynced: () => void): SyncState {
     syncOnStart: () => shown().syncOnStart,
     setSyncOnStart,
     timingError,
+    timingFixed,
     resume,
     leave,
     alertVersion,

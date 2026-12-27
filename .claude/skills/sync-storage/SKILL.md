@@ -135,6 +135,10 @@ this is what a change must not break. The code is `core/src/domain/sync/`
   keyring, one item per key ID, or on Android a file of mode 600, since keyring
   falls back there to a store in memory). `connect` tries the bucket before it
   keeps anything, and keeps the secret before the settings name its key.
+  A config may name a `connection_file` instead (sops, through Nix): `SyncConfig::load`
+  fills the three from it, and `held_secret` takes the secret from the same reading
+  (`load_given`), never from a second one and never from the keyring.
+  One that cannot be read is `connectionFileUnread`, not "not set up".
   `connect::open` decides `notConfigured` / `notAuthenticated` once for the app
   and the CLI; only the place their words send the reader to is the entry's
 - **The connection code** (`mm1-…`) carries all four to another device, the

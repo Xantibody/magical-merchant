@@ -233,6 +233,8 @@ export interface SyncConfig {
   bucket_url: string;
   region: string;
   key_id: string;
+  /** The file the three above were read from, and the key's secret with them. Absent for none. */
+  connection_file?: string;
   auto_sync: boolean;
   sync_on_start: boolean;
 }

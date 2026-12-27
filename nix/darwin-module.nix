@@ -24,7 +24,7 @@ in
     assertions = common.assertions path cfg;
 
     system.activationScripts.postActivation.text = lib.mkAfter (
-      lib.optionalString (cfg.bucketUrl != "") ''
+      lib.optionalString (common.connected cfg) ''
         CONSOLE_USER=$(/usr/bin/stat -f '%Su' /dev/console)
         USER_HOME=$(/usr/bin/dscl . -read /Users/"$CONSOLE_USER" NFSHomeDirectory | /usr/bin/awk '{print $2}')
         SYNC_DIR="$USER_HOME/Library/Application Support/com.magical-merchant.app"

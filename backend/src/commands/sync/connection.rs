@@ -34,7 +34,7 @@ pub(crate) async fn connect_sync<R: Runtime>(
     let _changing = CHANGING.lock().await;
     let base_dir = app_base_dir(&handle)?;
     let secrets = DeviceSecrets::new(&base_dir);
-    let connection = completed(&connection, &secrets)?;
+    let connection = completed(&base_dir, &connection, &secrets)?;
     connect(&base_dir, http_client()?, &connection, &secrets).await?;
     tell_connection_changed(&handle);
     Ok(())
@@ -56,7 +56,7 @@ pub(crate) fn sync_connection_code<R: Runtime>(
     connection: Connection,
 ) -> Result<String, CommandError> {
     let base_dir = app_base_dir(&handle)?;
-    let connection = completed(&connection, &DeviceSecrets::new(&base_dir))?;
+    let connection = completed(&base_dir, &connection, &DeviceSecrets::new(&base_dir))?;
     Ok(connection.code())
 }
 

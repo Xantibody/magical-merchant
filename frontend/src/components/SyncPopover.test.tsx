@@ -5,17 +5,24 @@ import { memoryHistory } from "@solidjs/router";
 import SyncPopover from "./SyncPopover";
 import type { SyncState, SyncStatus } from "../lib/sync";
 import type { SyncProgress } from "../lib/sync-status";
+import { t } from "../lib/i18n";
 import { TestRouter } from "../test-router";
 import type { TestHistory } from "../test-router";
 
 /** A sync state frozen at one status. The popover only reads; nothing here needs Tauri */
-function frozen(status: SyncStatus, reason: string, read: SyncProgress | null): SyncState {
+function frozen(
+  status: SyncStatus,
+  reason: string,
+  read: SyncProgress | null,
+  fixed: boolean,
+): SyncState {
   const [value] = createSignal(status);
   const [progress] = createSignal(read);
   const [off] = createSignal(false);
   const [none] = createSignal<Date | null>(null);
   const [message] = createSignal(reason);
   const [zero] = createSignal(0);
+  const [timingFixed] = createSignal(fixed);
   return {
     status: value,
     message,
@@ -27,6 +34,7 @@ function frozen(status: SyncStatus, reason: string, read: SyncProgress | null): 
     syncOnStart: off,
     setSyncOnStart: async () => {},
     timingError: () => "",
+    timingFixed,
     resume: () => {},
     leave: () => {},
     alertVersion: zero,
@@ -37,13 +45,14 @@ function mount(
   status: SyncStatus,
   reason = "",
   read: SyncProgress | null = null,
+  fixed = false,
 ): { history: TestHistory } {
   const history = memoryHistory();
   render(() => (
     <TestRouter
       history={history}
       screens={{
-        "*": () => <SyncPopover sync={frozen(status, reason, read)} onClose={() => {}} />,
+        "*": () => <SyncPopover sync={frozen(status, reason, read, fixed)} onClose={() => {}} />,
       }}
     />
   ));
@@ -63,6 +72,23 @@ describe("SyncPopover", () => {
     fireEvent.click(screen.getByRole("button", { name: "設定を開く" }));
 
     await waitFor(() => expect(history.get()).toBe("/settings?page=sync"));
+  });
+
+  // Pressed, they would only spring back: Nix writes the file they are kept in
+  it("shows the two switches without letting them be pressed where a file decides", () => {
+    mount("success", "", null, true);
+
+    for (const name of [t().sync.autoSync, t().sync.syncOnStart]) {
+      expect(screen.getByLabelText(name)).toHaveProperty("disabled", true);
+    }
+    expect(screen.getByText(t().sync.timingFixed)).toBeDefined();
+  });
+
+  it("leaves the two switches to the user everywhere else", () => {
+    mount("success");
+
+    expect(screen.getByLabelText(t().sync.autoSync)).toHaveProperty("disabled", false);
+    expect(screen.queryByText(t().sync.timingFixed)).toBeNull();
   });
 
   // Nothing to do but wait, so it says what will happen. The reason is shown as it came: a

@@ -29,7 +29,7 @@ in
       # when sync is set up by hand, and the module is meant to take it over
       # rather than stop the activation. The directory is where the app and the
       # CLI (dirs::data_dir) look on each platform
-      (lib.mkIf (cfg.bucketUrl != "") (
+      (lib.mkIf (common.connected cfg) (
         let
           file = {
             text = common.syncConfig cfg + "\n";
