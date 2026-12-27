@@ -1,4 +1,3 @@
-import type { IconName } from "../components/Icon";
 import { t } from "./i18n";
 
 export interface DeviceContext {
@@ -52,55 +51,9 @@ export function parseScrawlEntry(raw: string): ParsedEntry {
   return { time, text: rest, context: null };
 }
 
-export function getBatteryIcon(ctx: DeviceContext): IconName | null {
-  if (ctx.battery === undefined) {
-    return null;
-  }
-  if (ctx.is_charging) {
-    return "battery-charging";
-  }
-  if (ctx.battery >= 75) {
-    return "battery-full";
-  }
-  if (ctx.battery >= 50) {
-    return "battery-high";
-  }
-  if (ctx.battery >= 25) {
-    return "battery-medium";
-  }
-  if (ctx.battery >= 5) {
-    return "battery-low";
-  }
-  return "battery-empty";
-}
-
-export function getNetworkIcon(ctx: DeviceContext): IconName | null {
-  if (!ctx.network_type) {
-    return null;
-  }
-  switch (ctx.network_type) {
-    case "WiFi": {
-      return "wifi-high";
-    }
-    case "Ethernet": {
-      return "network";
-    }
-    case "Mobile": {
-      return "cell-signal-full";
-    }
-    case "Offline": {
-      return "wifi-slash";
-    }
-    default: {
-      return null;
-    }
-  }
-}
-
 /**
  * The display name of the connection. What the record holds is a raw value such as
- * `WiFi`; this is the rewording that reads well. It appears both on a Scrawl line
- * and in the metadata panel.
+ * `WiFi`; this is the rewording that reads well.
  */
 export function networkLabel(type: string): string {
   const labels = t().meta;

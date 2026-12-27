@@ -1,25 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { deviceSegment, openedMeta } from "./scrawl-meta";
+import { openedMeta } from "./scrawl-meta";
 import type { DeviceContext } from "./parse-scrawl";
 
 function context(overrides: Partial<DeviceContext> = {}): DeviceContext {
   return { os: "macos", arch: "aarch64", ...overrides };
 }
-
-describe("deviceSegment", () => {
-  it("names the platform with the icon of its form factor", () => {
-    expect(deviceSegment({ os: "macos" })).toStrictEqual({ icon: "laptop", label: "macos" });
-    expect(deviceSegment({ os: "android" })).toStrictEqual({
-      icon: "device-mobile",
-      label: "android",
-    });
-  });
-
-  it("says nothing when the platform is unknown", () => {
-    expect(deviceSegment({ os: "" })).toBeNull();
-    expect(deviceSegment(null)).toBeNull();
-  });
-});
 
 describe("openedMeta", () => {
   // A row says nothing but the words written, so everything kept with them is said here
@@ -40,6 +25,10 @@ describe("openedMeta", () => {
 
   it("still says the time of a record that kept nothing else", () => {
     expect(openedMeta("08:00:00", null)).toBe("08:00");
+  });
+
+  it("says nothing of a platform that was not known", () => {
+    expect(openedMeta("08:00:00", context({ os: "" }))).toBe("08:00");
   });
 
   it("tells wired from wireless", () => {

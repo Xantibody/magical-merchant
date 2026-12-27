@@ -3,23 +3,8 @@ import type { JSX } from "@solidjs/web";
 
 const ICONS = {
   table: () => import("@phosphor-icons/core/assets/regular/table.svg?raw"),
-  list: () => import("@phosphor-icons/core/assets/regular/list.svg?raw"),
   "caret-down": () => import("@phosphor-icons/core/assets/regular/caret-down.svg?raw"),
   "arrow-line-down": () => import("@phosphor-icons/core/assets/regular/arrow-line-down.svg?raw"),
-  pencil: () => import("@phosphor-icons/core/assets/regular/pencil.svg?raw"),
-  "battery-full": () => import("@phosphor-icons/core/assets/regular/battery-full.svg?raw"),
-  "battery-high": () => import("@phosphor-icons/core/assets/regular/battery-high.svg?raw"),
-  "battery-medium": () => import("@phosphor-icons/core/assets/regular/battery-medium.svg?raw"),
-  "battery-low": () => import("@phosphor-icons/core/assets/regular/battery-low.svg?raw"),
-  "battery-empty": () => import("@phosphor-icons/core/assets/regular/battery-empty.svg?raw"),
-  "battery-charging": () => import("@phosphor-icons/core/assets/regular/battery-charging.svg?raw"),
-  "wifi-high": () => import("@phosphor-icons/core/assets/regular/wifi-high.svg?raw"),
-  "wifi-slash": () => import("@phosphor-icons/core/assets/regular/wifi-slash.svg?raw"),
-  "cell-signal-full": () => import("@phosphor-icons/core/assets/regular/cell-signal-full.svg?raw"),
-  network: () => import("@phosphor-icons/core/assets/regular/network.svg?raw"),
-  "map-pin": () => import("@phosphor-icons/core/assets/regular/map-pin.svg?raw"),
-  laptop: () => import("@phosphor-icons/core/assets/regular/laptop.svg?raw"),
-  "device-mobile": () => import("@phosphor-icons/core/assets/regular/device-mobile.svg?raw"),
   "list-bullets": () => import("@phosphor-icons/core/assets/regular/list-bullets.svg?raw"),
   "list-numbers": () => import("@phosphor-icons/core/assets/regular/list-numbers.svg?raw"),
   "list-checks": () => import("@phosphor-icons/core/assets/regular/list-checks.svg?raw"),
@@ -31,7 +16,6 @@ const ICONS = {
   "magnifying-glass-minus": () =>
     import("@phosphor-icons/core/assets/regular/magnifying-glass-minus.svg?raw"),
   "corners-in": () => import("@phosphor-icons/core/assets/regular/corners-in.svg?raw"),
-  copy: () => import("@phosphor-icons/core/assets/regular/copy.svg?raw"),
   x: () => import("@phosphor-icons/core/assets/regular/x.svg?raw"),
   // AIDEV-NOTE: a fill weight, when one is needed, is registered as one entry with -fill on the
   // name (from assets/fill/). There is no weight argument

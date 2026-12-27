@@ -15,7 +15,7 @@ describe("Icon", () => {
   afterEach(() => cleanup());
 
   it("applies the size prop to the SVG", async () => {
-    const { baseElement } = render(() => <Icon name="copy" size={16} />);
+    const { baseElement } = render(() => <Icon name="x" size={16} />);
     const screen = page.elementLocator(baseElement);
 
     await expect.element(screen.locator(".icon svg")).toBeInTheDocument();
@@ -42,12 +42,12 @@ describe("Icon", () => {
   });
 
   it("renders correctly on second render with the same icon name", async () => {
-    const { baseElement: first } = render(() => <Icon name="copy" />);
+    const { baseElement: first } = render(() => <Icon name="x" />);
     const screen1 = page.elementLocator(first);
     await expect.element(screen1.locator(".icon svg")).toBeInTheDocument();
     cleanup();
 
-    const { baseElement: second } = render(() => <Icon name="copy" />);
+    const { baseElement: second } = render(() => <Icon name="x" />);
     const screen2 = page.elementLocator(second);
     await expect.element(screen2.locator(".icon svg")).toBeInTheDocument();
   });
