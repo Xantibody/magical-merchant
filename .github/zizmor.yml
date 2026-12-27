@@ -5,7 +5,7 @@ rules:
     config:
       policies:
         # 既定の blanket policy は SHA 固定を要求するが、ここは版タグで止める。
-        # renovate.json5 の github-actions グループが週 1 で上げているので版は
+        # Renovate が上げているので版は
         # 追えているし、SHA 固定にすると 1 行ごとに「どの版か」のコメントを
         # 添えないとレビューできなくなる
         "*": ref-pin

@@ -1,4 +1,4 @@
 # Keep direct and transitive updates on the same cooldown as Renovate.
-minimumReleaseAge: 1440
+minimumReleaseAge: 4320
 allowBuilds:
   esbuild: true
