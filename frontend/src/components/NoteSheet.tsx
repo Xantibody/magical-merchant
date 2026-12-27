@@ -4,7 +4,7 @@ import FootSheet from "./FootSheet";
 import PickRows from "./PickRows";
 import type { NoteKind, NoteMeta } from "../lib/commands";
 import { t } from "../lib/i18n";
-import { contextRows, formatRecordedAt, toDatetimeLocal } from "../lib/note-meta";
+import { formatRecordedAt, surroundings, toDatetimeLocal } from "../lib/note-meta";
 import { runAs } from "../lib/pick";
 import type { PickRow } from "../lib/pick";
 
@@ -28,9 +28,7 @@ interface NoteSheetProps {
 
 /** Where and with what it was written, in one line. Nobody looks a single value of it up. */
 function environment(meta: NoteMeta): string {
-  return contextRows(meta.context, meta.source)
-    .map((row) => row.value)
-    .join(" · ");
+  return surroundings(meta.context, meta.source).join(" · ");
 }
 
 /**

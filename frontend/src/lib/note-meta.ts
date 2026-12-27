@@ -56,47 +56,35 @@ export function addTag(tags: string[], raw: string): string[] {
   return [...tags, tag];
 }
 
-export interface ContextRow {
-  label: string;
-  value: string;
-}
-
 /**
- * Turns only the recorded fields of the context into rows to display.
+ * What was recorded of the surroundings, and nothing for what was not.
  *
  * `source` sits directly under the frontmatter, not inside the context (it is not
  * device state), but to the reader it is one record of "where and with what this was
- * written", so it goes in the same table.
+ * written", so it stands with the rest.
  */
-export function contextRows(ctx: NoteContext | undefined, source?: string): ContextRow[] {
-  const labels = t().meta;
-  const rows: ContextRow[] = [];
+export function surroundings(ctx: NoteContext | undefined, source?: string): string[] {
+  const words: string[] = [];
   if (ctx?.os) {
-    rows.push({ label: labels.os, value: [ctx.os, ctx.os_version].filter(Boolean).join(" ") });
+    words.push([ctx.os, ctx.os_version].filter(Boolean).join(" "));
   }
   if (ctx?.battery !== undefined) {
-    rows.push({
-      label: labels.battery,
-      value: `${ctx.battery}%${ctx.is_charging ? ` (${labels.charging})` : ""}`,
-    });
+    words.push(`${ctx.battery}%${ctx.is_charging ? ` (${t().meta.charging})` : ""}`);
   }
   if (ctx?.network_type) {
-    rows.push({ label: labels.network, value: networkLabel(ctx.network_type) });
+    words.push(networkLabel(ctx.network_type));
   }
   if (ctx?.hostname) {
-    rows.push({ label: labels.hostname, value: ctx.hostname });
+    words.push(ctx.hostname);
   }
   if (ctx?.location) {
-    rows.push({
-      label: labels.location,
-      value: `${ctx.location.latitude.toFixed(4)}, ${ctx.location.longitude.toFixed(4)}`,
-    });
+    words.push(`${ctx.location.latitude.toFixed(4)}, ${ctx.location.longitude.toFixed(4)}`);
   }
   if (ctx?.locale) {
-    rows.push({ label: labels.locale, value: ctx.locale });
+    words.push(ctx.locale);
   }
   if (source) {
-    rows.push({ label: labels.source, value: sourceLabel(source) });
+    words.push(sourceLabel(source));
   }
-  return rows;
+  return words;
 }
