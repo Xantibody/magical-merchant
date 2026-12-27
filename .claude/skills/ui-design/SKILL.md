@@ -47,13 +47,10 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
   central outside-click handler any more. Forget the
   trigger element and the popover folds on its own button — the pointerdown
   that opened it counts as "outside"
-- **Kobalte (`@kobalte/core`) only from a lazy route chunk** (`Workspace`,
-  `Settings`). Its first component costs ~27 KB gzip; importing one from
-  `AppLayout` or any eager module puts that in the startup bundle. What an eager
-  module needs is the browser's own (`<dialog>` in `PromoteDialog.tsx`) or a few
-  lines (`Popover.tsx`). An entrance animation on a Kobalte panel goes on
-  `[data-expanded]` — an ungated `animation` on the panel makes its presence
-  logic wait forever to unmount
+- **No component library.** What is called up is the sheet and its rows
+  (`FootSheet`, `PickRows`, `SheetField`), so a select, a switch or a dialog has
+  nothing left to do. Kobalte's first component cost ~27 KB gzip and went with
+  the last select
 - **This is Solid 2**, and what is known of Solid 1 is wrong in places:
   - A signal reads as its **old value until the flush** after the event. What is
     set and then decided on in the same breath goes in a plain variable

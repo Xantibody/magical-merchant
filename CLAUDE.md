@@ -186,12 +186,11 @@ ready to record the moment it opens (widgets exist for exactly this).
 - Every **body write goes through core `update_note` with the revision the
   writer read**; a mismatch is refused (`Stale`), never resolved by overwriting
 - Every new Tauri command gets a handler in `frontend/dev/ipc-mock.js`
-- **Kobalte (`@kobalte/core`) is imported only from a lazy route chunk**
-  (`Workspace`, `Settings`). Its first component drags in ~27 KB gzip of shared
-  base; one import from `AppLayout` or any eager module puts that in the
-  startup bundle and roughly doubles it. Eager code uses the browser's own
-  (`<dialog>`) or its own few lines (`Popover.tsx`). Measure the gzipped
-  `assets/index-*.js` after `pnpm build` before adding anything there
+- **No component library.** What is called up is one sheet and its rows
+  (`FootSheet`, `PickRows`, `SheetField`), so a menu, a dialog or a select has nothing
+  left to do; Kobalte's first component alone cost ~27 KB gzip. Measure the
+  gzipped `assets/index-*.js` after `pnpm build` (37 KB on 2026-12-28) before
+  adding anything to what the app loads at startup
 - **The frontend is Solid 2**: a signal reads as its old value until the flush,
   and `onCleanup` must not write one. The rules that differ from Solid 1 are in
   the `ui-design` skill
