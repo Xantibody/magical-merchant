@@ -43,6 +43,7 @@ utils  <-  services  <-  domain  <-  backend, cli
   is named after the party, never after the role it plays for us:
   `files.rs` (the local file system: reads, atomic and owner-only writes,
   walks, renames, locks), `worker.rs` (the sync Worker over HTTP),
+  `s3.rs` (an S3-compatible bucket: read an object, create one),
   `keyring.rs` (the OS keyring), `os.rs` (the device probe and decoding what
   the OS answers).
 - **`utils/`** knows nothing about this app; a file could be carried to
@@ -81,8 +82,8 @@ core/src/
     device/        context, place
                    + place_names, current_context, visits
     sync/          diff, entry, merge, rounds, conflict_copy, token, result
-                   + run, login, settings, scan, state
-  services/        files.rs  worker.rs  keyring.rs  os.rs
+                   + run, log, base, login, settings, scan, state
+  services/        files.rs  worker.rs  s3.rs  keyring.rs  os.rs
   utils/           clock/  diff.rs  error.rs  frontmatter.rs  merge.rs  text.rs
 ```
 
@@ -126,11 +127,15 @@ Imports between things inside `domain/`:
   by cell over the Scrawl days and the notes, which it reads through
   `scrawl/` and `note/`; neither of those uses more of `device/` than its
   rule files).
-- `sync/` is one sync with the Worker. Its rule files are `diff.rs` (what to
+- `sync/` holds two syncs for now: the one with the Worker, which the app and
+  the CLI run, and the one over a change log in a bucket, which replaces it
+  and which nothing calls yet. The second is `log.rs` (one sync: send the
+  next entry, or read what was missed and try again), `base.rs` (what was
+  last agreed on, in `.sync-base/`), and the rule files `entry.rs` (one entry
+  of the log) and `merge.rs` (what a file becomes when both sides wrote it).
+  The rule files of the first are `diff.rs` (what to
   upload, download, delete or keep as a conflict, and the records it
-  compares: `LocalFile`, `RemoteFile`, `SyncState`), `entry.rs` (one entry of
-  the change log the next sync is built on) and `merge.rs` (what a file becomes
-  when both sides wrote it), which nothing calls yet, `rounds.rs` (how many of
+  compares: `LocalFile`, `RemoteFile`, `SyncState`), `rounds.rs` (how many of
   those fit one bulk), `conflict_copy.rs` (a conflict copy's name),
   `token.rs` (a login's expiry and when to renew it) and `result.rs` (what
   one sync reports, `SyncResult` and `SyncIssue`). Its operations are
@@ -143,7 +148,8 @@ Imports between things inside `domain/`:
 - `note/` and `sync/` lean on each other at the file level in one direction
   each: `note/conflicts.rs` names copies with the rule file
   `sync/conflict_copy.rs`, and `sync/run.rs` calls the note repair and
-  relocation operations before it scans. The naming rule stays in `sync/`
+  relocation operations before it scans (`sync/log.rs` also puts the text
+  before a merge into the note's history). The naming rule stays in `sync/`
   because day files, templates and Codex versions get conflict copies too.
 
 Names:
@@ -228,6 +234,12 @@ backend/src/
   `configCorrupt`, …), anything else is `other`. `broken` means something
   only for a body save. The frontend writes the shape once in
   `lib/commands.ts` and reads the words with `errorText`.
+
+## `tests/bucket`
+
+An S3-compatible bucket inside the test process (`s3s-fs` over a temporary
+directory), a dev-dependency of `core`. What the sync relies on is how a real
+bucket answers, so its tests go over HTTP to this one and not to a fake.
 
 ## `tests/screens`
 

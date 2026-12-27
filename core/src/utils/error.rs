@@ -85,6 +85,13 @@ impl std::fmt::Display for SyncError {
 
 impl std::error::Error for SyncError {}
 
+/// A failure on this device's own disk. It fits none of the kinds the UI has words for.
+impl From<CoreError> for SyncError {
+    fn from(e: CoreError) -> Self {
+        Self::other(e.to_string())
+    }
+}
+
 #[must_use]
 pub fn describe(e: &dyn std::error::Error) -> String {
     let mut out = e.to_string();

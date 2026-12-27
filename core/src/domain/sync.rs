@@ -17,6 +17,8 @@ pub mod base;
 #[cfg(feature = "sync-client")]
 pub mod entry;
 #[cfg(feature = "sync-client")]
+pub mod log;
+#[cfg(feature = "sync-client")]
 pub mod login;
 #[cfg(feature = "sync-client")]
 pub mod rounds;
