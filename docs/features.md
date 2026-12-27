@@ -525,23 +525,36 @@ written — local time, GPS coordinates (and the place name the app resolved
 for them), battery, network type, and which device wrote it — so an agent
 can line the journal up with other time- or location-based data.
 
-| Tool                  | Description                                                                                        |
-| --------------------- | -------------------------------------------------------------------------------------------------- |
-| `list_notes`          | List all notes with their `kind` (`note` / `codex`), tags, a short preview, and their origin       |
-| `read_note`           | Read a note's metadata (time, tags, context) and Markdown body                                     |
-| `backlinks`           | List the records that link to a note with `[[…]]`                                                  |
-| `search`              | Search notes, codex and Scrawl entries, optionally within a set of tags; each hit says which it is |
-| `list_scrawl_dates`   | List the dates that have Scrawl entries                                                            |
-| `read_scrawl`         | Read one day's entries with time, text, tags, location, and device                                 |
-| `read_scrawl_range`   | Read entries between two days, optionally filtered by tag                                          |
-| `list_places`         | Places (~1 km cells) records were written at, with names and counts                                |
-| `list_tags`           | Every `#tag` with note and entry counts                                                            |
-| `list_templates`      | List note templates                                                                                |
-| `read_template`       | Read a template's body and tags                                                                    |
-| `list_glyphs`         | Registered glyphs with the `:name:` shortcode that renders each one                                |
-| `list_codex_versions` | A Codex's committed versions, newest first, and how far the draft has moved                        |
-| `read_codex_version`  | Read the body of one committed version                                                             |
-| `diff_codex_versions` | Unified diff between two versions, or from a version to the draft                                  |
+| Tool                  | Description                                                                                  |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `list_notes`          | List all notes with their `kind` (`note` / `codex`), tags, a short preview, and their origin |
+| `read_note`           | Read a note's metadata (time, tags, context) and Markdown body                               |
+| `backlinks`           | List the records that link to a note with `[[…]]`                                            |
+| `search`              | Find notes, codex and Scrawl entries by words, best match first; see below                   |
+| `read_note_section`   | Read only the part of a note under one heading                                               |
+| `list_scrawl_dates`   | List the dates that have Scrawl entries                                                      |
+| `read_scrawl`         | Read one day's entries with time, text, tags, location, and device                           |
+| `read_scrawl_range`   | Read entries between two days, optionally filtered by tag                                    |
+| `list_places`         | Places (~1 km cells) records were written at, with names and counts                          |
+| `list_tags`           | Every `#tag` with note and entry counts                                                      |
+| `list_templates`      | List note templates                                                                          |
+| `read_template`       | Read a template's body and tags                                                              |
+| `list_glyphs`         | Registered glyphs with the `:name:` shortcode that renders each one                          |
+| `list_codex_versions` | A Codex's committed versions, newest first, and how far the draft has moved                  |
+| `read_codex_version`  | Read the body of one committed version                                                       |
+| `diff_codex_versions` | Unified diff between two versions, or from a version to the draft                            |
+
+`search` scores every record against the words it is given (BM25) and puts the
+best first. Any one of the words is enough. Japanese puts no blank between its
+words, so a word is also looked for by the words inside it and by pairs of
+characters: `引っ越し費用` finds `引っ越しの費用` and `引越しの費用` below a record with
+the very word. It knows no synonyms; the agent does, and is told to send
+`引っ越し 転居 引越` together. A hit carries its score, the words it has exactly, an
+excerpt and the heading it is under, which `read_note_section` takes. `tags`,
+`kind`, `from` and `to` narrow it, `order: newest` answers "when was the last
+time", and `total` says how many there are past the limit of 20. The app's own
+search field is another thing: it looks for one run of text and lists the
+newest first, as every screen does.
 
 An agent can read a Codex's history but not make it: no launch offers a
 tool to commit, delete or restore a version, `--allow-write` included.

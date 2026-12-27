@@ -3,6 +3,8 @@ use std::path::{Path, PathBuf};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as B64;
 use magical_merchant_core::domain::device::{PlaceCache, place_key, place_names, visited_places};
+use magical_merchant_core::domain::note::read_note_section;
+use magical_merchant_core::domain::search::{HitKind, HitOrder, SearchFilter, search_by_score};
 use magical_merchant_core::utils::clock::Day;
 use magical_merchant_core::utils::frontmatter;
 use magical_merchant_core::{
@@ -22,9 +24,9 @@ use serde::Deserialize;
 use crate::output::{
     AddedScrawlOutput, CodexDiffOutput, CodexVersionInfo, CodexVersionOutput, CodexVersionsOutput,
     ContextInfo, CreatedNoteOutput, EntryInfo, GlyphListOutput, HistoryOutput,
-    HistoryVersionOutput, NoteListOutput, NoteOutput, PlaceInfo, PlacesOutput, PromotedOutput,
-    SavedGlyphOutput, ScrawlDatesOutput, ScrawlOutput, SearchOutput, TagInfo, TagsOutput,
-    TemplateListOutput, TemplateOutput, UpdatedNoteOutput,
+    HistoryVersionOutput, NoteListOutput, NoteOutput, NoteSectionOutput, PlaceInfo, PlacesOutput,
+    PromotedOutput, SavedGlyphOutput, ScoredSearchOutput, ScrawlDatesOutput, ScrawlOutput,
+    SearchOutput, TagInfo, TagsOutput, TemplateListOutput, TemplateOutput, UpdatedNoteOutput,
 };
 use crate::{notes, scrawl};
 
@@ -33,6 +35,11 @@ use crate::{notes, scrawl};
 /// A journal piles up over years, so an unbounded read lets a single call use up the
 /// model's context.
 const DEFAULT_LIMIT: usize = 500;
+
+/// How many hits a search returns unless asked for more. The best ones come first, so what
+/// is past these is rarely worth the context it takes.
+const DEFAULT_HITS: usize = 20;
+const MAX_HITS: usize = 100;
 
 /// The opening of the instructions. Only this part differs between the two launches.
 ///
@@ -48,7 +55,10 @@ files) and Codexes (Notes that grow and keep versions; only a person commits \
 a version, so no tool does). Every record carries the device state at the moment it was written: \
 local time, GPS coordinates when available, battery, network, and which \
 device wrote it. Use `read_scrawl_range` to pull entries for a period, \
-`list_places` to see where records were written, and `search` to find text. \
+`list_places` to see where records were written, and `search` to find records \
+by words, the best match first: it knows no synonyms, so give every way the \
+thing may have been written. Where a hit names a `heading`, \
+`read_note_section` reads that part alone. \
 Scrawl times are the device's local wall-clock time without a UTC offset; \
 note times are RFC 3339 with the offset. Bodies may contain `:name:` \
 shortcodes that the app renders as user-registered images (glyphs); \
@@ -188,13 +198,70 @@ pub(crate) struct FilenameParam {
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct SectionParam {
+    /// The note filename, e.g. `20260320_143045.md`
+    filename: String,
+    /// The way to the heading, outermost first, as `search` returned it: `Moving > Costs`
+    heading: String,
+}
+
+#[derive(Clone, Copy, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum KindParam {
+    Scrawl,
+    Note,
+    Codex,
+}
+
+impl From<KindParam> for HitKind {
+    fn from(kind: KindParam) -> Self {
+        match kind {
+            KindParam::Scrawl => Self::Scrawl,
+            KindParam::Note => Self::Note,
+            KindParam::Codex => Self::Codex,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Default, Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum OrderParam {
+    #[default]
+    Score,
+    Newest,
+}
+
+impl From<OrderParam> for HitOrder {
+    fn from(order: OrderParam) -> Self {
+        match order {
+            OrderParam::Score => Self::Score,
+            OrderParam::Newest => Self::Newest,
+        }
+    }
+}
+
+#[derive(Default, Deserialize, schemars::JsonSchema)]
 pub(crate) struct QueryParam {
-    /// Substring to look for; matching ignores case. May be empty when `tags` is given
+    /// Words separated by blanks. A record needs only one of them, and more of them rank it
+    /// higher, so give synonyms and other spellings together: `引っ越し 転居 引越`. Case is
+    /// ignored. May be empty when any of `tags`, `kind`, `from` or `to` is given
     query: String,
     /// Only records carrying every one of these `#tags` (with or without the `#`,
     /// case-insensitive). With an empty `query`, lists every record carrying them
     #[serde(default)]
     tags: Vec<String>,
+    /// Only records of this kind
+    kind: Option<KindParam>,
+    /// First day, inclusive, YYYY-MM-DD
+    from: Option<String>,
+    /// Last day, inclusive, YYYY-MM-DD
+    to: Option<String>,
+    /// `score` (the default) puts the best match first; `newest` the latest record, for
+    /// "when was the last time"
+    #[serde(default)]
+    order: OrderParam,
+    /// Maximum number of hits (default 20, at most 100)
+    limit: Option<usize>,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -311,6 +378,19 @@ fn parse_date(text: &str) -> Result<Day, String> {
     Day::parse_ymd(text).map_err(|e| format!("Invalid date '{text}': {e}"))
 }
 
+/// Both ends of a period, either of which may be open.
+fn parse_period(
+    from: Option<&str>,
+    to: Option<&str>,
+) -> Result<(Option<Day>, Option<Day>), String> {
+    let from = from.map(parse_date).transpose()?;
+    let to = to.map(parse_date).transpose()?;
+    match (from, to) {
+        (Some(from), Some(to)) if from > to => Err(format!("'from' ({from}) is after 'to' ({to})")),
+        period => Ok(period),
+    }
+}
+
 fn parse_filename(text: &str) -> Result<NoteFilename, String> {
     NoteFilename::parse(text).map_err(|e| e.to_string())
 }
@@ -406,16 +486,44 @@ impl McpServer {
 
     #[tool(
         name = "search",
-        description = "Search notes and scrawl entries for a substring, ignoring case; newest first. Pass `tags` to search only records carrying every listed #tag, or `tags` with an empty query to list every record carrying them"
+        description = "Find notes, codexes and scrawl entries by words, best match first, each with an excerpt and the heading it is under. Any one of the words is enough, so pass synonyms and other spellings together (`引っ越し 転居 引越`). Narrow by `tags`, `kind` and a period; with an empty query those alone list the records, newest first"
     )]
     fn search(
         &self,
         Parameters(param): Parameters<QueryParam>,
-    ) -> Result<Json<SearchOutput>, String> {
-        let hits = magical_merchant_core::search_all(&self.data_dir, &param.query, &param.tags)
-            .map_err(err)?;
-        Ok(Json(SearchOutput {
-            hits: hits.into_iter().map(Into::into).collect(),
+    ) -> Result<Json<ScoredSearchOutput>, String> {
+        let (from, to) = parse_period(param.from.as_deref(), param.to.as_deref())?;
+        let filter = SearchFilter {
+            kind: param.kind.map(Into::into),
+            from,
+            to,
+        };
+        let found = search_by_score(
+            &self.data_dir,
+            &param.query,
+            &param.tags,
+            &filter,
+            param.order.into(),
+            param.limit.unwrap_or(DEFAULT_HITS).min(MAX_HITS),
+        )
+        .map_err(err)?;
+        Ok(Json(found.into()))
+    }
+
+    #[tool(
+        name = "read_note_section",
+        description = "Read only the part of a note under one heading, with everything nested below it; the heading is the one `search` returned. Use it instead of `read_note` when a long note has the answer in one place"
+    )]
+    fn read_note_section(
+        &self,
+        Parameters(param): Parameters<SectionParam>,
+    ) -> Result<Json<NoteSectionOutput>, String> {
+        let filename = parse_filename(&param.filename)?;
+        let text = read_note_section(&self.data_dir, &filename, &param.heading).map_err(err)?;
+        Ok(Json(NoteSectionOutput {
+            filename: filename.as_str().to_string(),
+            heading: param.heading,
+            text,
         }))
     }
 
@@ -1735,6 +1843,7 @@ mod tests {
                 "list_templates",
                 "read_codex_version",
                 "read_note",
+                "read_note_section",
                 "read_scrawl",
                 "read_scrawl_range",
                 "read_template",
@@ -2249,7 +2358,7 @@ mod tests {
     }
 
     #[test]
-    fn search_ignores_case_and_lists_the_newest_first() {
+    fn search_ignores_case_and_can_list_the_newest_first() {
         let tmp = TempDir::new().unwrap();
         note_at(
             tmp.path(),
@@ -2278,13 +2387,119 @@ mod tests {
         let out = server(tmp.path())
             .search(Parameters(QueryParam {
                 query: "rust".to_string(),
-                tags: vec![],
+                order: OrderParam::Newest,
+                ..QueryParam::default()
             }))
             .unwrap()
             .0;
 
-        let dates: Vec<&str> = out.hits.iter().map(|h| h.date.as_str()).collect();
+        let dates: Vec<&str> = out.hits.iter().map(|h| h.hit.date.as_str()).collect();
         assert_eq!(dates, ["2026-03-01", "2026-02-01", "2026-01-01"]);
+    }
+
+    /// What an agent does with a long note: find the part, then read that part alone.
+    #[test]
+    fn a_hit_leads_to_the_section_it_is_in() {
+        let tmp = TempDir::new().unwrap();
+        note_at(
+            tmp.path(),
+            "20260101_090000.md",
+            "2026-01-01T09:00:00+09:00",
+            "# 引っ越し\n業者を探す\n## 費用\n見積りは三社\n### 敷金\n二か月\n## 業者\n電話した\n",
+        );
+        note_at(
+            tmp.path(),
+            "20260201_090000.md",
+            "2026-02-01T09:00:00+09:00",
+            "# 走る\n朝に走った\n",
+        );
+        let server = server(tmp.path());
+
+        let found = server
+            .search(Parameters(QueryParam {
+                query: "見積り 相見積".to_string(),
+                ..QueryParam::default()
+            }))
+            .unwrap()
+            .0;
+
+        assert_eq!(found.total, 1);
+        // The names a client reads. Those of before are where they were
+        let hit = &json(&found)["hits"][0];
+        assert_eq!(hit["kind"], "note");
+        assert_eq!(hit["title"], "引っ越し");
+        assert_eq!(hit["snippet"], "## 費用 見積りは三社 ");
+        assert_eq!(hit["heading"], "引っ越し > 費用");
+        assert_eq!(hit["matched"], serde_json::json!(["見積り"]));
+        assert!(hit["score"].as_f64().unwrap() > 0.0);
+
+        let section = |heading: &str| {
+            server.read_note_section(Parameters(SectionParam {
+                filename: "20260101_090000.md".to_string(),
+                heading: heading.to_string(),
+            }))
+        };
+        assert_eq!(
+            section("引っ越し > 費用").unwrap().0.text,
+            "## 費用\n見積りは三社\n### 敷金\n二か月\n"
+        );
+        let Err(refused) = section("費用") else {
+            panic!("there is no such way to it");
+        };
+        assert!(refused.contains("引っ越し > 費用 > 敷金"), "{refused}");
+    }
+
+    #[test]
+    fn a_search_is_narrowed_by_kind_and_period_and_cut_at_the_limit() {
+        let tmp = TempDir::new().unwrap();
+        let ctx = Context::default();
+        for date in ["2026-02-01", "2026-02-02", "2026-02-03"] {
+            write_day(
+                tmp.path(),
+                date,
+                &[(9, "走った", &ctx), (10, "また走った", &ctx)],
+            );
+        }
+        note_at(
+            tmp.path(),
+            "20260202_090000.md",
+            "2026-02-02T09:00:00+09:00",
+            "走った",
+        );
+        let server = server(tmp.path());
+        let search = |from: &str, to: &str, limit: Option<usize>| {
+            server.search(Parameters(QueryParam {
+                query: "走った".to_string(),
+                kind: Some(KindParam::Scrawl),
+                from: Some(from.to_string()),
+                to: Some(to.to_string()),
+                limit,
+                ..QueryParam::default()
+            }))
+        };
+
+        let two_days = search("2026-02-02", "2026-02-03", None).unwrap().0;
+        assert_eq!((two_days.hits.len(), two_days.total), (4, 4));
+        let cut = search("2026-02-01", "2026-02-03", Some(1)).unwrap().0;
+        assert_eq!((cut.hits.len(), cut.total), (1, 6));
+        assert!(search("2026-02-03", "2026-02-01", None).is_err());
+        assert!(search("yesterday", "2026-02-01", None).is_err());
+    }
+
+    /// A client written before there was more to ask sends these two and nothing else.
+    #[test]
+    fn a_query_and_tags_are_still_enough_to_ask() {
+        let param: QueryParam =
+            serde_json::from_value(serde_json::json!({"query": "走った", "tags": ["run"]}))
+                .unwrap();
+        assert_eq!(param.query, "走った");
+
+        let param: QueryParam = serde_json::from_value(
+            serde_json::json!({"query": "", "kind": "codex", "order": "newest"}),
+        )
+        .unwrap();
+        assert!(matches!(param.kind, Some(KindParam::Codex)));
+        assert!(matches!(param.order, OrderParam::Newest));
     }
 
     #[test]
@@ -2313,8 +2528,8 @@ mod tests {
 
         let out = server(tmp.path())
             .search(Parameters(QueryParam {
-                query: String::new(),
                 tags: vec!["memo".to_string()],
+                ..QueryParam::default()
             }))
             .unwrap()
             .0;
@@ -2322,7 +2537,7 @@ mod tests {
         let hits: Vec<(&str, &str)> = out
             .hits
             .iter()
-            .map(|h| (h.kind.as_str(), h.date.as_str()))
+            .map(|h| (h.hit.kind.as_str(), h.hit.date.as_str()))
             .collect();
         assert_eq!(hits, [("scrawl", "2026-02-01"), ("note", "2026-01-01")]);
     }
