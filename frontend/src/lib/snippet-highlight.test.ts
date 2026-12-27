@@ -26,6 +26,21 @@ describe("splitSnippet", () => {
   });
 
   // An old core mixed with a new UI does not crash. Out of range is simply not painted
+  // Core joins an excerpt's lines with a space, so a line's own mark ends up among its words
+  it("leaves out the marks that made a heading or a checklist item", () => {
+    const parts = splitSnippet("…## Plan - [ ] finish the flyout - [x] measure ## Notes", 26, 6);
+    expect(parts).toStrictEqual({
+      before: "…Plan finish the ",
+      match: "flyout",
+      after: " measure Notes",
+    });
+  });
+
+  it("keeps a dash, a number and a tag, which may be what was written", () => {
+    const parts = splitSnippet("8/1 - 8/3 #plan 1. go", 16, 2);
+    expect(parts).toStrictEqual({ before: "8/1 - 8/3 #plan ", match: "1.", after: " go" });
+  });
+
   it("returns null when the position runs past the snippet", () => {
     expect(splitSnippet("短い", 10, 4)).toBeNull();
   });

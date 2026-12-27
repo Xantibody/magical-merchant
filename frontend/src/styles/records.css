@@ -56,6 +56,7 @@ button.record {
 
 /* The word it was found by. Bold is what is chosen, so a line under it says it */
 .record mark {
+  padding: 0;
   background: none;
   color: inherit;
   text-decoration: underline;

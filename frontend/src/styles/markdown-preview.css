@@ -309,17 +309,13 @@
   text-decoration: none;
 }
 
-/* ---- Gutter marks shown while the history is open ----
+/* ---- Marks shown while a version is compared ----
    The difference is not drawn in a separate pane. A "+"/"-" and a 2px line stand to the
    left of each body block, with 10% of the color laid under it
    (`lib/line-marks-markdown.ts`). The color of the text itself does not change: what is
    read is the draft body, and the marks only point at what changed. A deleted line is a
    line that exists only in the selected version, inserted faintly struck through at its
    place in the draft */
-.markdown-preview--marked {
-  padding-left: 28px;
-}
-
 .markdown-preview .diff-mark {
   border-left: 2px solid var(--app-ok);
   margin-left: -2px;
@@ -338,19 +334,18 @@
   text-decoration: line-through;
 }
 
-/* The sign goes at the head of the block, absolutely positioned into the one column made
-   by the 28px left padding of the body. Its containing block is .markdown-preview--marked,
-   so the signs line up in the same column whatever the nesting depth of a list or a quote.
-   The vertical position is not set: where it was placed (the first line of the block)
-   becomes its static position */
+/* The sign hangs in the page's own margin, so the words stay where they were read before a
+   version was chosen. Its containing block is .markdown-preview--marked, so the signs line up
+   in one column whatever the nesting depth of a list or a quote. The vertical position is not
+   set: where it was placed (the first line of the block) becomes its static position */
 .markdown-preview--marked {
   position: relative;
 }
 
 .markdown-preview .diff-sign {
   position: absolute;
-  left: 0;
-  width: 20px;
+  left: -20px;
+  width: 18px;
   text-align: center;
   font-weight: 600;
   color: var(--app-ok);
@@ -373,7 +368,7 @@
 /* A task item is its own containing block, because of its checkbox mark. Align it to the
    column using the depth of one level */
 .markdown-preview li[data-item-type="task"] > .diff-sign {
-  left: calc(-28px - var(--size-5) - var(--size-2) + 2px);
+  left: calc(-20px - var(--size-5) - var(--size-2) + 2px);
 }
 
 /* A code block and a diagram put the sign inside themselves. Outside, overflow clips it */
