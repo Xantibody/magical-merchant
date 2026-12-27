@@ -7,10 +7,10 @@ macOS, Windows and desktop Linux that crate reaches the trust store on its own.
 On Android it cannot: the store is only reachable through Java, so two things
 have to be arranged before the first HTTPS request.
 
-| Half   | Where                                               | What it does                                                     |
-| ------ | --------------------------------------------------- | ---------------------------------------------------------------- |
-| Kotlin | `apply-tls.go` → `gen/android/app/build.gradle.kts` | Puts `org.rustls.platformverifier` on the app's classpath        |
-| Rust   | `backend/src/services/android_tls.rs`               | Hands the crate the process' `JavaVM` and the activity `Context` |
+| Half   | Where                                      | What it does                                                     |
+| ------ | ------------------------------------------ | ---------------------------------------------------------------- |
+| Kotlin | `backend/gen/android/app/build.gradle.kts` | Puts `org.rustls.platformverifier` on the app's classpath        |
+| Rust   | `backend/src/services/android_tls.rs`      | Hands the crate the process' `JavaVM` and the activity `Context` |
 
 Neither half fails the build when it is missing. Without the Kotlin side the
 JNI lookup finds no class; without the Rust side the verifier has no `Context`.
@@ -34,16 +34,9 @@ verifier verifies the sync host again; everything else here stays as is.
 [rustls-platform-verifier#221]: https://github.com/rustls/rustls-platform-verifier/issues/221
 [#179]: https://github.com/rustls/rustls-platform-verifier/pull/179
 
-## Why a patcher
+## The Kotlin half
 
-`backend/gen/android/` is gitignored and recreated by `tauri android init`,
-so the Gradle edit cannot simply live there. `apply-tls.go` re-applies it and
-runs as part of `just android::setup`, which `android::init` and the build
-recipes depend on. Like `../signing/` and `../widget/`, every
-inserted region is wrapped in marker comments and stripped before
-re-insertion, so any number of runs yields the same file.
-
-Two regions go into `build.gradle.kts` and one into `proguard-rules.pro`:
+Two places in `app/build.gradle.kts` and one in `app/proguard-rules.pro`:
 
 - a `maven { }` repository pointing at upstream's `maven-archive` branch on
   GitHub, limited to the `org.rustls` group

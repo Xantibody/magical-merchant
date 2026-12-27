@@ -34,7 +34,7 @@ class QuickCaptureActivity : Activity() {
         setContentView(R.layout.activity_quick_capture)
 
         val input = findViewById<EditText>(R.id.quick_capture_input)
-        // Shared from another app ("Share → Scrawl", the activity-alias apply-widget.go adds):
+        // Shared from another app ("Share → Scrawl", an activity-alias in the manifest):
         // the shared words wait in the field to be read and sent, never sent on their own
         intent?.getStringExtra(Intent.EXTRA_TEXT)?.let { shared ->
             input.setText(shared)

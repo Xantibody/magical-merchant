@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# R8 cannot see that JNI reaches these, and TLS would fail only in the shipped APK
+-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }

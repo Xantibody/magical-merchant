@@ -9,15 +9,13 @@ Why signed release (not the debug APK):
 - Installable via file transfer or cloud, not only USB
 - A stable signing key means you can **reinstall over the top to update** the app
 
-## How regeneration is handled
+## Where the secrets are
 
-`backend/gen/android/` is gitignored and is recreated by `tauri android init`.
-So the signing setup is **not** stored there. Instead,
-[`apply-signing.go`](apply-signing.go) injects the signing config into
-`app/build.gradle.kts` with idempotent markers. Re-run it (via
-`just android::sign-setup`, which the release recipes depend on) any time the
-Gradle project is regenerated. Secrets live only in a local, gitignored
-`keystore.properties`.
+`backend/gen/android/app/build.gradle.kts` reads the keystore's path and
+passwords from a local, gitignored `keystore.properties`. They are nowhere else.
+Gradle opens the file only when it signs, minutes into the build, so
+`just android::build-release` first runs `cargo xtask check-keystore`, which
+names what is missing.
 
 ## One-time setup
 
@@ -36,7 +34,7 @@ keytool -genkey -v -keystore ~/.android-keys/magical-merchant.jks \
 ### 2. Configure `keystore.properties`
 
 ```sh
-cp android/signing/keystore.properties.example \
+cp android/keystore.properties.example \
    backend/gen/android/keystore.properties
 ```
 
@@ -49,7 +47,7 @@ This file is gitignored — do not commit it.
 From the repository root:
 
 ```sh
-# Build a signed release APK (runs android::sign-setup automatically)
+# Build a signed release APK
 just android::build-release
 
 # …or build and install onto a USB-connected device in one step

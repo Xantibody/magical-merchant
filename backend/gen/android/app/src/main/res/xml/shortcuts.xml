@@ -3,8 +3,8 @@
     The launcher icon held down (the reach: the app comes to the hand from outside it).
     A line into Scrawl opens the same capture sheet the Scrawl widget opens, over the home
     screen, without starting the WebView; a new Note goes through the widget's own deep link,
-    so the app opens straight on its writing screen. apply-widget.go points the launcher
-    activity at this file.
+    so the app opens straight on its writing screen. AndroidManifest.xml points the
+    launcher activity at this file.
 -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut

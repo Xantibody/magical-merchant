@@ -148,13 +148,8 @@ jobs:
             # ci.yml をここに入れると、フロントのジョブを 1 行直しただけで
             # 12 分の APK ビルドが乗る
             android:
-              - 'android/widget/**'
-              # android::build-debug は android::setup 経由で apply-tls.go も回す
-              - 'android/tls/**'
               - 'backend/**'
               - 'android/justfile'
-              # android::init は frontend::icons を呼ぶ
-              - 'frontend/justfile'
               - 'Cargo.lock'
               - 'flake.nix'
               - 'nix/devshells.nix'
@@ -324,7 +319,7 @@ jobs:
           key: ${{ steps.pnpm-store.outputs.cache-primary-key }}
 
   # ホーム画面ウィジェットの Kotlin とレイアウトは、ここでしか壊れが分からない。
-  # `R.id.*` の解決も、apply-widget.go が書き込んだマニフェストが通るかも、
+  # `R.id.*` の解決も、マニフェストに足した receiver が通るかも、
   # APK を組んで初めて確かめられる。無かった間は「実機に入れるまで気付かない」
   # ままマージできてしまっていた。
   #
@@ -368,9 +363,6 @@ jobs:
       # 生きていると Gradle が「SDK の場所が複数ある」と言って組み立てを拒む。
       # 上の rm がその実体を消すまでの間だけ起きるので、負けると落ちて勝つと
       # 通るレースになっていた。env を消すほうが待つより確実
-      - name: Generate the Android project
-        run: env -u ANDROID_SDK_ROOT nix develop .#android --command just android::init
-      # android::setup を含む。ウィジェットのソースを入れた状態で組む
       - name: The debug APK builds
         run: env -u ANDROID_SDK_ROOT nix develop .#android --command just android::build-debug
       - uses: actions/cache/save@v6

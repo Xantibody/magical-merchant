@@ -127,13 +127,11 @@ let
     NDK_HOME = "${androidSdkRoot}/ndk/${androidNdkVersion}";
   };
 
-  # apply-signing.go (`just android::sign-setup`) and cargo-tauri's android subcommand
   androidToolchain = [
     rustToolchain
     androidSdk
     pkgs.cargo-tauri
     pkgs.jdk17
-    pkgs.go
   ];
 in
 {

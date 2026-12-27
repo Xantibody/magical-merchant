@@ -29,7 +29,7 @@ only one of them falls back silently.
 RemoteViews cannot host an `EditText`, so the bar opens a translucent
 `QuickCaptureActivity` (design 1b: scrim + bottom sheet + IME) over the home
 screen. Sending calls `WidgetBridge.saveQuickCapture`, a JNI function whose Rust
-side lives in [`../../backend/src/widget/bridge.rs`](../../backend/src/widget/bridge.rs)
+side lives in [`../backend/src/widget/bridge.rs`](../backend/src/widget/bridge.rs)
 and calls the same `magical_merchant_core::save_scrawl_entry` the in-app
 capture bar uses.
 
@@ -128,7 +128,7 @@ notes read happens in `RemoteViewsFactory.onDataSetChanged`, which the platform
 calls off the main thread; the other two are cheap enough for `onUpdate`.
 
 Kotlin never takes a scrawl line apart. `- [HH:MM:SS] text {json}` is parsed
-in [`../../backend/src/widget/summary.rs`](../../backend/src/widget/summary.rs)
+in [`../backend/src/widget/summary.rs`](../backend/src/widget/summary.rs)
 with the same core helpers the app uses.
 
 They all set `updatePeriodMillis` to 30 minutes, the platform minimum. A capture
@@ -175,30 +175,12 @@ with a 10dp dot, label 9.5sp (tracking 0.08), time / title 13sp bold,
 placeholder 14sp, sheet input 15sp. Template tiles: 14dp radius, name 14sp bold;
 the button's initial sits on a 30dp square with a 9dp radius.
 
-## How regeneration is handled
+## Where the sources are
 
-`backend/gen/android/` is gitignored and is recreated by `tauri android init`,
-so the sources live here instead. [`apply-widget.go`](apply-widget.go) copies
-`src/main/` into the generated project and registers the five `<receiver>`
-elements, the two `<activity>` elements and the list `<service>` in `AndroidManifest.xml`
-behind idempotent marker comments — the same approach as
-[`../signing`](../signing/README.md).
-
-The copy includes one file that is not a widget:
-[`MainActivity.kt`](src/main/java/com/magical_merchant/app/MainActivity.kt)
-overwrites the Tauri-generated stub to pad the content view by the IME inset
-(#54 — `enableEdgeToEdge()` stops `adjustResize` from working, so without this
-the keyboard-top markdown toolbar falls back to jittery JS positioning). After
-a Tauri upgrade, diff the regenerated stub against ours before re-applying.
-
-```sh
-just android::setup
-```
-
-`android::build-debug` and `android::build-release` depend on it, so
-`just android::install` / `just android::install release` pick the widgets up on
-their own. `just android::dev` does **not** — run the recipe once by hand before
-`android::dev` if you want the widgets in a dev build.
+In the Android project itself, [`backend/gen/android/app/src/main`](../backend/gen/android/app/src/main):
+the Kotlin in `java/com/magical_merchant/app/widget/`, the layouts and strings in
+`res/`, and the five `<receiver>` elements, the two `<activity>` elements and the
+list `<service>` in `AndroidManifest.xml`.
 
 ## Trying it
 
