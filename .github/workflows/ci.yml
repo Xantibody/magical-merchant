@@ -164,13 +164,14 @@ jobs:
               - 'nix/devshells.nix'
               - 'flake.lock'
 
-  # ---- Stage 1: static analysis. Cheap, on every run; a failure here stops the rest ----
+  # ---- Before the merge: static analysis and tests, side by side ----
+  # Nothing waits for lint: it takes 40 seconds, and every PR would wait them
+  # out to save minutes that a public repository does not pay for.
   # Each part's own analysis (clippy, tsc, oxlint) runs as the first step of
-  # its stage 2 job: a job of its own would restore the same devshell and
-  # caches a second time
+  # its test job: a job of its own would restore the same devshell and caches
+  # a second time
 
-  # The checks every run makes, in one job. Billing rounds each job up to a
-  # whole minute, so the three 20-second jobs this used to be cost three.
+  # The checks every run makes, in one job.
   #
   # actionlint reads the syntax and the expressions of the workflows, zizmor
   # the patterns that leak (credentials left behind, an expression expanded
@@ -203,10 +204,8 @@ jobs:
         if: needs.changes.outputs.comments == 'true'
         run: nix develop .#comments --command just comments
 
-  # ---- Stage 2: test. Each part of the tree, gated by its filter ----
-
   rust:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -239,7 +238,7 @@ jobs:
         run: nix develop .#rust --command just rust::test
 
   frontend:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -269,7 +268,7 @@ jobs:
           key: ${{ steps.pnpm-store.outputs.cache-primary-key }}
 
   screens:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.screens == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -310,7 +309,7 @@ jobs:
   # ABI も aarch64 だけ: x86 系はエミュレータ専用で、検証したいのは
   # コンパイルとリソースの解決であって ABI ごとの差ではない。
   android:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -380,7 +379,7 @@ jobs:
   # sync-config.json. The app it installs comes from Cachix when its sources
   # have not changed since main last published it
   nixos-module:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.nixos-module == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -411,9 +410,9 @@ jobs:
   # builds green with the old dependencies. So this has to fail the PR,
   # where `just pnpm-hash` fixes it; on Renovate's branches
   # renovate-hash.yml runs that recipe.
-  # AIDEV-NOTE: runs on PRs, unlike the stage 3 builds; on main only (393f3a2) it let #407 merge green and break main
+  # AIDEV-NOTE: runs on PRs, unlike the builds after the merge; on main only (393f3a2) it let #407 merge green and break main
   nix-package:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.nix-package == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -434,7 +433,7 @@ jobs:
         if: failure()
         run: echo "pnpmDeps.hash in nix/package.nix is stale. Run \`just pnpm-hash\` and push the result." >> "$GITHUB_STEP_SUMMARY"
 
-  # ---- Stage 3: build after the merge. On main only: the nix builds, then the push to Cachix ----
+  # ---- After the merge. On main only: the nix builds, then the push to Cachix ----
 
   # The jobs and the reason they wait for main are in publish.yml
   publish:
