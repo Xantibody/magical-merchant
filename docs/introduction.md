@@ -93,7 +93,7 @@ never see the on-disk compression.
 ```mermaid
 flowchart TD
     App["App.tsx (Router)"]
-    Layout["AppLayout<br/>rail (wide) / foot line (phone), search field, status, ring, palette, sync state"]
+    Layout["AppLayout<br/>word at the foot, boards, search field, ring, palette, save and sync state"]
     Scrawl["Scrawl (eager — launch view)"]
     Workspace["Workspace (lazy)<br/>serves /notes and /codex"]
     Browse["Browse (lazy)"]

@@ -6,26 +6,28 @@ and in Japanese.
 
 ## Getting around
 
-A wide window (768px and up) has a 64px **rail** of icons at its left edge.
-At its top is the status, one dot; at its foot are the four places — Scrawl,
-Note, Codex, 絞る — then the search and a +. The rail never folds or opens
-out: a name shows beside its icon on hover and focus, and the status says
-itself in words the same way. A phone has no rail and no header; the one word
-at its foot lists its places (see [Mobile](#mobile)).
+The page has the whole window. At its foot, on the left, stands one word: the
+name of the place you are in. On a wide window (768px and up) pressing it opens
+a board of everything else — Scrawl, Note, Codex, 絞る, 探す, 新規 Note, and how
+the save and the sync stand — each with its key; holding ⌘ calls the same board
+without a press (see [Keyboard](#keyboard)). One line parts the list from the
+page, and it stands at the same place on every screen that has a list. A phone
+has no header either; the word at its foot lists its places (see
+[Mobile](#mobile)).
 
 Every list reads the same way, newest first from the top: Scrawl, the Note
 and Codex lists, Browse's records and the search field's results.
 
 ### The ring — one way to make a record
 
-Pressing a + — the rail's, or a list's own — or holding the phone's word
+Pressing a list's + or holding the word at the foot
 opens a fan of labelled pills out of it: a line to Scrawl
 (ここに書く on Scrawl itself, where the field is right there, Scrawl に 1 行
 anywhere else), Note を作る, Codex を作る, テンプレートから. Slide onto one and
 let go, or let go first and tap. It is the one way to make a record from
 anywhere, and the choices keep their order whichever control opened it.
 
-![The ring, opened from the rail's +](images/ring.png)
+![The ring, opened from a list's +](images/ring.png)
 
 ## Scrawl — a journal that captures first
 
@@ -109,14 +111,14 @@ and the link are shown, and can be tried, in Settings → 記録 under
 ## Note — a Typora-style Markdown workspace
 
 Note (formerly Notes) holds plain Markdown files. The **list** stands beside
-the page, 280px, one line per note grouped by how recently it was created,
-the newest at the top as on Scrawl; the grip on the page's left edge, or `⌘\`, tucks it
-under the page to read wide and brings it back. On a phone the list is the
-page, and a note opens over it. A note opens
-in the **viewer**: the title as a heading, a meta line of created time and
-tags, the rendered body, then the records pointing here.
+the page: the titles under the month they were made in, the newest at the top
+as on Scrawl, with the open one in bold. The grip on the line between them, or
+`⌘\`, tucks it under the page to read wide and brings it back. On a phone the
+list is the page, and a note opens over it. A note opens
+in the **viewer**: the title as a heading, the rendered body, then the records
+pointing here. When it was made and its tags are in the note's panel.
 
-Enter, `e`, a double click or the pencil in the strip over the page opens the
+Enter, `e`, a double click or 書く on the board ⌘ calls opens the
 **writing screen**: the Milkdown editor under a **title field** that _is_ the
 body's leading `# heading` — there is no separate title in the frontmatter,
 so the file stays readable in any Markdown tool and the heading can never
@@ -129,30 +131,30 @@ panel, and in a wide window's status details whenever there is something to go
 back to.
 
 Note-level settings and actions live in a **panel at the right edge**,
-because none of it is used often enough to sit in the way of writing. The
-`…` in the viewer's strip, or `⌘.`, docks it so the body makes room; the
-writing screen has no way into it. It holds the tags, the view switches
+because none of it is used often enough to sit in the way of writing. `⌘.`, or
+the `…` in the strip of buttons over the page, docks it so the body makes room;
+the writing screen has no way into it. The strip itself is only seen while the
+pointer is up there or the panel is open. The panel holds the tags, the view
+switches
 (マップ, 紙だけ, and 記入例 for a note from a template), the note's details,
 and the rare actions: revert, Codex にする and delete — the last two a held
 press rather than a click, so neither happens by accident. 紙だけ leaves the
-page alone on the screen, without the rail, the list or the strip, until
+page alone on the screen, without the list, the strip or the word, until
 操作を戻す brings them back. On a phone the panel is a sheet that rises from
 the foot.
 
 ![The note panel docked beside a note](images/note-panel.png)
 
-While the panel is closed the **status** wears the save and the sync — green,
-grey, red — as one dot: at the top of the rail on a wide window, where it
-says itself in words on hover and focus, and in the top right corner on a
-phone. Pressing it says what the panel would: the save time, and every state
-that is on — press one to open the panel on its switch. Out of reach of the
-sync server it is grey, not red: what you wrote is on the device, and it syncs
-once the server can be reached.
+Nothing on the page says that all is well, on either width. When a save or a
+sync fails, the word at the foot carries a red mark. The last row of the board
+that word opens says how both stand, and pressing it opens the details: the
+save time, every state that is on — press one to open the panel on its switch —
+and the sync. Being out of reach of the bucket is not a failure: what you
+wrote is on the device, and it syncs once the bucket can be reached.
 
 Tags are edited in the panel: chips, with the tags you have used before
-offered as you type. The meta line in the viewer only shows them. A `#tag`
-written in the body shows in both places without an ×; it lives in the body
-and is removed there.
+offered as you type. A `#tag` written in the body shows there without an ×; it
+lives in the body and is removed there.
 
 The panel's 詳細 (`⌘⇧I`) is where a note's records live: the creation time
 (editable), the device context it was captured on, and — once the body has
@@ -233,19 +235,11 @@ screen on Enter, the same autosave. What it adds is on purpose: the body is a
 draft until you commit a version, and the versions travel with the file
 through sync, so the history is the same on every device.
 
-Three things tell a Codex from a Note, and none of them is a mode you have to
-enter:
-
-- **The list row** carries a folded-corner page with the number of versions
-  in it. Its frame says which of three states the document is in — no
-  versions yet, versions and the draft matching the newest one, or the draft
-  having moved on since then. The row stays one line.
-- **The meta line** reads how far the draft has travelled — 版 4 から
-  +312 B ("+312 B since v4"), 版 4 when it matches the newest version, 版なし
-  before the first.
-- **The panel gets a second tab**, 履歴, topped by how often you commit:
-  9 か月で 4 回刻んだ ("4 versions in 9 months"). The version list is in
-  there, and nowhere else.
+A Codex reads like a Note until you ask, and what tells them apart is in the
+panel. It gets a second tab, 履歴, topped by how often you commit: 9 か月で 4 回
+刻んだ ("4 versions in 9 months"). The version list is in there, and how far the
+draft has travelled — 版 4 から +312 B ("+312 B since v4"), 版 4 when it matches
+the newest version, 版なし before the first — is in the status details as well.
 
 Nothing is committed for you, and committing asks nothing of you. 版を刻む —
 in the panel, and in a wide window's status details whenever the draft has
@@ -316,7 +310,8 @@ whatever you were on, so an open note stays where it was; Esc gives the keys
 back. The field itself lies at the foot, with its kind and period chips just
 over it. Before you type anything it lists the places and the newest records
 above them, so it can be browsed by hand. Typing on Scrawl or Browse opens
-it too, as does `/ 探す` on Scrawl's input line and the magnifier on the rail.
+it too, as does `/ 探す` on Scrawl's input line and 探す on the board at the
+foot.
 Results highlight the matched text in a context snippet, and the only thing a
 result does is open — a note opens that note, a Scrawl hit scrolls to that
 day; Enter takes the first.
@@ -357,16 +352,16 @@ beside a note, sync now, settings — each with its key down the right-hand side
 
 ## Keyboard
 
-There is no cheat sheet to look up, because the app can show you the keys in
-the place they belong. The way around is always in sight as well: the rail of
-places at the left of a wide window, the word at the foot of a phone, and the
-places the empty search field lists. Hold ⌘
-(Ctrl on anything that is not a Mac) for a moment and a badge floats on the
-shoulder of every visible control whose key works right now — the rail's
-places and its search, the list's grip, 新規, the `…` over an open note and its 履歴 tab, the
-two actions in the status details — with a pill explaining how to make them go
-away; let go and they are gone. And `?`, pressed anywhere you are not typing,
-opens the palette on the command list.
+There is no cheat sheet to look up, because the app shows you the keys when you
+reach for one. Hold ⌘ (Ctrl on anything that is not a Mac) for a moment and two
+boards come up: at the foot the places, the search and a new Note, and at the
+top right what the open page can be asked — 書く, マップ, この Note のこと, a
+Codex's 履歴, 版を刻む and 編集前に戻す when they would do something, and the
+list beside it. Every row is a name with its key, and can be pressed as well.
+Let go and they are gone. And `?`, pressed anywhere you are not typing, opens
+the palette on the command list.
+
+![The two boards while ⌘ is held](images/boards.png)
 
 The ones worth learning first:
 
@@ -394,7 +389,7 @@ of them they are left alone, and stay the jump to the top or the bottom of
 what you are typing. Where a Mac reads ⌘⇧, every other platform reads
 Ctrl+Shift.
 
-The badges, the palette's right-hand column, the keys in the note's panel and
+The boards, the palette's right-hand column, the keys in the note's panel and
 the key handling itself all read one table in
 [`frontend/src/lib/shortcuts.ts`](../frontend/src/lib/shortcuts.ts),
 so a key that is written in two places cannot come to mean two things.

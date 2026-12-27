@@ -82,15 +82,19 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
 1. Memo/editor area always occupies the full remaining space
 2. Minimal chrome — actions hidden until hover (PC) / revealed on touch
 3. Content columns cap at ~640–680px and center
-4. A wide window is a 64px rail of places, then (Note / Codex) the list, then
-   the page. The rail never folds; the list tucks under the page with its grip
-   or `⌘\`. The note panel (`⌘.`) and the search field (`⌘K`) open from a key
-   or a visible control. State is the status line at the top of the rail
+4. A wide window is one page parted by one line: the list on its left where
+   there is one (`--list-w`), the page on its right, and one word at the foot of
+   the list's column. No bar, no box round a pane, no second surface colour. What
+   can be done from here is a row on a board (`lib/key-rows.ts`,
+   `components/KeyPanel.tsx`) that the word or a held ⌘ calls: a new action gets a
+   row there, not a button on the page. A phone draws the same line under a day
+   and a month heading and over its foot
 5. One way to each thing. A place is changed in one spot, a record is made
    from the ring, search has one field per screen: before adding a control,
    find the one that already does the job
-6. A control keeps its place from one screen to the next. A phone's word at the
-   lower left and its marks at the lower right stand at the same spot on every
+6. A control keeps its place from one screen to the next. The word at the lower
+   left, a phone's marks at the lower right and a wide window's line stand at the
+   same spot on every
    screen (`styles/layout.test.ts`); what a screen adds goes in the room
    between them
 7. Bottom docks (`capture-dock`, now only Scrawl's select-mode bar) float; the

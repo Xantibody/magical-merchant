@@ -41,28 +41,34 @@ ready to record the moment it opens (widgets exist for exactly this).
 - **One way to each thing**: a place is changed in one spot, a record is made from one
   control, search has one field per screen. Before adding an entry point, find the one that
   already does the job
-- **Wide window (≥768px)**: a 64px **rail** of icons at the left edge
-  (`components/Library.tsx`, `styles/library.css`): the status line at its top, and at its
-  foot the four places (Scrawl · Note · Codex · 絞る), the search and the ring's +. It never
-  folds or opens out; a name shows beside its icon on hover and focus. On Note / Codex the
-  **list** (`components/NoteList.tsx`, 280px) stands beside the page, and the one grip on the
-  page's left edge (`components/SheetGrip.tsx`) or ⌘\ tucks it under the page and brings it
-  back (`shell.listTucked`, remembered). A page with no list beside it has no grip
+- **Wide window (≥768px)**: one page, parted by one line. No bar, no box round a pane. On Note /
+  Codex / Templates / Browse / Settings the line stands at the same place (`--list-w`). On Note / Codex the
+  **list** (`components/NoteList.tsx`: titles under their months) is on its left, and the grip on it
+  (`components/SheetGrip.tsx`) or ⌘\ tucks the list under the page and brings it back
+  (`shell.listTucked`, remembered). At the foot of that column one word
+  (`components/FootLine.tsx`) says where you are, and a list's + stands at its other end
+- **Boards** (`components/KeyPanel.tsx`, `lib/key-rows.ts`, `styles/key-panel.css`): what a wide
+  window can do from here, in words, each row with its key. The word at the foot, pressed, opens
+  the places (Scrawl · Note · Codex | 絞る · 探す | 新規 Note | how the save and the sync stand).
+  ⌘ (Ctrl) held for 300ms (`lib/hints.ts`) lays that board and the page's own over its top right
+  corner (書く · マップ · この Note のこと · 履歴 | 版を刻む · 編集前に戻す | the list), and they go
+  when it is let go. A new action gets a row there, not a button on the page
 - **Phone (<768px)**: what is on the screen is what was written; a tool is not there until it is
   called. No header and no shelf, and at the foot one word (`components/FootLine.tsx`,
   `styles/foot.css`) saying where you are. A press on it lists everywhere else
   (`lib/foot-places.ts`: Scrawl · Note · Codex · 絞る · 日付へ · テンプレート · 設定, from the bottom
   up) over the search field; on a level (a note, a Settings page) it reads ‹ and goes one back
   instead; held, it is the ring. Scrawl's input field stands after it. At the lower right a list
-  has a + and a note has `…` and the pencil, drawn as marks with no box. No page says its name a
-  second time. Before drawing anything more here, find the press that could say it instead: the
-  app keeps everything it knows, it only does not show it unasked
+  has a + and a note has `…` and the pencil, drawn as marks with no box. A hairline runs beside a
+  day's and a month's heading and over the foot. No page says its name a
+  second time. Before drawing anything more on either width, find the press that could say it
+  instead: the app keeps everything it knows, it only does not show it unasked
 - **Newest first from the top, everywhere**: Scrawl, the Note / Codex and Templates lists,
   Browse's records and the search field's results all read the same way, the newest at the
   top; ↓ is the older one. Only what is pressed sits at the foot: Scrawl's band, Browse's chips,
   the search field and its chips. Building a list from the foot (newest nearest the thumb) was
   tried and dropped: the order turned over between Scrawl and the other surfaces
-- **The ring** (`components/Ring.tsx`, `lib/ring.ts`): pressing a + (or holding a phone's word) opens a
+- **The ring** (`components/Ring.tsx`, `lib/ring.ts`): pressing a + (or holding the word at the foot) opens a
   fan of labelled pills out of it — Scrawl に 1 行 · Note を作る · Codex を作る · テンプレートから (the
   first reads ここに書く on Scrawl itself, where the field is right there). Slide onto one and let
   go, or let go first and tap. It is the one way to make a record from anywhere
@@ -70,27 +76,20 @@ ready to record the moment it opens (widgets exist for exactly this).
   goes one level back (nothing at the top of a surface), a stroke to the left opens a row's
   actions, up on the bar raises the note's sheet. Android's back peels the same layers
   (`lib/system-back.ts`). Every stroke has a visible control that does the same
-- **Status** (`components/StatusDot.tsx`, `styles/status-dot.css`): green (saved, synced), grey
-  (saving, syncing, or out of reach), red (a failed save or sync, a lost login); a device never set up stays
-  green. On a wide window it is one dot at the top of the rail, its words (the save, then the
-  sync) beside it on hover and focus like a place's name. A phone draws no state while all is
-  well: a failure puts a red mark on the word at the foot, its reason as the first row of the
-  places (`faultWords`), and a failed save a line over the text. Pressing the dot, or 自動同期 in a
-  phone's Settings, opens the details (`SyncPopover` + `StatusDetails`): the save
+- **Status** (`lib/state-words.ts`, `components/StatusDetails.tsx`): no state is drawn while all
+  is well, on either width. A failed save or sync, or a key the bucket refuses, puts a red mark on
+  the word at the foot, its reason (`faultWords`) as the first row of a phone's places and the last
+  of a wide window's board; a phone's failed save is a line over the text too. Being offline or
+  never set up is not a failure. That row, or 自動同期 in a phone's Settings, opens the details
+  (`SyncPopover` + `StatusDetails`): the save
   time, and for the open note the version, 比較中, every view state that is **on**
   (pressing one docks the note panel on its switch), 版を刻む and 編集前に戻す
   when they would do something, then the sync, and at the foot Scrawl · 検索 · Settings · キー.
-  Workspace hands the note's part over through the shell (`noteState`), like the save state.
-  Only a failure interrupts, with a toast (`syncAlertText`)
+  Workspace hands the note's part over through the shell (`noteState`), like the save state; the
+  page's board reads the same. Only a failure interrupts, with a toast (`syncAlertText`)
 - **Shortcuts**: one table in `lib/shortcuts.ts` feeds the key handling, the
-  palette's command rows and the `data-hint-key` badges. Holding ⌘ (Ctrl) for
-  300ms floats those badges (`lib/hints.ts`); `?` opens the palette as the
-  list. A badge goes on every **visible** control whose key works right now —
-  the rail's places and its search, the list's grip, 新規, the note panel's `…` and its
-  履歴 tab, the status details' two actions. Keys that only exist inside the note
-  panel are spelled on the row instead. The attribute is
-  `data-hint-key`, not `data-key`, because Kobalte writes `data-key` on the
-  rows of its own collections
+  palette's command rows and the boards; `?` opens the palette as the list. Keys that only exist
+  inside the note panel are spelled on the row there
 - **Scrawl** (`views/Scrawl.tsx`): single-column day-grouped journal, time rail,
   newest first (today at the top, as a feed reads). A phone draws the day and the words alone
   (`quiet`): the time, the place and the device are said when a record is pressed, over its
@@ -106,14 +105,14 @@ ready to record the moment it opens (widgets exist for exactly this).
   line's way to search; it answers to row names only, so `/tmp` stays a record
 - **Note** (`views/Workspace.tsx`): the list beside the page + detail pane; mobile shows one
   pane at a time (`workspace--detail`); a note opens in the
-  **viewer** (`MarkdownPreview`, the title as a heading, a meta line of created
-  time and tags that only shows them, a body `#tag` outlined, then the records
-  pointing here). A phone has no meta line, and its list is the titles under their months
-  (`groupNotesByMonth`): the day, the tags and the version are in the note's sheet. Enter, e, a
-  double click or the pencil in the strip over the page
+  **viewer** (`MarkdownPreview`, the title as a heading, the body, then the records
+  pointing here). The day, the tags and the version are in the note's panel, and nothing over the
+  text says them. The strip of buttons over a wide window's page (`NoteStrip`) keeps its row and is
+  seen only with the pointer or the keyboard on it, or while the panel is open. Enter, e, a
+  double click or the pencil
   open the **writing screen** (the Milkdown editor under a title field that _is_
   the body's leading `# heading`); Esc or the check come back. The writing
-  screen shows no meta line and has no way into the note panel. The URL carries it
+  screen has no way into the note panel. The URL carries it
   (`edit=1`), and what was just made opens there (`writeRoute`). A note chosen
   from the list opens in the viewer. Frontmatter `view: mindmap` lays the map
   alongside; `preview` stays in the file and now means nothing more than the
@@ -129,9 +128,7 @@ ready to record the moment it opens (widgets exist for exactly this).
   stays. On a phone it is a sheet that rises from the foot (the `…` beside the
   pencil, or a push up on the foot's line)
 - **Codex** (`views/Workspace.tsx` with `kind="codex"`, route `/codex`): the
-  same view over `data/codex/`. Three things tell it from a Note: on a wide window the
-  list row carries a folded-corner page with the version count (frame darkens when the
-  draft has moved on) and the viewer's meta line reads "版 4 から +312 B"; and the note
+  same view over `data/codex/`. The page does not say which of the two it is: the note
   panel gets a second tab, **履歴** (`components/HistoryPanel.tsx` is its body,
   topped by "9 か月で 4 回刻んだ"). The tab and ⌘⇧H open it; the panel always
   opens on the first tab. The history tab _is_ compare mode

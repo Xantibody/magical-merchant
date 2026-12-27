@@ -119,16 +119,16 @@ this is what a change must not break. The code is `core/src/domain/sync/`
   a minute (`resume` in `lib/sync.ts`, called from `AppLayout`'s return hook).
   The minute is waived while something is unsent
 - A request that got no answer is `kind: "network"`, and the app shows it as
-  `offline`: a grey dot, no toast, the reason in the details. It covers a wrong
+  `offline`: no mark, no toast, the reason in the details. It covers a wrong
   address and a TLS failure as well, which is why the reason is always shown
 - Every return also checks first whether the device can sync (`checkReadiness`:
   two local calls, no interval). `needs-setup` is a device with no bucket
   (quiet, "local only", except that one whose switches are still on from before
   the bucket is told once per launch); `no-key` is one that was connected and
-  has no secret, or whose key the bucket refused: the status dot turns red and
-  a toast says so once on the way in (`syncAlertText`); the popover never opens
-  itself (ADR 0011). It leads to `settingsPage("sync")` (`/settings?page=sync`),
-  which Settings reads at open
+  has no secret, or whose key the bucket refused: the word at the foot gets a
+  red mark (`faultWords`) and a toast says so once on the way in
+  (`syncAlertText`); the popover never opens itself (ADR 0011). It leads to
+  `settingsPage("sync")` (`/settings?page=sync`), which Settings reads at open
 - **A connection is four values** (`connection.rs`): the bucket's URL, its
   region, the key's ID and its secret. The first three are in
   `sync-config.json`, which Nix may write; the secret never is (`key.rs`: the
