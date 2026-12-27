@@ -1,8 +1,10 @@
-import { createEffect, createMemo, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import FieldRows from "./FieldRows";
 import { createSheetPress } from "./SheetPress";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
+import type { PickRow } from "../lib/pick";
 import { matchTagPrefix, sameTag, tagDraftAt } from "../lib/tags";
 import type { TagCount } from "../lib/tags";
 
@@ -19,12 +21,6 @@ interface CaptureBarProps {
   onNewNote: () => void;
   /** A line taken back after sending comes back here, to be fixed and sent again (36). */
   refill?: { text: string } | null;
-}
-
-interface MenuRow {
-  id: string;
-  label: string;
-  run: () => void;
 }
 
 /** Past five lines the field scrolls: the list it writes into stays in sight above it. */
@@ -135,33 +131,29 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
     return typing !== null && typing !== "" && !suggestions().some((s) => sameTag(s.tag, typing));
   });
 
+  /** The line is the command, so choosing it leaves nothing to record. */
+  const instead = (run: () => void) => (): void => {
+    setText("");
+    rememberDraft("");
+    queueMicrotask(autoGrow);
+    run();
+  };
+
   /**
    * AIDEV-NOTE: filtered by the row names alone, and a word that matches none closes the menu.
    * Reading `/tmp` as a search instead would take a line away from the person recording it.
    */
-  const menu = createMemo<MenuRow[]>(() => {
+  const menu = createMemo<PickRow[]>(() => {
     const word = dismissed() ? undefined : SLASH_LINE.exec(text())?.groups?.word;
     if (word === undefined) {
       return [];
     }
-    const rows: MenuRow[] = [
-      { id: "search", label: t().capture.menuSearch, run: () => props.onSearch() },
-      { id: "note", label: t().capture.menuNote, run: () => props.onNewNote() },
+    const rows: PickRow[] = [
+      { id: "search", label: t().capture.menuSearch, run: instead(() => props.onSearch()) },
+      { id: "note", label: t().capture.menuNote, run: instead(() => props.onNewNote()) },
     ];
     return rows.filter((row) => row.label.toLowerCase().includes(word.toLowerCase()));
   });
-
-  const rows = createMemo(() =>
-    menu().length > 0 ? menu().length : suggestions().length + (isNew() ? 1 : 0),
-  );
-
-  /** The line is the command, so choosing it leaves nothing to record. */
-  const pick = (row: MenuRow): void => {
-    setText("");
-    rememberDraft("");
-    queueMicrotask(autoGrow);
-    row.run();
-  };
 
   const complete = (tag: string): void => {
     const typing = draft();
@@ -181,22 +173,20 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
     });
   };
 
-  const commitRow = (): void => {
-    const row = menu()[cursor()];
-    if (row) {
-      pick(row);
-      return;
-    }
-    const picked = suggestions()[cursor()];
-    if (picked) {
-      complete(picked.tag);
-      return;
-    }
-    const typing = draft();
-    if (typing) {
-      complete(typing);
-    }
-  };
+  const tagRows = createMemo<PickRow[]>(() => {
+    const typing = draft() ?? "";
+    const rows: PickRow[] = suggestions().map(({ tag }) => ({
+      id: tag,
+      label: `#${tag}`,
+      run: () => complete(tag),
+    }));
+    return isNew()
+      ? [...rows, { id: "+new", label: t().capture.newTag(typing), run: () => complete(typing) }]
+      : rows;
+  });
+
+  /** What the word being typed could be. */
+  const rows = createMemo(() => (menu().length > 0 ? menu() : tagRows()));
 
   const submit = async (handOver: (text: string) => Promise<void>): Promise<void> => {
     const submitted = text();
@@ -275,10 +265,10 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
       void submit(props.onPromote);
       return;
     }
-    if (rows() > 0) {
+    if (rows().length > 0) {
       if (e.key === "ArrowDown") {
         e.preventDefault();
-        setCursor((c) => Math.min(c + 1, rows() - 1));
+        setCursor((c) => Math.min(c + 1, rows().length - 1));
         return;
       }
       if (e.key === "ArrowUp") {
@@ -289,7 +279,7 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
       // While a list is open, Enter picks from it. Recording waits until it closes
       if ((e.key === "Enter" || e.key === "Tab") && !e.shiftKey) {
         e.preventDefault();
-        commitRow();
+        rows()[cursor()]?.run();
         return;
       }
       if (e.key === "Escape") {
@@ -307,60 +297,12 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
 
   return (
     <div class="capture-bar">
-      <Show when={menu().length > 0}>
-        <div class="field-rows" role="listbox" aria-label={t().capture.menuLabel}>
-          <For each={menu()}>
-            {(row, i) => (
-              <button
-                type="button"
-                role="option"
-                aria-selected={cursor() === i() ? "true" : "false"}
-                class={["pick-row", { "pick-row--under": cursor() === i() }]}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  pick(row);
-                }}
-              >
-                {row.label}
-              </button>
-            )}
-          </For>
-        </div>
-      </Show>
-
-      <Show when={menu().length === 0 && rows() > 0}>
-        <div class="field-rows" role="listbox" aria-label={t().capture.suggestLabel}>
-          <For each={suggestions()}>
-            {(suggestion, i) => (
-              <button
-                type="button"
-                role="option"
-                aria-selected={cursor() === i() ? "true" : "false"}
-                class={["pick-row", { "pick-row--under": cursor() === i() }]}
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  complete(suggestion.tag);
-                }}
-              >
-                #{suggestion.tag}
-              </button>
-            )}
-          </For>
-          <Show when={isNew()}>
-            <button
-              type="button"
-              role="option"
-              aria-selected={cursor() === suggestions().length ? "true" : "false"}
-              class={["pick-row", { "pick-row--under": cursor() === suggestions().length }]}
-              onMouseDown={(e) => {
-                e.preventDefault();
-                complete(draft() ?? "");
-              }}
-            >
-              {t().capture.newTag(draft() ?? "")}
-            </button>
-          </Show>
-        </div>
+      <Show when={rows().length > 0}>
+        <FieldRows
+          label={menu().length > 0 ? t().capture.menuLabel : t().capture.suggestLabel}
+          rows={rows()}
+          at={cursor()}
+        />
       </Show>
 
       {/* It stands where the word at the foot does, for as long as there is a line to send
