@@ -56,7 +56,11 @@ interface MilkdownEditorProps {
   defaultValue?: string;
   onChange?: (markdown: string) => void;
   placeholder?: string;
-  onEditorReady?: (editor?: Editor) => void;
+  /**
+   * The editor stands, or (with no arguments) is gone. `report` calls `onChange` now with what
+   * was typed: left to itself that waits until the typing pauses, or until the teardown.
+   */
+  onEditorReady?: (editor?: Editor, report?: () => void) => void;
   caret?: CaretPoint;
   /** Link targets for the `[[` completion and the chips. Active only when given. */
   noteLinks?: () => NoteLinkTarget[];
@@ -89,6 +93,7 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
   /** Keeps the deferred caret placement from running after unmount. */
   let disposed = false;
   let cancelCaret: (() => void) | undefined;
+  let report: (() => void) | undefined;
 
   /** Restore the view the preview had, then put the caret on the character at the pressed point. */
   const placeCaret = (created: Editor): void => {
@@ -266,7 +271,9 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
 
     placeCaret(editor);
     setReady(editor);
-    props.onEditorReady?.(editor);
+    const typed = editor.ctx.get(listenerCtx);
+    report = (): void => typed.flush();
+    props.onEditorReady?.(editor, report);
   };
 
   onSettled(() => {
@@ -276,6 +283,8 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
     return () => {
       disposed = true;
       cancelCaret?.();
+      // Milkdown drops a report still waiting when its view goes
+      report?.();
       editor?.destroy();
       props.onEditorReady?.();
     };

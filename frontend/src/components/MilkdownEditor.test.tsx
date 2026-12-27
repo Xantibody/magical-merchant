@@ -142,23 +142,26 @@ function sleep(ms: number): Promise<void> {
 }
 
 /** No need to wait for a diagram. Wait only until ProseMirror is up, then return */
-async function mountPlain(source: string, onChange?: (markdown: string) => void): Promise<Mounted> {
+async function mountPlain(
+  source: string,
+  onChange?: (markdown: string) => void,
+): Promise<Mounted & { report: () => void }> {
   let editor: Editor | undefined;
+  let report: (() => void) | undefined;
   const { container } = render(() => (
     <MilkdownEditor
       defaultValue={source}
       onChange={onChange}
-      onEditorReady={(created) => {
+      onEditorReady={(created, reportNow) => {
         editor = created;
+        report = reportNow;
       }}
     />
   ));
 
-  await expect
-    .poll(() => container.querySelector(".ProseMirror") !== null, { timeout: 5000 })
-    .toBe(true);
+  await expect.poll(() => editor !== undefined, { timeout: 5000 }).toBe(true);
 
-  return { container, editor: () => editor };
+  return { container, editor: () => editor, report: () => report?.() };
 }
 
 describe("MilkdownEditor GFM blocks", () => {
@@ -187,6 +190,34 @@ describe("MilkdownEditor GFM blocks", () => {
     await sleep(100);
 
     expect(changes).toHaveLength(0);
+  });
+
+  // Typing is reported in batches. Whoever is about to leave the note takes the last one at once
+  it("reports what was just typed when asked", async () => {
+    const changes: string[] = [];
+    const { editor, report } = await mountPlain("書いた", (markdown) => changes.push(markdown));
+    editor()?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      view.dispatch(view.state.tr.insertText("字", Selection.atEnd(view.state.doc).from));
+    });
+    expect(changes).toStrictEqual([]);
+
+    report();
+
+    expect(changes).toStrictEqual(["書いた字\n"]);
+  });
+
+  it("reports what was just typed before it goes", async () => {
+    const changes: string[] = [];
+    const { editor } = await mountPlain("書いた", (markdown) => changes.push(markdown));
+    editor()?.action((ctx) => {
+      const view = ctx.get(editorViewCtx);
+      view.dispatch(view.state.tr.insertText("字", Selection.atEnd(view.state.doc).from));
+    });
+
+    cleanup();
+
+    expect(changes).toStrictEqual(["書いた字\n"]);
   });
 
   it("keeps the table rows as rows when a paragraph outside it is edited", async () => {

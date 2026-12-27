@@ -27,6 +27,7 @@ function fixture(brokenStore = false) {
     body: () => body,
     bodyEpoch: () => epoch,
     bodyHasFocus: () => false,
+    takeTyped: () => {},
     store: {
       getItem: (key) => backups.get(key) ?? null,
       setItem: (key, value) => {
