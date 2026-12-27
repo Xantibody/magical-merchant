@@ -1,29 +1,27 @@
-//! `magical-merchant sync`: syncs with Workers/R2 without opening the app.
+//! `magical-merchant sync`: syncs with the bucket without opening the app.
 //!
-//! The syncing itself is one engine in core (`run::run_with_progress`), and so is the
-//! login check (`login::sync_client`); what this does is turn progress into lines.
-//! Signing in is still the app's job: the CLI only reads the stored JWT (and renews it
-//! past half its lifetime, as the app does), and if it has expired it says to go back to
-//! the app.
+//! The syncing itself is one engine in core (`log::run`), and so is opening the bucket
+//! (`connect::open`); what this does is turn progress into lines. Connecting a bucket is
+//! the app's job: the CLI only reads the settings and the key's secret the app has kept.
 
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use magical_merchant_core::SyncError;
-use magical_merchant_core::domain::sync::SyncResult;
-use magical_merchant_core::domain::sync::login;
-use magical_merchant_core::domain::sync::run::{RoundProgress, run_with_progress};
-use magical_merchant_core::services::worker::desktop_http_client;
+use magical_merchant_core::domain::sync::key::DeviceSecrets;
+use magical_merchant_core::domain::sync::progress::Pace;
+use magical_merchant_core::domain::sync::{SyncProgress, SyncResult, connect, log};
+use magical_merchant_core::services::s3::desktop_http_client;
 
-/// Where the CLI's refusals send the reader: signing in happens in the app.
+/// Where the CLI's refusals send the reader: connecting a bucket happens in the app.
 const SETTINGS_PLACE: &str = "the app's Settings";
 
-/// One line each time a round finishes. Importing 529 files takes 14 round trips, and
-/// with nothing printed it only looks stuck.
-fn round_line(progress: &RoundProgress) -> String {
-    format!(
-        "round {}  {} done, {} left",
-        progress.round, progress.done, progress.remaining
-    )
+/// A line stays on a terminal and in a log, so a long read is told once a second.
+const PROGRESS_EVERY: Duration = Duration::from_secs(1);
+
+/// With nothing printed, a device that was away for long only looks stuck.
+fn progress_line(progress: SyncProgress) -> String {
+    format!("read {} / {}", progress.done, progress.total)
 }
 
 /// One line once it is over. The symbols are the ones the app displays.
@@ -49,21 +47,16 @@ fn summary(result: &SyncResult) -> String {
 
 pub(crate) async fn run(data_dir: &Path) -> anyhow::Result<()> {
     // The repair that runs before the scan is inside the engine, inside the sync lock.
-    // Doing it here first would rewrite the tree while the app is syncing.
-    // A renewed login is stored in the Keychain the CLI shares with the app, so it
-    // reaches both
-    let client = login::sync_client(
-        data_dir,
-        desktop_http_client,
-        SETTINGS_PLACE,
-        || login::get_token(data_dir),
-        |fresh| login::store_token(data_dir, fresh),
-    )
-    .await
-    .map_err(|e| describe_failure(&e))?;
+    // Doing it here first would rewrite the tree while the app is syncing
+    let secrets = DeviceSecrets::new(data_dir);
+    let bucket = connect::open(data_dir, desktop_http_client, SETTINGS_PLACE, &secrets)
+        .map_err(|e| describe_failure(&e))?;
 
-    let result = run_with_progress(&client, data_dir, |progress| {
-        eprintln!("{}", round_line(&progress));
+    let mut pace = Pace::new(PROGRESS_EVERY);
+    let result = log::run(&bucket, data_dir, |progress| {
+        if pace.lets_through(progress, Instant::now()) {
+            eprintln!("{}", progress_line(progress));
+        }
     })
     .await
     .map_err(|e| describe_failure(&e))?;
@@ -126,14 +119,13 @@ mod tests {
     }
 
     #[test]
-    fn each_round_prints_what_it_did_and_what_is_left() {
-        let line = round_line(&RoundProgress {
-            round: 3,
-            done: 40,
-            remaining: 449,
+    fn a_long_read_says_how_far_it_has_come() {
+        let line = progress_line(SyncProgress {
+            done: 120,
+            total: 300,
         });
 
-        assert_eq!(line, "round 3  40 done, 449 left");
+        assert_eq!(line, "read 120 / 300");
     }
 
     /// The app ignores `busy` silently, but the CLI ends by saying that waiting is

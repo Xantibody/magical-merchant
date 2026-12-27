@@ -21,10 +21,31 @@
       package = lib.mkPackageOption pkgs "magical-merchant-cli" { };
     };
 
-    workersUrl = lib.mkOption {
+    bucketUrl = lib.mkOption {
       type = lib.types.str;
       default = "";
-      description = "Cloudflare Workers URL for R2 sync.";
+      example = "https://0123456789abcdef.r2.cloudflarestorage.com/notes";
+      description = ''
+        URL of the S3-compatible bucket to sync through, the bucket's name
+        included. Cloudflare shows it as "S3 API" in an R2 bucket's settings.
+      '';
+    };
+
+    region = lib.mkOption {
+      type = lib.types.str;
+      default = "auto";
+      description = "The bucket's region. R2 has the one named auto.";
+    };
+
+    # There is no option for the secret: whatever is written here ends up in the
+    # Nix store, which every user of the machine can read
+    accessKeyId = lib.mkOption {
+      type = lib.types.str;
+      default = "";
+      description = ''
+        ID of the access key for the bucket. Its secret is entered once in the
+        app's Settings, which keep it in the keyring.
+      '';
     };
 
     autoSync = lib.mkOption {
@@ -40,13 +61,32 @@
     };
   };
 
+  # What the module at `path` says to a configuration written when sync still
+  # went through a Worker
+  withoutWorker =
+    path:
+    lib.mkRemovedOptionModule (path ++ [ "workersUrl" ]) ''
+      Sync goes straight to an S3-compatible bucket now. Set bucketUrl and
+      accessKeyId, and enter the key's secret once in the app's Settings.
+    '';
+
+  # Half a connection would only fail in the app, far from where it is mended
+  assertions = path: cfg: [
+    {
+      assertion = (cfg.bucketUrl == "") == (cfg.accessKeyId == "");
+      message = "${lib.concatStringsSep "." path}: bucketUrl and accessKeyId must be set together.";
+    }
+  ];
+
   # sync-config.json is the one file the app and the CLI both read their sync
-  # settings from, so writing it here points both at the same Worker. A
+  # settings from, so writing it here points both at the same bucket. A
   # read-only file also tells the app to hide the Settings fields it owns
   syncConfig =
     cfg:
     builtins.toJSON {
-      workers_url = cfg.workersUrl;
+      bucket_url = cfg.bucketUrl;
+      region = cfg.region;
+      key_id = cfg.accessKeyId;
       auto_sync = cfg.autoSync;
       sync_on_start = cfg.syncOnStart;
     };

@@ -853,6 +853,24 @@ const unifiedDiff = (from, to, fromName, toName) => {
   /** 同期を押された回数。成功と失敗を交互に見せるのに使う */
   let syncRuns = 0;
 
+  const NO_BUCKET = {
+    bucket_url: "",
+    region: "",
+    key_id: "",
+    auto_sync: false,
+    sync_on_start: false,
+  };
+  const MOCK_BUCKET = {
+    bucket_url: "https://mock.r2.cloudflarestorage.com/notes",
+    region: "auto",
+    key_id: "mock-key-id",
+  };
+  const mockParams = new URLSearchParams(location.search);
+  // `?nobucket` starts as a device never set up, `?longsync` as one that was away for months:
+  // every sync then reads 300 entries for six seconds
+  let syncConfig = mockParams.has("nobucket") ? { ...NO_BUCKET } : { ...NO_BUCKET, ...MOCK_BUCKET };
+  const longSync = mockParams.has("longsync");
+
   // ---- コマンド実装 ----
 
   // まだ使われていない名前と、その名前が名乗る時刻。core の `create_draft`
@@ -1426,19 +1444,52 @@ const unifiedDiff = (from, to, fromName, toName) => {
               conflicts: 1,
               errors: [],
             };
+      if (longSync) {
+        const total = 300;
+        for (let done = 0; done < total; done += 10) {
+          setTimeout(() => emit("sync-progress", { done, total }), (done / total) * 6000);
+        }
+        setTimeout(() => {
+          emit("sync-progress", { done: total, total });
+          emit("sync-complete", result);
+        }, 6000);
+        return;
+      }
       // すぐ返すと「同期中」が一瞬も見えない
       setTimeout(() => emit("sync-complete", result), 400);
     },
     sync_status: () => ({ is_syncing: false, last_synced_at: null, last_error: null }),
-    auth_login: () => {},
-    auth_status: () => true,
-    auth_logout: () => {},
-    get_sync_config: () => ({
-      workers_url: "https://mock.example",
-      auto_sync: false,
-      sync_on_start: false,
-    }),
-    save_sync_config: () => {},
+    // A key with "wrong" in its ID stands for one the bucket refuses; any other connects
+    /** @param {{ connection: { bucket_url: string, region: string, key_id: string } }} args */
+    connect_sync: ({ connection }) => {
+      if (!/^https:\/\/[^/]+\/[^/]+/u.test(connection.bucket_url)) {
+        throw commandError("badBucketUrl", "Not a bucket's URL.");
+      }
+      if (connection.key_id.includes("wrong")) {
+        throw commandError("notAuthenticated", "The bucket refused the access key.");
+      }
+      const { bucket_url, region, key_id } = connection;
+      syncConfig = { ...syncConfig, bucket_url, region, key_id };
+      emit("sync-connection-changed", null);
+    },
+    /** @param {{ code: string }} args */
+    connect_sync_with_code: ({ code }) => {
+      if (!code.startsWith("mm1-")) {
+        throw commandError("badConnectionCode", "Not a connection code.");
+      }
+      commands.connect_sync({ connection: MOCK_BUCKET });
+    },
+    sync_connection_code: () => `mm1-${"bW9ja2VkLWNvbm5lY3Rpb24".repeat(6)}`,
+    disconnect_sync: () => {
+      syncConfig = { ...NO_BUCKET };
+      emit("sync-connection-changed", null);
+    },
+    has_sync_key: () => syncConfig.bucket_url !== "",
+    get_sync_config: () => syncConfig,
+    /** @param {{ autoSync: boolean, syncOnStart: boolean }} args */
+    save_sync_timing: ({ autoSync, syncOnStart }) => {
+      syncConfig = { ...syncConfig, auto_sync: autoSync, sync_on_start: syncOnStart };
+    },
     is_sync_config_editable: () => true,
 
     /** @param {{ event: string, handler: number }} args */

@@ -32,7 +32,7 @@ interface SyncErrorInfo {
 }
 
 export interface SyncUiState {
-  status: "idle" | "success" | "error" | "offline" | "needs-setup" | "signed-out";
+  status: "idle" | "success" | "error" | "offline" | "needs-setup" | "no-key";
   message: string;
 }
 
@@ -91,6 +91,23 @@ export function syncErrorKind(err: unknown): string {
   return toErrorInfo(err).kind;
 }
 
+/** How far a sync is in reading what this device missed (core's `SyncProgress`). */
+export interface SyncProgress {
+  done: number;
+  total: number;
+}
+
+/**
+ * Why a sync or a connection was refused, for the user to read. core's own words are for the
+ * CLI: what the user can do something about is said here, in the language chosen, and the rest
+ * is shown as it came.
+ */
+export function syncErrorText(err: unknown): string {
+  const info = toErrorInfo(err);
+  const reasons: Partial<Record<string, string>> = t().sync.reasons;
+  return reasons[info.kind] ?? info.message;
+}
+
 export function describeSyncError(err: unknown): SyncUiState {
   const info = toErrorInfo(err);
 
@@ -104,15 +121,15 @@ export function describeSyncError(err: unknown): SyncUiState {
   if (info.kind === "notConfigured") {
     return { status: "needs-setup", message: info.message };
   }
-  // Set up, but the login is gone (expired, or the server refused it). Not the quiet
-  // "local only" of a device that was never set up: the user asked for sync and is not getting it
+  // Connected, but the key is not here or the bucket refused it. Not the quiet "local only" of
+  // a device that was never set up: the user asked for sync and is not getting it
   if (info.kind === "notAuthenticated") {
-    return { status: "signed-out", message: info.message };
+    return { status: "no-key", message: info.message };
   }
   // Core says this of every request that never got an answer. Mostly there is no network, and
   // nothing for the user to do; what was written goes out once there is one
   if (info.kind === "network") {
     return { status: "offline", message: info.message };
   }
-  return { status: "error", message: info.message };
+  return { status: "error", message: syncErrorText(err) };
 }

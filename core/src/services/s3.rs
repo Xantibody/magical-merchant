@@ -146,6 +146,17 @@ impl Bucket {
     }
 }
 
+/// The ordinary HTTP client, verifying against the OS trust store.
+///
+/// `Client::new()` panics when the build fails. Sync runs on a user action, so a failed
+/// TLS setup is returned as an error instead of crashing.
+#[cfg(not(target_os = "android"))]
+pub fn desktop_http_client() -> Result<reqwest::Client, SyncError> {
+    reqwest::Client::builder()
+        .build()
+        .map_err(|e| SyncError::other(format!("HTTP client setup failed: {}", describe(&e))))
+}
+
 /// The server's URL and the bucket's name, which is the last thing in the path.
 fn split(url: &str) -> Option<(Url, String)> {
     let mut endpoint = Url::parse(url).ok()?;

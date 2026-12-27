@@ -5,8 +5,14 @@ import type { UnlistenFn } from "@tauri-apps/api/event";
 import { onLocalMutation, typedInvoke } from "./commands";
 import { EVENTS } from "./events";
 import { t } from "./i18n";
-import { describeSyncError, describeSyncResult, syncErrorKind, wroteHere } from "./sync-status";
-import type { SyncResultPayload } from "./sync-status";
+import {
+  describeSyncError,
+  describeSyncResult,
+  syncErrorKind,
+  syncErrorText,
+  wroteHere,
+} from "./sync-status";
+import type { SyncProgress, SyncResultPayload } from "./sync-status";
 
 export type SyncStatus =
   | "idle"
@@ -15,7 +21,7 @@ export type SyncStatus =
   | "error"
   | "offline"
   | "needs-setup"
-  | "signed-out";
+  | "no-key";
 
 /** Gather up a burst of autosaves (1s debounce) before syncing. */
 export const AUTO_SYNC_DEBOUNCE_MS = 5000;
@@ -26,15 +32,22 @@ export const AUTO_SYNC_DEBOUNCE_MS = 5000;
  */
 export const RESUME_SYNC_INTERVAL_MS = 60_000;
 
+/** A sync is only worth a count on the screen once it has lasted this long. */
+export const PROGRESS_AFTER_MS = 1000;
+
 export interface SyncState {
   status: Accessor<SyncStatus>;
   message: Accessor<string>;
+  /** How far the running sync has come, once it has lasted long enough to be worth saying. */
+  progress: Accessor<SyncProgress | null>;
   lastSyncedAt: Accessor<Date | null>;
   autoSync: Accessor<boolean>;
   setAutoSync: (on: boolean) => Promise<void>;
   syncNow: () => Promise<void>;
   syncOnStart: Accessor<boolean>;
   setSyncOnStart: (on: boolean) => Promise<void>;
+  /** Why the last switch of the two did not stay. Empty once one does. */
+  timingError: Accessor<string>;
   /** The app came back to the foreground. Syncs when the setting asks for it. */
   resume: () => void;
   /** The user is leaving the app. Syncs at once if something was saved since the last round. */
@@ -45,8 +58,8 @@ export interface SyncState {
 
 /** What the toast says when a round stops. The reason itself stays in the dot's details. */
 export function syncAlertText(status: SyncStatus): string {
-  if (status === "signed-out") {
-    return t().sync.signedOut;
+  if (status === "no-key") {
+    return t().sync.noKey;
   }
   return status === "needs-setup" ? t().sync.notConfigured : t().sync.failed;
 }
@@ -104,18 +117,27 @@ export function createSyncState(onSynced: () => void): SyncState {
 
   const unlisteners: UnlistenFn[] = [];
 
-  /** Not set up, or set up without a login: a round could only fail. */
-  const cannotSync = (): boolean => status() === "needs-setup" || status() === "signed-out";
+  /** Not set up, or set up without a key that works: a round could only fail. */
+  const cannotSync = (): boolean => status() === "needs-setup" || status() === "no-key";
 
   /**
-   * The login is gone: found out at launch, on a return, or from a round the server refused.
+   * The bucket refused the key this device holds. Only another connection mends that: looking
+   * at the device again finds the key where it was.
+   */
+  let keyRefused = false;
+
+  /** Whether this launch has already said that a device asked to sync has nothing to sync with. */
+  let toldNoBucket = false;
+
+  /**
+   * No key that works: found out at launch, on a return, or from a round the bucket refused.
    * The alert fires once per episode, on the way in. Every return on desktop is a focus
    * change, and repeating it on each would be nagging; the dot carries the warning in between.
    * A device with both switches off syncs by hand and meets the refusal there, so it is not told
    */
-  const enterSignedOut = (text: string): void => {
-    const fresh = status() !== "signed-out";
-    setStatus("signed-out");
+  const enterNoKey = (text: string): void => {
+    const fresh = status() !== "no-key";
+    setStatus("no-key");
     setMessage(text);
     if (fresh && (autoSync() || syncOnStart())) {
       setAlertVersion((v) => v + 1);
@@ -127,17 +149,23 @@ export function createSyncState(onSynced: () => void): SyncState {
       const config = await typedInvoke("get_sync_config");
       setAutoSyncSignal(config.auto_sync);
       setSyncOnStartSignal(config.sync_on_start);
-      if (!config.workers_url) {
+      if (!config.bucket_url) {
         setStatus("needs-setup");
         setMessage(t().sync.notConfigured);
+        // Leaving a bucket turns both off, so one that is on asked for sync and gets none:
+        // the device was set up when sync still went through another server
+        if ((config.auto_sync || config.sync_on_start) && !toldNoBucket) {
+          toldNoBucket = true;
+          setAlertVersion((v) => v + 1);
+        }
         return;
       }
-      if (!(await typedInvoke("auth_status"))) {
-        enterSignedOut(t().sync.notSignedIn);
+      if (!(await typedInvoke("has_sync_key"))) {
+        enterNoKey(t().sync.noKey);
         return;
       }
       // Ready. What the last round said (success, error) stays on show; only a block is lifted
-      if (cannotSync()) {
+      if (cannotSync() && !keyRefused) {
         setStatus("idle");
         setMessage("");
       }
@@ -178,8 +206,9 @@ export function createSyncState(onSynced: () => void): SyncState {
   const applyError = (err: unknown): void => {
     carriedAt = carriedBefore;
     const ui = describeSyncError(err);
-    if (ui.status === "signed-out") {
-      enterSignedOut(ui.message);
+    if (ui.status === "no-key") {
+      keyRefused = true;
+      enterNoKey(ui.message);
       return;
     }
     setStatus(ui.status);
@@ -204,12 +233,25 @@ export function createSyncState(onSynced: () => void): SyncState {
     }
   };
 
+  // The count is kept from the first report on and shown only once the round has lasted
+  const [read, setRead] = createSignal<SyncProgress | null>(null);
+  const [lasting, setLasting] = createSignal(false);
+  let lastingTimer: ReturnType<typeof setTimeout> | undefined;
+  const progress = (): SyncProgress | null => (lasting() ? read() : null);
+
+  const forgetProgress = (): void => {
+    clearTimeout(lastingTimer);
+    setLasting(false);
+    setRead(null);
+  };
+
   // A sync asked for while one is running. Dropping it lost whatever was saved during the
   // round until the next save or return, and leaving the app has no next save. Several
   // asks fold into one more round, run when the current one ends
   let rerunRequested = false;
 
   const roundEnded = (): void => {
+    forgetProgress();
     if (rerunRequested) {
       rerunRequested = false;
       // syncNow and roundEnded call each other, so one is named before it is defined
@@ -228,6 +270,7 @@ export function createSyncState(onSynced: () => void): SyncState {
     carriedAt = lastStartedAt;
     setStatus("syncing");
     setMessage(t().sync.syncing);
+    lastingTimer = setTimeout(() => setLasting(true), PROGRESS_AFTER_MS);
     try {
       await typedInvoke("sync_start");
       // A round that ran, failed or not, is applied through the sync-complete / sync-error events
@@ -275,9 +318,9 @@ export function createSyncState(onSynced: () => void): SyncState {
 
   const resume = (): void => {
     void (async () => {
-      // The login lasts days and runs out while the app is away. Nothing else looks at it
-      // until a round fails, so the return is where it is looked at: two local calls, no
-      // network, and no interval, unlike the sync. A round in flight proved it a moment ago
+      // The settings and the keyring can change while the app is away. Nothing else looks at
+      // them until a round fails, so the return is where they are looked at: two local calls,
+      // no network, and no interval, unlike the sync. A round in flight proved them a moment ago
       if (status() !== "syncing") {
         await checkReadiness();
       }
@@ -309,7 +352,6 @@ export function createSyncState(onSynced: () => void): SyncState {
       void syncNow();
     }
   };
-  globalThis.addEventListener("online", online);
 
   onMount(async () => {
     await checkReadiness();
@@ -324,6 +366,7 @@ export function createSyncState(onSynced: () => void): SyncState {
         const ui = describeSyncResult(e.payload);
         setStatus(ui.status);
         setMessage(ui.message);
+        keyRefused = false;
         if (ui.status === "success") {
           // A round finished, so hitting busy again may retry once more
           busyRetried = false;
@@ -349,16 +392,28 @@ export function createSyncState(onSynced: () => void): SyncState {
         applyError(e.payload);
         roundEnded();
       }),
-      await listen(EVENTS.AUTH_SUCCESS, () => {
-        void checkReadiness();
+      await listen<SyncProgress>(EVENTS.SYNC_PROGRESS, (e) => {
+        setRead(e.payload);
+      }),
+      // Whoever connects a bucket wants to see it work, whatever the two switches say
+      await listen(EVENTS.SYNC_CONNECTION_CHANGED, () => {
+        void (async () => {
+          keyRefused = false;
+          await checkReadiness();
+          if (!cannotSync()) {
+            await syncNow();
+          }
+        })();
       }),
     );
     // Only now: a round started before the listeners are in place could end unheard
+    globalThis.addEventListener("online", online);
     syncIfAsked();
   });
 
   onCleanup(() => {
     globalThis.removeEventListener("online", online);
+    clearTimeout(lastingTimer);
     if (autoSyncTimer) {
       clearTimeout(autoSyncTimer);
     }
@@ -367,36 +422,39 @@ export function createSyncState(onSynced: () => void): SyncState {
     }
   });
 
-  const setAutoSync = async (on: boolean): Promise<void> => {
-    setAutoSyncSignal(on);
+  const [timingError, setTimingError] = createSignal("");
+  const saveTiming = async (putBack: () => void): Promise<void> => {
     try {
-      const config = await typedInvoke("get_sync_config");
-      await typedInvoke("save_sync_config", { config: { ...config, auto_sync: on } });
-    } catch {
+      await typedInvoke("save_sync_timing", { autoSync: autoSync(), syncOnStart: syncOnStart() });
+      setTimingError("");
+    } catch (error) {
       // If it cannot be saved, put the on-screen state back too
-      setAutoSyncSignal(!on);
+      putBack();
+      setTimingError(syncErrorText(error));
     }
   };
 
-  const setSyncOnStart = async (on: boolean): Promise<void> => {
+  const setAutoSync = (on: boolean): Promise<void> => {
+    setAutoSyncSignal(on);
+    return saveTiming(() => setAutoSyncSignal(!on));
+  };
+
+  const setSyncOnStart = (on: boolean): Promise<void> => {
     setSyncOnStartSignal(on);
-    try {
-      const config = await typedInvoke("get_sync_config");
-      await typedInvoke("save_sync_config", { config: { ...config, sync_on_start: on } });
-    } catch {
-      setSyncOnStartSignal(!on);
-    }
+    return saveTiming(() => setSyncOnStartSignal(!on));
   };
 
   return {
     status,
     message,
+    progress,
     lastSyncedAt,
     autoSync,
     setAutoSync,
     syncNow,
     syncOnStart,
     setSyncOnStart,
+    timingError,
     resume,
     leave,
     alertVersion,

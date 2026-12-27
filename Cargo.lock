@@ -3180,8 +3180,6 @@ dependencies = [
  "tempfile",
  "tokio",
  "url",
- "urlencoding",
- "uuid",
  "webpki-roots",
 ]
 

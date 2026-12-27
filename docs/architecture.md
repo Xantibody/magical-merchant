@@ -9,7 +9,7 @@ is next reworked.
 
 Other guides: [Feature tour](features.md) ·
 [Development](development.md) · [Install](install.md) ·
-[Sync backend](sync.md)
+[Sync](sync.md)
 
 ## Top level
 
@@ -23,7 +23,7 @@ needs by where it is.
 | `core/`     | `magical-merchant-core`: everything the app, the CLI, the MCP server and the widgets share              |
 | `cli/`      | `magical-merchant-cli`: the terminal client and the MCP server                                          |
 | `android/`  | The Go patchers applied to the generated `backend/gen/android` (widget, TLS, signing) and their recipes |
-| `worker/`   | The Cloudflare Worker that syncs through R2                                                             |
+| `worker/`   | The Cloudflare Worker earlier versions synced through; nothing calls it any more                        |
 | `tests/`    | Tools that test the whole app from outside it: `screens/` (every screen as pictures and trees, diffed)  |
 | `xtask/`    | `cargo xtask sandbox …`                                                                                 |
 | `fixtures/` | One record of every surface, read by the core's tests                                                   |
@@ -81,8 +81,8 @@ core/src/
     backlinks.rs   records pointing here
     device/        context, place
                    + place_names, current_context, visits
-    sync/          connection, diff, entry, merge, rounds, conflict_copy, token,
-                   result
+    sync/          connection, diff, entry, merge, progress, rounds, conflict_copy,
+                   token, result
                    + run, log, catch_up, base, storage, connect, key, login,
                    settings, scan, state
   services/        files.rs  worker.rs  s3.rs  keyring.rs  os.rs
@@ -129,19 +129,20 @@ Imports between things inside `domain/`:
   by cell over the Scrawl days and the notes, which it reads through
   `scrawl/` and `note/`; neither of those uses more of `device/` than its
   rule files).
-- `sync/` holds two syncs for now: the one with the Worker, which the app and
-  the CLI run, and the one over a change log in a bucket, which replaces it
-  and which nothing calls yet. The second is `log.rs` (one sync: send the
+- `sync/` holds two syncs for now: the one over a change log in a bucket,
+  which the app and the CLI run, and the one with the Worker it replaced,
+  which nothing calls any more. The first is `log.rs` (one sync: send the
   next entry, or bring in what was missed and try again), `catch_up.rs`
   (reading what was missed, from a snapshot when it is long), `base.rs` (what
   was last agreed on, in `.sync-base/`), `connect.rs` (trying a bucket and
   keeping it, opening it, leaving it), `key.rs` (the secret half of the key,
   in the keyring), `storage.rs` (what these ask of the
   bucket, and the names in it), and the rule files `entry.rs` (one entry
-  of the log), `merge.rs` (what a file becomes when both sides wrote it) and
+  of the log), `merge.rs` (what a file becomes when both sides wrote it),
   `connection.rs` (what a device needs to reach the bucket, and the one line
-  it travels to another device as).
-  The rule files of the first are `diff.rs` (what to
+  it travels to another device as) and `progress.rs` (how often a long read
+  is worth a word).
+  The rule files of the second are `diff.rs` (what to
   upload, download, delete or keep as a conflict, and the records it
   compares: `LocalFile`, `RemoteFile`, `SyncState`), `rounds.rs` (how many of
   those fit one bulk), `conflict_copy.rs` (a conflict copy's name),
@@ -200,17 +201,17 @@ backend/src/
   commands/        what the webview calls, one file per thing in core/src/domain's words
     note.rs  codex.rs  scrawl.rs  templates.rs  glyphs.rs  search.rs  browse.rs
     tags.rs  backlinks.rs  device.rs  markdown.rs (the diagram export)
-    sync/          run.rs (a round)  login.rs (signing in)  settings.rs (sync-config.json)
+    sync/          run.rs (one sync)  connection.rs (to a bucket and back)  settings.rs
+                   (sync-config.json)
     error.rs       CommandError, the one shape every command refuses with
-  links.rs         entry: the OS opened a magical-merchant:// link (the login token, a Scrawl line)
+  links.rs         entry: the OS opened a magical-merchant:// link (a Scrawl line)
   shortcut.rs      entry: the desktop's global key that floats the one-line window
   widget/          entry: the Android widget, through JNI
     bridge.rs      the JNI symbols
     summary.rs     what the widget reads
   services/        one outside party each, named after it
     tauri.rs       the data directory and the blocking pool
-    windows.rs     the webview windows: the one-line window, the sign-in window, the captured event
-    loopback.rs    the sign-in callback on 127.0.0.1
+    windows.rs     the webview windows: the one-line window, the captured event
     geocoder.rs    the OS reverse geocoder
     core_location.rs  macOS CoreLocation (None elsewhere)
     android.rs     the JavaVM and the application Context
@@ -227,7 +228,7 @@ backend/src/
   names it, and a core operation that needs one takes it as a parameter
   (`place_names::resolve` takes the geocoder, `probe_with_client` the
   macOS fix), so a test passes a fake.
-- **Code only one entry uses sits beside that entry**: `token_from_urls` in
+- **Code only one entry uses sits beside that entry**: `link_text` in
   `links.rs`, the widget's rows in `widget/summary.rs`, `CommandError` in
   `commands/error.rs`. Code two entries use moves to core: how a client's
   device signals fill the native ones (`domain::device::fill_from_client`),

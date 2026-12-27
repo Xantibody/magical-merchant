@@ -142,19 +142,6 @@ impl TokenRenewer for HttpClient {
     }
 }
 
-/// The ordinary HTTP client, verifying against the OS trust store.
-///
-/// `Client::new()` panics when the build fails. Sync runs on a user action, so a failed
-/// TLS setup is returned as an error instead of crashing.
-/// The Android version stays in the app: it needs a config that bypasses the device's
-/// verifier, and that decision can only live on the side that knows the platform.
-#[cfg(not(target_os = "android"))]
-pub fn desktop_http_client() -> Result<reqwest::Client, SyncError> {
-    reqwest::Client::builder()
-        .build()
-        .map_err(|e| SyncError::other(format!("HTTP client setup failed: {}", describe(&e))))
-}
-
 /// Everything the sync engine asks of the server.
 ///
 /// `HttpClient` is the only production implementation; this trait exists for the test

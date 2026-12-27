@@ -1,7 +1,7 @@
 //! The sync settings screen's commands. The config file lives in core
 //! (`magical_merchant_core::domain::sync::settings`).
 
-use magical_merchant_core::domain::sync::settings::{SyncConfig, normalize_workers_url};
+use magical_merchant_core::domain::sync::settings::SyncConfig;
 use tauri::{AppHandle, Runtime};
 
 use crate::commands::error::CommandError;
@@ -9,8 +9,8 @@ use crate::services::tauri::app_base_dir;
 
 /// A config that could not be read comes back as `kind: "configCorrupt"`.
 ///
-/// Substituting the default would open the settings screen blank, and the re-entered
-/// URL would then overwrite the broken file
+/// Substituting the default would open the settings screen blank, and the connection
+/// entered again would then overwrite the broken file
 #[tauri::command]
 pub(crate) fn get_sync_config<R: Runtime>(
     handle: AppHandle<R>,
@@ -19,15 +19,19 @@ pub(crate) fn get_sync_config<R: Runtime>(
     Ok(SyncConfig::load(&base_dir)?.unwrap_or_default())
 }
 
+/// Changes when this device syncs, and nothing else. Where it syncs is only ever changed by
+/// a connection that was tried (`connection.rs`).
 #[tauri::command]
-pub(crate) fn save_sync_config<R: Runtime>(
+pub(crate) fn save_sync_timing<R: Runtime>(
     handle: AppHandle<R>,
-    config: SyncConfig,
+    auto_sync: bool,
+    sync_on_start: bool,
 ) -> Result<(), CommandError> {
     let base_dir = app_base_dir(&handle)?;
     let config = SyncConfig {
-        workers_url: normalize_workers_url(&config.workers_url)?,
-        ..config
+        auto_sync,
+        sync_on_start,
+        ..SyncConfig::load(&base_dir)?.unwrap_or_default()
     };
     config.save(&base_dir).map_err(CommandError::from)
 }
@@ -51,32 +55,25 @@ mod tests {
     use super::*;
     use crate::test_app::test_app;
 
-    fn with_url(workers_url: &str) -> SyncConfig {
-        SyncConfig {
-            workers_url: workers_url.to_string(),
-            ..SyncConfig::default()
-        }
-    }
-
     #[test]
-    fn save_sync_config_drops_the_trailing_slash_and_the_spaces_around() {
+    fn when_to_sync_is_saved_without_touching_where() {
         let app = test_app();
+        let connected = SyncConfig {
+            bucket_url: "https://r2.example.com/notes".to_string(),
+            region: "auto".to_string(),
+            key_id: "key-id".to_string(),
+            ..SyncConfig::default()
+        };
+        connected.save(app.base()).unwrap();
 
-        save_sync_config(app.handle(), with_url("  https://example.workers.dev/  ")).unwrap();
+        save_sync_timing(app.handle(), true, false).unwrap();
 
         let saved = get_sync_config(app.handle()).unwrap();
-        assert_eq!(saved.workers_url, "https://example.workers.dev");
-    }
-
-    #[test]
-    fn save_sync_config_refuses_a_url_that_is_not_http_in_words() {
-        let app = test_app();
-
-        let refused = save_sync_config(app.handle(), with_url("ftp://example.com")).unwrap_err();
-
-        assert_eq!(refused.kind, "other");
-        assert_eq!(refused.message, "URL must start with https:// or http://");
-        assert!(!app.base().join("sync-config.json").exists());
+        let expected = SyncConfig {
+            auto_sync: true,
+            ..connected
+        };
+        assert_eq!(saved, expected);
     }
 
     #[test]

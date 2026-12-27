@@ -71,7 +71,7 @@ describe("dotTone", () => {
 
   // Set up, then stopped: the user asked for sync and is not getting it
   it("is red when the login is gone", () => {
-    expect(dotTone("idle", "signed-out")).toBe("failed");
+    expect(dotTone("idle", "no-key")).toBe("failed");
   });
 
   // A device that never asked for sync has nothing wrong, and a dot red forever says nothing
@@ -99,7 +99,7 @@ describe("syncLine", () => {
     expect(syncLine("idle")).toBe("すべて同期済み");
     expect(syncLine("syncing")).toBe("同期中…");
     expect(syncLine("error")).toBe("同期に失敗しました");
-    expect(syncLine("signed-out")).toBe("ログインが切れています");
+    expect(syncLine("no-key")).toBe("同期の鍵が使えません");
     expect(syncLine("offline")).toBe("オフライン");
   });
 

@@ -1,14 +1,18 @@
 //! The Tauri side of sync.
 //!
-//! The engine itself is in core (`magical_merchant_core::domain::sync::run`); what stays here is
+//! The engine itself is in core (`magical_merchant_core::domain::sync::log`); what stays here is
 //! only the commands, the in-progress state, the events, and building the HTTP client.
 
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use magical_merchant_core::SyncError;
-use magical_merchant_core::domain::sync::{SyncResult, login, run};
+use magical_merchant_core::domain::sync::connect;
+use magical_merchant_core::domain::sync::key::DeviceSecrets;
+use magical_merchant_core::domain::sync::progress::Pace;
+use magical_merchant_core::domain::sync::{SyncResult, log};
 use magical_merchant_core::utils::clock::UtcStamp;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Runtime, State};
@@ -17,6 +21,10 @@ use crate::commands::error::CommandError;
 
 const EVENT_SYNC_COMPLETE: &str = "sync-complete";
 const EVENT_SYNC_ERROR: &str = "sync-error";
+const EVENT_SYNC_PROGRESS: &str = "sync-progress";
+
+/// Often enough for a count on a screen to look alive.
+const PROGRESS_EVERY: Duration = Duration::from_millis(100);
 
 #[derive(Debug, Clone, Serialize)]
 pub(crate) struct SyncStatusInfo {
@@ -46,11 +54,11 @@ impl Default for AppSyncState {
 /// The desktop build uses core's as it is. The CLI's `sync` builds from the same entry, so
 /// the TLS defaults do not drift apart between the app and the CLI
 #[cfg(not(target_os = "android"))]
-use magical_merchant_core::services::worker::desktop_http_client as http_client;
+pub(super) use magical_merchant_core::services::s3::desktop_http_client as http_client;
 
 /// Only Android bypasses the device's verifier. The reason is in `services::android_tls::sync_tls_config`
 #[cfg(target_os = "android")]
-fn http_client() -> Result<reqwest::Client, SyncError> {
+pub(super) fn http_client() -> Result<reqwest::Client, SyncError> {
     use magical_merchant_core::describe;
 
     let tls = crate::services::android_tls::sync_tls_config()
@@ -161,23 +169,25 @@ pub(crate) fn sync_status(state: State<'_, AppSyncState>) -> SyncStatusInfo {
     }
 }
 
-/// Has core check the login and build the client, then hands it to core's engine.
-/// `AppHandle` is used only to resolve the base dir; the TLS branch is `http_client`'s.
+/// Has core open the bucket this device was taken to, then hands it to core's engine.
+/// `AppHandle` resolves the base dir and carries the progress; the TLS branch is
+/// `http_client`'s.
 async fn do_sync<R: Runtime>(handle: &AppHandle<R>) -> Result<SyncResult, SyncError> {
     let base_dir = crate::services::tauri::app_base_dir(handle).map_err(SyncError::other)?;
+    let secrets = DeviceSecrets::new(&base_dir);
+    let bucket = connect::open(&base_dir, http_client, "Settings", &secrets)?;
+
     // The repair before the scan is done by the engine inside the lock. That also covers
     // pressing sync after looking only at Scrawl, which never went through the listing's
     // `repair_once`
-    let client = login::sync_client(
-        &base_dir,
-        http_client,
-        "Settings",
-        || login::get_token(&base_dir),
-        |fresh| login::store_token(&base_dir, fresh),
-    )
-    .await?;
-
-    run::run(&client, &base_dir).await
+    let mut pace = Pace::new(PROGRESS_EVERY);
+    log::run(&bucket, &base_dir, |progress| {
+        if pace.lets_through(progress, Instant::now()) {
+            // A webview that is gone has nobody left to tell
+            let _ = handle.emit(EVENT_SYNC_PROGRESS, progress);
+        }
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -327,14 +337,14 @@ mod tests {
         );
     }
 
-    /// Without a Workers URL the round stops before the token is read, so a device never set
+    /// Without a bucket the round stops before the secret is read, so a device never set
     /// up does not open the OS keychain
     #[test]
     #[allow(
         clippy::significant_drop_tightening,
         reason = "a test app holds the data directory until the test ends"
     )]
-    fn a_sync_with_no_workers_url_is_not_configured() {
+    fn a_sync_with_no_bucket_is_not_configured() {
         let app = crate::test_app::test_app();
 
         let refused = tauri::async_runtime::block_on(do_sync(&app.handle())).unwrap_err();
@@ -342,7 +352,7 @@ mod tests {
         assert_eq!(refused.kind, "notConfigured");
         assert_eq!(
             refused.message,
-            "Sync is not set up. Add your Workers URL in Settings."
+            "Sync is not set up. Connect a bucket in Settings."
         );
     }
 }

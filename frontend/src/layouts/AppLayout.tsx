@@ -26,6 +26,7 @@ import {
   dotTone,
 } from "../components/StatusDot";
 import SyncPopover from "../components/SyncPopover";
+import SyncProgressLine from "../components/SyncProgressLine";
 import UndoToast from "../components/UndoToast";
 import FirstRunCard from "../components/FirstRunCard";
 import PlaceSwitch from "../components/PlaceSwitch";
@@ -45,7 +46,7 @@ import {
   SHORTCUT_LIST_KEY,
   startsTypedSearch,
 } from "../lib/shortcuts";
-import { ROUTES, routeLabel } from "../lib/routes";
+import { ROUTES, routeLabel, settingsPage } from "../lib/routes";
 import { ringChoices } from "../lib/ring";
 import type { RoutePath } from "../lib/routes";
 import { noteRoute, writeRoute } from "../lib/note-route";
@@ -687,6 +688,8 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         </button>
       </Show>
 
+      <SyncProgressLine progress={sync.progress()} />
+
       {/* One status container hangs off the window, whichever dot opened it */}
       <Popover
         open={shell.popover() === "sync"}
@@ -727,7 +730,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
       <FirstRunCard
         when={sync.status() === "needs-setup"}
-        onConnected={() => navigate(ROUTES.SETTINGS)}
+        onFirstDevice={() => navigate(settingsPage("sync"))}
       />
 
       <Show when={shell.paletteOpen()}>

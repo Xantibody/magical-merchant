@@ -1,7 +1,13 @@
-import { describe, it, expect, afterEach, beforeEach } from "vitest";
+import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import FirstRunCard from "./FirstRunCard";
+import { t } from "../lib/i18n";
+
+function paste(code: string): void {
+  fireEvent.input(screen.getByLabelText("接続コード"), { target: { value: code } });
+  fireEvent.click(screen.getByRole("button", { name: "つなぐ" }));
+}
 
 describe("FirstRunCard", () => {
   beforeEach(() => {
@@ -14,26 +20,38 @@ describe("FirstRunCard", () => {
     localStorage.removeItem("first-run-dismissed");
   });
 
-  // get_sync_config refuses a broken file with { kind, message }. The card showed
-  // `[object Object]` in place of the words that say which file could not be read
-  it("shows the words of a broken config rather than an object", async () => {
-    // The first command the card calls is get_sync_config, and that refusal ends the attempt
-    const corrupt = Object.assign(new Error("Could not read sync-config.json: bad"), {
-      kind: "configCorrupt",
-    });
+  it("connects with the code of another device and goes away", async () => {
+    const connected = vi.fn<(cmd: string, args: unknown) => null>(() => null);
+    mockIPC(connected);
+    render(() => <FirstRunCard when onFirstDevice={() => {}} />);
+
+    paste("mm1-abc");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(connected).toHaveBeenCalledWith("connect_sync_with_code", { code: "mm1-abc" });
+  });
+
+  // The refusal arrives as { kind, message }. The card stays, with what the user can do
+  it("stays and says what is wrong with a code that is not whole", async () => {
     mockIPC(() => {
-      throw corrupt;
+      throw Object.assign(new Error("Not a connection code"), { kind: "badConnectionCode" });
     });
-    render(() => <FirstRunCard when onConnected={() => {}} />);
+    render(() => <FirstRunCard when onFirstDevice={() => {}} />);
 
-    fireEvent.input(screen.getByPlaceholderText("https://....workers.dev"), {
-      target: { value: "https://example.workers.dev" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "接続" }));
+    paste("mm1-");
 
-    await waitFor(() =>
-      expect(screen.getByText("Could not read sync-config.json: bad")).toBeDefined(),
-    );
-    expect(screen.queryByText("[object Object]")).toBeNull();
+    await waitFor(() => expect(screen.getByText(t().sync.reasons.badConnectionCode)).toBeDefined());
+    expect(screen.getByRole("dialog")).toBeDefined();
+  });
+
+  // The first device has no code to paste. Without this way out it would only read "later"
+  it("sends the first device to where the bucket is typed", () => {
+    const onFirstDevice = vi.fn<() => void>();
+    render(() => <FirstRunCard when onFirstDevice={onFirstDevice} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "1 台目を設定する" }));
+
+    expect(onFirstDevice).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

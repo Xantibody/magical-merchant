@@ -407,10 +407,16 @@ the green button) from the next launch.
 
 ## Sync (optional)
 
-A Cloudflare Worker + R2 backend syncs the Markdown files across devices.
-Conflicts keep the local copy and preserve the loser under `conflicts/`,
-outside the synced tree. See [sync.md](sync.md) for deployment and the
-change-detection protocol.
+Your devices stay the same through a storage bucket of your own, Cloudflare R2
+or anything else that speaks S3, with no server in between. The first device is
+connected with the bucket's URL and a key, the others by pasting a connection
+code made on it.
+
+Two devices that wrote on the same day, or in different places of the same note,
+both keep what they wrote. Where both changed the same line, this device's
+version stays and the other is kept under `conflicts/`, outside the synced tree.
+A sync that takes longer than a second counts along at the top edge, and you can
+go on writing. See [sync.md](sync.md) for setting it up and how it works.
 
 ## Android widgets
 
@@ -465,17 +471,14 @@ filename it lands under is printed so a migration script can keep a map.
 The body comes from stdin only — nothing about any particular source
 format lives in the app, which is a conversion script's job.
 
-`sync` runs the app's own sync engine from the terminal, reading the server
-URL and the login the app saved — it never asks for either, so there is one
-place where sync is set up — and it stops with "log in again from the app" as
-soon as that login has expired. A large sync goes in rounds of at most 40
-operations (an upload or a download is one, a conflict three), and each round
-prints how far it got and how much it deferred to the next one; the app runs
-the same rounds behind its button, silently. Anything short of a clean sync
-exits non-zero; a run that reaches the end also lists the files it could not
-handle, while one that gives up part way prints only why it stopped. If the
-app is syncing at that moment, the CLI says so and exits 1 rather than
-waiting.
+`sync` runs the app's own sync engine from the terminal, reading the bucket
+and the key the app saved. It never asks for either, so there is one place
+where sync is set up, and without them it stops and sends you to the app's
+Settings. A device that was away for long prints how far it has read once a
+second. Anything short of a clean sync exits non-zero; a run that reaches the
+end also lists the files it could not handle, while one that gives up part way
+prints only why it stopped. If the app is syncing at that moment, the CLI says
+so and exits 1 rather than waiting.
 
 `scrawl add` appends to today through the same core call the Android
 widget uses; it only ever appends, so it needs no revision check. `-m` is

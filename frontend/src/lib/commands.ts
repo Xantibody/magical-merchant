@@ -228,10 +228,21 @@ interface ScrawlDays {
   days: { date: string; entries: string[] }[];
 }
 
-interface SyncConfig {
-  workers_url: string;
+export interface SyncConfig {
+  /** Empty while no bucket is connected, like the two after it. */
+  bucket_url: string;
+  region: string;
+  key_id: string;
   auto_sync: boolean;
   sync_on_start: boolean;
+}
+
+/** What a device needs to reach a bucket. An empty `secret` means the one it already holds. */
+export interface Connection {
+  bucket_url: string;
+  region: string;
+  key_id: string;
+  secret: string;
 }
 
 /** Runtime environment at record time. The WebView fills in what the native side cannot see. */
@@ -373,11 +384,16 @@ interface CommandMap {
    */
   sync_start: { args: void; result: void };
   sync_status: { args: void; result: unknown };
-  auth_login: { args: void; result: void };
-  auth_status: { args: void; result: boolean };
-  auth_logout: { args: void; result: void };
+  /** Tries the bucket and keeps it only when it works. Emits `sync-connection-changed`. */
+  connect_sync: { args: { connection: Connection }; result: void };
+  connect_sync_with_code: { args: { code: string }; result: void };
+  /** The one line another device connects with. It holds the secret. */
+  sync_connection_code: { args: { connection: Connection }; result: string };
+  disconnect_sync: { args: void; result: void };
+  /** Whether this device holds the secret of the key its settings name. */
+  has_sync_key: { args: void; result: boolean };
   get_sync_config: { args: void; result: SyncConfig };
-  save_sync_config: { args: { config: SyncConfig }; result: void };
+  save_sync_timing: { args: { autoSync: boolean; syncOnStart: boolean }; result: void };
   is_sync_config_editable: { args: void; result: boolean };
   /**
    * Exports a diagram. Shows the save dialog and writes where the person chose.

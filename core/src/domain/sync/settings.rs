@@ -54,13 +54,27 @@ impl SyncConfig {
             .map_err(|e| corrupt(&e))
     }
 
-    pub fn save(&self, base_dir: &Path) -> Result<(), String> {
+    pub fn save(&self, base_dir: &Path) -> Result<(), SyncError> {
+        Self::check_editable(base_dir)?;
         let path = base_dir.join(SYNC_CONFIG_FILENAME);
         // On first launch app_data_dir may not exist yet
-        files::ensure_dir(&path).map_err(|e| e.plain_message())?;
-        let content = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        files::write_atomic(&path, content).map_err(|e| e.to_string())?;
-        Ok(())
+        files::ensure_dir(&path).map_err(|e| SyncError::other(e.plain_message()))?;
+        let content =
+            serde_json::to_string_pretty(self).map_err(|e| SyncError::other(e.to_string()))?;
+        files::write_atomic(&path, content).map_err(|e| SyncError::other(e.to_string()))
+    }
+
+    /// Refuses where someone else writes the config. That it is read-only does not stop a
+    /// save by itself: a save puts a new file in the place of the old one, and Nix's link
+    /// into its store would be gone.
+    pub fn check_editable(base_dir: &Path) -> Result<(), SyncError> {
+        if Self::is_editable(base_dir) {
+            return Ok(());
+        }
+        Err(SyncError::new(
+            "settingsFixed",
+            format!("{SYNC_CONFIG_FILENAME} is read-only. Change it where it is written."),
+        ))
     }
 
     /// Whether the settings screen may write the config: a missing file can be created,
@@ -240,5 +254,9 @@ mod tests {
         fs::write(&path, "{}").unwrap();
         fs::set_permissions(&path, fs::Permissions::from_mode(0o444)).unwrap();
         assert!(!SyncConfig::is_editable(dir.path()));
+
+        let refused = SyncConfig::default().save(dir.path()).unwrap_err();
+        assert_eq!(refused.kind, "settingsFixed");
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{}");
     }
 }
