@@ -45,6 +45,10 @@ pub(crate) enum WriteError {
     /// Between the read and the write, another writer (app, MCP or CLI) changed the body.
     #[error("{0} changed since it was read; re-read it and edit again")]
     Stale(NoteFilename),
+    #[error("the text to replace is not in {0}; read it again and copy the text exactly")]
+    NoPassage(NoteFilename),
+    #[error("the text to replace is in {0} more than once; pass more of what is around it")]
+    ManyPassages(NoteFilename),
     #[error("{0}")]
     Other(#[from] CoreError),
 }
@@ -119,6 +123,32 @@ pub(crate) fn overwrite(
             Err(e) => return Err(e.into()),
         };
     Ok(Written { snapshot, revision })
+}
+
+/// Replaces the one place in the body that reads `old`, through [`overwrite`.
+///
+/// It needs no revision from the caller: that `old` is still there, and once, says that the
+/// place it means has not changed since it was read. What changed elsewhere stays.
+pub(crate) fn replace_passage(
+    data_dir: &Path,
+    filename: &NoteFilename,
+    old: &str,
+    new: &str,
+) -> Result<Written, WriteError> {
+    let note = magical_merchant_core::open_note(data_dir, filename)?;
+    let Some((at, first)) = note.body.find(old).zip(old.chars().next()) else {
+        return Err(WriteError::NoPassage(filename.clone()));
+    };
+    if note.body[at + first.len_utf8()..].contains(old) {
+        return Err(WriteError::ManyPassages(filename.clone()));
+    }
+    let (before, after) = (&note.body[..at], &note.body[at + old.len()..]);
+    overwrite(
+        data_dir,
+        filename,
+        &format!("{before}{new}{after}"),
+        Some(&note.revision),
+    )
 }
 
 /// A note's time and tags after [`edit_details`].
@@ -266,6 +296,64 @@ mod tests {
                 .len(),
             1,
             "only the unguarded write left a copy; the refused one took none"
+        );
+    }
+
+    #[test]
+    fn a_passage_is_replaced_and_the_rest_of_the_body_stays() {
+        let tmp = TempDir::new().unwrap();
+        let filename = seed(tmp.path(), "# 買い物\n- 牛乳\n- 卵\n");
+
+        let written =
+            replace_passage(tmp.path(), &filename, "- 牛乳\n", "- 豆乳\n- パン\n").unwrap();
+
+        assert_eq!(
+            body_of(tmp.path(), &filename),
+            "# 買い物\n- 豆乳\n- パン\n- 卵\n"
+        );
+        let copy =
+            magical_merchant_core::read_note_history(tmp.path(), &filename, &written.snapshot.id)
+                .unwrap();
+        assert!(copy.ends_with("# 買い物\n- 牛乳\n- 卵\n"));
+
+        replace_passage(tmp.path(), &filename, "- パン\n", "").unwrap();
+        assert_eq!(body_of(tmp.path(), &filename), "# 買い物\n- 豆乳\n- 卵\n");
+    }
+
+    /// Changing the first of several, or something near enough, is a guess at what was meant.
+    #[test]
+    fn a_passage_that_is_not_there_just_once_is_refused_and_takes_no_copy() {
+        let tmp = TempDir::new().unwrap();
+        let filename = seed(tmp.path(), "- 卵\n- 牛乳\n- 卵\n---\nああ、あああ");
+
+        for missing in ["豆乳", "- 卵 ", ""] {
+            assert!(
+                matches!(
+                    replace_passage(tmp.path(), &filename, missing, "x"),
+                    Err(WriteError::NoPassage(_))
+                ),
+                "{missing}"
+            );
+        }
+        // The second time may begin inside the first
+        for several in ["- 卵", "ああ"] {
+            assert!(
+                matches!(
+                    replace_passage(tmp.path(), &filename, several, "x"),
+                    Err(WriteError::ManyPassages(_))
+                ),
+                "{several}"
+            );
+        }
+
+        assert_eq!(
+            body_of(tmp.path(), &filename),
+            "- 卵\n- 牛乳\n- 卵\n---\nああ、あああ"
+        );
+        assert!(
+            magical_merchant_core::list_note_history(tmp.path(), &filename)
+                .unwrap()
+                .is_empty()
         );
     }
 

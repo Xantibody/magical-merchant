@@ -594,7 +594,8 @@ edit:
 | `create_codex`        | Create a Codex from a Markdown body                                                                                 |
 | `promote_to_codex`    | Turn a note into a Codex, keeping its ID and body; there is no way back                                             |
 | `add_scrawl`          | Append an entry to today's Scrawl; it cannot be edited or removed from here                                         |
-| `update_note`         | Replace a note's body, optionally only if its `revision` still holds                                                |
+| `edit_note`           | Change one place in a note's body, named by the text that is there now                                              |
+| `update_note`         | Replace a note's whole body, optionally only if its `revision` still holds                                          |
 | `update_note_details` | Correct a note's creation time, add and remove tags; the body and the filename stay                                 |
 | `list_note_history`   | List the saved copies of a note, newest first                                                                       |
 | `read_note_history`   | Read one saved copy, with the note's current `revision`                                                             |

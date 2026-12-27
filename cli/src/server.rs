@@ -82,10 +82,11 @@ can bring back; the newest 20 copies of each note are kept.";
 // versions are part of the document and are read-only tools. commit_note_version and
 // restore_note_version are not offered at all: committing is a person's decision (see
 // docs/features.md), and a restore commits a version as a side effect.
-const WRITE_TOOLS: [&str; 10] = [
+const WRITE_TOOLS: [&str; 11] = [
     "create_note",
     "create_codex",
     "promote_to_codex",
+    "edit_note",
     "update_note",
     "update_note_details",
     "add_scrawl",
@@ -325,6 +326,19 @@ pub(crate) struct UpdateNoteParam {
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
+pub(crate) struct EditNoteParam {
+    /// The note filename, e.g. `20260320_143045.md`
+    filename: String,
+    /// The text to replace, exactly as `read_note` returned it, line breaks
+    /// included. It must be in the body once; when it is there more often, pass
+    /// more of what is around it.
+    old_text: String,
+    /// What to put in its place. Empty takes the text out. To add a line, pass
+    /// the line next to it as `old_text` and both here.
+    new_text: String,
+}
+
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(crate) struct UpdateDetailsParam {
     /// The note filename, e.g. `20260320_143045.md`
     filename: String,
@@ -356,7 +370,7 @@ pub(crate) struct SaveGlyphParam {
 pub(crate) struct HistoryParam {
     /// The note filename, e.g. `20260320_143045.md`
     filename: String,
-    /// A snapshot id from `list_note_history` or `update_note`
+    /// A snapshot id from `list_note_history`, or from the tool that made the change
     id: String,
 }
 
@@ -364,7 +378,7 @@ pub(crate) struct HistoryParam {
 pub(crate) struct RestoreNoteParam {
     /// The note filename, e.g. `20260320_143045.md`
     filename: String,
-    /// A snapshot id from `list_note_history` or `update_note`
+    /// A snapshot id from `list_note_history`, or from the tool that made the change
     id: String,
     /// The `revision` that `read_note` or `read_note_history` returned for the
     /// note as it stands now. When given, the restore is refused if the note
@@ -737,6 +751,25 @@ impl McpServer {
         }
         Ok(Json(AddedScrawlOutput {
             date: Day::today_local().ymd(),
+        }))
+    }
+
+    #[tool(
+        name = "edit_note",
+        description = "Change one place in a note's Markdown body: `old_text` becomes `new_text` and the rest stays. Prefer it to update_note unless most of the body changes. A copy of the previous version is saved first and can be brought back with restore_note"
+    )]
+    fn edit_note(
+        &self,
+        Parameters(param): Parameters<EditNoteParam>,
+    ) -> Result<Json<UpdatedNoteOutput>, String> {
+        let filename = parse_filename(&param.filename)?;
+        let written =
+            notes::replace_passage(&self.data_dir, &filename, &param.old_text, &param.new_text)
+                .map_err(err)?;
+        Ok(Json(UpdatedNoteOutput {
+            filename: filename.as_str().to_string(),
+            snapshot: Some(written.snapshot.into()),
+            revision: Some(written.revision.to_string()),
         }))
     }
 
@@ -1780,6 +1813,39 @@ mod tests {
         assert!(attempt("ok", "png", &B64.encode(SVG)).is_err());
         assert!(attempt("ok", "svg", "not base64!").is_err());
         assert!(server.list_glyphs().unwrap().0.glyphs.is_empty());
+    }
+
+    #[test]
+    fn a_passage_of_a_note_is_edited_without_sending_the_rest() {
+        let tmp = TempDir::new().unwrap();
+        note_at(
+            tmp.path(),
+            "20260101_090000.md",
+            "2026-01-01T09:00:00+09:00",
+            "# 買い物\n- 牛乳\n- 卵\n",
+        );
+        let server = writable(tmp.path());
+        let edit = |old: &str, new: &str| {
+            server.edit_note(Parameters(EditNoteParam {
+                filename: "20260101_090000.md".to_string(),
+                old_text: old.to_string(),
+                new_text: new.to_string(),
+            }))
+        };
+
+        let out = edit("- 牛乳", "- 豆乳").unwrap().0;
+
+        let read = server
+            .read_note(Parameters(FilenameParam {
+                filename: "20260101_090000.md".to_string(),
+            }))
+            .unwrap()
+            .0;
+        assert_eq!(read.body.trim(), "# 買い物\n- 豆乳\n- 卵");
+        assert_eq!(out.revision, Some(read.revision));
+        assert!(out.snapshot.is_some());
+        assert!(edit("- 牛乳", "- 豆乳").err().unwrap().contains("not in"));
+        assert!(edit("- ", "* ").err().unwrap().contains("more than once"));
     }
 
     /// What moving notes in from elsewhere got wrong is put right without making them again:
