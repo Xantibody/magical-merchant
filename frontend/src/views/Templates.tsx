@@ -33,6 +33,7 @@ import {
   splitVariables,
   TEMPLATE_VARS,
 } from "../lib/template-vars";
+import "../styles/workspace.css";
 import "../styles/templates.css";
 
 const UNDO_MS = 5000;

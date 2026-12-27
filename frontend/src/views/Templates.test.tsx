@@ -912,7 +912,6 @@ describe("Templates", () => {
 describe("Templates on a wide screen", () => {
   beforeAll(async () => {
     await import("../index.css");
-    await import("../styles/workspace.css");
   });
 
   beforeEach(async () => {
@@ -924,6 +923,16 @@ describe("Templates on a wide screen", () => {
     clearMocks();
     cleanup();
     document.body.innerHTML = "";
+  });
+
+  // The columns are the Note screen's, and this screen can be opened before that one was read
+  it("stands the list beside the page with its own stylesheets alone", async () => {
+    const { container } = await openDaily();
+    const box = (selector: string): DOMRect =>
+      (container.querySelector(selector) as HTMLElement).getBoundingClientRect();
+
+    expect(box(".detail-pane").left).toBeGreaterThanOrEqual(box(".list-pane").right);
+    expect(box(".detail-pane").top).toBe(box(".list-pane").top);
   });
 
   // The title is one line heading the body's 640px column, not a field that stretches down
@@ -977,7 +986,6 @@ describe("Templates on a wide screen", () => {
 describe("Templates on a phone", () => {
   beforeAll(async () => {
     await import("../index.css");
-    await import("../styles/workspace.css");
   });
 
   beforeEach(async () => {
