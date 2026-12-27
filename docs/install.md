@@ -119,6 +119,19 @@ Nix store is readable by every user of the machine: open Settings → Sync once
 and paste it there. See [Setting up sync](sync.md#setting-up) for the bucket
 and the key.
 
+To enter nothing in the app, keep a
+[connection code](sync.md#5-connect-the-others) in sops-nix or agenix and name
+the file it is decrypted to. It takes the place of `bucketUrl` and `accessKeyId`,
+so neither they nor the secret are in your configuration:
+
+```nix
+# The secret belongs to the user who runs the app
+home-manager.users.alice.sops.secrets.magical-merchant.sopsFile = ./secrets/sync.yaml;
+
+services.magical-merchant.connectionFile =
+  config.home-manager.users.alice.sops.secrets.magical-merchant.path;
+```
+
 Do not add `inputs.magical-merchant.inputs.nixpkgs.follows` to that input: the
 packages would then be built against your `nixpkgs`, which is not what CI built,
 and the binary cache above would never hit. Let the flake keep its own lock.
@@ -143,7 +156,7 @@ single console user to guess, so name the one whose data directory gets
             enable = true;
             desktop.enable = true; # the app and its .desktop entry (default)
             cli.enable = true; # `magical-merchant` on the PATH
-            user = "alice"; # required once bucketUrl is set
+            user = "alice"; # required once bucketUrl or connectionFile is set
             bucketUrl = "https://<account id>.r2.cloudflarestorage.com/<bucket>";
             accessKeyId = "<access key id>";
             autoSync = true;

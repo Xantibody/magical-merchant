@@ -73,13 +73,23 @@ sync: on a wide window, press the word at the foot and then the last row of the
 board; on a phone, press **Open** beside **Auto-sync** on the sync page of
 Settings.
 
-With Nix, the modules in [install.md](install.md) take the bucket's URL, the
-region, the key's ID and the two switches. They have no option for the secret,
-because everything a module is given ends up in the Nix store, where every user
-of the machine can read it. Enter it once in the app.
+### With Nix
+
+The modules in [install.md](install.md) take the two switches, and the
+connection in one of two ways:
+
+- `connectionFile` names a file with a connection code in it. Keep the code in
+  [sops-nix](https://github.com/Mic92/sops-nix) or agenix and give the path they
+  decrypt it to. Nothing is entered in the app.
+- `bucketUrl`, `region` and `accessKeyId` say where to sync, and the secret is
+  entered once in the app. It has no option of its own, because everything a
+  module is given ends up in the Nix store, where every user of the machine can
+  read it.
+
+For the code, connect one device by hand and make it there (step 5).
 
 The CLI has nothing to set up. `magical-merchant sync` reads the settings and
-the secret the app saved.
+the secret the app saved, or the file.
 
 ## Moving from the Workers server
 
@@ -251,6 +261,10 @@ Everything else is in `sync-config.json`:
 }
 ```
 
+In place of the first three there can be a `connection_file`, the path of a file
+with a connection code. The secret is then in that file and not in the keyring,
+and the app never writes it.
+
 Requests are signed on the device and the secret is never sent. **Disconnect**
 forgets the bucket, the key and both switches. The records stay, on the device
 and in the bucket.
@@ -286,19 +300,20 @@ device and goes out later. When something needs you, the word at the foot gets
 a red mark, and the list it opens says in words what it is. In the code these
 are the kinds of a `SyncError`:
 
-| Kind               | What it means                                                                                                              |
-| ------------------ | -------------------------------------------------------------------------------------------------------------------------- |
-| `notConfigured`    | No bucket is connected                                                                                                     |
-| `notAuthenticated` | The bucket refused the key, or this device has no secret for it. Check the ID, the secret and the token's permission       |
-| `noBucket`         | There is no bucket with that name                                                                                          |
-| `badBucketUrl`     | The URL is not `https://…/<bucket>`                                                                                        |
-| `clockSkew`        | The device's clock is off. Requests are signed with the time, and the storage refuses old ones                             |
-| `conditionIgnored` | The storage ignores `If-None-Match`, so two devices could overwrite each other. It cannot be used                          |
-| `tooOld`           | A newer version of the app wrote to the bucket. Update this one; nothing was changed                                       |
-| `settingsFixed`    | `sync-config.json` is read-only, as Nix leaves it. Change it where it is written; the secret alone can be added in the app |
-| `unsafeDeletion`   | All files are gone from this device. To get them back, delete `.sync-base/` and sync again                                 |
-| `stalled`          | Other devices kept writing at the same moment. Sync again                                                                  |
-| `network`          | The bucket could not be reached. It is tried again by itself if sync is automatic                                          |
+| Kind                   | What it means                                                                                                              |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `notConfigured`        | No bucket is connected                                                                                                     |
+| `notAuthenticated`     | The bucket refused the key, or this device has no secret for it. Check the ID, the secret and the token's permission       |
+| `noBucket`             | There is no bucket with that name                                                                                          |
+| `badBucketUrl`         | The URL is not `https://…/<bucket>`                                                                                        |
+| `clockSkew`            | The device's clock is off. Requests are signed with the time, and the storage refuses old ones                             |
+| `conditionIgnored`     | The storage ignores `If-None-Match`, so two devices could overwrite each other. It cannot be used                          |
+| `tooOld`               | A newer version of the app wrote to the bucket. Update this one; nothing was changed                                       |
+| `settingsFixed`        | `sync-config.json` is read-only, as Nix leaves it. Change it where it is written; the secret alone can be added in the app |
+| `connectionFileUnread` | The file that `connectionFile` names is not there, or holds no whole connection code                                       |
+| `unsafeDeletion`       | All files are gone from this device. To get them back, delete `.sync-base/` and sync again                                 |
+| `stalled`              | Other devices kept writing at the same moment. Sync again                                                                  |
+| `network`              | The bucket could not be reached. It is tried again by itself if sync is automatic                                          |
 
 The CLI prints the reason and exits non-zero. It does so for `busy` too, because
 a command that printed nothing and returned 0 would read as a sync that happened.
