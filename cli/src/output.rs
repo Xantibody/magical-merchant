@@ -5,6 +5,7 @@
 //! to change separately.
 
 use magical_merchant_core::domain::device::{Context, NetworkType};
+use magical_merchant_core::domain::search::ScoredHits;
 use magical_merchant_core::{
     GlyphSummary, NoteSummary, ScrawlEntry, SearchHit, Snapshot, TemplateSummary, Version,
 };
@@ -123,6 +124,57 @@ impl From<SearchHit> for SearchHitInfo {
             tags: h.tags,
         }
     }
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct ScoredSearchOutput {
+    pub(crate) hits: Vec<ScoredHitInfo>,
+    /// How many records match without the limit.
+    pub(crate) total: usize,
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct ScoredHitInfo {
+    #[serde(flatten)]
+    pub(crate) hit: SearchHitInfo,
+    /// Higher is a better match. It compares the hits of one search and means nothing
+    /// across two. 0 when no words were given.
+    pub(crate) score: f64,
+    /// Which of the words the record has exactly as given. Empty when it only has parts of
+    /// them or another spelling, which makes it a weaker match.
+    pub(crate) matched: Vec<String>,
+    /// The headings that lead to the best matching part of a note, `Moving > Costs`; the
+    /// argument to pass to `read_note_section`. Absent for a Scrawl entry and for a match
+    /// before the first heading.
+    pub(crate) heading: Option<String>,
+}
+
+impl From<ScoredHits> for ScoredSearchOutput {
+    fn from(found: ScoredHits) -> Self {
+        Self {
+            hits: found
+                .hits
+                .into_iter()
+                .map(|h| ScoredHitInfo {
+                    hit: h.hit.into(),
+                    // Two places tell the hits apart; the rest is noise to read
+                    score: (h.score * 100.0).round() / 100.0,
+                    matched: h.matched,
+                    heading: h.heading,
+                })
+                .collect(),
+            total: found.total,
+        }
+    }
+}
+
+#[derive(Serialize, schemars::JsonSchema)]
+pub(crate) struct NoteSectionOutput {
+    pub(crate) filename: String,
+    pub(crate) heading: String,
+    /// The Markdown under that heading, the heading line and everything nested below it
+    /// included. It is a part: never pass it to `update_note`, which replaces the whole body.
+    pub(crate) text: String,
 }
 
 #[derive(Serialize, schemars::JsonSchema)]

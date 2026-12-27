@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+#[cfg(feature = "search-by-score")]
+use crate::domain::note::section;
 use crate::domain::note::{NoteFilename, NoteFrontmatter, NoteKind, Revision};
 use crate::services::files::{read_text, resolve_existing};
 use crate::utils::error::CoreError;
@@ -81,6 +83,30 @@ pub fn read_note_by_filename(
     Ok(frontmatter::strip(&content).to_string())
 }
 
+/// Return the part of a note under one heading, named by the way to it (`Moving > Costs`), with
+/// what is nested below. A search by score names it that way.
+///
+/// Where there is no such heading, the error lists those there are.
+#[cfg(feature = "search-by-score")]
+pub fn read_note_section(
+    base_dir: &Path,
+    filename: &NoteFilename,
+    heading: &str,
+) -> Result<String, CoreError> {
+    let body = read_note_by_filename(base_dir, filename)?;
+    section::under(&body, heading.trim()).ok_or_else(|| {
+        let headings: Vec<String> = section::split(&body)
+            .into_iter()
+            .map(|section| section.path)
+            .filter(|path| !path.is_empty())
+            .collect();
+        CoreError::NotFound(format!(
+            "the heading '{heading}' in {}. It has: {headings:?}",
+            filename.as_str()
+        ))
+    })
+}
+
 /// Return one note's frontmatter as it is.
 ///
 /// `NoteSummary` is the digest for the list (with a body preview, and tags already merged with the
@@ -143,6 +169,24 @@ mod tests {
         let note_filename = NoteFilename::parse("nonexistent.md").unwrap();
         let result = read_note_by_filename(tmp.path(), &note_filename);
         assert!(matches!(result, Err(CoreError::NotFound(_))));
+    }
+
+    /// The way to a heading comes from a search. Typed wrong, it is answered with the ones
+    /// there are, so the next try is not a guess.
+    #[cfg(feature = "search-by-score")]
+    #[test]
+    fn a_section_is_read_by_the_way_to_it() {
+        let tmp = TempDir::new().unwrap();
+        let body = "# 引っ越し\n業者を探す\n## 費用\n見積り\n";
+        let filename = draft(&tmp, body, &[]).unwrap();
+        let read = |heading: &str| read_note_section(tmp.path(), &filename, heading);
+
+        assert_eq!(read("引っ越し > 費用").unwrap(), "## 費用\n見積り\n");
+        let refused = read("費用").unwrap_err().to_string();
+        assert!(
+            refused.contains(r#"["引っ越し", "引っ越し > 費用"]"#),
+            "{refused}"
+        );
     }
 
     #[test]

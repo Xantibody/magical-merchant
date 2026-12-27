@@ -19,6 +19,8 @@ mod open;
 mod repair;
 mod revision;
 mod row;
+#[cfg(feature = "search-by-score")]
+pub(crate) mod section;
 
 pub use conflicts::{relocate_conflict_copies, relocate_duplicate_ids};
 pub use create::{create_draft, create_note_at};
@@ -32,6 +34,8 @@ pub use history::{
 pub use id::NoteFilename;
 pub use kind::NoteKind;
 pub use list::list_notes;
+#[cfg(feature = "search-by-score")]
+pub use open::read_note_section;
 pub use open::{OpenedNote, locate_note, open_note, read_note_by_filename, read_note_meta};
 pub use repair::repair_notes;
 pub use revision::Revision;
