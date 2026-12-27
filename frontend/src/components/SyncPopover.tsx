@@ -124,6 +124,7 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
           <input
             type="checkbox"
             checked={props.sync.autoSync()}
+            disabled={props.sync.timingFixed()}
             onChange={(e) => {
               void props.sync.setAutoSync(e.currentTarget.checked);
             }}
@@ -135,12 +136,16 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
           <input
             type="checkbox"
             checked={props.sync.syncOnStart()}
+            disabled={props.sync.timingFixed()}
             onChange={(e) => {
               void props.sync.setSyncOnStart(e.currentTarget.checked);
             }}
           />
           <span class="switch" aria-hidden="true" />
         </label>
+        <Show when={props.sync.timingFixed()}>
+          <p class="sync-popover-body">{t().sync.timingFixed}</p>
+        </Show>
         <Show when={props.sync.timingError()}>
           {(reason) => <p class="sync-popover-body">{reason()}</p>}
         </Show>

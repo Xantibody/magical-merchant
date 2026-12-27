@@ -10,7 +10,7 @@ import { ShellProvider } from "../../lib/shell";
 const BUCKET = { bucket_url: "https://r2.example/notes", region: "auto", key_id: "key-id" };
 const NO_BUCKET = { bucket_url: "", region: "", key_id: "" };
 
-let config: typeof BUCKET;
+let config: typeof BUCKET & { connection_file?: string };
 let hasKey: boolean;
 let editable: boolean;
 /** What each command was called with, the reads left out. */
@@ -214,6 +214,21 @@ describe("SyncPage", () => {
     );
   });
 
+  // Everything about it is written in the file. Another device still needs its code
+  it("offers nothing to change on a device whose connection is given in a file", async () => {
+    config = { ...BUCKET, connection_file: "/run/secrets/code" };
+    hasKey = true;
+    editable = false;
+
+    await open();
+
+    expect(screen.getByText(BUCKET.bucket_url)).toBeDefined();
+    expect(screen.getByText(t().settings.bucketGivenDesc)).toBeDefined();
+    expect(screen.queryByRole("button", { name: "変更" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /^切断/u })).toBeNull();
+    expect(screen.getByRole("button", { name: "接続コードを作る" })).toBeDefined();
+  });
+
   // Blank fields and no word would read as a device nobody has connected yet
   it("says that the file with the connection cannot be read", async () => {
     unread = { kind: "connectionFileUnread" };
@@ -224,6 +239,9 @@ describe("SyncPage", () => {
     await waitFor(() =>
       expect(screen.getByText(t().sync.reasons.connectionFileUnread)).toBeDefined(),
     );
+    // Nothing typed here could mend it
+    expect(screen.queryByLabelText("接続コード")).toBeNull();
+    expect(screen.queryByText(t().settings.connected)).toBeNull();
   });
 
   // A brush of the button must not stop the sync, so it is a held press like the other deletions

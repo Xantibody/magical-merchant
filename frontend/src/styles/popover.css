@@ -80,6 +80,16 @@
   cursor: pointer;
 }
 
+/* Decided elsewhere: it still shows which way it is, and takes no press */
+.sync-popover-toggle:has(input:disabled) {
+  color: var(--app-text-muted);
+  cursor: default;
+}
+
+.sync-popover-toggle input:disabled ~ .switch {
+  opacity: 0.5;
+}
+
 /* The checkbox is hidden; the switch on the right (.switch in base.css) shows the state */
 .sync-popover-toggle input {
   position: absolute;

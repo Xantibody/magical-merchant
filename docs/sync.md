@@ -88,6 +88,9 @@ connection in one of two ways:
 
 For the code, connect one device by hand and make it there (step 5).
 
+What a module decides, the app shows and does not let you press: the two
+switches, and with `connectionFile` the connection as well.
+
 The CLI has nothing to set up. `magical-merchant sync` reads the settings and
 the secret the app saved, or the file.
 

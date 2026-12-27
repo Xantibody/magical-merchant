@@ -819,8 +819,20 @@ describe("createSyncState when to sync", () => {
     clearMocks();
   });
 
-  // Nix writes the file on some devices. A switch that springs back without a word reads as
-  // a press that was not felt
+  it("knows when the two switches are decided in a file it may not write", async () => {
+    handlers.is_sync_config_editable = () => false;
+
+    const { state, dispose } = mount();
+
+    expect(state.timingFixed()).toBe(false);
+    await vi.waitFor(() => {
+      expect(state.timingFixed()).toBe(true);
+    });
+    dispose();
+  });
+
+  // The disk can be full. A switch that springs back without a word reads as a press that
+  // was not felt
   it("says why a switch did not stay, until one does", async () => {
     const { state, dispose } = mount();
     await vi.waitFor(() => {

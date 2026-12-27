@@ -12,7 +12,7 @@ import type { Connection } from "../../lib/commands";
 import { t } from "../../lib/i18n";
 import { createWide } from "../../lib/media";
 import { useShell } from "../../lib/shell";
-import { syncErrorText, unreadSettingsText } from "../../lib/sync-status";
+import { syncErrorKind, syncErrorText, unreadSettingsText } from "../../lib/sync-status";
 import { Row } from "./Rows";
 
 /** What R2 calls its one region, and most buckets anyone would type here are R2's. */
@@ -38,6 +38,8 @@ interface SyncSettings {
   /** The settings name a bucket and this device holds the key's secret. */
   connected: Accessor<boolean>;
   editable: Accessor<boolean>;
+  /** The connection lies in a file the settings name, and the app may not write those. */
+  given: Accessor<boolean>;
   /** The fields are open although a bucket is connected. */
   changing: Accessor<boolean>;
   change: () => void;
@@ -71,6 +73,7 @@ export function createSyncSettings({ setMessage, flash }: SettingsMessage): Sync
   const [loaded, setLoaded] = createSignal(false);
   const [connected, setConnected] = createSignal(false);
   const [editable, setEditable] = createSignal(false);
+  const [inFile, setInFile] = createSignal(false);
   const [changing, setChanging] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [madeCode, setMadeCode] = createSignal("");
@@ -85,10 +88,12 @@ export function createSyncSettings({ setMessage, flash }: SettingsMessage): Sync
     setMadeCode("");
     setChanging(false);
     try {
-      const { bucket_url, region, key_id } = await typedInvoke("get_sync_config");
+      const { bucket_url, region, key_id, connection_file } = await typedInvoke("get_sync_config");
       setTyped({ bucket_url, region: region || USUAL_REGION, key_id, secret: "" });
+      setInFile(Boolean(connection_file));
     } catch (error) {
       // Opened with nothing configured, it starts blank
+      setInFile(syncErrorKind(error) === "connectionFileUnread");
       const unread = unreadSettingsText(error);
       if (unread) {
         setMessage(unread);
@@ -169,6 +174,7 @@ export function createSyncSettings({ setMessage, flash }: SettingsMessage): Sync
     loaded,
     connected,
     editable,
+    given: () => inFile() && !editable(),
     changing,
     change: () => setChanging(true),
     cancelChange: load,
@@ -222,7 +228,11 @@ function Fixed(props: { label: string; value: string }): JSX.Element {
 /** The bucket this device is connected to, and what can be done with that. */
 function ConnectedRow(props: { sync: SyncSettings }): JSX.Element {
   return (
-    <Row label={t().settings.bucket} tall>
+    <Row
+      label={t().settings.bucket}
+      desc={props.sync.given() ? t().settings.bucketGivenDesc : undefined}
+      tall
+    >
       <p class="settings-status">
         <span class="settings-dot settings-dot--on" />
         {t().settings.connected}
@@ -270,17 +280,19 @@ function ConnectedRow(props: { sync: SyncSettings }): JSX.Element {
             {t().settings.copyConnectionCode}
           </button>
         </Show>
-        <button type="button" class="button-secondary" onClick={() => props.sync.change()}>
-          {t().settings.changeConnection}
-        </button>
-        <HoldButton
-          label={t().settings.disconnect}
-          hint={t().settings.disconnectHold}
-          danger
-          onConfirm={() => {
-            void props.sync.disconnect();
-          }}
-        />
+        <Show when={!props.sync.given()}>
+          <button type="button" class="button-secondary" onClick={() => props.sync.change()}>
+            {t().settings.changeConnection}
+          </button>
+          <HoldButton
+            label={t().settings.disconnect}
+            hint={t().settings.disconnectHold}
+            danger
+            onConfirm={() => {
+              void props.sync.disconnect();
+            }}
+          />
+        </Show>
       </div>
     </Row>
   );
@@ -414,7 +426,13 @@ export default function SyncPage(props: { sync: SyncSettings }): JSX.Element {
         when={!props.sync.connected() || props.sync.changing()}
         fallback={<ConnectedRow sync={props.sync} />}
       >
-        <ConnectRows sync={props.sync} />
+        {/* The file is there to be mended, and nothing typed here would do it */}
+        <Show
+          when={!props.sync.given()}
+          fallback={<Row label={t().settings.bucket} desc={t().settings.bucketGivenDesc} tall />}
+        >
+          <ConnectRows sync={props.sync} />
+        </Show>
       </Show>
     </Show>
   );

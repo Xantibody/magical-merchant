@@ -853,6 +853,7 @@ const unifiedDiff = (from, to, fromName, toName) => {
   /** 同期を押された回数。成功と失敗を交互に見せるのに使う */
   let syncRuns = 0;
 
+  /** @type {{ bucket_url: string, region: string, key_id: string, connection_file?: string, auto_sync: boolean, sync_on_start: boolean }} */
   const NO_BUCKET = {
     bucket_url: "",
     region: "",
@@ -867,8 +868,20 @@ const unifiedDiff = (from, to, fromName, toName) => {
   };
   const mockParams = new URLSearchParams(location.search);
   // `?nobucket` starts as a device never set up, `?longsync` as one that was away for months:
-  // every sync then reads 300 entries for six seconds
+  // every sync then reads 300 entries for six seconds. `?nixsync` is a device whose connection
+  // Nix names a file for, and `?nixsync=unread` one where that file is not there
+  const nixSync = mockParams.get("nixsync");
+  /** @type {typeof NO_BUCKET} */
   let syncConfig = mockParams.has("nobucket") ? { ...NO_BUCKET } : { ...NO_BUCKET, ...MOCK_BUCKET };
+  if (nixSync !== null) {
+    syncConfig = { ...syncConfig, connection_file: "/run/secrets/mock", auto_sync: true };
+  }
+  const readSyncConfig = () => {
+    if (nixSync === "unread") {
+      throw commandError("connectionFileUnread", "Could not read the connection file.");
+    }
+    return syncConfig;
+  };
   const longSync = mockParams.has("longsync");
 
   // ---- コマンド実装 ----
@@ -1484,13 +1497,13 @@ const unifiedDiff = (from, to, fromName, toName) => {
       syncConfig = { ...NO_BUCKET };
       emit("sync-connection-changed", null);
     },
-    has_sync_key: () => syncConfig.bucket_url !== "",
-    get_sync_config: () => syncConfig,
+    has_sync_key: () => readSyncConfig().bucket_url !== "",
+    get_sync_config: readSyncConfig,
     /** @param {{ autoSync: boolean, syncOnStart: boolean }} args */
     save_sync_timing: ({ autoSync, syncOnStart }) => {
       syncConfig = { ...syncConfig, auto_sync: autoSync, sync_on_start: syncOnStart };
     },
-    is_sync_config_editable: () => true,
+    is_sync_config_editable: () => nixSync === null,
 
     /** @param {{ event: string, handler: number }} args */
     "plugin:event|listen": ({ event, handler }) => {

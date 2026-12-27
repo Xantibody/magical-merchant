@@ -58,7 +58,7 @@ export function Row(props: {
   labelFor?: string;
   /** A tall control (glyph management, the bucket) is aligned to the top edge. */
   tall?: boolean;
-  children: JSX.Element;
+  children?: JSX.Element;
 }): JSX.Element {
   return (
     <div class={["settings-row", { "settings-row--tall": props.tall }]}>
