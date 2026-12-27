@@ -26,10 +26,10 @@ use crate::output::{
     ContextInfo, CreatedNoteOutput, EntryInfo, GlyphListOutput, HistoryOutput,
     HistoryVersionOutput, NoteDetailsOutput, NoteListOutput, NoteOutput, NoteSectionOutput,
     PlaceInfo, PlacesOutput, PromotedOutput, RestoredVersionOutput, SavedGlyphOutput,
-    ScoredSearchOutput, ScrawlDatesOutput, ScrawlOutput, SearchOutput, TagInfo, TagsOutput,
-    TemplateListOutput, TemplateOutput, UpdatedNoteOutput,
+    ScoredSearchOutput, ScrawlDatesOutput, ScrawlOutput, SearchOutput, SyncOutput, TagInfo,
+    TagsOutput, TemplateListOutput, TemplateOutput, UpdatedNoteOutput,
 };
-use crate::{notes, scrawl};
+use crate::{notes, scrawl, sync};
 
 /// Cap on how many entries one range read returns.
 ///
@@ -73,7 +73,7 @@ its committed versions.";
 const WRITABLE_CLOSING: &str = " Every overwrite first saves a copy that `restore_note` \
 can bring back; the newest 20 copies of each note are kept. A version of a Codex is \
 its owner's mark of 'this far': commit one only when asked to, never as a step after \
-an edit.";
+an edit. What was written on another device is here only after a `sync`.";
 
 /// Write tools are listed only when they are asked for.
 ///
@@ -82,7 +82,7 @@ an edit.";
 // AIDEV-NOTE: the two history tools only read, and stay here on purpose. Those copies are a
 // local undo for writes made through this server, so they mean nothing without it. Codex
 // versions are part of the document, so reading them needs no flag. No tool deletes one.
-const WRITE_TOOLS: [&str; 13] = [
+const WRITE_TOOLS: [&str; 14] = [
     "create_note",
     "create_codex",
     "promote_to_codex",
@@ -96,6 +96,7 @@ const WRITE_TOOLS: [&str; 13] = [
     "commit_codex_version",
     "restore_codex_version",
     "save_glyph",
+    "sync",
 ];
 
 pub(crate) struct McpServer {
@@ -1016,6 +1017,15 @@ impl McpServer {
     }
 
     #[tool(
+        name = "sync",
+        description = "Bring in what was written on other devices and send what was written here, through the bucket the app was connected to. Call it before looking for something recent, and after writing when it should reach the other devices"
+    )]
+    async fn sync(&self) -> Result<Json<SyncOutput>, String> {
+        let result = sync::once(&self.data_dir, |_| {}).await?;
+        Ok(Json(result.into()))
+    }
+
+    #[tool(
         name = "list_templates",
         description = "List the note templates with their tags and first line"
     )]
@@ -1118,7 +1128,10 @@ mod tests {
     use magical_merchant_core::domain::device::cache_key;
     use magical_merchant_core::domain::device::{Context, Location};
     use magical_merchant_core::domain::scrawl::entry::format_scrawl_line;
+    use magical_merchant_core::domain::sync::connection::Connection;
+    use magical_merchant_core::domain::sync::settings::SyncConfig;
     use magical_merchant_core::utils::clock::WallClock;
+    use magical_merchant_test_bucket::{KEY_ID, REGION, SECRET, TestBucket};
     use std::collections::BTreeMap;
     use std::fs;
     use tempfile::TempDir;
@@ -1718,6 +1731,62 @@ mod tests {
             .unwrap()
             .0;
         assert_eq!(kept.body, "# 題\n二");
+    }
+
+    /// A device connected by a file, as Nix sets one up.
+    fn a_device(bucket: &TestBucket) -> TempDir {
+        let tmp = TempDir::new().unwrap();
+        let file = tmp.path().join("connection");
+        let connection = Connection {
+            bucket_url: bucket.url.clone(),
+            region: REGION.to_string(),
+            key_id: KEY_ID.to_string(),
+            secret: SECRET.to_string(),
+        };
+        fs::write(&file, connection.code()).unwrap();
+        SyncConfig {
+            connection_file: file.to_str().unwrap().to_string(),
+            ..SyncConfig::default()
+        }
+        .save(tmp.path())
+        .unwrap();
+        tmp
+    }
+
+    #[tokio::test]
+    async fn a_sync_brings_in_what_another_device_wrote() {
+        let bucket = TestBucket::start().await;
+        let (phone, computer) = (a_device(&bucket), a_device(&bucket));
+        note_at(
+            phone.path(),
+            "20260101_090000.md",
+            "2026-01-01T09:00:00+09:00",
+            "電話で書いた",
+        );
+        let sent = writable(phone.path()).sync().await.unwrap().0;
+        assert_eq!((sent.uploaded, sent.downloaded), (1, 0));
+
+        let received = writable(computer.path()).sync().await.unwrap().0;
+
+        assert_eq!((received.uploaded, received.downloaded), (0, 1));
+        assert!(received.errors.is_empty());
+        let read = server(computer.path())
+            .read_note(Parameters(FilenameParam {
+                filename: "20260101_090000.md".to_string(),
+            }))
+            .unwrap()
+            .0;
+        assert!(read.body.contains("電話で書いた"));
+    }
+
+    /// Connecting is the app's job, so the answer says where to go.
+    #[tokio::test]
+    async fn a_device_never_connected_says_where_to_connect_it() {
+        let tmp = TempDir::new().unwrap();
+
+        let refused = writable(tmp.path()).sync().await.err().unwrap();
+
+        assert!(refused.contains("the app's Settings"), "{refused}");
     }
 
     #[test]

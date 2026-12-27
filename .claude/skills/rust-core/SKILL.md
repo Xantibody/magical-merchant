@@ -67,7 +67,8 @@ shifts under a concurrent append.
 it can be changed. Its `kind`s (`notConfigured` / `notAuthenticated`) come from
 `connect::open`, the same call the app's `do_sync` makes. It is the only CLI
 command needing core's `sync-client` feature,
-which is why the CLI now pulls in reqwest and keyring.
+which is why the CLI now pulls in reqwest and keyring. The MCP server's `sync`
+tool is the same call (`sync::once`).
 
 The MCP server runs only under the `mcp` subcommand (a bare invocation
 prints help). `nix run .#mcp` is a wrapper that adds the subcommand.
@@ -76,7 +77,7 @@ prints help). `nix run .#mcp` is a wrapper that adds the subcommand.
 are always there: `list_notes`, `read_note`, `read_note_section`, `backlinks`, `search`,
 `list_scrawl_dates`, `read_scrawl`, `read_scrawl_range`, `list_places`,
 `list_tags`, `list_templates`, `read_template`, `list_glyphs`,
-`list_codex_versions`, `read_codex_version`, `diff_codex_versions`. Thirteen more
+`list_codex_versions`, `read_codex_version`, `diff_codex_versions`. Fourteen more
 (`WRITE_TOOLS`) appear only with `--allow-write`, by not removing their
 routes — a tool that is listed and always refuses gives a model nothing to do
 but retry. `McpServer::new` picks the `INSTRUCTIONS` opening from the same
@@ -88,8 +89,8 @@ tool. A test spells out the read-only tool list by hand: a tool forgotten in
 `scrawl`), so an agent can tell a Codex from a Note. Scrawl entries go out as
 values (`parse_scrawl_entry` in core), never as raw lines — external
 consumers join on time and location, so keep those fields structured. Place
-names come only from the app's `places.json` cache; the server must stay
-offline. New core read APIs should be considered for MCP exposure.
+names come only from the app's `places.json` cache; no tool but `sync` reaches
+the network. New core read APIs should be considered for MCP exposure.
 
 `search` is core's `search_by_score` (`core/src/domain/search/`: the rule in
 `score.rs`, the operation in `by_score.rs`, both behind the `search-by-score`
@@ -100,7 +101,7 @@ fields are only ever added to.
 
 Write tools (`create_note`, `create_codex`, `promote_to_codex`, `edit_note`, `update_note`,
 `update_note_details`, `add_scrawl`, `list_note_history`, `read_note_history`, `restore_note`,
-`commit_codex_version`, `restore_codex_version`, `save_glyph`) exist only behind
+`commit_codex_version`, `restore_codex_version`, `save_glyph`, `sync`) exist only behind
 `--allow-write` and are removed from the router otherwise — never
 listed-but-refused (`WRITE_TOOLS` in `server.rs`; extend it when adding
 one). Every note overwrite goes through `snapshot_note` first
