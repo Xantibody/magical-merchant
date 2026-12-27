@@ -101,17 +101,19 @@ pub(crate) struct NoteRead {
 /// AIDEV-NOTE: this one at startup is outside the lock. The window where it overlaps the CLI's sync remains. To close it, `try_lock` and skip when it cannot be taken
 pub(crate) fn repair_once(base_dir: &std::path::Path) {
     static REPAIR: std::sync::Once = std::sync::Once::new();
-    REPAIR.call_once(|| {
-        // `data/timeline/`, from before the rename
-        let _ = magical_merchant_core::migrate_scrawl_dir(base_dir);
-        // Garbled metadata that past edits mixed into the body
-        let _ = magical_merchant_core::repair_notes(base_dir);
-        // Conflict copies an older version of the app put in `data/`
-        let _ = magical_merchant_core::relocate_conflict_copies(base_dir);
-        // The same ID that came down into both `notes/` and `codex/` because a
-        // promotion overlapped with an offline edit on another device
-        let _ = magical_merchant_core::relocate_duplicate_ids(base_dir);
-    });
+    REPAIR.call_once(|| tidy(base_dir));
+}
+
+fn tidy(base_dir: &std::path::Path) {
+    // `data/timeline/`, from before the rename
+    let _ = magical_merchant_core::migrate_scrawl_dir(base_dir);
+    // Garbled metadata that past edits mixed into the body
+    let _ = magical_merchant_core::repair_notes(base_dir);
+    // Conflict copies an older version of the app put in `data/`
+    let _ = magical_merchant_core::relocate_conflict_copies(base_dir);
+    // The same ID that came down into both `notes/` and `codex/` because a
+    // promotion overlapped with an offline edit on another device
+    let _ = magical_merchant_core::relocate_duplicate_ids(base_dir);
 }
 
 #[tauri::command]
