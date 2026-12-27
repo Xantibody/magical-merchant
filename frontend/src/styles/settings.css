@@ -9,6 +9,6 @@
 }
 
 .settings-column {
-  max-width: 600px;
+  max-width: var(--page-w);
   margin-inline: auto;
 }

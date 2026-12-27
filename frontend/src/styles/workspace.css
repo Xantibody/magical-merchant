@@ -153,10 +153,11 @@
    Cutting the width with max-width and using margin auto would drift off the body
    column's left edge */
 .detail-head {
-  --col-left: max(0px, (100% - var(--map-w) - 696px) / 2);
+  --col-left: max(0px, (100% - var(--map-w) - 2 * var(--gutter) - var(--page-w)) / 2);
   position: relative;
   flex: 0 0 auto;
-  padding: 90px var(--head-right, calc(28px + var(--col-left))) 0 calc(28px + var(--col-left));
+  padding: 90px var(--head-right, calc(var(--gutter) + var(--col-left))) 0
+    calc(var(--gutter) + var(--col-left));
   /* The padding is what moves as the map comes, because a transform cannot re-wrap the title */
   transition: padding 220ms var(--app-ease);
 }
@@ -222,14 +223,14 @@
   min-width: 0;
 }
 
-/* The 640px column rests in the middle of what the map leaves it. What is called up lies over
-   it, so nothing else ever moves the text under the reader's eye */
+/* The column rests in the middle of what the map leaves it. What is called up lies over it,
+   so nothing else ever moves the text under the reader's eye */
 .detail-body {
-  --col-left: max(0px, (100% - var(--map-w) - 696px) / 2);
+  --col-left: max(0px, (100% - var(--map-w) - 2 * var(--gutter) - var(--page-w)) / 2);
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 32px calc(28px + var(--col-left)) 40px;
+  padding: 32px calc(var(--gutter) + var(--col-left)) 40px;
   font-size: 15px;
   line-height: 1.8;
   transition: padding 220ms var(--app-ease);
@@ -259,11 +260,9 @@
     --map-w: 0px;
   }
 
-  /* Nothing stands beside the body any more, so the head is centred over the map again,
-     docked or not: there is no body column to hold still */
+  /* Nothing stands beside the body any more, so the head keeps the column on its right too */
   .detail-pane--map .detail-head {
     --head-right: initial;
-    --col-left: max(0px, var(--col-room) / 2);
   }
 }
 
@@ -278,7 +277,7 @@
 }
 
 .detail-body > * {
-  max-width: 640px;
+  max-width: var(--page-w);
   margin-inline: auto;
 }
 
@@ -462,7 +461,7 @@
 .note-peek {
   box-sizing: border-box;
   width: 100%;
-  max-width: 640px;
+  max-width: var(--page-w);
   max-height: 60dvh;
   margin: 0 auto;
   padding: 14px 0 24px;

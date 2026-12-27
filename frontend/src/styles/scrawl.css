@@ -22,7 +22,7 @@
 .scrawl-column {
   display: flex;
   flex-direction: column;
-  max-width: 600px;
+  max-width: var(--page-w);
   margin: 0 auto;
   gap: 22px;
 }

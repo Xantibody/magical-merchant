@@ -61,7 +61,7 @@ function rule(): string {
 
 const WIDTHS = [
   ["a phone", 390, 20],
-  ["a wide window", 1280, 340],
+  ["a wide window", 1280, 320],
 ] as const;
 
 describe("Scrawl's page", () => {

@@ -17,9 +17,8 @@
 
 /* normalize caps p / li / blockquote / headings at a "readable line length" of
    20 to 60ch. ch is the width of "0", so Japanese wraps at about half that many
-   characters and the right half of the column is left empty. The column width is
-   decided by each view (640px in .detail-body, 552px in Scrawl), so the cap on
-   the elements is removed */
+   characters and the right half of the column is left empty. The page decides how wide the
+   column is (--page-w), so the cap on the elements is removed */
 :where(h1, h2, h3, h4, h5, h6, p, li, dd, dt, blockquote, figcaption, td) {
   max-inline-size: none;
 }
@@ -118,10 +117,12 @@
 }
 
 /* The measures more than one sheet has to agree on: the edge every word starts from, on the page
-   and on what rises over it, and a wide window's column for a list */
+   and on what rises over it, and a wide window's columns for a list and for a page. A page is as
+   wide on every screen, or its words would start a step to the side of where they just did */
 :root {
   --gutter: 20px;
   --list-w: 300px;
+  --page-w: 640px;
 }
 
 @media (min-width: 768px) {

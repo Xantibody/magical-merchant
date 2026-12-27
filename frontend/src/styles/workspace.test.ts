@@ -412,10 +412,6 @@ describe("note head: the title column follows the body", () => {
   }
 
   const leftOf = (el: HTMLElement): number => round(el.getBoundingClientRect().left);
-  const centerOf = (el: HTMLElement): number => {
-    const rect = el.getBoundingClientRect();
-    return round(rect.left + rect.width / 2);
-  };
 
   // Laying the map alongside on the right shifts the body column left. The title starts where
   // the body text starts, whatever stands to the right of it
@@ -441,13 +437,13 @@ describe("note head: the title column follows the body", () => {
     expect(round(right)).toBe(round(element(".detail-map").getBoundingClientRect().right - 28));
   });
 
-  // Where there is no width to stand them side by side, the map replaces the body. The
-  // title is centred over the map, which now holds the whole column
-  it("centers the head over the map once the map replaces the body", async () => {
+  // Where there is no width to stand them side by side, the map replaces the body. The title
+  // stays where it was, as if there were no map
+  it("holds the title still when the map replaces the body", async () => {
     await page.viewport(1000, 800);
-    const { head } = mountHead(true);
+    const alone = leftOf(mountHead(false).title);
 
-    expect(centerOf(head)).toBe(centerOf(element(".detail-map")));
+    expect(leftOf(mountHead(true).title)).toBe(alone);
   });
 });
 

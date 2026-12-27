@@ -237,6 +237,54 @@ describe("what is raised from the foot", () => {
   });
 });
 
+/** Each page with one line of its words, in the boxes its screen draws them in. */
+const PAGES = {
+  Scrawl: `<div class="scrawl"><div class="scrawl-scroll"><div class="scrawl-column"><p data-line>行</p></div></div></div>`,
+  Note: `<div class="workspace workspace--detail"><div class="detail-pane"><div class="detail-panes"><div class="detail-body"><p data-line>行</p></div></div></div></div>`,
+  Settings: `<div class="settings"><div class="settings-column"><button class="pick-row" data-line>行</button></div></div>`,
+};
+
+/** Where the words of `route` start, measured from the left of the window. */
+function wordsStart(route: string): number {
+  mountShell(route);
+  return Math.round(element("[data-line]").getBoundingClientRect().left);
+}
+
+describe("the edge the words start from", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+    await import("./workspace.css");
+    await import("./scrawl.css");
+    await import("./settings.css");
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  // A step to the side at every change of place was what read as "some left, some right"
+  it.each([
+    [390, 20],
+    [1000, 180],
+    [1280, 320],
+  ])("is one on every page of a window %ipx wide", async (width, left) => {
+    await page.viewport(width, 800);
+
+    expect(Object.values(PAGES).map((route) => wordsStart(route))).toStrictEqual([
+      left,
+      left,
+      left,
+    ]);
+  });
+
+  it("is the word's at the foot on a phone", async () => {
+    await page.viewport(390, 800);
+    const start = wordsStart(PAGES.Scrawl);
+
+    expect(Math.round(element(".foot-place").getBoundingClientRect().left)).toBe(start);
+  });
+});
+
 describe("the shell on a wide window", () => {
   beforeAll(async () => {
     await import("../index.css");
