@@ -9,7 +9,7 @@
  * comes in through the deps; the phone's sheet and the rest belong to the note on screen.
  */
 
-import { batch, createEffect, createSignal, on } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import type { Accessor, Setter } from "solid-js";
 import type { NotePanelTab } from "../components/NotePanel";
 
@@ -67,11 +67,9 @@ export function createNotePanel(deps: NotePanelDeps): NotePanelState {
   };
 
   const close = (): void => {
-    batch(() => {
-      deps.leaveHistory();
-      deps.setPinned(false);
-      setScreen(false);
-    });
+    deps.leaveHistory();
+    deps.setPinned(false);
+    setScreen(false);
   };
 
   const toggle = (): void => {
@@ -90,13 +88,11 @@ export function createNotePanel(deps: NotePanelDeps): NotePanelState {
   };
 
   // Whatever way the writing screen was reached, the panel does not stay beside it
-  createEffect(
-    on(deps.writing, (entered) => {
-      if (entered) {
-        close();
-      }
-    }),
-  );
+  createEffect(deps.writing, (entered) => {
+    if (entered) {
+      close();
+    }
+  });
 
   return {
     setScreen,

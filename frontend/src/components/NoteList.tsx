@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import HoldButton from "./HoldButton";
 import Icon from "./Icon";
 import Popover from "./Popover";
@@ -272,7 +272,7 @@ export default function NoteList(props: NoteListProps): JSX.Element {
                             <button
                               type="button"
                               class="swipe-action"
-                              tabIndex={-1}
+                              tabindex={-1}
                               onClick={() => {
                                 closeSwipedRows();
                                 props.onWriteRow(item as NoteItem);
@@ -285,7 +285,7 @@ export default function NoteList(props: NoteListProps): JSX.Element {
                               label={
                                 props.kind === "note" ? t().palm.rowToCodex : t().common.delete
                               }
-                              tabIndex={-1}
+                              tabindex={-1}
                               hint={t().palm.holdShort}
                               icon={props.kind === "note" ? "book" : "trash"}
                               danger={props.kind !== "note"}
@@ -302,12 +302,14 @@ export default function NoteList(props: NoteListProps): JSX.Element {
                         </Show>
                         <button
                           type="button"
-                          class="list-row swipe-face"
+                          class={[
+                            "list-row swipe-face",
+                            {
+                              "list-row--selected": props.selectedId === item.id,
+                              "list-row--codex": props.kind === "codex",
+                            },
+                          ]}
                           data-id={item.id}
-                          classList={{
-                            "list-row--selected": props.selectedId === item.id,
-                            "list-row--codex": props.kind === "codex",
-                          }}
                           onClick={() => props.onSelect(item as NoteItem)}
                         >
                           <span class="list-row-title">{itemTitle(item)}</span>
@@ -357,7 +359,7 @@ export default function NoteList(props: NoteListProps): JSX.Element {
             title={plusLabel()}
             aria-label={t().notes.new}
             aria-haspopup="menu"
-            aria-expanded={ring.open()}
+            aria-expanded={ring.open() ? "true" : "false"}
             data-hint-key={props.kind === "codex" ? undefined : shortcutLabel("newNote")}
             {...plusPress}
           >
@@ -374,11 +376,11 @@ export default function NoteList(props: NoteListProps): JSX.Element {
         title={plusLabel()}
         aria-label={t().library.create(name())}
         aria-haspopup="menu"
-        aria-expanded={ring.open()}
+        aria-expanded={ring.open() ? "true" : "false"}
         data-no-gesture
         {...plusPress}
       >
-        <span class="list-plus-mark" classList={{ "list-plus-mark--open": ring.open() }}>
+        <span class={["list-plus-mark", { "list-plus-mark--open": ring.open() }]}>
           <Icon name="plus" size={24} />
         </span>
       </button>

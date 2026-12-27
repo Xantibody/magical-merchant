@@ -4,7 +4,7 @@
  */
 
 import { For, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 // Kobalte is imported only from a per-route lazy chunk. Only the Settings route
 // imports this module, so it stays out of the startup bundle
 // (`.claude/skills/ui-design/SKILL.md`)
@@ -61,7 +61,7 @@ export function Row(props: {
   children: JSX.Element;
 }): JSX.Element {
   return (
-    <div class="settings-row" classList={{ "settings-row--tall": props.tall }}>
+    <div class={["settings-row", { "settings-row--tall": props.tall }]}>
       <div class="settings-row-head">
         <Show when={props.labelFor} fallback={<div class="settings-row-label">{props.label}</div>}>
           {(field) => (

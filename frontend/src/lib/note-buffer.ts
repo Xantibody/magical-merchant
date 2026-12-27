@@ -8,7 +8,7 @@
  * replaces them, so they cannot drift apart.
  */
 
-import { batch, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 import type { Accessor } from "solid-js";
 import { joinTitle } from "./note-title";
 import type { NoteView } from "./note-view";
@@ -37,7 +37,7 @@ export interface NoteBuffer {
    *
    * It is at the same time the name of "the current load session". One value maps to exactly one
    * `show`, that is one load of one note, so while they match, what is on screen is the body
-   * shown then and the keystrokes after it. The backup of a refused save (`typedBody`) reads it.
+   * shown then and the keystrokes after it.
    */
   epoch: Accessor<number>;
   /**
@@ -45,6 +45,13 @@ export interface NoteBuffer {
    * the backup and the mindmap always handle the joined whole.
    */
   full: () => string;
+  /**
+   * `full` and `epoch` as they were last written, not as the screen last drew them. A signal
+   * reads as its old value until the screen is redrawn, and a save copies the body in the same
+   * breath as the keystroke that changed it. Nothing follows this: it is for the save, not for
+   * what is drawn.
+   */
+  written: () => { body: string; epoch: number };
   /** Replaces the whole body. Title, body and mode are set at once and the editor is rebuilt. */
   show: (id: string, title: string, body: string, view: NoteView) => void;
   /** The body on screen is nobody's until the next `show`. Title and body become unwritable. */
@@ -57,25 +64,35 @@ export function createNoteBuffer(): NoteBuffer {
   const [view, setView] = createSignal<NoteView>("editor");
   const [loadedId, setLoadedId] = createSignal<string | null>(null);
   const [epoch, setEpoch] = createSignal(1);
+  const last = { title: "", body: "", epoch: 1 };
+
+  const writeTitle = (next: string): void => {
+    last.title = next;
+    setTitle(next);
+  };
+  const writeBody = (next: string): void => {
+    last.body = next;
+    setBody(next);
+  };
 
   return {
     body,
-    setBody,
+    setBody: writeBody,
     title,
-    setTitle,
+    setTitle: writeTitle,
     view,
     setView,
     loadedId,
     epoch,
     full: () => joinTitle(title(), body()),
+    written: () => ({ body: joinTitle(last.title, last.body), epoch: last.epoch }),
     show: (id, nextTitle, nextBody, nextView) => {
-      batch(() => {
-        setTitle(nextTitle);
-        setBody(nextBody);
-        setView(nextView);
-        setLoadedId(id);
-        setEpoch((current) => current + 1);
-      });
+      last.epoch += 1;
+      writeTitle(nextTitle);
+      writeBody(nextBody);
+      setView(nextView);
+      setLoadedId(id);
+      setEpoch(last.epoch);
     },
     unload: () => setLoadedId(null),
   };

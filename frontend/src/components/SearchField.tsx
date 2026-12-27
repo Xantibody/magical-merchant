@@ -1,13 +1,5 @@
-import {
-  createEffect,
-  createMemo,
-  createResource,
-  createSignal,
-  For,
-  onMount,
-  Show,
-} from "solid-js";
-import type { JSX } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import GlyphText from "./GlyphText";
 import Icon from "./Icon";
 import KindDot from "./KindDot";
@@ -17,6 +9,7 @@ import { typedInvoke } from "../lib/commands";
 import type { SearchHit } from "../lib/commands";
 import { formatMonthDay } from "../lib/day-labels";
 import { createDebouncedAccessor } from "../lib/debounce";
+import { createSearchHits } from "../lib/search-hits";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import { HIT_ROUTES, MODE_LABELS } from "../lib/routes";
@@ -146,7 +139,7 @@ function HitExcerpt(props: { hit: SearchHit; word: string }): JSX.Element {
 export default function SearchField(props: SearchFieldProps): JSX.Element {
   // The seed is only the first value; the field owns the condition from there
   const [text, setText] = createSignal("");
-  const [tags, setTags] = createSignal<string[]>(props.seed.tags ?? []);
+  const [tags, setTags] = createSignal<string[]>(() => props.seed.tags ?? []);
   const [kind, setKind] = createSignal<SearchKind>("all");
   const [period, setPeriod] = createSignal<SearchPeriod | null>(null);
   const [cursor, setCursor] = createSignal<number | null>(null);
@@ -160,13 +153,11 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
   });
   const listing = (): boolean => hasCondition(condition());
 
-  const [hits] = createResource(
-    () => ({ text: word(), tags: tags(), kind: kind(), period: period() }),
-    runSearch,
+  const { found, landed, failed } = createSearchHits(() =>
+    runSearch({ text: word(), tags: tags(), kind: kind(), period: period() }),
   );
-  const found = (): SearchHit[] => hits.latest ?? [];
   /** Whether what is on screen answers what is in the field. */
-  const settled = (): boolean => word() === text() && !hits.loading;
+  const settled = (): boolean => word() === text() && landed();
 
   const searchWord = createMemo(() => searchRequest(word(), [])?.query ?? "");
 
@@ -190,12 +181,12 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
   const opener = document.activeElement;
 
   // Focus moves inside the keydown that opened it, so that key's character lands in the input
-  onMount(() => inputRef?.focus());
+  onSettled(() => {
+    inputRef?.focus();
+  });
 
-  createEffect(() => {
-    listRef
-      ?.querySelector(`[data-row="${String(active())}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+  createEffect(active, (row) => {
+    listRef?.querySelector(`[data-row="${String(row)}"]`)?.scrollIntoView({ block: "nearest" });
   });
 
   /** Only Esc and the × go back. After opening a record, the keys belong to that record. */
@@ -312,7 +303,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
               </button>
             )}
           </For>
-          <Show when={listing() && settled()}>
+          <Show when={listing() && settled() && !failed()}>
             <span class="palette-count">{countLabel()}</span>
           </Show>
           <button
@@ -333,7 +324,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                 <button
                   type="button"
                   class="search-chip"
-                  aria-pressed={kind() === one}
+                  aria-pressed={kind() === one ? "true" : "false"}
                   onClick={() => narrow(() => setKind(one))}
                 >
                   {kindLabel(one)}
@@ -348,7 +339,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                 <button
                   type="button"
                   class="search-chip"
-                  aria-pressed={period() === one}
+                  aria-pressed={period() === one ? "true" : "false"}
                   onClick={() => narrow(() => setPeriod((own) => (own === one ? null : one)))}
                 >
                   {periodLabel(one)}
@@ -371,8 +362,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                 {(command, i) => (
                   <button
                     type="button"
-                    class="palette-row"
-                    classList={{ "palette-row--active": active() === i() }}
+                    class={["palette-row", { "palette-row--active": active() === i() }]}
                     data-row={i()}
                     onClick={() => runRow(i())}
                   >
@@ -397,8 +387,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
                   return (
                     <button
                       type="button"
-                      class="palette-row"
-                      classList={{ "palette-row--active": active() === row() }}
+                      class={["palette-row", { "palette-row--active": active() === row() }]}
                       data-row={row()}
                       data-hit={hitId(hit)}
                       onClick={() => runRow(row())}
@@ -415,8 +404,19 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
               </For>
             </section>
           </Show>
-          <Show when={listing() && settled() && rowCount() === 0}>
-            <p class="search-empty">{t().search.empty}</p>
+          <Show
+            when={failed()}
+            fallback={
+              <Show when={listing() && settled() && rowCount() === 0}>
+                <p class="search-empty">{t().search.empty}</p>
+              </Show>
+            }
+          >
+            {(reason) => (
+              <p class="search-empty" role="alert">
+                {t().search.failed(reason())}
+              </p>
+            )}
           </Show>
         </div>
       </div>

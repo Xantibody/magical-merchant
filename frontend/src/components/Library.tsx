@@ -1,5 +1,5 @@
 import { For } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { useLocation } from "@solidjs/router";
 import Icon from "./Icon";
 import { createRingPress } from "./Ring";
@@ -77,8 +77,7 @@ export default function Library(props: LibraryProps): JSX.Element {
             {(place) => (
               <button
                 type="button"
-                class="library-row"
-                classList={{ "library-row--here": isHere(place.path) }}
+                class={["library-row", { "library-row--here": isHere(place.path) }]}
                 aria-current={isHere(place.path) ? "page" : undefined}
                 data-hint-key={shortcutLabel(place.key)}
                 onClick={() => props.onGo(place.path)}
@@ -105,7 +104,7 @@ export default function Library(props: LibraryProps): JSX.Element {
             title={`${t().reach.ring} · ${t().reach.ringHint}`}
             aria-label={t().reach.ring}
             aria-haspopup="menu"
-            aria-expanded={ring.open()}
+            aria-expanded={ring.open() ? "true" : "false"}
             {...ring.handlers}
             onClick={(e) => {
               if (!ring.shouldClick()) {

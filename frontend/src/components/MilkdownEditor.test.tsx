@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { render, cleanup, fireEvent } from "@solidjs/testing-library";
 import { describe, it, expect, afterEach } from "vitest";
 import { editorViewCtx } from "@milkdown/kit/core";
@@ -282,6 +283,7 @@ describe("MilkdownEditor link tooltip", () => {
   afterEach(() => {
     cleanup();
     setLocale("ja");
+    flush();
   });
 
   // The box that edits a link showed Milkdown's English defaults on a Japanese screen
@@ -290,6 +292,7 @@ describe("MilkdownEditor link tooltip", () => {
     { lang: "en", confirm: "Confirm ⏎", placeholder: "Paste link..." },
   ] as const)("words the link editor in $lang", async ({ lang, confirm, placeholder }) => {
     setLocale(lang);
+    flush();
     const { editor } = await mountPlain("[site](https://example.com)");
     await expect.poll(() => editor() !== undefined).toBe(true);
 

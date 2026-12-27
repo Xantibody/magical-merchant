@@ -1,5 +1,6 @@
-import { Show, createEffect, createSignal, onMount, onCleanup } from "solid-js";
-import { Portal } from "solid-js/web";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import { Portal } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import type { Editor } from "@milkdown/kit/core";
 import { commandsCtx, editorViewCtx, rootCtx } from "@milkdown/kit/core";
 import { listenerCtx } from "@milkdown/kit/plugin/listener";
@@ -19,7 +20,6 @@ import { createKeyboardTop, keyboardTopStyle } from "../lib/keyboard";
 import Icon from "./Icon";
 import type { IconName } from "./Icon";
 import "../styles/markdown-toolbar.css";
-import type { JSX } from "solid-js";
 
 interface MarkdownToolbarProps {
   editor: Editor | undefined;
@@ -119,35 +119,37 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
 
   // Mark the body while the toolbar is up (that is, while editing): the column gives up
   // the toolbar's height so the lines being typed never sit behind the buttons
-  onMount(() => {
+  onSettled(() => {
     document.body.classList.add("md-toolbar-open");
-    onCleanup(() => document.body.classList.remove("md-toolbar-open"));
+    return () => document.body.classList.remove("md-toolbar-open");
   });
 
   // Track where the caret is. A listener subscription cannot be removed, but it
   // attaches to an instance discarded with the editor, so it does not pile up.
   // live shuts it so nothing is written after teardown
-  createEffect(() => {
-    const { editor } = props;
-    if (!editor) {
-      setInCodeBlock(false);
-      setCanInsertTable(false);
-      return;
-    }
-    let live = true;
-    onCleanup(() => {
-      live = false;
-    });
-    editor.action((ctx) => {
-      const view = ctx.get(editorViewCtx);
-      readCaret(view.state);
-      ctx.get(listenerCtx).selectionUpdated(() => {
-        if (live) {
-          readCaret(view.state);
-        }
+  createEffect(
+    () => props.editor,
+    (editor) => {
+      if (!editor) {
+        setInCodeBlock(false);
+        setCanInsertTable(false);
+        return;
+      }
+      let live = true;
+      editor.action((ctx) => {
+        const view = ctx.get(editorViewCtx);
+        readCaret(view.state);
+        ctx.get(listenerCtx).selectionUpdated(() => {
+          if (live) {
+            readCaret(view.state);
+          }
+        });
       });
-    });
-  });
+      return () => {
+        live = false;
+      };
+    },
+  );
 
   const exec = (button: ToolbarButton) => {
     const { editor } = props;

@@ -1,5 +1,5 @@
 import { For, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import { t, locale } from "../lib/i18n";
 import { resolveLine } from "../lib/template-vars";
@@ -51,17 +51,15 @@ export default function TemplatePicker(props: TemplatePickerProps): JSX.Element 
         <span class="key-badge template-picker-key">⌘N</span>
       </button>
       <Show when={props.onPickCodex}>
-        {(pick) => (
-          <button
-            type="button"
-            class="template-picker-row template-picker-row--empty"
-            role="menuitem"
-            onClick={pick()}
-          >
-            <Icon name="book" size={14} />
-            <span class="template-picker-name">{t().palm.emptyCodex}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          class="template-picker-row template-picker-row--empty"
+          role="menuitem"
+          onClick={() => props.onPickCodex?.()}
+        >
+          <Icon name="book" size={14} />
+          <span class="template-picker-name">{t().palm.emptyCodex}</span>
+        </button>
       </Show>
 
       <Show when={props.templates.length > 0}>

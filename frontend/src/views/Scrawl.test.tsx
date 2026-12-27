@@ -2,12 +2,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, within, waitFor } from "@solidjs/testing-library";
 import { mockIPC, mockWindows, clearMocks } from "@tauri-apps/api/mocks";
 import { page } from "vitest/browser";
-import { MemoryRouter, Route, useLocation } from "@solidjs/router";
+import { useLocation } from "@solidjs/router";
 import { Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import PlaceSwitch from "../components/PlaceSwitch";
+import { TestRouter } from "../test-router";
 import Scrawl from "./Scrawl";
 
 /**
@@ -133,11 +134,14 @@ async function openScrawl(phone = false): Promise<void> {
   render(() => (
     <ShellProvider>
       <ShellHandle />
-      <MemoryRouter root={phone ? PhonePill : RouterRoot}>
-        <Route path="/" component={Scrawl} />
-        <Route path="/browse" component={() => <p>BROWSE</p>} />
-        <Route path="/notes" component={() => <p>NOTES</p>} />
-      </MemoryRouter>
+      <TestRouter
+        root={phone ? PhonePill : RouterRoot}
+        screens={{
+          "/": Scrawl,
+          "/browse": () => <p>BROWSE</p>,
+          "/notes": () => <p>NOTES</p>,
+        }}
+      />
     </ShellProvider>
   ));
   await screen.findByText("21:34");

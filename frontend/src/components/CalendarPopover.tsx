@@ -1,5 +1,5 @@
 import { createSignal, createMemo, For, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import {
   buildMonthGrid,
@@ -72,13 +72,15 @@ export default function CalendarPopover(props: CalendarPopoverProps): JSX.Elemen
           {(cell) => (
             <button
               type="button"
-              class="calendar-day"
-              classList={{
-                "calendar-day--outside": !cell.inMonth,
-                "calendar-day--recorded": recorded().has(cell.iso),
-                "calendar-day--today": cell.iso === todayIso,
-                "calendar-day--picked": cell.iso === picked(),
-              }}
+              class={[
+                "calendar-day",
+                {
+                  "calendar-day--outside": !cell.inMonth,
+                  "calendar-day--recorded": recorded().has(cell.iso),
+                  "calendar-day--today": cell.iso === todayIso,
+                  "calendar-day--picked": cell.iso === picked(),
+                },
+              ]}
               onClick={() => {
                 setPicked(cell.iso);
                 props.onPick(cell.iso);

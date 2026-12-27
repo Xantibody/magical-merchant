@@ -28,7 +28,7 @@ ready to record the moment it opens (widgets exist for exactly this).
 | Layer      | Technology                                                |
 | ---------- | --------------------------------------------------------- |
 | Core logic | Rust (`core/` crate, framework-independent)               |
-| App        | Tauri 2 + SolidJS (`frontend/`)                           |
+| App        | Tauri 2 + SolidJS 2 (`frontend/`)                         |
 | Styling    | Open Props via `--app-*` tokens (`styles/base.css`)       |
 | Icons      | Phosphor Icons (SVG files, `components/Icon.tsx`)         |
 | Editor     | Milkdown (headless) + custom plugins                      |
@@ -155,8 +155,8 @@ ready to record the moment it opens (widgets exist for exactly this).
   Enter stays on the first record
 - **Command palette** (`?`): the key list, with in-memory commands + debounced
   `search_all`
-- **Popovers close themselves** (`components/Popover.tsx`, corvu `Dialog` with
-  `modal={false}`). There is no central outside-click handler in `AppLayout`
+- **Popovers close themselves** (`components/Popover.tsx`). There is no central
+  outside-click handler in `AppLayout`
 - **Motion**: transform and opacity, 120–350ms, one easing (`--app-ease`), and
   two keyframes — `mm-rise` (menus, palette, pages, the restore button) and
   `mm-pop` (a version just committed). `styles/motion.test.ts` reads every
@@ -184,9 +184,12 @@ ready to record the moment it opens (widgets exist for exactly this).
 - **Kobalte (`@kobalte/core`) is imported only from a lazy route chunk**
   (`Workspace`, `Settings`). Its first component drags in ~27 KB gzip of shared
   base; one import from `AppLayout` or any eager module puts that in the
-  startup bundle and roughly doubles it. corvu (~10 KB) is the eager-side
-  counterpart. Measure the gzipped `assets/index-*.js` + `web-*.js` after
-  `pnpm build` before adding either
+  startup bundle and roughly doubles it. Eager code uses the browser's own
+  (`<dialog>`) or its own few lines (`Popover.tsx`). Measure the gzipped
+  `assets/index-*.js` after `pnpm build` before adding anything there
+- **The frontend is Solid 2**: a signal reads as its old value until the flush,
+  and `onCleanup` must not write one. The rules that differ from Solid 1 are in
+  the `ui-design` skill
 - **Scrawl / Note / Codex are proper nouns**, and nothing spells them any other
   way — strings in both languages, `widget_strings.xml`, docs, MCP tools, the
   CLI subcommand, modules, files, types, CSS classes, `data/scrawl/`. Only the

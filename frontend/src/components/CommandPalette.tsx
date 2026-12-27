@@ -1,5 +1,5 @@
-import { createSignal, createResource, createMemo, For, Show, onMount } from "solid-js";
-import type { JSX } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import KindDot from "./KindDot";
 import type { IconName } from "./Icon";
@@ -11,10 +11,12 @@ import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import { toNoteItems } from "../lib/items";
 import { countNoteTags, dayJumpHits, recentNoteHits } from "../lib/palette-home";
+import { createSearchHits } from "../lib/search-hits";
 import { scopeLabel, searchRequest } from "../lib/search-scope";
 import { MODE_LABELS, ROUTES } from "../lib/routes";
 import { matchInLabel, splitSnippet } from "../lib/snippet-highlight";
 import type { SnippetParts } from "../lib/snippet-highlight";
+import type { TagCount } from "../lib/tags";
 
 interface PaletteCommand {
   id: string;
@@ -92,18 +94,37 @@ const HIT_LABELS: Record<HitKind, string> = {
   codex: MODE_LABELS[ROUTES.CODEX],
 };
 
+/** What the palette offers before anything is typed. */
+interface Home {
+  recent: SearchHit[];
+  tags: TagCount[];
+  days: ReturnType<typeof dayJumpHits>;
+}
+
+async function readHome(): Promise<Home> {
+  const [notes, dates] = await Promise.all([
+    typedInvoke("list_notes"),
+    typedInvoke("list_scrawl_dates"),
+  ]);
+  const items = toNoteItems(notes);
+  return {
+    recent: recentNoteHits(items),
+    tags: countNoteTags(items).slice(0, HOME_TAG_LIMIT),
+    days: untrack(() => dayJumpHits(dates, new Date())),
+  };
+}
+
 export default function CommandPalette(props: CommandPaletteProps): JSX.Element {
   const [query, setQuery] = createSignal("");
   // The scope at the moment of opening is only the initial value. It never changes
   // from outside while the palette is open
-  const [scope, setScope] = createSignal<string[]>(props.scopeTags ?? []);
+  const [scope, setScope] = createSignal<string[]>(() => props.scopeTags ?? []);
   const [cursor, setCursor] = createSignal(0);
   // Keystrokes are batched, but adding or removing a chip applies at once. One
   // action changes the results
   const debouncedQuery = createDebouncedAccessor(query, SEARCH_DEBOUNCE_MS);
-  const [hits] = createResource<SearchHit[], SearchSource>(
-    () => ({ query: debouncedQuery(), tags: scope() }),
-    searchHits,
+  const { found, landed, failed } = createSearchHits(() =>
+    searchHits({ query: debouncedQuery(), tags: scope() }),
   );
 
   /**
@@ -139,20 +160,11 @@ export default function CommandPalette(props: CommandPaletteProps): JSX.Element 
 
   // The zero-query entry point. Everything derives from existing IPC calls, so one
   // read at the moment of opening is enough
-  const [home] = createResource(async () => {
-    const [notes, dates] = await Promise.all([
-      typedInvoke("list_notes"),
-      typedInvoke("list_scrawl_dates"),
-    ]);
-    const items = toNoteItems(notes);
-    return {
-      recent: recentNoteHits(items),
-      tags: countNoteTags(items).slice(0, HOME_TAG_LIMIT),
-      days: dayJumpHits(dates, new Date()),
-    };
-  });
+  const home = createMemo<Home | undefined>(readHome, { loadingValue: undefined });
 
-  onMount(() => inputRef?.focus());
+  onSettled(() => {
+    inputRef?.focus();
+  });
 
   const matchingCommands = createMemo(() => {
     const needle = query().trim().toLowerCase();
@@ -207,9 +219,8 @@ export default function CommandPalette(props: CommandPaletteProps): JSX.Element 
 
     // Groups by kind rather than one flat list. A heading tells where a hit lived
     // faster than an icon on the row. The count gives a feel for how many are inside
-    const found = hits() ?? [];
     const groups: PaletteSection[] = HIT_GROUP_ORDER.map((kind) => {
-      const rows: PaletteRow[] = found
+      const rows: PaletteRow[] = found()
         .map((hit, i) => ({ hit, i }))
         .filter(({ hit }) => hit.kind === kind)
         .map(({ hit, i }) => {
@@ -308,8 +319,8 @@ export default function CommandPalette(props: CommandPaletteProps): JSX.Element 
             }}
             onKeyDown={handleKeyDown}
           />
-          <Show when={browsing() && !hits.loading}>
-            <span class="palette-count">{t().palette.hitCount((hits() ?? []).length)}</span>
+          <Show when={browsing() && landed() && !failed()}>
+            <span class="palette-count">{t().palette.hitCount(found().length)}</span>
           </Show>
         </div>
 
@@ -322,8 +333,10 @@ export default function CommandPalette(props: CommandPaletteProps): JSX.Element 
                   {(row) => (
                     <button
                       type="button"
-                      class="palette-row"
-                      classList={{ "palette-row--active": clampedCursor() === globalIndex(row) }}
+                      class={[
+                        "palette-row",
+                        { "palette-row--active": clampedCursor() === globalIndex(row) },
+                      ]}
                       onClick={() => row.run()}
                     >
                       {row.kind ? <KindDot kind={row.kind} /> : <Icon name={row.icon} size={16} />}
@@ -365,12 +378,23 @@ export default function CommandPalette(props: CommandPaletteProps): JSX.Element 
             )}
           </For>
 
-          <Show when={browsing() && !hits.loading && !hits()?.length}>
-            <p class="palette-empty">
-              {activeTags().length > 0
-                ? t().palette.emptyScoped(scopeLabel(activeTags()))
-                : t().palette.empty}
-            </p>
+          <Show
+            when={failed()}
+            fallback={
+              <Show when={browsing() && landed() && found().length === 0}>
+                <p class="palette-empty">
+                  {activeTags().length > 0
+                    ? t().palette.emptyScoped(scopeLabel(activeTags()))
+                    : t().palette.empty}
+                </p>
+              </Show>
+            }
+          >
+            {(reason) => (
+              <p class="palette-empty" role="alert">
+                {t().search.failed(reason())}
+              </p>
+            )}
           </Show>
         </div>
 

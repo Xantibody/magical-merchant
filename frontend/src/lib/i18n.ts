@@ -52,8 +52,10 @@ const ja = {
     back: "戻る",
     close: "閉じる",
     undo: "元に戻す",
+    retry: "再試行",
     all: "すべて",
     tags: "タグ",
+    pageFailed: "この画面を開けませんでした",
   },
   header: {
     searchPlaceholder: "検索・コマンド…",
@@ -428,7 +430,6 @@ const ja = {
     lastSync: (when: string) => `最終同期 ${when}`,
     autoSync: "保存時に自動同期",
     syncOnStart: "起動時に同期",
-    retry: "再試行",
     now: "今すぐ同期",
     openSettings: "設定を開く",
     notConfigured: "同期は未設定です。設定でバケットにつないでください",
@@ -553,6 +554,7 @@ const ja = {
     records: "記録",
     places: "移動",
     empty: "見つかりません。条件を一つ外してみてください。",
+    failed: (reason: string) => `探せませんでした: ${reason}`,
     capped: (count: number) => `${count} 件まで`,
   },
   palette: {
@@ -775,8 +777,10 @@ const en: Messages = {
     back: "Back",
     close: "Close",
     undo: "Undo",
+    retry: "Try again",
     all: "All",
     tags: "Tags",
+    pageFailed: "This page could not be opened",
   },
   header: {
     searchPlaceholder: "Search or run a command…",
@@ -1112,7 +1116,6 @@ const en: Messages = {
     lastSync: (when: string) => `Last synced ${when}`,
     autoSync: "Sync automatically on save",
     syncOnStart: "Sync when the app opens",
-    retry: "Try again",
     now: "Sync now",
     openSettings: "Open settings",
     notConfigured: "Sync is not set up. Connect a bucket in settings",
@@ -1227,6 +1230,7 @@ const en: Messages = {
     records: "Records",
     places: "Go to",
     empty: "Nothing found. Try removing one condition.",
+    failed: (reason: string) => `The search did not run: ${reason}`,
     capped: (count: number) => `First ${count}`,
   },
   palette: {

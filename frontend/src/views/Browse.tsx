@@ -1,14 +1,13 @@
 import {
+  createDeferred,
   createEffect,
   createMemo,
-  createResource,
-  createSelector,
   createSignal,
   onCleanup,
   For,
   Show,
 } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import GlyphText from "../components/GlyphText";
 import Icon from "../components/Icon";
@@ -110,6 +109,11 @@ async function loadDetail(hit: SearchHit): Promise<HitDetail> {
   }
 }
 
+/** A record with its details, so what is drawn of the two is always of one record. */
+async function readRecord(hit: SearchHit): Promise<{ hit: SearchHit; detail: HitDetail }> {
+  return { hit, detail: await loadDetail(hit) };
+}
+
 /**
  * The Browse screen: narrow by kind / tag / period. **It has no text search.** That
  * is the job of Cmd+K; this screen takes the other case, reaching a record without
@@ -132,7 +136,9 @@ export default function Browse(): JSX.Element {
    * either. That signal fires every time the window regains focus, so wiring it
    * would keep re-reading the whole tree while the screen stays open.
    */
-  const [all] = createResource(() => typedInvoke("browse_all"));
+  const all = createMemo<SearchHit[] | undefined>(() => typedInvoke("browse_all"), {
+    loadingValue: undefined,
+  });
   const hits = createMemo<SearchHit[]>(() => all() ?? []);
 
   const filter = shell.browseFilter;
@@ -193,19 +199,20 @@ export default function Browse(): JSX.Element {
   };
 
   // Landing from a Scrawl chip or from Cmd+K. The wanted filter rides on the route (`?kind=&tag=`)
-  createEffect(() => {
-    const seed = browseSeed({ kind: searchParams.kind, tag: searchParams.tag });
-    if (!seed) {
-      return;
-    }
-    narrow(seed);
-    setSearchParams({ kind: undefined, tag: undefined }, { replace: true });
-  });
+  createEffect(
+    () => browseSeed({ kind: searchParams.kind, tag: searchParams.tag }),
+    (seed) => {
+      if (!seed) {
+        return;
+      }
+      narrow(seed);
+      setSearchParams({ kind: undefined, tag: undefined }, { replace: true });
+    },
+  );
   const selected = createMemo<SearchHit | null>(() => {
     const id = selectedId();
     return shown().find((hit) => hitId(hit) === id) ?? shown()[0] ?? null;
   });
-  const [detail] = createResource(selected, loadDetail);
 
   /**
    * The table that resolves `[[ID]]` to a title, the same one the note's own view reads. The scan
@@ -234,11 +241,20 @@ export default function Browse(): JSX.Element {
   wideEnough.addEventListener("change", onWidthChange);
   onCleanup(() => wideEnough.removeEventListener("change", onWidthChange));
 
+  /** The row shown on the right. A phone has no right, so it marks none. */
+  const shownBeside = createMemo(() => (twoPane() ? selected() : null));
   /**
-   * Whether a row is the one shown on the right. Each row reading `selected()` itself would
-   * have every row re-run on each choice; through a selector only the two rows that changed do.
+   * The record in the right column, a step behind the row: the one before it stands, title and
+   * all, until this one has been read. Taken from the row, the new title would stand over the
+   * old body meanwhile.
    */
-  const isShown = createSelector(() => (twoPane() ? selected() : null));
+  const beside = createDeferred<{ hit: SearchHit; detail: HitDetail } | undefined>(
+    () => {
+      const hit = shownBeside();
+      return hit ? readRecord(hit) : undefined;
+    },
+    { loadingValue: undefined },
+  );
 
   /** Opens what was found. A note is pointed at by the route as that one note, a Scrawl entry as its day. */
   const open = (hit: SearchHit): void => {
@@ -282,7 +298,7 @@ export default function Browse(): JSX.Element {
               <button
                 type="button"
                 class="browse-chip"
-                aria-pressed={filter().kinds.includes(facet.value)}
+                aria-pressed={filter().kinds.includes(facet.value) ? "true" : "false"}
                 onClick={() => chooseKind(facet.value)}
               >
                 <Icon name={HIT_ICONS[facet.value]} size={13} />
@@ -302,7 +318,9 @@ export default function Browse(): JSX.Element {
                 <button
                   type="button"
                   class="browse-chip"
-                  aria-pressed={filter().tags.some((own) => sameTag(own, facet.value))}
+                  aria-pressed={
+                    filter().tags.some((own) => sameTag(own, facet.value)) ? "true" : "false"
+                  }
                   onClick={() => chooseTag(facet.value)}
                 >
                   #{facet.value}
@@ -323,7 +341,7 @@ export default function Browse(): JSX.Element {
               <button
                 type="button"
                 class="browse-chip"
-                aria-pressed={filter().period === period}
+                aria-pressed={filter().period === period ? "true" : "false"}
                 onClick={() => choosePeriod(period)}
               >
                 {periodLabel(period)}
@@ -350,8 +368,7 @@ export default function Browse(): JSX.Element {
             {(hit) => (
               <button
                 type="button"
-                class="browse-row"
-                classList={{ "browse-row--active": isShown(hit) }}
+                class={["browse-row", { "browse-row--active": shownBeside() === hit }]}
                 onClick={() => (twoPane() ? setSelectedId(hitId(hit)) : open(hit))}
               >
                 <KindDot kind={hit.kind} />
@@ -372,22 +389,22 @@ export default function Browse(): JSX.Element {
           </Show>
 
           {/* Do not say "nothing" until the read has finished */}
-          <Show when={!all.loading && shown().length === 0}>
+          <Show when={all() !== undefined && shown().length === 0}>
             <p class="browse-empty">{t().browse.empty}</p>
           </Show>
         </div>
 
-        <Show when={twoPane() ? selected() : null} keyed>
-          {(hit) => (
+        <Show when={beside()} keyed>
+          {({ hit, detail }) => (
             <article class="browse-preview">
               <div class="browse-preview-meta">
                 <Icon name={HIT_ICONS[hit.kind]} size={14} />
                 <span>{MODE_LABELS[HIT_ROUTES[hit.kind]]}</span>
-                <Show when={detail()?.at}>
+                <Show when={detail.at}>
                   <span class="browse-dot" aria-hidden="true">
                     ·
                   </span>
-                  <span>{detail()?.at}</span>
+                  <span>{detail.at}</span>
                 </Show>
                 <Show when={hit.tags.length}>
                   <span class="browse-dot" aria-hidden="true">
@@ -397,7 +414,7 @@ export default function Browse(): JSX.Element {
                     {hit.tags.map((tag) => `#${tag}`).join(" ")}
                   </span>
                 </Show>
-                <Show when={detail()?.device}>
+                <Show when={detail.device}>
                   {(device) => (
                     <span class="browse-preview-device">
                       <Icon name={device().icon} size={12} />
@@ -413,7 +430,7 @@ export default function Browse(): JSX.Element {
               {/* Drawn by the same renderer as a read-only note, so a heading, a list or a
                   diagram looks here as it does there, not as the stored Markdown */}
               <Show
-                when={detail()?.body}
+                when={detail.body}
                 fallback={<p class="browse-preview-empty">{t().browse.noBody}</p>}
               >
                 {(body) => (

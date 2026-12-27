@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { commandsCtx, editorViewCtx, rootCtx } from "@milkdown/kit/core";
 import { listenerCtx } from "@milkdown/kit/plugin/listener";
 import { Schema } from "@milkdown/kit/prose/model";
@@ -114,6 +114,7 @@ function createMockEditor(
       for (const fn of selectionListeners) {
         fn(ctx, view.state.selection);
       }
+      flush();
     },
   };
 }
@@ -130,6 +131,7 @@ describe("MarkdownToolbar", () => {
     cleanup();
     document.body.innerHTML = "";
     setLocale("ja");
+    flush();
   });
 
   it("does not render when editor is undefined", () => {
@@ -147,6 +149,7 @@ describe("MarkdownToolbar", () => {
     expect(bar.getAttribute("aria-label")).toBe("書式");
 
     setLocale("en");
+    flush();
     expect(bar.getAttribute("aria-label")).toBe("Markdown formatting");
   });
 
@@ -301,6 +304,7 @@ describe("MarkdownToolbar", () => {
     expect(screen.getByRole("toolbar", { hidden: true })).toBeDefined();
 
     setEditor(undefined);
+    flush();
     expect(screen.queryByRole("toolbar", { hidden: true })).toBeNull();
   });
 });

@@ -1,16 +1,19 @@
 import { describe, it, expect } from "vitest";
 import { createRoot, createSignal } from "solid-js";
+import { landing } from "../test-landing";
 import { createNoteSelection } from "./note-selection";
 
 const A = { id: "a" };
 const B = { id: "b" };
 
 function setup() {
-  return createRoot((dispose) => {
-    const [items, setItems] = createSignal([A, B]);
-    const [loadedId, setLoadedId] = createSignal<string | null>(null);
-    return { ...createNoteSelection(items, loadedId), setItems, setLoadedId, dispose };
-  });
+  return landing(
+    createRoot((dispose) => {
+      const [items, setItems] = createSignal([A, B]);
+      const [loadedId, setLoadedId] = createSignal<string | null>(null);
+      return { ...createNoteSelection(items, loadedId), setItems, setLoadedId, dispose };
+    }),
+  );
 }
 
 describe("createNoteSelection", () => {

@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import type { HitKind } from "../lib/commands";
 
 /**
@@ -8,8 +8,7 @@ import type { HitKind } from "../lib/commands";
 export default function KindDot(props: { kind: HitKind }): JSX.Element {
   return (
     <span
-      class="kind-dot"
-      classList={{ "kind-dot--filled": props.kind !== "scrawl" }}
+      class={["kind-dot", { "kind-dot--filled": props.kind !== "scrawl" }]}
       aria-hidden="true"
     />
   );

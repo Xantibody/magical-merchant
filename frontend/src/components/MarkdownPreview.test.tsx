@@ -1,4 +1,4 @@
-import { render, cleanup } from "@solidjs/testing-library";
+import { render, cleanup, fireEvent } from "@solidjs/testing-library";
 import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
@@ -119,7 +119,7 @@ describe("MarkdownPreview", () => {
       bubbles: true,
       cancelable: true,
     });
-    zoom.element().dispatchEvent(wheel);
+    fireEvent(zoom.element(), wheel);
 
     // If preventDefault was called, it never reaches the page scroll or the browser zoom
     expect(wheel.defaultPrevented).toBe(true);

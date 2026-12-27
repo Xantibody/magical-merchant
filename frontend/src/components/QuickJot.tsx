@@ -1,4 +1,4 @@
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { useNavigate } from "@solidjs/router";
 import CapturePill from "./CapturePill";
 import { typedInvoke } from "../lib/commands";
@@ -78,14 +78,13 @@ export default function QuickJot(props: QuickJotProps): JSX.Element {
 
   return (
     <div
-      class="quick-jot-layer"
-      classList={{ "quick-jot-layer--wide": props.wide === true }}
+      class={["quick-jot-layer", { "quick-jot-layer--wide": props.wide === true }]}
       style={{ "--keyboard-lift": `${props.lift ?? 0}px` }}
     >
       <button
         type="button"
         class="quick-jot-scrim"
-        tabIndex={-1}
+        tabindex={-1}
         aria-label={t().common.close}
         onClick={() => props.onClose()}
       />

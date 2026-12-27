@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { setLocale } from "./i18n";
@@ -92,6 +93,7 @@ describe("createPlaceStore", () => {
     const store = createPlaceStore();
     const { locales } = mockPlaces([["35.68,139.55", "Shibuya"]]);
     setLocale("en");
+    flush();
 
     await store.load([at(35.6761, 139.5465)]);
 
@@ -108,6 +110,7 @@ describe("createPlaceStore", () => {
     await store.load([at(35.6761, 139.5465)]);
 
     setLocale("en");
+    flush();
     const { calls } = mockPlaces([["35.68,139.55", "Shibuya"]]);
     await store.load([at(35.6761, 139.5465)]);
 

@@ -3,7 +3,7 @@
  */
 
 import { createSignal, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { enterFullscreen, readStartFullscreen, writeStartFullscreen } from "../../lib/fullscreen";
 import { applyLocale, readStoredLocale, t } from "../../lib/i18n";
 import type { LocalePreference } from "../../lib/i18n";

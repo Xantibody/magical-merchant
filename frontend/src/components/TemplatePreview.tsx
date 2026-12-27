@@ -1,5 +1,5 @@
-import { createMemo, For, Index, Match, Show, Switch } from "solid-js";
-import type { JSX } from "solid-js";
+import { createMemo, For, Match, Show, Switch } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import type { Note } from "../lib/commands";
 import { locale, t } from "../lib/i18n";
 import { classifyLines } from "../lib/template-examples";
@@ -43,8 +43,11 @@ function PreviewLine(props: { block: PreviewBlock; prev: string | undefined }): 
   const text = (): JSX.Element => <PreviewText text={props.block.text} prev={props.prev} />;
   return (
     <Switch fallback={<p class="templates-preview-paragraph">{text()}</p>}>
-      <Match when={props.block.kind === "heading" && props.block}>
-        {(heading) => (heading().level === 1 ? <h1>{text()}</h1> : <h2>{text()}</h2>)}
+      <Match when={props.block.kind === "heading" && props.block.level === 1}>
+        <h1>{text()}</h1>
+      </Match>
+      <Match when={props.block.kind === "heading"}>
+        <h2>{text()}</h2>
       </Match>
       <Match when={props.block.kind === "task" && props.block}>
         <p class="templates-preview-task">{text()}</p>
@@ -125,9 +128,9 @@ export default function TemplatePreview(props: TemplatePreviewProps): JSX.Elemen
             <For each={preview().tags}>{(tag) => <span class="tag-badge">#{tag}</span>}</For>
           </p>
         </Show>
-        <Index each={preview().blocks}>
+        <For keyed={false} each={preview().blocks}>
           {(block) => <PreviewLine block={block()} prev={prevNote()?.title} />}
-        </Index>
+        </For>
         <Show when={previewNotes().length > 0}>
           <div class="templates-preview-notes">
             <For each={previewNotes()}>{(note) => <p>{note}</p>}</For>

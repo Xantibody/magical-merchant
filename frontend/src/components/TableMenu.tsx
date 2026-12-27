@@ -1,5 +1,5 @@
-import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { commandsCtx, editorViewCtx } from "@milkdown/kit/core";
 import type { Editor, CmdKey } from "@milkdown/kit/core";
 import {
@@ -106,39 +106,37 @@ export default function TableMenu(props: { editor: Editor }): JSX.Element {
       setCanUndo(undoDepth(state) > 0);
       schedulePlace();
     });
-  onMount(() => {
+  onSettled(() => {
     refresh();
-    props.editor.action((ctx) => {
-      const view = ctx.get(editorViewCtx);
-      view.dom.addEventListener(TABLE_SELECTION_UPDATED, refresh);
-      const observer = new ResizeObserver(schedulePlace);
-      observer.observe(view.dom);
-      onCleanup(() => {
-        observer.disconnect();
-        view.dom.removeEventListener(TABLE_SELECTION_UPDATED, refresh);
-      });
-    });
+    const { dom } = props.editor.action((ctx) => ctx.get(editorViewCtx));
+    const observer = new ResizeObserver(schedulePlace);
+    observer.observe(dom);
+    dom.addEventListener(TABLE_SELECTION_UPDATED, refresh);
     document.addEventListener("scroll", schedulePlace, true);
     window.addEventListener("resize", schedulePlace);
     window.visualViewport?.addEventListener("resize", schedulePlace);
     window.visualViewport?.addEventListener("scroll", schedulePlace);
+    return () => {
+      live = false;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      dom.removeEventListener(TABLE_SELECTION_UPDATED, refresh);
+      document.removeEventListener("scroll", schedulePlace, true);
+      window.removeEventListener("resize", schedulePlace);
+      window.visualViewport?.removeEventListener("resize", schedulePlace);
+      window.visualViewport?.removeEventListener("scroll", schedulePlace);
+    };
   });
-  onCleanup(() => {
-    live = false;
-    cancelAnimationFrame(frame);
-    document.removeEventListener("scroll", schedulePlace, true);
-    window.removeEventListener("resize", schedulePlace);
-    window.visualViewport?.removeEventListener("resize", schedulePlace);
-    window.visualViewport?.removeEventListener("scroll", schedulePlace);
-  });
-  createEffect(() => {
-    const active = open();
-    const view = props.editor.action((ctx) => ctx.get(editorViewCtx));
-    view.dispatch(view.state.tr.setMeta(tableMenuKey, active).setMeta("addToHistory", false));
-    schedulePlace();
-  });
-  createEffect(() => {
-    if (!open()) {
+  createEffect(
+    () => ({ active: open(), editor: props.editor }),
+    ({ active, editor }) => {
+      const view = editor.action((ctx) => ctx.get(editorViewCtx));
+      view.dispatch(view.state.tr.setMeta(tableMenuKey, active).setMeta("addToHistory", false));
+      schedulePlace();
+    },
+  );
+  createEffect(open, (active) => {
+    if (!active) {
       return;
     }
     const escape = (event: KeyboardEvent) => {
@@ -151,7 +149,7 @@ export default function TableMenu(props: { editor: Editor }): JSX.Element {
       props.editor.action((ctx) => ctx.get(editorViewCtx).focus());
     };
     document.addEventListener("keydown", escape, true);
-    onCleanup(() => document.removeEventListener("keydown", escape, true));
+    return () => document.removeEventListener("keydown", escape, true);
   });
   const run = (action: () => void) => {
     const view = props.editor.action((ctx) => ctx.get(editorViewCtx));
@@ -184,11 +182,11 @@ export default function TableMenu(props: { editor: Editor }): JSX.Element {
           class="icon-button editor-table-trigger"
           aria-label={t().editor.table}
           title={t().editor.table}
-          aria-expanded={open()}
+          aria-expanded={open() ? "true" : "false"}
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {
             refresh();
-            setOpen(!open());
+            setOpen((shown) => !shown);
           }}
         >
           <Icon name="table" size={18} />

@@ -2,15 +2,16 @@ import { describe, it, expect, beforeEach, afterEach, onTestFinished, vi } from 
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, mockWindows, clearMocks } from "@tauri-apps/api/mocks";
 import { page, userEvent } from "vitest/browser";
-import { MemoryRouter, Route, useLocation, useNavigate } from "@solidjs/router";
-import { createEffect, onCleanup } from "solid-js";
-import type { JSX } from "solid-js";
+import { useLocation, useNavigate } from "@solidjs/router";
+import { createEffect, flush, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import type { Editor } from "@milkdown/kit/core";
 import type { SearchHit, TagUsage } from "../lib/commands";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import { shortcutLabel } from "../lib/shortcuts";
 import { setExamplesShown } from "../lib/template-examples";
+import { TestRouter } from "../test-router";
 import Workspace from "./Workspace";
 
 // The real Milkdown drags in all of ProseMirror. What matters here is only the decision of
@@ -37,16 +38,19 @@ vi.mock(import("../components/MilkdownEditor"), () => ({
     el.dataset.noteLinks = (props.noteLinks?.() ?? []).map((t) => t.id).join(",");
     // The real editor draws a template's examples faint under their headings. The board says
     // how many headings it was handed examples for
-    createEffect(() => {
-      el.dataset.examples = String(props.examples?.().size ?? 0);
-    });
+    createEffect(
+      () => props.examples?.().size ?? 0,
+      (count) => {
+        el.dataset.examples = String(count);
+      },
+    );
     const ready = setTimeout(() => {
       el.className = "ProseMirror";
       el.contentEditable = "true";
       props.onEditorReady?.({} as Editor);
     }, 0);
     // It is rebuilt when the body is swapped. Reporting "gone" on teardown matches the real one
-    onCleanup(() => {
+    onSettled(() => () => {
       clearTimeout(ready);
       props.onEditorReady?.();
     });
@@ -64,9 +68,12 @@ vi.mock(import("../components/MindmapView"), () => ({
   default: (props: { source: string }): JSX.Element => {
     const el = document.createElement("div");
     el.dataset.testid = "mindmap";
-    createEffect(() => {
-      el.textContent = props.source;
-    });
+    createEffect(
+      () => props.source,
+      (source) => {
+        el.textContent = source;
+      },
+    );
     return el;
   },
 }));
@@ -359,9 +366,12 @@ function CaptureShell(): JSX.Element {
 /** Records the router's pathname and search as they change. */
 function LocationProbe(): JSX.Element {
   const location = useLocation();
-  createEffect(() => {
-    here = { pathname: location.pathname, search: location.search };
-  });
+  createEffect(
+    () => ({ pathname: location.pathname, search: location.search }),
+    (now) => {
+      here = now;
+    },
+  );
   return null;
 }
 
@@ -394,10 +404,7 @@ function renderWorkspace(): void {
   render(() => (
     <ShellProvider>
       <CaptureShell />
-      <MemoryRouter>
-        <Route path="/" component={WorkspaceRoute} />
-        <Route path="/codex" component={CodexRoute} />
-      </MemoryRouter>
+      <TestRouter screens={{ "/": WorkspaceRoute, "/codex": CodexRoute }} />
     </ShellProvider>
   ));
 }
@@ -532,9 +539,9 @@ async function flipSwitch(name: string): Promise<void> {
 
 /** Holds a held-to-confirm button down until it has gone through. */
 async function holdDown(button: HTMLElement): Promise<void> {
-  button.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
+  fireEvent(button, new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
   await sleep(950);
-  button.dispatchEvent(new PointerEvent("pointerup", { pointerType: "mouse", bubbles: true }));
+  fireEvent(button, new PointerEvent("pointerup", { pointerType: "mouse", bubbles: true }));
 }
 
 /** Presses one of the panel's actions. Its name may carry the hold hint, so it is a prefix. */
@@ -887,7 +894,7 @@ describe("Workspace › ビューアと書く画面", () => {
     fireEvent.keyDown(editorBody(), { key: "Escape" });
 
     await waitFor(() => expect(screen.queryByTestId("editor-body")).toBeNull());
-    expect(screen.getByText("書き足した本文")).toBeDefined();
+    await expect(screen.findByText("書き足した本文")).resolves.toBeDefined();
   });
 
   it("docks and folds the panel from the keyboard", async () => {
@@ -2023,9 +2030,9 @@ describe("Workspace › Codex の面", () => {
     const panel = await openPanel();
     const button = within(panel).getByRole("button", { name: /^Codex にする/u });
 
-    button.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
+    fireEvent(button, new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
     await sleep(200);
-    button.dispatchEvent(new PointerEvent("pointerup", { pointerType: "mouse", bubbles: true }));
+    fireEvent(button, new PointerEvent("pointerup", { pointerType: "mouse", bubbles: true }));
     fireEvent.click(button);
 
     await sleep(300);
@@ -2539,11 +2546,13 @@ describe("Workspace › タグ", () => {
     const input = await startTagEditing();
     fireEvent.input(input, { target: { value: "ide" } });
     const list = await screen.findByRole("listbox", { name: "使ったことのあるタグ" });
-    expect(
-      within(list)
-        .getAllByRole("option")
-        .map((row) => row.textContent),
-    ).toStrictEqual(["#idea2", "#ideal1", "「ide」を新しく追加"]);
+    await waitFor(() =>
+      expect(
+        within(list)
+          .getAllByRole("option")
+          .map((row) => row.textContent),
+      ).toStrictEqual(["#idea2", "#ideal1", "「ide」を新しく追加"]),
+    );
 
     fireEvent.keyDown(input, { key: "Enter" });
 
@@ -3130,6 +3139,13 @@ describe("Workspace › ドロップして書く", () => {
 const panelSheet = (): Element | null =>
   document.querySelector(".note-sheet:not(.link-peek-sheet)");
 
+/**
+ * The sheet has risen. A close asked for in the two frames before it starts to is lost in
+ * Kobalte's drawer, which no hand is quick enough to do.
+ */
+const sheetRisen = (): Promise<void> =>
+  waitFor(() => expect(document.querySelector(".note-sheet[data-opening]")).not.toBeNull());
+
 const writingShown = (): boolean => document.querySelector(".note-title-input") !== null;
 
 /** Whether a phone shows the note rather than the list. */
@@ -3215,7 +3231,7 @@ describe("Workspace › シェルに渡す段", () => {
     await viewNoteA();
 
     fireEvent.click(screen.getByRole("button", { name: "この Note" }));
-    await waitFor(() => expect(panelSheet()).not.toBeNull());
+    await sheetRisen();
     expect(shell?.backStage()?.()).toBeNull();
 
     shell?.headerBack()?.();
@@ -3234,7 +3250,7 @@ describe("Workspace › シェルに渡す段", () => {
     fireEvent.click(await waitFor(() => document.querySelector("a.note-link") as HTMLElement));
     await waitFor(() => expect(peekOpen()).not.toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "この Note" }));
-    await waitFor(() => expect(panelSheet()).not.toBeNull());
+    await sheetRisen();
 
     shell?.headerBack()?.();
 
@@ -3607,6 +3623,7 @@ describe("Workspace › ステータスの詳細に渡す状態", () => {
     await waitFor(() => expect(shell?.noteState()).not.toBeNull());
 
     cleanup();
+    flush();
 
     expect(shell?.noteState()).toBeNull();
   });

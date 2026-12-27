@@ -1,16 +1,17 @@
 import {
-  createSignal,
-  createResource,
-  createMemo,
+  createDeferred,
   createEffect,
-  on,
+  createMemo,
+  createSignal,
   For,
+  isPending,
+  refresh,
   Show,
-  onCleanup,
+  untrack,
 } from "solid-js";
-import type { JSX } from "solid-js";
+import { Portal } from "@solidjs/web";
+import type { JSX } from "@solidjs/web";
 import Icon from "../components/Icon";
-import { Portal } from "solid-js/web";
 import CaptureBar from "../components/CaptureBar";
 import { createWide } from "../lib/media";
 import CalendarPopover from "../components/CalendarPopover";
@@ -21,11 +22,12 @@ import ScrawlScrubber from "../components/ScrawlScrubber";
 import HoldButton from "../components/HoldButton";
 import PromoteDialog from "../components/PromoteDialog";
 import { useNavigate, useSearchParams } from "@solidjs/router";
+import { createAside } from "../lib/aside";
 import { typedInvoke } from "../lib/commands";
 import { getClientContext } from "../lib/client-context";
 import { useShell } from "../lib/shell";
 import { formatDayHeading, toIsoDate } from "../lib/day-labels";
-import { t } from "../lib/i18n";
+import { locale, t } from "../lib/i18n";
 import {
   keepUnchangedItems,
   notesByOrigin,
@@ -167,52 +169,55 @@ export default function Scrawl(): JSX.Element {
    * deletion cannot be undone.
    */
   const dropSelectionForReload = (): void => {
-    if (!selecting()) {
+    if (!untrack(selecting)) {
       return;
     }
     exitSelecting();
-    shell.showToast(t().scrawl.selectionCleared);
+    shell.showToast(untrack(t).scrawl.selectionCleared);
   };
 
-  const [scrawl, { refetch, mutate }] = createResource(extraDates, loadScrawl);
+  const onDisk = createDeferred<ScrawlData | undefined>(() => loadScrawl(extraDates()), {
+    loadingValue: undefined,
+  });
+  /** What the disk held when it was last read, with the days written to since put in. */
+  const [scrawl, setScrawl] = createSignal(() => onDisk());
   // Used for the promoted-note chips. Scrawl's render does not wait for it: the
   // chips alone appear later, once the note list arrives
-  const [notes, { refetch: refetchNotes }] = createResource(async () =>
-    toNoteItems(await typedInvoke("list_notes")),
-  );
+  const notes = createAside(async () => toNoteItems(await typedInvoke("list_notes")));
 
-  // The first read is done by createResource. Without defer, the same full read
-  // would run once more right after mount, doubling the IPC at startup
+  // The first read has happened by itself. Without defer, the same full read would run
+  // once more right after mount, doubling the IPC at startup
   createEffect(
-    on(
-      shell.dataVersion,
-      () => {
-        // Fold the selection before the rows are replaced
-        dropSelectionForReload();
-        void refetch();
-        void refetchNotes();
-      },
-      { defer: true },
-    ),
+    () => shell.dataVersion(),
+    () => {
+      // Fold the selection before the rows are replaced
+      dropSelectionForReload();
+      void refresh(onDisk);
+      void refresh(notes);
+    },
+    { defer: true },
   );
 
-  // refetch is not the only trigger for a reread. extraDates is the resource's source,
-  // so the calendar or "a year ago today" adding a day is enough to refetch the whole list.
+  // A new `dataVersion` is not the only trigger for a reread. The read depends on extraDates,
+  // so the calendar or "a year ago today" adding a day is enough to reread the whole list.
   // The fold sits on the source, not inside the function that adds days, so a new
   // caller cannot leave a gap
-  createEffect(on(extraDates, dropSelectionForReload, { defer: true }));
+  createEffect(extraDates, () => dropSelectionForReload(), { defer: true });
 
-  // Both a one-day reread and a full refetch parse every line anew; the lines that read the
+  // Both a one-day reread and a full one parse every line anew; the lines that read the
   // same keep their objects here, so their rows are not rebuilt
-  const entries = createMemo<ScrawlItem[]>(
-    (previous) => keepUnchangedItems(previous, scrawl()?.items ?? []),
-    [],
+  const entries = createMemo<ScrawlItem[]>((previous = []) =>
+    keepUnchangedItems(previous, scrawl()?.items ?? []),
   );
   // A place name is not part of the record, so the list does not wait for it. Rows
   // are laid out with coordinates first and swap to names as each one is resolved.
-  createEffect(() => {
-    void places.load(entries().map((item) => item.context));
-  });
+  // In another language they have other names, so a change of it asks again
+  createEffect(
+    () => ({ items: entries(), language: locale() }),
+    ({ items }) => {
+      void places.load(items.map((item) => item.context));
+    },
+  );
   const knownTags = createMemo(() => countTags(entries().map((item) => item.text)));
 
   const days = createMemo(() => scrawlDays(entries(), notes() ?? [], toIsoDate(today)));
@@ -264,8 +269,8 @@ export default function Scrawl(): JSX.Element {
     if (isDigestDismissed(digestDismissed(), today)) {
       return false;
     }
-    // items and dates are one value of the same resource, so the card and the day
-    // list always render in the same flush (nothing cuts in later and pushes down)
+    // items and dates arrive as one value, so the card and the day list always
+    // render in the same flush (nothing cuts in later and pushes down)
     // A week with nothing to tell gets no empty card
     return weekSummary().count > 0 || yearAgo() !== null;
   });
@@ -283,27 +288,31 @@ export default function Scrawl(): JSX.Element {
 
   // Landing from search or the palette (?day=). Goes down the same path as a
   // calendar pick: add the data if older than the last 14 days, then scroll to that day's heading
-  createEffect(() => {
-    const { day } = searchParams;
-    if (typeof day !== "string" || !day) {
-      return;
-    }
-    jumpToDay(day);
-    setSearchParams({ day: undefined }, { replace: true });
-  });
+  createEffect(
+    () => searchParams.day,
+    (day) => {
+      if (typeof day !== "string" || !day) {
+        return;
+      }
+      jumpToDay(day);
+      setSearchParams({ day: undefined }, { replace: true });
+    },
+  );
 
   /**
-   * Adding a date refetches the data, so the rows are rebuilt; scrolling right away
+   * Adding a date rereads the data, so the rows are rebuilt; scrolling right away
    * is undone by the redraw, which returns to the top. Move only after loading ends.
    */
-  createEffect(() => {
-    const iso = jumpTo();
-    if (!iso || scrawl.loading) {
-      return;
-    }
-    document.querySelector(`[data-day="${iso}"]`)?.scrollIntoView({ block: "start" });
-    setJumpTo(null);
-  });
+  createEffect(
+    () => (onDisk() === undefined || isPending(() => onDisk()) ? null : jumpTo()),
+    (iso) => {
+      if (!iso) {
+        return;
+      }
+      document.querySelector(`[data-day="${iso}"]`)?.scrollIntoView({ block: "start" });
+      setJumpTo(null);
+    },
+  );
 
   const recordedDates = createMemo(() => [...new Set((scrawl()?.items ?? []).map((i) => i.date))]);
 
@@ -313,7 +322,7 @@ export default function Scrawl(): JSX.Element {
   /** Rereads only the day written to. Rereading every day pays one IPC per day for a single save. */
   const reloadDay = async (date: string): Promise<ScrawlItem[]> => {
     const items = toScrawlItems(date, await typedInvoke("read_scrawl_by_date", { date }));
-    mutate((prev) => ({
+    setScrawl((prev) => ({
       items: replaceDayItems(prev?.items ?? [], date, items),
       dates: prev?.dates ?? [],
     }));
@@ -419,7 +428,7 @@ export default function Scrawl(): JSX.Element {
       shell.showToast(t().scrawl.unlinkFailed);
       return;
     }
-    await refetchNotes();
+    await refresh(notes);
     shell.showToast(t().scrawl.unlinked, () => {
       void (async () => {
         try {
@@ -428,7 +437,7 @@ export default function Scrawl(): JSX.Element {
           shell.showToast(t().scrawl.relinkFailed);
           return;
         }
-        await refetchNotes();
+        await refresh(notes);
       })();
     });
   };
@@ -613,7 +622,7 @@ export default function Scrawl(): JSX.Element {
         class="icon-button"
         title={t().header.jumpToDate}
         aria-label={t().header.jumpToDate}
-        aria-expanded={shell.popover() === "calendar"}
+        aria-expanded={shell.popover() === "calendar" ? "true" : "false"}
         onClick={(e) => shell.togglePopover("calendar", e.currentTarget)}
       >
         <Icon name="calendar-blank" size={16} />
@@ -654,27 +663,41 @@ export default function Scrawl(): JSX.Element {
     );
 
   // An opened record folds on Esc, and when select mode takes over the rows
-  createEffect(on(selecting, () => setOpenId(null), { defer: true }));
+  createEffect(
+    selecting,
+    () => {
+      setOpenId(null);
+    },
+    { defer: true },
+  );
 
   // The select bar stands where the place pill floats, so the pill steps away meanwhile
-  createEffect(() => shell.setPlacesAway(selecting()));
-  onCleanup(() => shell.setPlacesAway(false));
-  createEffect(() => {
-    if (openId() === null) {
+  createEffect(selecting, (choosing) => {
+    if (!choosing) {
       return;
     }
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key === "Escape") {
-        setOpenId(null);
-      }
-    };
-    globalThis.addEventListener("keydown", onKey);
-    onCleanup(() => globalThis.removeEventListener("keydown", onKey));
+    shell.setPlacesAway(true);
+    return () => shell.setPlacesAway(false);
   });
+  createEffect(
+    () => openId() !== null,
+    (opened) => {
+      if (!opened) {
+        return;
+      }
+      const onKey = (e: KeyboardEvent): void => {
+        if (e.key === "Escape") {
+          setOpenId(null);
+        }
+      };
+      globalThis.addEventListener("keydown", onKey);
+      return () => globalThis.removeEventListener("keydown", onKey);
+    },
+  );
 
   // Esc leaves select mode
-  createEffect(() => {
-    if (!selecting()) {
+  createEffect(selecting, (on) => {
+    if (!on) {
       return;
     }
     const onKey = (e: KeyboardEvent): void => {
@@ -685,11 +708,11 @@ export default function Scrawl(): JSX.Element {
       exitSelecting();
     };
     globalThis.addEventListener("keydown", onKey);
-    onCleanup(() => globalThis.removeEventListener("keydown", onKey));
+    return () => globalThis.removeEventListener("keydown", onKey);
   });
 
   return (
-    <div class="scrawl" classList={{ "scrawl--selecting": selecting() }}>
+    <div class={["scrawl", { "scrawl--selecting": selecting() }]}>
       {/* Newest first, as a feed reads: today at the top under the page's name, older days
           below. The field stays at the foot under the thumb, so a line just sent appears at
           the top and the list goes up to meet it (capture) */}
@@ -783,14 +806,11 @@ export default function Scrawl(): JSX.Element {
           to the newest rides on the pill, so a field grown to five lines lifts it too */}
       <Show when={!wide() && !selecting() && shell.placesSlot()} keyed>
         {(slot) => (
-          <Portal
-            mount={slot}
-            ref={(holder: HTMLDivElement) => {
-              holder.className = "scrawl-dock";
-            }}
-          >
-            {newestButton()}
-            {composer()}
+          <Portal mount={slot}>
+            <div class="scrawl-dock">
+              {newestButton()}
+              {composer()}
+            </div>
           </Portal>
         )}
       </Show>

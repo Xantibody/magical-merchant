@@ -1,15 +1,18 @@
+import { flush } from "solid-js";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { Mock } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { page } from "vitest/browser";
-import { MemoryRouter, Route, useLocation, useNavigate } from "@solidjs/router";
+import { useLocation, useNavigate } from "@solidjs/router";
 import type { Location } from "@solidjs/router";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import { NO_FILTER } from "../lib/browse";
 import { t } from "../lib/i18n";
+import { landing } from "../test-landing";
+import { TestRouter } from "../test-router";
 import AppLayout from "./AppLayout";
 
 // Android's back: AppLayout imports the app module on demand, and only when the user agent says
@@ -33,7 +36,7 @@ let location: Location | undefined;
 let navigateTo: ((to: string) => void) | undefined;
 
 function Screen(): JSX.Element {
-  shell = useShell();
+  shell = landing(useShell());
   location = useLocation();
   const navigate = useNavigate();
   navigateTo = (to) => navigate(to);
@@ -124,11 +127,10 @@ const ROUTE_PATHS = ["/", "/notes", "/codex", "/browse", "/templates", "/setting
 /** Mounts the chrome at `/`, then moves to `path` the way a press inside the app would. */
 async function renderApp(path = "/"): Promise<void> {
   render(() => (
-    <MemoryRouter root={AppLayout}>
-      {ROUTE_PATHS.map((routePath) => (
-        <Route path={routePath} component={Screen} />
-      ))}
-    </MemoryRouter>
+    <TestRouter
+      root={AppLayout}
+      screens={Object.fromEntries(ROUTE_PATHS.map((routePath) => [routePath, Screen]))}
+    />
   ));
   await waitFor(() => expect(location?.pathname).toBe("/"));
   // The chrome has finished reading its sync state
@@ -141,7 +143,7 @@ async function renderApp(path = "/"): Promise<void> {
 
 /** A key pressed with nothing focused: the window's own listener is the one that hears it. */
 function press(key: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) {
-  target.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
+  fireEvent(target as Element, new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
 }
 
 const createDrafts = () => calls.filter((call) => call.cmd === "create_draft");
@@ -599,6 +601,7 @@ function pressBack(canGoBack = false): void {
     throw new Error("no back handler was registered");
   }
   android.press({ canGoBack });
+  flush();
 }
 
 describe("AppLayout › Android の戻る", () => {

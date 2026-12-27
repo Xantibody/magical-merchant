@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import HoldButton from "./HoldButton";
 import Icon from "./Icon";
 import type { IconName } from "./Icon";
@@ -96,7 +96,7 @@ function SwitchRow(props: {
       <input
         type="checkbox"
         role="switch"
-        aria-checked={props.checked}
+        aria-checked={props.checked ? "true" : "false"}
         checked={props.checked}
         onChange={(e) => {
           // The note decides the state. Left to the checkbox, a refused write would leave it on
@@ -164,7 +164,7 @@ export default function NotePanel(props: NotePanelProps): JSX.Element {
         type="button"
         role="tab"
         class="note-panel-tab"
-        aria-selected={props.tab === "note"}
+        aria-selected={props.tab === "note" ? "true" : "false"}
         onClick={() => props.onTab("note")}
       >
         {t().codex.panel}
@@ -173,7 +173,7 @@ export default function NotePanel(props: NotePanelProps): JSX.Element {
         type="button"
         role="tab"
         class="note-panel-tab"
-        aria-selected={props.tab === "history"}
+        aria-selected={props.tab === "history" ? "true" : "false"}
         data-hint-key={props.screen ? undefined : shortcutLabel("noteHistory")}
         onClick={() => props.onTab("history")}
       >
@@ -236,7 +236,7 @@ export default function NotePanel(props: NotePanelProps): JSX.Element {
         <button
           type="button"
           class="note-panel-row note-panel-disclosure"
-          aria-expanded={props.detailsOpen}
+          aria-expanded={props.detailsOpen ? "true" : "false"}
           onClick={() => props.onToggleDetails()}
         >
           <Icon name={props.detailsOpen ? "caret-down" : "caret-right"} size={10} />
@@ -394,21 +394,20 @@ export default function NotePanel(props: NotePanelProps): JSX.Element {
 
   return (
     <aside
-      class="note-panel"
-      classList={{
-        "note-panel--open": props.open,
-        "note-panel--screen": props.screen,
-      }}
+      class={[
+        "note-panel",
+        {
+          "note-panel--open": props.open,
+          "note-panel--screen": props.screen,
+        },
+      ]}
       aria-label={label()}
-      aria-hidden={!props.open}
+      aria-hidden={props.open ? "false" : "true"}
     >
       <Show
         when={props.screen}
         fallback={
-          <div
-            class="note-panel-head"
-            classList={{ "note-panel-head--tabs": props.kind === "codex" }}
-          >
+          <div class={["note-panel-head", { "note-panel-head--tabs": props.kind === "codex" }]}>
             <Show
               when={props.kind === "codex"}
               fallback={<span class="list-pane-title">{label()}</span>}

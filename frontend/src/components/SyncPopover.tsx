@@ -1,5 +1,5 @@
 import { createMemo, Match, Show, Switch } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { useNavigate } from "@solidjs/router";
 import Icon from "./Icon";
 import type { IconName } from "./Icon";
@@ -157,7 +157,7 @@ export default function SyncPopover(props: SyncPopoverProps): JSX.Element {
                 void props.sync.syncNow();
               }}
             >
-              {stopped() ? t().sync.retry : t().sync.now}
+              {stopped() ? t().common.retry : t().sync.now}
             </button>
           }
         >

@@ -1,4 +1,5 @@
-import { createSignal, createEffect, on, onCleanup, Show } from "solid-js";
+import { createDeferred, createSignal, onCleanup, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import copyIcon from "@phosphor-icons/core/assets/regular/copy.svg?raw";
 import checkIcon from "@phosphor-icons/core/assets/regular/check.svg?raw";
 import { typedInvoke } from "../lib/commands";
@@ -13,7 +14,6 @@ import "../styles/markdown-preview.css";
 import type { ExportFormat } from "../lib/diagram-export";
 import type { LineMark } from "../lib/diff-marks";
 import type { ZoomedDiagram } from "./DiagramZoom";
-import type { JSX } from "solid-js";
 
 interface MarkdownPreviewProps {
   source: string;
@@ -49,30 +49,22 @@ function surfaceColor(): string {
 }
 
 export default function MarkdownPreview(props: MarkdownPreviewProps): JSX.Element {
-  const [html, setHtml] = createSignal("");
   const [zoomed, setZoomed] = createSignal<ZoomedDiagram | undefined>();
 
   let root: HTMLDivElement | undefined;
-  let renderVersion = 0;
 
-  createEffect(
-    on(
-      // mermaid bakes the theme colours into the SVG, so a theme switch forces a
-      // redraw. The tool labels are baked into the output too, so a language change redraws as well
-      () =>
-        [props.source, resolvedTheme(), props.noteTitles, props.glyphs, t(), props.marks] as const,
-      async ([source, , noteTitles, glyphs, , marks]) => {
-        const currentVersion = ++renderVersion;
-        if (!source) {
-          setHtml("");
-          return;
-        }
-        const rendered = await renderMarkdown(source, noteTitles, glyphs, marks);
-        if (currentVersion === renderVersion) {
-          setHtml(rendered);
-        }
-      },
-    ),
+  // Deferred: the last render stays up until the next is ready, and nothing else waits for it
+  const html = createDeferred(
+    () => {
+      // mermaid bakes the theme colours into the SVG, so a theme switch forces a redraw. The
+      // tool labels are baked into the output too, so a language change redraws as well
+      resolvedTheme();
+      t();
+      return props.source
+        ? renderMarkdown(props.source, props.noteTitles, props.glyphs, props.marks)
+        : "";
+    },
+    { loadingValue: "" },
   );
 
   // The button showing "copied". The tools live inside innerHTML, so a signal
@@ -181,8 +173,7 @@ export default function MarkdownPreview(props: MarkdownPreviewProps): JSX.Elemen
     <>
       <div
         ref={root}
-        class="markdown-preview"
-        classList={{ "markdown-preview--marked": props.marks !== undefined }}
+        class={["markdown-preview", { "markdown-preview--marked": props.marks !== undefined }]}
         innerHTML={html()}
         onClick={onClick}
         role="presentation"

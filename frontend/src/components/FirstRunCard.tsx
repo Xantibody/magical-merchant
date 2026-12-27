@@ -1,5 +1,5 @@
 import { createSignal, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import { typedInvoke } from "../lib/commands";
 import { t } from "../lib/i18n";

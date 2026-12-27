@@ -1,4 +1,5 @@
-import { createEffect, createSignal, Show, onCleanup, onMount } from "solid-js";
+import { createEffect, createSignal, Show, onSettled } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import TableMenu from "./TableMenu";
 import { tableMenuPlugin } from "../lib/table-menu-plugin";
 import {
@@ -42,7 +43,6 @@ import { createExamplePlugin } from "../lib/example-plugin";
 import { getShikiTheme } from "../lib/theme";
 import { t } from "../lib/i18n";
 import "../styles/editor.css";
-import type { JSX } from "solid-js";
 
 /** The spot pressed in the preview. Once the editor is up, the caret goes here. */
 interface CaretPoint {
@@ -171,20 +171,17 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
   // has no reason to redraw. Dispatch one empty transaction to make it recompute
   // the decorations: neither document nor caret changes, only the faint text
   // appears or disappears
-  createEffect(() => {
-    props.examples?.();
-    editor?.action((ctx) => {
-      const view = ctx.get(editorViewCtx);
-      view.dispatch(view.state.tr);
-    });
-  });
+  createEffect(
+    () => props.examples?.(),
+    () => {
+      editor?.action((ctx) => {
+        const view = ctx.get(editorViewCtx);
+        view.dispatch(view.state.tr);
+      });
+    },
+  );
 
-  onMount(async () => {
-    const root = ref;
-    if (!root) {
-      return;
-    }
-
+  const build = async (root: HTMLElement): Promise<void> => {
     const highlighter = await getHighlighter();
 
     // Shiki's Highlighter type is structurally compatible but comes from a
@@ -270,13 +267,18 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
     placeCaret(editor);
     setReady(editor);
     props.onEditorReady?.(editor);
-  });
+  };
 
-  onCleanup(() => {
-    disposed = true;
-    cancelCaret?.();
-    editor?.destroy();
-    props.onEditorReady?.();
+  onSettled(() => {
+    if (ref) {
+      void build(ref);
+    }
+    return () => {
+      disposed = true;
+      cancelCaret?.();
+      editor?.destroy();
+      props.onEditorReady?.();
+    };
   });
 
   const handleClick = (e: MouseEvent) => {

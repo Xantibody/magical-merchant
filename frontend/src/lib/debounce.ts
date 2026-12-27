@@ -1,28 +1,20 @@
-import { createSignal, createEffect, onCleanup } from "solid-js";
+import { createEffect, createSignal, untrack } from "solid-js";
 import type { Accessor } from "solid-js";
 
 /**
  * Return an Accessor that catches up delayMs after source stops changing.
- * Used as the source of a createResource, it gathers up reads that cannot afford to be
+ * Read by a computation that asks core, it gathers up reads that cannot afford to be
  * issued on every keystroke, such as a search.
  */
-export function createDebouncedAccessor<T>(source: Accessor<T>, delayMs: number): Accessor<T> {
-  const [value, setValue] = createSignal(source());
-  let timer: ReturnType<typeof setTimeout> | undefined;
-
-  createEffect(() => {
-    const next = source();
-    if (timer) {
-      clearTimeout(timer);
-    }
-    timer = setTimeout(() => setValue(() => next), delayMs);
+export function createDebouncedAccessor(
+  source: Accessor<string>,
+  delayMs: number,
+): Accessor<string> {
+  // The first value is taken once, on purpose: every later one goes through the timer
+  const [value, setValue] = createSignal(untrack(source));
+  createEffect(source, (next) => {
+    const timer = setTimeout(() => setValue(next), delayMs);
+    return () => clearTimeout(timer);
   });
-
-  onCleanup(() => {
-    if (timer) {
-      clearTimeout(timer);
-    }
-  });
-
   return value;
 }

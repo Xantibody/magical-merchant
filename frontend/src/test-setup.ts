@@ -7,7 +7,22 @@
  * `setLocale("en")` itself.
  */
 
+import { configure } from "@solidjs/testing-library";
+import { flush } from "solid-js";
 import { beforeEach } from "vitest";
 import { setLocale } from "./lib/i18n";
 
-beforeEach(() => setLocale("ja"));
+// A press by hand is drawn before the next one can come. `fireEvent` returns in the same
+// breath, before Solid has drawn anything, so it draws here
+configure({
+  eventWrapper: (fire) => {
+    const kept = fire();
+    flush();
+    return kept;
+  },
+});
+
+beforeEach(() => {
+  setLocale("ja");
+  flush();
+});

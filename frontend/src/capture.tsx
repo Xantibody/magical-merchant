@@ -1,4 +1,5 @@
-import { render } from "solid-js/web";
+import { render } from "@solidjs/web";
+import { applyTheme, theme } from "./lib/theme";
 import CaptureWindow from "./views/CaptureWindow";
 import "./capture.css";
 
@@ -9,4 +10,5 @@ if (!root) {
   throw new Error("missing #root element");
 }
 
+applyTheme(theme());
 render(() => <CaptureWindow />, root);

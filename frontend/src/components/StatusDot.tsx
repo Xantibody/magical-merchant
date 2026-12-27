@@ -1,5 +1,5 @@
 import { Show } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import type { IconName } from "./Icon";
 import { useShell } from "../lib/shell";
@@ -61,7 +61,7 @@ export function StatusDotButton(props: DotProps): JSX.Element {
       data-tone={tone()}
       title={label()}
       aria-label={label()}
-      aria-expanded={shell.popover() === "sync"}
+      aria-expanded={shell.popover() === "sync" ? "true" : "false"}
       data-hint-key={shortcutLabel("syncNow")}
       onClick={(e) => props.onOpen(e.currentTarget)}
     >
@@ -189,7 +189,7 @@ export function StatusLine(props: DotProps): JSX.Element {
       data-tone={tone()}
       title={label()}
       aria-label={label()}
-      aria-expanded={shell.popover() === "sync"}
+      aria-expanded={shell.popover() === "sync" ? "true" : "false"}
       data-hint-key={shortcutLabel("syncNow")}
       onClick={(e) => props.onOpen(e.currentTarget)}
     >

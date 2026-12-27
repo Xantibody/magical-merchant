@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { createSignal } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { render, screen, cleanup } from "@solidjs/testing-library";
 import SyncProgressLine from "./SyncProgressLine";
 import type { SyncProgress } from "../lib/sync-status";
@@ -24,6 +24,7 @@ describe("SyncProgressLine", () => {
     expect(bar.getAttribute("aria-valuetext")).toBe("同期しています 40 / 300");
 
     setRead({ done: 150, total: 300 });
+    flush();
 
     expect(screen.getByRole("progressbar")).toBe(bar);
     expect(bar.getAttribute("aria-valuenow")).toBe("150");

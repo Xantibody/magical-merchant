@@ -2,12 +2,13 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, mockWindows, clearMocks } from "@tauri-apps/api/mocks";
-import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
+import { memoryHistory } from "@solidjs/router";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import { readStartFullscreen } from "../lib/fullscreen";
 import { chooseTheme } from "../lib/theme";
 import UndoToast from "../components/UndoToast";
+import { TestRouter } from "../test-router";
 import Settings from "./Settings";
 
 // The reason for mockIPC rather than vi.mock is written in commands.test.ts
@@ -89,7 +90,7 @@ function ShellProbe(): null {
 }
 
 /**
- * Waits until onMount has read the sync settings. If a test ends part way, clearMocks takes
+ * Waits until the screen has read the sync settings. If a test ends part way, clearMocks takes
  * the commands away and the later one fails.
  *
  * The width is set explicitly. Settings shows one page at a time at 767px and below, and
@@ -97,14 +98,10 @@ function ShellProbe(): null {
  */
 async function renderSettings(open?: string, url = "/"): Promise<void> {
   await page.viewport(1280, 800);
-  const history = createMemoryHistory();
-  history.set({ value: url, replace: true });
   render(() => (
     <ShellProvider>
       <ShellProbe />
-      <MemoryRouter history={history}>
-        <Route path="/" component={Settings} />
-      </MemoryRouter>
+      <TestRouter history={memoryHistory(url)} screens={{ "/": Settings }} />
       <UndoToast />
     </ShellProvider>
   ));

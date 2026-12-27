@@ -1,3 +1,4 @@
+import { untrack } from "solid-js";
 import type { Note, NoteKind } from "./commands";
 import { daysBetween, formatMonthDay, formatNoteGroupLabel, parseIsoDate } from "./day-labels";
 import { t } from "./i18n";
@@ -84,7 +85,7 @@ export function toNoteItems(notes: Note[]): NoteItem[] {
     path: note.path,
     date: note.time?.slice(0, 10) ?? "",
     time: note.time?.slice(11, 16) ?? "",
-    title: firstLine(note.preview) || untitled(),
+    title: firstLine(note.preview) || untrack(untitled),
     tags: note.tags,
     preview: note.preview,
     origin: note.origin,

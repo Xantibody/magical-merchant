@@ -1,19 +1,23 @@
 import { describe, it, expect } from "vitest";
 import { createEffect, createRoot } from "solid-js";
+import { landing } from "../test-landing";
 import { createNoteBuffer } from "./note-buffer";
 
 function setup() {
-  return createRoot((dispose) => {
+  const made = createRoot((dispose) => {
     const buffer = createNoteBuffer();
     // Every value an effect saw, so a `show` that leaked a half-replaced state would be caught
     const seen: string[] = [];
-    createEffect(() => {
-      seen.push(
+    createEffect(
+      () =>
         `${buffer.loadedId()}|${buffer.title()}|${buffer.body()}|${buffer.view()}|${buffer.epoch()}`,
-      );
-    });
+      (state) => {
+        seen.push(state);
+      },
+    );
     return { buffer, seen, dispose };
   });
+  return { ...made, buffer: landing(made.buffer) };
 }
 
 describe("createNoteBuffer", () => {
@@ -83,6 +87,20 @@ describe("createNoteBuffer", () => {
     buffer.setBody("no heading");
     expect(buffer.full()).toBe("no heading");
     dispose();
+  });
+
+  // The save copies the body in the same breath as the keystroke that changed it, before
+  // anything has been drawn
+  it("written has the last write before the screen does", () => {
+    const buffer = createNoteBuffer();
+    buffer.show("a.md", "Plan", "first line", "editor");
+    buffer.setBody("typed");
+
+    expect(buffer.written()).toStrictEqual({ body: "# Plan\n\ntyped", epoch: 2 });
+
+    buffer.setTitle("Renamed");
+
+    expect(buffer.written()).toStrictEqual({ body: "# Renamed\n\ntyped", epoch: 2 });
   });
 
   it("unload drops only the id", () => {

@@ -1,5 +1,5 @@
-import { createSignal, onCleanup, onMount, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { listen } from "@tauri-apps/api/event";
 import type { UnlistenFn } from "@tauri-apps/api/event";
 import CapturePill from "../components/CapturePill";
@@ -8,7 +8,6 @@ import { getClientContext } from "../lib/client-context";
 import { typedInvoke } from "../lib/commands";
 import { formatClock } from "../lib/day-labels";
 import { t } from "../lib/i18n";
-import { applyTheme, theme } from "../lib/theme";
 
 /** Asks the app for something about this window. The browser harness has no window to ask. */
 async function tell(command: "capture_window_hide" | "capture_window_sent"): Promise<void> {
@@ -39,7 +38,6 @@ const TWICE_MS = 300;
  * Scrawl on screen there rereads.
  */
 export default function CaptureWindow(): JSX.Element {
-  applyTheme(theme());
   /** When the last line went, said under the pill so a press is seen to have landed. */
   const [last, setLast] = createSignal<string | null>(null);
   /** Bumped when the window is shown: the pill is built again and reads the draft anew. */
@@ -68,7 +66,7 @@ export default function CaptureWindow(): JSX.Element {
     document.querySelector<HTMLButtonElement>(".capture-send")?.click();
   };
 
-  onMount(() => {
+  onSettled(() => {
     const stops: (UnlistenFn | null)[] = [];
     void (async () => {
       stops.push(
@@ -84,12 +82,12 @@ export default function CaptureWindow(): JSX.Element {
       }
     };
     globalThis.addEventListener("keydown", onKey);
-    onCleanup(() => {
+    return () => {
       globalThis.removeEventListener("keydown", onKey);
       for (const stop of stops) {
         stop?.();
       }
-    });
+    };
   });
 
   return (

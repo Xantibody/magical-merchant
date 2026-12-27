@@ -1,18 +1,20 @@
 import {
-  batch,
+  createDeferred,
   createEffect,
   createMemo,
-  createResource,
   createSignal,
+  flush,
   For,
-  Index,
   onCleanup,
+  onSettled,
+  refresh,
   Show,
 } from "solid-js";
-import type { JSX } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "../components/Icon";
 import Popover from "../components/Popover";
 import TemplatePreview from "../components/TemplatePreview";
+import { createAside } from "../lib/aside";
 import { typedInvoke } from "../lib/commands";
 import type { Template, TemplateDetail } from "../lib/commands";
 import { useShell } from "../lib/shell";
@@ -105,10 +107,10 @@ const DRAFT_DELAY_MS = 300;
 export default function Templates(): JSX.Element {
   const shell = useShell();
 
-  const [templates, { refetch }] = createResource(() => typedInvoke("list_templates"));
-  const [drafts, { refetch: refetchDrafts }] = createResource(() =>
-    typedInvoke("list_template_drafts"),
-  );
+  const templates = createDeferred<Template[] | undefined>(() => typedInvoke("list_templates"), {
+    loadingValue: undefined,
+  });
+  const drafts = createAside(() => typedInvoke("list_template_drafts"));
   const [selectedFile, setSelectedFile] = createSignal<string | null>(null);
   const [detailOpen, setDetailOpen] = createSignal(false);
   /** Holds a draft name only while creating a new one. null while editing an existing one. */
@@ -123,7 +125,7 @@ export default function Templates(): JSX.Element {
   /** Hidden from the list only during the delete grace period. */
   const [hidden, setHidden] = createSignal<string[]>([]);
   /** The notes on disk, read once, to say how many came from each template. */
-  const [notes] = createResource(() => typedInvoke("list_notes"));
+  const notes = createAside(() => typedInvoke("list_notes"));
   /** A save just went through. Cleared after SAVED_FLASH_MS. */
   const [savedFlash, setSavedFlash] = createSignal(false);
   /** Save was pressed on a new template with no name. */
@@ -208,13 +210,11 @@ export default function Templates(): JSX.Element {
 
   /** Copy in the state to edit, against the saved template it is compared with. */
   const load = (saved: Draft, shown: Draft = saved): void => {
-    batch(() => {
-      setTitle(shown.title);
-      setBody(shown.body);
-      setTags(shown.tags);
-      setBaseline(saved);
-      setSaveStatus("idle");
-    });
+    setTitle(shown.title);
+    setBody(shown.body);
+    setTags(shown.tags);
+    setBaseline(saved);
+    setSaveStatus("idle");
   };
 
   const current = (): Draft => ({ title: title(), body: body(), tags: tags() });
@@ -299,7 +299,7 @@ export default function Templates(): JSX.Element {
             tags: draft.tags,
           });
         }
-        await refetchDrafts();
+        await refresh(drafts);
       } catch {
         shell.showToast(t().templates.saveFailed);
       }
@@ -318,7 +318,7 @@ export default function Templates(): JSX.Element {
       writeDraft();
     }
   };
-  onCleanup(flushDraft);
+  onSettled(() => flushDraft);
 
   /**
    * Save explicitly. A template left half-written breaks every note made from it, so this
@@ -345,21 +345,17 @@ export default function Templates(): JSX.Element {
         if (previous && previous !== filename) {
           await typedInvoke("discard_template_draft", { filename: previous });
         }
-        batch(() => {
-          setBaseline(draft);
-          setSaveStatus("idle");
-          setSavedFlash(true);
-        });
+        setBaseline(draft);
+        setSaveStatus("idle");
+        setSavedFlash(true);
         clearTimeout(flashTimer);
         flashTimer = setTimeout(() => setSavedFlash(false), SAVED_FLASH_MS);
-        await Promise.all([refetch(), refetchDrafts()]);
+        await Promise.all([refresh(templates), refresh(drafts)]);
         // Once the name is settled, this turns from creating a new one into editing it
         if (draftName() !== null) {
           newDraftFile = undefined;
-          batch(() => {
-            setDraftName(null);
-            setSelectedFile(filename);
-          });
+          setDraftName(null);
+          setSelectedFile(filename);
         }
       } catch {
         setSaveStatus("idle");
@@ -389,11 +385,9 @@ export default function Templates(): JSX.Element {
   };
 
   const openRename = (): void => {
-    batch(() => {
-      setRenameValue(selected()?.name ?? "");
-      setRenameError(undefined);
-      setRenaming(true);
-    });
+    setRenameValue(selected()?.name ?? "");
+    setRenameError(undefined);
+    setRenaming(true);
     queueMicrotask(() => renameRef?.select());
   };
 
@@ -428,11 +422,11 @@ export default function Templates(): JSX.Element {
     void (async () => {
       try {
         await typedInvoke("rename_template", { from: from.filename, to });
-        await Promise.all([refetch(), refetchDrafts()]);
-        batch(() => {
-          setSelectedFile(to);
-          setRenaming(false);
-        });
+        await Promise.all([refresh(templates), refresh(drafts)]);
+        setSelectedFile(to);
+        setRenaming(false);
+        // The draft is filed under the selected template, which is the renamed one from here on
+        flush();
         if (pending) {
           writeDraft();
         }
@@ -466,12 +460,10 @@ export default function Templates(): JSX.Element {
    */
   const leaveEditor = (next: () => void): void => {
     flushDraft();
-    batch(() => {
-      setRenaming(false);
-      setMenuOpen(false);
-      setNameError(false);
-      setSavedFlash(false);
-    });
+    setRenaming(false);
+    setMenuOpen(false);
+    setNameError(false);
+    setSavedFlash(false);
     const unnamed = draftName() !== null && targetFilename() === undefined;
     const draft = current();
     const blank = draft.title === "" && draft.body === "" && draft.tags.length === 0;
@@ -479,12 +471,10 @@ export default function Templates(): JSX.Element {
       const name = draftName();
       shell.showToast(t().templates.discarded, () => {
         newDraftFile = undefined;
-        batch(() => {
-          setSelectedFile(null);
-          setDraftName(name);
-          load(EMPTY_DRAFT, draft);
-          setDetailOpen(true);
-        });
+        setSelectedFile(null);
+        setDraftName(name);
+        load(EMPTY_DRAFT, draft);
+        setDetailOpen(true);
       });
     }
     newDraftFile = undefined;
@@ -493,13 +483,11 @@ export default function Templates(): JSX.Element {
 
   const startNew = (): void => {
     leaveEditor(() => {
-      batch(() => {
-        setSelectedFile(null);
-        setDraftName("");
-        setTagInput("");
-        setDetailOpen(true);
-        load(EMPTY_DRAFT);
-      });
+      setSelectedFile(null);
+      setDraftName("");
+      setTagInput("");
+      setDetailOpen(true);
+      load(EMPTY_DRAFT);
       // Nothing can be saved until the name is settled, so go to what is needed first
       queueMicrotask(() => nameRef?.focus());
     });
@@ -508,23 +496,19 @@ export default function Templates(): JSX.Element {
   const select = (row: Row): void => {
     leaveEditor(() => {
       if (row.saved) {
-        batch(() => {
-          setDraftName(null);
-          setSelectedFile(row.filename);
-          setDetailOpen(true);
-        });
+        setDraftName(null);
+        setSelectedFile(row.filename);
+        setDetailOpen(true);
         void openSaved(row.filename);
         return;
       }
       // A template never saved: it is still being created, under the name it was left with
       newDraftFile = row.filename;
-      batch(() => {
-        setSelectedFile(null);
-        setDraftName(row.name);
-        setTagInput("");
-        setDetailOpen(true);
-        load(EMPTY_DRAFT);
-      });
+      setSelectedFile(null);
+      setDraftName(row.name);
+      setTagInput("");
+      setDetailOpen(true);
+      load(EMPTY_DRAFT);
       void (async () => {
         const draft = await typedInvoke("read_template_draft", { filename: row.filename });
         if (draft && newDraftFile === row.filename) {
@@ -546,7 +530,7 @@ export default function Templates(): JSX.Element {
     load(baseline());
     void (async () => {
       await typedInvoke("discard_template_draft", { filename });
-      await refetchDrafts();
+      await refresh(drafts);
     })();
 
     shell.showToast(t().templates.discarded, () => {
@@ -559,7 +543,7 @@ export default function Templates(): JSX.Element {
           body: joinTitle(dropped.title, dropped.body),
           tags: dropped.tags,
         });
-        await refetchDrafts();
+        await refresh(drafts);
       })();
     });
   };
@@ -568,12 +552,10 @@ export default function Templates(): JSX.Element {
     clearTimeout(draftTimer);
     draftTimer = undefined;
     newDraftFile = undefined;
-    batch(() => {
-      setHidden((files) => [...files, row.filename]);
-      setSelectedFile(null);
-      setDraftName(null);
-      setDetailOpen(false);
-    });
+    setHidden((files) => [...files, row.filename]);
+    setSelectedFile(null);
+    setDraftName(null);
+    setDetailOpen(false);
 
     // AIDEV-NOTE: this timer outlives the screen on purpose. The undo toast lives in the shell
     // and stays after the route changes, so the delete has to wait out the same grace there:
@@ -582,7 +564,7 @@ export default function Templates(): JSX.Element {
     const commit = setTimeout(() => {
       void (async () => {
         await typedInvoke("delete_template", { filename: row.filename });
-        await Promise.all([refetch(), refetchDrafts()]);
+        await Promise.all([refresh(templates), refresh(drafts)]);
         setHidden((files) => files.filter((file) => file !== row.filename));
       })();
     }, UNDO_MS);
@@ -598,10 +580,10 @@ export default function Templates(): JSX.Element {
     selected() ?? rows().find((row) => !row.saved && row.filename === newDraftFile);
 
   const commitTagInput = (): void => {
-    const before = tags();
-    setTags((tagList) => addTemplateTag(tagList, tagInput()));
+    const next = addTemplateTag(tags(), tagInput());
     setTagInput("");
-    if (tags() !== before) {
+    if (next !== tags()) {
+      setTags(next);
       edited();
     }
   };
@@ -640,41 +622,38 @@ export default function Templates(): JSX.Element {
   let rootRef: HTMLDivElement | undefined;
   let detailRef: HTMLDivElement | undefined;
   const backToList = (): void => leaveEditor(() => setDetailOpen(false));
-  createEffect(() => {
-    if (wide() || !detailOpen()) {
-      shell.setHeaderBack(null);
-      shell.setBackStage(null);
-      return;
-    }
-    shell.setHeaderBack(backToList);
-    shell.setBackStage(() => {
-      if (!detailRef) {
-        return null;
+  createEffect(
+    () => !wide() && detailOpen(),
+    (level) => {
+      if (!level) {
+        return;
       }
-      rootRef?.classList.add("workspace--peek");
-      return {
-        page: detailRef,
-        under: rootRef?.querySelector<HTMLElement>(".list-pane") ?? undefined,
-        done: (commit) => {
-          rootRef?.classList.remove("workspace--peek");
-          if (commit) {
-            backToList();
-          }
-        },
+      shell.setHeaderBack(backToList);
+      shell.setBackStage(() => {
+        if (!detailRef) {
+          return null;
+        }
+        rootRef?.classList.add("workspace--peek");
+        return {
+          page: detailRef,
+          under: rootRef?.querySelector<HTMLElement>(".list-pane") ?? undefined,
+          done: (commit) => {
+            rootRef?.classList.remove("workspace--peek");
+            if (commit) {
+              backToList();
+            }
+          },
+        };
+      });
+      return () => {
+        shell.setHeaderBack(null);
+        shell.setBackStage(null);
       };
-    });
-  });
-  onCleanup(() => {
-    shell.setHeaderBack(null);
-    shell.setBackStage(null);
-  });
+    },
+  );
 
   return (
-    <div
-      class="workspace templates"
-      classList={{ "workspace--detail": detailOpen() }}
-      ref={rootRef}
-    >
+    <div class={["workspace templates", { "workspace--detail": detailOpen() }]} ref={rootRef}>
       <div class="list-pane">
         {/* Read from the top, as the Note and Codex lists are: a phone's page opens on its own
             large name. The foot bar below (its name, + new) is a wide window's */}
@@ -698,8 +677,7 @@ export default function Templates(): JSX.Element {
                 return (
                   <button
                     type="button"
-                    class="list-row"
-                    classList={{ "list-row--selected": open() }}
+                    class={["list-row", { "list-row--selected": open() }]}
                     onClick={() => select(row)}
                   >
                     <span class="templates-row-head">
@@ -780,8 +758,10 @@ export default function Templates(): JSX.Element {
                     <input
                       id="templates-name-input"
                       type="text"
-                      class="templates-name-input"
-                      classList={{ "templates-name-input--error": nameError() || nameTaken() }}
+                      class={[
+                        "templates-name-input",
+                        { "templates-name-input--error": nameError() || nameTaken() },
+                      ]}
                       ref={nameRef}
                       placeholder={t().templates.namePlaceholder}
                       value={draftName() ?? ""}
@@ -836,7 +816,7 @@ export default function Templates(): JSX.Element {
                       ref={moreRef}
                       title={t().templates.more}
                       aria-label={t().templates.more}
-                      aria-expanded={menuOpen()}
+                      aria-expanded={menuOpen() ? "true" : "false"}
                       onClick={() => setMenuOpen(!menuOpen())}
                     >
                       <Icon name="dots-three" size={18} />
@@ -889,8 +869,10 @@ export default function Templates(): JSX.Element {
               <input
                 id="templates-rename-input"
                 type="text"
-                class="first-run-input templates-rename-input"
-                classList={{ "templates-rename-input--error": renameError() !== undefined }}
+                class={[
+                  "first-run-input templates-rename-input",
+                  { "templates-rename-input--error": renameError() !== undefined },
+                ]}
                 ref={renameRef}
                 value={renameValue()}
                 onInput={(e) => {
@@ -933,7 +915,7 @@ export default function Templates(): JSX.Element {
               type="button"
               role="tab"
               class="templates-tab"
-              aria-selected={tab() === "edit"}
+              aria-selected={tab() === "edit" ? "true" : "false"}
               onClick={() => setTab("edit")}
             >
               {t().templates.editTab}
@@ -942,17 +924,14 @@ export default function Templates(): JSX.Element {
               type="button"
               role="tab"
               class="templates-tab"
-              aria-selected={tab() === "preview"}
+              aria-selected={tab() === "preview" ? "true" : "false"}
               onClick={() => setTab("preview")}
             >
               {t().templates.todayPreview}
             </button>
           </div>
 
-          <div
-            class="templates-columns"
-            classList={{ "templates-columns--preview": tab() === "preview" }}
-          >
+          <div class={["templates-columns", { "templates-columns--preview": tab() === "preview" }]}>
             <div class="templates-edit">
               <Show when={nameTaken() || nameError()}>
                 <p class="templates-name-error">
@@ -984,7 +963,7 @@ export default function Templates(): JSX.Element {
                 <span class="templates-tags-label">{t().templates.autoTags}</span>
                 <For each={tags()}>
                   {(tag) => (
-                    <span class="tag-badge" classList={{ "tag-badge--var": hasVariable(tag) }}>
+                    <span class={["tag-badge", { "tag-badge--var": hasVariable(tag) }]}>
                       #{tag}
                       <button
                         type="button"
@@ -1032,7 +1011,7 @@ export default function Templates(): JSX.Element {
                   type="button"
                   class="templates-insert-button"
                   ref={insertRef}
-                  aria-expanded={varMenu.opened() === "vars"}
+                  aria-expanded={varMenu.opened() === "vars" ? "true" : "false"}
                   // Do not take the selection from the field: the insert point is lost
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={varMenu.toggle}
@@ -1057,7 +1036,7 @@ export default function Templates(): JSX.Element {
                             type="button"
                             role="option"
                             class="templates-vars-option"
-                            aria-selected={at() === varMenu.index()}
+                            aria-selected={at() === varMenu.index() ? "true" : "false"}
                             // Keep the caret in the field the variable goes into
                             onMouseDown={(e) => e.preventDefault()}
                             onMouseEnter={() => varMenu.setIndex(at())}
@@ -1088,22 +1067,20 @@ export default function Templates(): JSX.Element {
                       </span>
                     }
                   >
-                    <Index each={bodyLines()}>
+                    <For keyed={false} each={bodyLines()}>
                       {(line, at) => (
                         <>
                           {at > 0 ? "\n" : ""}
-                          <span classList={{ "templates-eg": line().example }}>
+                          <span class={{ "templates-eg": line().example }}>
                             <For each={splitVariables(line().text)}>
                               {(run) => (
-                                <span classList={{ "templates-var": run.variable }}>
-                                  {run.text}
-                                </span>
+                                <span class={{ "templates-var": run.variable }}>{run.text}</span>
                               )}
                             </For>
                           </span>
                         </>
                       )}
-                    </Index>
+                    </For>
                   </Show>
                   {"\n"}
                 </pre>
@@ -1132,8 +1109,10 @@ export default function Templates(): JSX.Element {
               </div>
 
               <div
-                class="templates-footer"
-                classList={{ "templates-footer--floating": keyboardTop() !== undefined }}
+                class={[
+                  "templates-footer",
+                  { "templates-footer--floating": keyboardTop() !== undefined },
+                ]}
                 style={keyboardTopStyle(keyboardTop())}
               >
                 {/* The phone's way in: no insert button above the body, and no list to open */}

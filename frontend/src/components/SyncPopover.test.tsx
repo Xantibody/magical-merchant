@@ -1,10 +1,12 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { createSignal } from "solid-js";
 import { render, screen, fireEvent, cleanup, waitFor } from "@solidjs/testing-library";
-import { createMemoryHistory, MemoryRouter, Route } from "@solidjs/router";
+import { memoryHistory } from "@solidjs/router";
 import SyncPopover from "./SyncPopover";
 import type { SyncState, SyncStatus } from "../lib/sync";
 import type { SyncProgress } from "../lib/sync-status";
+import { TestRouter } from "../test-router";
+import type { TestHistory } from "../test-router";
 
 /** A sync state frozen at one status. The popover only reads; nothing here needs Tauri */
 function frozen(status: SyncStatus, reason: string, read: SyncProgress | null): SyncState {
@@ -35,15 +37,15 @@ function mount(
   status: SyncStatus,
   reason = "",
   read: SyncProgress | null = null,
-): { history: ReturnType<typeof createMemoryHistory> } {
-  const history = createMemoryHistory();
+): { history: TestHistory } {
+  const history = memoryHistory();
   render(() => (
-    <MemoryRouter history={history}>
-      <Route
-        path="*"
-        component={() => <SyncPopover sync={frozen(status, reason, read)} onClose={() => {}} />}
-      />
-    </MemoryRouter>
+    <TestRouter
+      history={history}
+      screens={{
+        "*": () => <SyncPopover sync={frozen(status, reason, read)} onClose={() => {}} />,
+      }}
+    />
   ));
   return { history };
 }

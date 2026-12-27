@@ -7,7 +7,7 @@
  * screen's to say.
  */
 
-import { batch, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 import type { Accessor } from "solid-js";
 import { isImeComposing } from "./ime";
 import { TEMPLATE_VARS } from "./template-vars";
@@ -117,10 +117,8 @@ export function createVarMenu(deps: VarMenuDeps): VarMenu {
     setIndex: (at) => setIndex(at),
     close: () => setOpened(null),
     toggle: () => {
-      batch(() => {
-        setIndex(0);
-        setOpened(opened() === "vars" ? null : "vars");
-      });
+      setIndex(0);
+      setOpened(opened() === "vars" ? null : "vars");
     },
     insert,
     keys,
@@ -128,10 +126,8 @@ export function createVarMenu(deps: VarMenuDeps): VarMenu {
       // `{{` right before the caret opens the list; typing on past it closes it
       if (value.slice(caret - 2, caret) === "{{") {
         autoAt = caret;
-        batch(() => {
-          setIndex(0);
-          setOpened("auto");
-        });
+        setIndex(0);
+        setOpened("auto");
       } else if (opened() === "auto") {
         setOpened(null);
       }

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { createRoot } from "solid-js";
+import { createRoot, flush } from "solid-js";
+import { landing } from "../test-landing";
 import { HINT_HOLD_MS, createHints } from "./hints";
 
 function press(key: string, init: Partial<KeyboardEventInit> = {}): KeyboardEvent {
@@ -8,10 +9,9 @@ function press(key: string, init: Partial<KeyboardEventInit> = {}): KeyboardEven
 
 /** createHints uses onCleanup. Do not create it where it has no owner */
 function withHints(enabled: boolean, run: (hints: ReturnType<typeof createHints>) => void): void {
-  createRoot((dispose) => {
-    run(createHints(enabled));
-    dispose();
-  });
+  const [hints, dispose] = createRoot((d) => [createHints(enabled), d]);
+  run(landing(hints));
+  dispose();
 }
 
 describe("createHints", () => {
@@ -29,9 +29,11 @@ describe("createHints", () => {
       expect(hints.visible()).toBe(false);
 
       vi.advanceTimersByTime(HINT_HOLD_MS - 1);
+      flush();
       expect(hints.visible()).toBe(false);
 
       vi.advanceTimersByTime(1);
+      flush();
       expect(hints.visible()).toBe(true);
     });
   });
@@ -40,6 +42,7 @@ describe("createHints", () => {
     withHints(true, (hints) => {
       hints.keyDown(press("Control"));
       vi.advanceTimersByTime(HINT_HOLD_MS);
+      flush();
 
       expect(hints.visible()).toBe(true);
     });
@@ -51,6 +54,7 @@ describe("createHints", () => {
       hints.keyDown(press("Meta"));
       hints.keyDown(press("n", { metaKey: true }));
       vi.advanceTimersByTime(HINT_HOLD_MS * 2);
+      flush();
 
       expect(hints.visible()).toBe(false);
     });
@@ -60,6 +64,7 @@ describe("createHints", () => {
     withHints(true, (hints) => {
       hints.keyDown(press("Meta"));
       vi.advanceTimersByTime(HINT_HOLD_MS);
+      flush();
 
       hints.hide();
 
@@ -73,8 +78,10 @@ describe("createHints", () => {
     withHints(true, (hints) => {
       hints.keyDown(press("Meta"));
       vi.advanceTimersByTime(HINT_HOLD_MS - 50);
+      flush();
       hints.keyDown(press("Meta", { repeat: true }));
       vi.advanceTimersByTime(50);
+      flush();
 
       expect(hints.visible()).toBe(true);
     });
@@ -86,6 +93,7 @@ describe("createHints", () => {
     withHints(true, (hints) => {
       hints.keyDown(press("Meta"));
       vi.advanceTimersByTime(HINT_HOLD_MS);
+      flush();
 
       hints.keyDown(press("Shift", { metaKey: true, shiftKey: true }));
       expect(hints.visible()).toBe(true);
@@ -103,6 +111,7 @@ describe("createHints", () => {
     withHints(false, (hints) => {
       hints.keyDown(press("Meta"));
       vi.advanceTimersByTime(HINT_HOLD_MS * 2);
+      flush();
 
       expect(hints.visible()).toBe(false);
     });

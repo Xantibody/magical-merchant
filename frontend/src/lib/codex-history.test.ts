@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createRoot, createSignal } from "solid-js";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
+import { landing } from "../test-landing";
 import type { NoteKind, Version, VersionStatus } from "./commands";
 import { createCodexHistory } from "./codex-history";
 
@@ -54,7 +55,7 @@ function pause(ms: number): Promise<void> {
 }
 
 function setup(initialKind: NoteKind = "codex") {
-  return createRoot((dispose) => {
+  const made = createRoot((dispose) => {
     const [kind, setKind] = createSignal<NoteKind>(initialKind);
     const [selected] = createSignal<{ filename: string } | undefined>({ filename: FILE });
     const [loaded, setLoaded] = createSignal(true);
@@ -82,6 +83,7 @@ function setup(initialKind: NoteKind = "codex") {
       dispose,
     };
   });
+  return { ...landing(made), history: landing(made.history) };
 }
 
 type Setup = ReturnType<typeof setup>;

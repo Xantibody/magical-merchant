@@ -1,5 +1,5 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import type { JSX } from "solid-js";
+import { createMemo, createSignal, For, onSettled, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { t } from "../lib/i18n";
 import { scrubIndex, scrubYears } from "../lib/scrub";
 
@@ -73,13 +73,13 @@ export default function ScrawlScrubber(props: ScrubberProps): JSX.Element {
     wake();
   };
 
-  onMount(() => {
+  onSettled(() => {
     const scroller = props.scroller();
     scroller?.addEventListener("scroll", follow, { passive: true });
-    onCleanup(() => {
+    return () => {
       scroller?.removeEventListener("scroll", follow);
       clearTimeout(sleep);
-    });
+    };
   });
 
   const at = (clientY: number): number => {
@@ -93,11 +93,13 @@ export default function ScrawlScrubber(props: ScrubberProps): JSX.Element {
   return (
     <Show when={props.dates.length > 1}>
       <div
-        class="scrubber"
-        classList={{
-          "scrubber--awake": awake() || drag() !== null,
-          "scrubber--held": drag() !== null,
-        }}
+        class={[
+          "scrubber",
+          {
+            "scrubber--awake": awake() || drag() !== null,
+            "scrubber--held": drag() !== null,
+          },
+        ]}
         ref={track}
         data-no-gesture
       >

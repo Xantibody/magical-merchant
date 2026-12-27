@@ -3,8 +3,9 @@
  * with. A bucket is only ever kept after it was tried, so there is nothing to save here.
  */
 
-import { createSignal, onMount, Show } from "solid-js";
-import type { Accessor, JSX } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
+import type { Accessor } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import HoldButton from "../../components/HoldButton";
 import { typedInvoke } from "../../lib/commands";
 import type { Connection } from "../../lib/commands";
@@ -98,14 +99,16 @@ export function createSyncSettings({ setMessage, flash }: SettingsMessage): Sync
     }
   };
 
-  onMount(async () => {
-    try {
-      setEditable(await typedInvoke("is_sync_config_editable"));
-    } catch {
-      setEditable(false);
-    }
-    await load();
-    setLoaded(true);
+  onSettled(() => {
+    void (async () => {
+      try {
+        setEditable(await typedInvoke("is_sync_config_editable"));
+      } catch {
+        setEditable(false);
+      }
+      await load();
+      setLoaded(true);
+    })();
   });
 
   const attempt = async (tryIt: () => Promise<void>): Promise<void> => {
@@ -232,7 +235,7 @@ function ConnectedRow(props: { sync: SyncSettings }): JSX.Element {
               class="settings-input settings-input--mono"
               aria-label={t().settings.connectionCode}
               value={made()}
-              readOnly
+              readonly
               onFocus={(e) => e.currentTarget.select()}
             />
             <p class="settings-hint">{t().settings.connectionCodeHint}</p>

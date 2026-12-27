@@ -1,14 +1,5 @@
-import {
-  createComputed,
-  createEffect,
-  createResource,
-  For,
-  on,
-  onCleanup,
-  onMount,
-  Show,
-} from "solid-js";
-import type { JSX } from "solid-js";
+import { createDeferred, createEffect, For, onSettled, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import { useLocation, useNavigate } from "@solidjs/router";
 import Icon from "./Icon";
 import { createRingPress } from "./Ring";
@@ -85,9 +76,10 @@ export default function PlaceSwitch(props: PlaceSwitchProps): JSX.Element {
   const here = (path: string): boolean => location.pathname === path;
 
   // Today's lines: one day file, reread whenever a record is written or the data comes back
-  const [today] = createResource(
-    () => `${shell.dataVersion()}:${shell.recordsVersion()}`,
+  const today = createDeferred(
     async () => {
+      shell.dataVersion();
+      shell.recordsVersion();
       try {
         const lines = await typedInvoke("read_scrawl_by_date", { date: toIsoDate(new Date()) });
         return lines.length;
@@ -95,6 +87,7 @@ export default function PlaceSwitch(props: PlaceSwitchProps): JSX.Element {
         return 0;
       }
     },
+    { loadingValue: 0 },
   );
 
   /** To the list of a surface: from its open note one level back, from elsewhere its route. */
@@ -157,47 +150,32 @@ export default function PlaceSwitch(props: PlaceSwitchProps): JSX.Element {
   const label = (path: (typeof SURFACES)[number]): string => {
     const name = MODE_LABELS[path];
     if (path === ROUTES.SCRAWL) {
-      const count = today.latest ?? 0;
-      return count > 0 ? `${name} · ${t().palm.today(count)}` : name;
+      return today() > 0 ? `${name} · ${t().palm.today(today())}` : name;
     }
     return `${name} · ${t().reach.ringHint}`;
   };
 
   let ground: HTMLSpanElement | undefined;
   let slot: HTMLDivElement | undefined;
-  /** The ground's width before the change, measured before the new class is drawn. */
-  let fromWidth = 0;
 
-  // A computation runs before the render effect that swaps the class, so this still sees the
-  // old shape
-  createComputed(
-    on(
-      () => props.stretched,
-      () => {
-        fromWidth = ground?.getBoundingClientRect().width ?? 0;
-      },
-      { defer: true },
-    ),
-  );
-  // An effect runs after it, on the new shape. Only a change plays: the pill that opens the app
-  // already stretched on Scrawl stands still, so the field is there the moment it opens
+  // The first half runs before the new class is drawn, so it measures the old shape; the second
+  // runs on the new one. Only a change plays: the pill that opens the app already stretched on
+  // Scrawl stands still, so the field is there the moment it opens
   createEffect(
-    on(
-      () => props.stretched,
-      (stretched) => {
-        const toWidth = ground?.getBoundingClientRect().width ?? 0;
-        if (ground && fromWidth > 0 && toWidth > 0 && fromWidth !== toWidth) {
-          playFrom(ground, { transform: `scaleX(${fromWidth / toWidth})` });
-        }
-        if (stretched && slot) {
-          playFrom(slot, { opacity: "0" });
-        }
-      },
-      { defer: true },
-    ),
+    () => ({ stretched: props.stretched, from: ground?.getBoundingClientRect().width ?? 0 }),
+    ({ stretched, from }) => {
+      const to = ground?.getBoundingClientRect().width ?? 0;
+      if (ground && from > 0 && to > 0 && from !== to) {
+        playFrom(ground, { transform: `scaleX(${from / to})` });
+      }
+      if (stretched && slot) {
+        playFrom(slot, { opacity: "0" });
+      }
+    },
+    { defer: true },
   );
 
-  onCleanup(() => props.slot?.());
+  onSettled(() => () => props.slot?.());
 
   /**
    * How high the pill reaches over the window's foot, for whatever must stand clear above it: a
@@ -214,34 +192,36 @@ export default function PlaceSwitch(props: PlaceSwitchProps): JSX.Element {
     const reach = app.getBoundingClientRect().bottom - pill.getBoundingClientRect().top;
     root.style.setProperty("--dock-top", `${Math.round(reach)}px`);
   };
-  onMount(() => {
+  onSettled(() => {
     const watch = new ResizeObserver(measure);
     if (pill) {
       watch.observe(pill);
     }
-    onCleanup(() => {
+    return () => {
       watch.disconnect();
       root.style.removeProperty("--dock-top");
-    });
+    };
   });
   createEffect(
-    on(
-      () => props.lift,
-      () => queueMicrotask(measure),
-      { defer: true },
-    ),
+    () => props.lift,
+    () => {
+      queueMicrotask(measure);
+    },
+    { defer: true },
   );
 
   return (
     <div
       ref={pill}
-      class="place-switch"
-      classList={{
-        "place-switch--stretched": props.stretched,
-        "place-switch--slim": props.slim,
-        // Over the ring's dimmed page while it stands: a slide along it picks a place
-        "place-switch--ring": ring.open(),
-      }}
+      class={[
+        "place-switch",
+        {
+          "place-switch--stretched": props.stretched,
+          "place-switch--slim": props.slim,
+          // Over the ring's dimmed page while it stands: a slide along it picks a place
+          "place-switch--ring": ring.open(),
+        },
+      ]}
       style={{ "--keyboard-lift": `${props.lift ?? 0}px` }}
       inert={props.slim}
     >
@@ -251,11 +231,13 @@ export default function PlaceSwitch(props: PlaceSwitchProps): JSX.Element {
           {(path) => (
             <button
               type="button"
-              class="place-switch-button ring-trigger"
-              classList={{
-                "place-switch-button--here": here(path),
-                "place-switch-button--aimed": ring.place()?.id === path,
-              }}
+              class={[
+                "place-switch-button ring-trigger",
+                {
+                  "place-switch-button--here": here(path),
+                  "place-switch-button--aimed": ring.place()?.id === path,
+                },
+              ]}
               title={label(path)}
               aria-label={label(path)}
               aria-current={here(path) ? "page" : undefined}
@@ -268,9 +250,9 @@ export default function PlaceSwitch(props: PlaceSwitchProps): JSX.Element {
               }}
             >
               <Icon name={MODE_ICONS[path]} size={22} />
-              <Show when={path === ROUTES.SCRAWL && (today.latest ?? 0) > 0}>
+              <Show when={path === ROUTES.SCRAWL && today() > 0}>
                 <span class="place-switch-count" aria-hidden="true">
-                  {today.latest}
+                  {today()}
                 </span>
               </Show>
             </button>

@@ -65,7 +65,7 @@ describe("reduced motion in the browser", () => {
     }
   });
 
-  // The entrance animation sits on the inner box. If reduced motion left corvu's presence
+  // The entrance animation sits on the inner box. If reduced motion left the dialog
   // waiting on it, the confirmation would never unmount after Escape
   it("opens the promote confirmation, and Escape unmounts it", async () => {
     await motion("reduce");
@@ -93,7 +93,7 @@ describe("reduced motion in the browser", () => {
     expect(getComputedStyle(element(dialog, ".promote-dialog")).animationDuration).toBe("0s");
     // The press that confirms is offered first
     await waitFor(() => expect(screen.getByRole("button", { name: "Codex にする" })).toHaveFocus());
-    // The way out is read by its own words, not by corvu's default "close"
+    // The way out is read by its own words, not by a bare "close"
     expect(screen.getByRole("button", { name: "やめる" })).toBeDefined();
 
     await userEvent.keyboard("{Escape}");

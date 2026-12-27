@@ -1,6 +1,7 @@
-import { createSignal, For, onCleanup, Show } from "solid-js";
-import type { Accessor, JSX } from "solid-js";
-import { Portal } from "solid-js/web";
+import { createSignal, flush, For, onCleanup, Show } from "solid-js";
+import { Portal } from "@solidjs/web";
+import type { Accessor } from "solid-js";
+import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
 import type { IconName } from "./Icon";
 import { t } from "../lib/i18n";
@@ -205,6 +206,8 @@ export function createRingPress(options: RingPressOptions): RingPress {
     claimStroke();
     // A tick where the device has a motor: the hold has turned into the fan
     globalThis.navigator?.vibrate?.(8);
+    // The same move that opened it goes on to ask what is under the finger
+    flush();
   };
 
   const choose = (index: number): void => {
@@ -306,7 +309,9 @@ export function createRingPress(options: RingPressOptions): RingPress {
         if (ringless() && !ring()) {
           openAt(press.start, box);
           carryFrom(at);
-        } else if (options.slideOpens && !ring() && at.y < press.start.y) {
+          return;
+        }
+        if (options.slideOpens && !ring() && at.y < press.start.y) {
           openAt(press.start, box);
         }
       }
@@ -388,11 +393,13 @@ export function createRingPress(options: RingPressOptions): RingPress {
       {(open) => (
         <Portal>
           <div
-            class="ring-layer"
-            classList={{
-              "ring-layer--carrying": carried() !== null,
-              "ring-layer--standing": standing(),
-            }}
+            class={[
+              "ring-layer",
+              {
+                "ring-layer--carrying": carried() !== null,
+                "ring-layer--standing": standing(),
+              },
+            ]}
             role="menu"
             aria-label={t().reach.ring}
             data-no-gesture
@@ -405,7 +412,7 @@ export function createRingPress(options: RingPressOptions): RingPress {
               type="button"
               class="ring-scrim"
               style={veilHole(open().spot)}
-              tabIndex={-1}
+              tabindex={-1}
               aria-label={t().common.close}
               onMouseDown={(e) => e.preventDefault()}
               onClick={close}
@@ -421,11 +428,13 @@ export function createRingPress(options: RingPressOptions): RingPress {
                     <button
                       type="button"
                       role="menuitem"
-                      class="ring-petal"
-                      classList={{
-                        "ring-petal--hover": hover() === i(),
-                        "ring-petal--left": open().layout.side === "left",
-                      }}
+                      class={[
+                        "ring-petal",
+                        {
+                          "ring-petal--hover": hover() === i(),
+                          "ring-petal--left": open().layout.side === "left",
+                        },
+                      ]}
                       style={{
                         ...pillEdge(open().layout, petal()),
                         "--from-x": `${open().origin.x - petal().x}px`,

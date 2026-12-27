@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { createRoot, createSignal } from "solid-js";
+import { landing } from "../test-landing";
 import type { NoteMeta } from "./commands";
 import { t } from "./i18n";
 import { createNoteMetaEditor } from "./note-meta-editor";
@@ -120,14 +121,14 @@ function setup(options: { active?: boolean; selected?: string } = {}): Setup {
     });
     return d;
   });
-  return {
+  return landing({
     editor,
     setActive,
     select: setSelected,
     toasts,
     refreshes: () => refreshes,
     dispose,
-  };
+  });
 }
 
 const reads = (): unknown[] =>
