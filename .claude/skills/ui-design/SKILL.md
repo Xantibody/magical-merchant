@@ -42,18 +42,32 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
 - Icons: Phosphor SVGs through `<Icon name size />`; register new names in
   `components/Icon.tsx`
 - Popovers hang from `.popover-anchor--*` fixed anchors and **close
-  themselves**: wrap the panel in `components/Popover.tsx` (corvu `Dialog`,
-  `modal={false}`) and hand `shell.togglePopover(name, e.currentTarget)` the
-  button. AppLayout has no central outside-click handler any more. Forget the
+  themselves**: wrap the panel in `components/Popover.tsx` and hand
+  `shell.togglePopover(name, e.currentTarget)` the button. AppLayout has no
+  central outside-click handler any more. Forget the
   trigger element and the popover folds on its own button — the pointerdown
   that opened it counts as "outside"
 - **Kobalte (`@kobalte/core`) only from a lazy route chunk** (`Workspace`,
   `Settings`). Its first component costs ~27 KB gzip; importing one from
-  `AppLayout` or any eager module puts that in the startup bundle. corvu is the
-  eager-side counterpart: `corvu/dialog` costs ~5 KB. An entrance animation on
-  a Kobalte or corvu panel goes on `[data-expanded]` / the inner `.popover` —
-  an ungated `animation` on the panel makes its presence logic wait forever to
-  unmount
+  `AppLayout` or any eager module puts that in the startup bundle. What an eager
+  module needs is the browser's own (`<dialog>` in `PromoteDialog.tsx`) or a few
+  lines (`Popover.tsx`). An entrance animation on a Kobalte panel goes on
+  `[data-expanded]` — an ungated `animation` on the panel makes its presence
+  logic wait forever to unmount
+- **This is Solid 2**, and what is known of Solid 1 is wrong in places:
+  - A signal reads as its **old value until the flush** after the event. What is
+    set and then decided on in the same breath goes in a plain variable
+    (`lib/sync.ts`, `note-buffer.ts`'s `written`); what is set and then measured
+    on the page needs `flush()` between, in an event handler only
+  - `createEffect(compute, apply)`: only the compute half is tracked, and apply
+    returns its own cleanup. **`onCleanup` must not write a signal** (it throws in
+    development): put it back from the effect that set it, or from `onSettled`
+  - A read that repeats is `createAside` / `createDeferred` (the old answer stays
+    until the new one lands). An async `createMemo` holds every write of that
+    moment until it lands, so it is for a read that happens once
+  - Tests press with `fireEvent` (drawn before it returns, `test-setup.ts`) and
+    drive state through `landing(…)` (`test-landing.ts`); a bare `.click()` or
+    `dispatchEvent` returns before anything is drawn
 - Toasts go through `shell.showToast(text, undo?)`; destructive actions get a
   5s undo tombstone (see Workspace.remove) rather than a confirm dialog
 - Comments in code explain _why_, in English (`just comments` rejects Japanese)
