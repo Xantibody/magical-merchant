@@ -88,8 +88,8 @@ this is what a change must not break. The code is `core/src/domain/sync/`
   CLI says so and exits 1, the app stays quiet
 - **Repair runs under that lock**, never outside it: `repair_tree` in
   `repair.rs` (temp files a crash left, the `data/timeline/` → `data/scrawl/`
-  move, malformed notes, legacy conflict copies, duplicate IDs) fires right
-  after the lock is taken and before the files are looked at, and the
+  move, legacy conflict copies, duplicate IDs) fires right after the lock is
+  taken and before the files are looked at. It moves files and rewrites none. The
   duplicate-ID pass runs again after each read of the log. A caller cannot take
   the lock on the engine's behalf — it is a flock on the engine's own
   descriptor, so the engine would then answer `busy` to itself

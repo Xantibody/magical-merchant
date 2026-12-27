@@ -201,9 +201,9 @@ first.
   CLI share it; the second one gives up with `busy`. The lock ends with the
   process that holds it, so there is never a stale one to remove.
 
-Inside the lock, before anything is compared, the repair pass rewrites malformed
-notes, moves old conflict copies out of `data/` and settles an ID that ended up
-in both `notes/` and `codex/`.
+Inside the lock, before anything is compared, the repair pass moves old conflict
+copies out of `data/` and settles an ID that ended up in both `notes/` and
+`codex/`. It moves files whole and rewrites none.
 
 ### A device that was away
 

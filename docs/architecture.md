@@ -64,7 +64,7 @@ core/src/
   domain/
     data.rs        where data/ is; each kind's directory hangs off it
     note/          file, id, kind, merge (two copies of a note), revision, row, section
-                   + create, open, list, edit, details, delete, history, conflicts, repair
+                   + create, open, list, edit, details, delete, history, conflicts
     codex/         version
                    + draft, commit, compare, restore, promote
     scrawl/        entry (one line), day (the day file), merge (two copies of a day)
@@ -152,10 +152,10 @@ Imports between things inside `domain/`:
   MCP-only CLI.
 - `note/` and `sync/` lean on each other at the file level in one direction
   each: `note/conflicts.rs` names copies with the rule file
-  `sync/conflict_copy.rs`, and `sync/repair.rs` calls the note repair and
-  relocation operations before a sync scans (`sync/log.rs` also puts the text
-  before a merge into the note's history). The naming rule stays in `sync/`
-  because day files, templates and Codex versions get conflict copies too.
+  `sync/conflict_copy.rs`, and `sync/repair.rs` calls the note's relocation
+  operations before a sync scans (`sync/log.rs` also puts the text before a
+  merge into the note's history). The naming rule stays in `sync/` because day
+  files, templates and Codex versions get conflict copies too.
 
 Names:
 
