@@ -984,6 +984,30 @@ describe("createSyncState leaving the app", () => {
     next.dispose();
   });
 
+  // The keyring can take its time at launch. A round started meanwhile would end before
+  // anyone listens, and the dot would say "syncing" from then on
+  it("starts no round for a network that comes back before it can hear one end", async () => {
+    localStorage.setItem("sync-unsent", "1");
+    config.sync_on_start = false;
+    const answer = Promise.withResolvers<boolean>();
+    handlers.has_sync_key = () => answer.promise;
+    const { state, dispose } = mount();
+    await vi.waitFor(() => {
+      expect(calls).toContain("has_sync_key");
+    });
+
+    globalThis.dispatchEvent(new Event("online"));
+    expect(syncStarts()).toBe(0);
+
+    answer.resolve(true);
+    await vi.waitFor(() => {
+      expect(syncStarts()).toBe(1);
+    });
+    await finishRound();
+    expect(state.status()).toBe("success");
+    dispose();
+  });
+
   it("starts clean once everything was sent", async () => {
     const { state, dispose } = await mountSettled();
     config.sync_on_start = false;

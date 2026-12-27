@@ -344,7 +344,6 @@ export function createSyncState(onSynced: () => void): SyncState {
       void syncNow();
     }
   };
-  globalThis.addEventListener("online", online);
 
   onMount(async () => {
     await checkReadiness();
@@ -400,6 +399,7 @@ export function createSyncState(onSynced: () => void): SyncState {
       }),
     );
     // Only now: a round started before the listeners are in place could end unheard
+    globalThis.addEventListener("online", online);
     syncIfAsked();
   });
 
