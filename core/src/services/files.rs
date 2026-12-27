@@ -392,12 +392,8 @@ static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 /// It does not go as far as fsync against power loss: an fsync on every save trades
 /// against battery on mobile. What is prevented here is corruption from process death.
 pub fn write_atomic<C: AsRef<[u8]>>(path: &Path, contents: C) -> Result<(), CoreError> {
-    let dir = match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent,
-        _ => Path::new("."),
-    };
     let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-    let tmp = dir.join(format!("{TEMP_PREFIX}{}-{seq}", std::process::id()));
+    let tmp = path.with_file_name(format!("{TEMP_PREFIX}{}-{seq}", std::process::id()));
 
     fs::write(&tmp, contents)?;
     fs::rename(&tmp, path).inspect_err(|_| {
