@@ -15,13 +15,16 @@ use crate::utils::error::CoreError;
 /// The current draft is committed first as a [`BEFORE_RESTORE`] version, so the restore itself can
 /// be undone. The write takes the same path as `update_note`: a stale `expected` gives
 /// [`CoreError::Stale`] and writes nothing (and commits nothing).
-pub fn restore_note_version(
+pub fn restore_note_version<F>(
     base_dir: &Path,
     filename: &NoteFilename,
     id: &str,
-    context: &Context,
+    context: F,
     expected: Option<&Revision>,
-) -> Result<Revision, CoreError> {
+) -> Result<Revision, CoreError>
+where
+    F: FnOnce() -> Context,
+{
     let restored = read_note_version(base_dir, filename, id)?;
     if let Some(expected) = expected {
         let current = Revision::of(&read_body(base_dir, filename)?);
@@ -58,14 +61,14 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let filename = note(tmp.path(), "before");
         let version = commit_note_version(tmp.path(), &filename, None).unwrap();
-        update_note(tmp.path(), &filename, "after", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "after", Context::default, None).unwrap();
         let read = Revision::of("after");
 
         let revision = restore_note_version(
             tmp.path(),
             &filename,
             &version.id,
-            &Context::default(),
+            Context::default,
             Some(&read),
         )
         .unwrap();
@@ -89,14 +92,14 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let filename = note(tmp.path(), "before");
         let version = commit_note_version(tmp.path(), &filename, None).unwrap();
-        update_note(tmp.path(), &filename, "after", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "after", Context::default, None).unwrap();
         let stale = Revision::of("something else");
 
         let err = restore_note_version(
             tmp.path(),
             &filename,
             &version.id,
-            &Context::default(),
+            Context::default,
             Some(&stale),
         )
         .unwrap_err();

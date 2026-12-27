@@ -72,9 +72,9 @@ pub(crate) fn update_draft<R: Runtime>(
 ) -> Result<String, CommandError> {
     let base_dir = app_base_dir(&handle)?;
     let filename = NoteFilename::parse(&filename)?;
-    let context = probe_with_client(client, core_location::latest);
+    let context = || probe_with_client(client, core_location::latest);
     let expected = Revision::from(revision);
-    magical_merchant_core::update_note(&base_dir, &filename, &body, &context, Some(&expected))
+    magical_merchant_core::update_note(&base_dir, &filename, &body, context, Some(&expected))
         .map(|r| r.to_string())
         .map_err(CommandError::from)
 }

@@ -128,14 +128,17 @@ pub(crate) fn format_note_markdown(
 /// `expected` is the fingerprint of the body as read. If it differs from the
 /// current body, someone wrote first; writing over it silently loses their edit, so
 /// the rewrite is refused as [`CoreError::Stale`] under `name`.
-pub(crate) fn rewrite(
+pub(crate) fn rewrite<F>(
     existing: &str,
     body: &str,
-    context: &Context,
+    context: F,
     expected: Option<&Revision>,
     now: Stamp,
     name: &str,
-) -> Result<String, CoreError> {
+) -> Result<String, CoreError>
+where
+    F: FnOnce() -> Context,
+{
     if let Some(expected) = expected {
         let current = Revision::of(frontmatter::strip(existing));
         if current != *expected {
@@ -151,7 +154,7 @@ pub(crate) fn rewrite(
         // written. Only a file with no delimiter at all gets here: an unclosed
         // delimiter is a record that is broken, and rebuilding it loses the lines below
         Err(_) if frontmatter::is_plain_markdown(existing) => NoteFrontmatter {
-            context: Some(context.clone()),
+            context: Some(context()),
             ..NoteFrontmatter::new(now)
         },
         Err(e) => return Err(e),
@@ -566,7 +569,7 @@ mod tests {
         rewrite(
             existing,
             "new body",
-            &editing_device(),
+            editing_device,
             expected,
             now(),
             "20260320_143045.md",

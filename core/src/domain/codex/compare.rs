@@ -146,7 +146,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let filename = note(tmp.path(), "one");
         let first = commit_note_version(tmp.path(), &filename, None).unwrap();
-        update_note(tmp.path(), &filename, "two", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "two", Context::default, None).unwrap();
 
         let second = commit_note_version(tmp.path(), &filename, None).unwrap();
 
@@ -178,7 +178,7 @@ mod tests {
             tmp.path(),
             &filename,
             "a\nB\nc\nd\n",
-            &Context::default(),
+            Context::default,
             None,
         )
         .unwrap();
@@ -198,7 +198,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let filename = note(tmp.path(), "x\n");
         let old = commit_note_version(tmp.path(), &filename, None).unwrap();
-        update_note(tmp.path(), &filename, "y\n", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "y\n", Context::default, None).unwrap();
         let new = commit_note_version(tmp.path(), &filename, None).unwrap();
 
         let diff = diff_note_versions(tmp.path(), &filename, &old.id, Some(&new.id)).unwrap();
@@ -215,7 +215,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let filename = note(tmp.path(), "one");
         commit_note_version(tmp.path(), &filename, None).unwrap();
-        update_note(tmp.path(), &filename, "two", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "two", Context::default, None).unwrap();
 
         assert_eq!(
             note_version_status(tmp.path(), &filename).unwrap(),
@@ -264,7 +264,7 @@ mod tests {
             tmp.path(),
             &filename,
             "one and more",
-            &Context::default(),
+            Context::default,
             None,
         )
         .unwrap();
@@ -272,7 +272,7 @@ mod tests {
         let status = note_version_status(tmp.path(), &filename).unwrap();
         assert_eq!(status.bytes_delta, 9, "12 バイトから 3 バイトを引いた差");
 
-        update_note(tmp.path(), &filename, "o", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "o", Context::default, None).unwrap();
         assert_eq!(
             note_version_status(tmp.path(), &filename)
                 .unwrap()

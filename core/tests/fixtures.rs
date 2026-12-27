@@ -219,7 +219,7 @@ fn the_fixtures_can_be_written_to() {
         dir.path(),
         &filename(&note.filename),
         &format!("{}\n\nAnd a line written later.\n", body.trim_end()),
-        &context,
+        || context,
         Some(&revision),
     )
     .expect("the note takes an edit");

@@ -186,7 +186,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let filename = note(tmp.path(), "one");
         let first = commit_note_version(tmp.path(), &filename, None).unwrap();
-        update_note(tmp.path(), &filename, "two", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "two", Context::default, None).unwrap();
         let second = commit_note_version(tmp.path(), &filename, None).unwrap();
 
         delete_note_version(tmp.path(), &filename, &second.id).unwrap();

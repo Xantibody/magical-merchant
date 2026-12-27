@@ -266,7 +266,7 @@ mod tests {
         let codex_path = tmp.path().join("data/codex").join(filename.as_str());
 
         let snap = snapshot_note(tmp.path(), &filename).unwrap().unwrap();
-        update_note(tmp.path(), &filename, "after", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "after", Context::default, None).unwrap();
         restore_note(tmp.path(), &filename, &snap.id, None).unwrap();
 
         assert_eq!(
@@ -318,7 +318,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let (_, filename) = note(tmp.path(), "before");
         let snap = snapshot_note(tmp.path(), &filename).unwrap().unwrap();
-        update_note(tmp.path(), &filename, "after", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "after", Context::default, None).unwrap();
 
         let restored = restore_note(tmp.path(), &filename, &snap.id, None).unwrap();
         let undo = restored.snapshot.unwrap();
@@ -364,11 +364,11 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let (_, filename) = note(tmp.path(), "first");
         let snap = snapshot_note(tmp.path(), &filename).unwrap().unwrap();
-        update_note(tmp.path(), &filename, "second", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "second", Context::default, None).unwrap();
         // This is what the agent read
         let read = Revision::of("second");
         // The app typed after the read
-        update_note(tmp.path(), &filename, "third", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "third", Context::default, None).unwrap();
 
         let result = restore_note(tmp.path(), &filename, &snap.id, Some(&read));
 
@@ -391,7 +391,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let (_, filename) = note(tmp.path(), "first");
         let snap = snapshot_note(tmp.path(), &filename).unwrap().unwrap();
-        update_note(tmp.path(), &filename, "second", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "second", Context::default, None).unwrap();
 
         let undo = restore_note(
             tmp.path(),
@@ -421,7 +421,7 @@ mod tests {
         let (_, filename) = note(tmp.path(), "one");
 
         let first = snapshot_note(tmp.path(), &filename).unwrap().unwrap();
-        update_note(tmp.path(), &filename, "two", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "two", Context::default, None).unwrap();
         let second = snapshot_note(tmp.path(), &filename).unwrap().unwrap();
 
         assert_ne!(first.id, second.id);
@@ -606,7 +606,7 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let (path, filename) = note(tmp.path(), "before");
         let snap = snapshot_note(tmp.path(), &filename).unwrap().unwrap();
-        update_note(tmp.path(), &filename, "after", &Context::default(), None).unwrap();
+        update_note(tmp.path(), &filename, "after", Context::default, None).unwrap();
 
         restore_note(tmp.path(), &filename, &snap.id, None).unwrap();
 

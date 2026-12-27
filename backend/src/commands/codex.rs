@@ -81,17 +81,11 @@ pub(crate) fn restore_note_version<R: Runtime>(
 ) -> Result<String, CommandError> {
     let base_dir = app_base_dir(&handle)?;
     let filename = NoteFilename::parse(&filename)?;
-    let context = probe_with_client(client, core_location::latest);
+    let context = || probe_with_client(client, core_location::latest);
     let expected = Revision::from(revision);
-    magical_merchant_core::restore_note_version(
-        &base_dir,
-        &filename,
-        &id,
-        &context,
-        Some(&expected),
-    )
-    .map(|r| r.to_string())
-    .map_err(CommandError::from)
+    magical_merchant_core::restore_note_version(&base_dir, &filename, &id, context, Some(&expected))
+        .map(|r| r.to_string())
+        .map_err(CommandError::from)
 }
 
 /// The "undo" right after a commit. It only deletes the version file and does not

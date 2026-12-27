@@ -30,13 +30,19 @@ use crate::utils::error::CoreError;
 /// the body of an existing note; creation happens only in the `create` family.
 /// If it could write, a deleted note or one moved to Codex would come back to
 /// life in its old directory through a late save from a screen still open.
-pub fn update_note(
+///
+/// `context` is asked for only when the file has no record yet. Asking the OS takes tens of
+/// milliseconds on macOS, and the writing screen saves every time the typing pauses.
+pub fn update_note<F>(
     base_dir: &Path,
     filename: &NoteFilename,
     body: &str,
-    context: &Context,
+    context: F,
     expected: Option<&Revision>,
-) -> Result<Revision, CoreError> {
+) -> Result<Revision, CoreError>
+where
+    F: FnOnce() -> Context,
+{
     let (_, file_path) = locate_note(base_dir, filename)?;
     // A file that cannot be read as text is refused for the same reason on every
     // rewrite or re-read. Folded into `Io`, the caller cannot tell it from a transient
@@ -100,7 +106,7 @@ mod tests {
     }
 
     fn save(tmp: &TempDir, filename: &NoteFilename, body: &str) -> Result<Revision, CoreError> {
-        update_note(tmp.path(), filename, body, &mock_context(), None)
+        update_note(tmp.path(), filename, body, mock_context, None)
     }
 
     /// A note placed by hand under `data/notes/` with this exact content.
@@ -158,7 +164,7 @@ mod tests {
         let read = Revision::of(&body_of(&tmp, &filename));
         save(&tmp, &filename, "someone else").unwrap();
 
-        let result = update_note(tmp.path(), &filename, "mine", &mock_context(), Some(&read));
+        let result = update_note(tmp.path(), &filename, "mine", mock_context, Some(&read));
 
         assert!(matches!(result, Err(CoreError::Stale(ref name)) if name == filename.as_str()));
         assert_eq!(body_of(&tmp, &filename), "someone else");
@@ -170,13 +176,12 @@ mod tests {
         let filename = draft(&tmp, "original", &[]);
         let read = Revision::of(&body_of(&tmp, &filename));
 
-        let next =
-            update_note(tmp.path(), &filename, "mine", &mock_context(), Some(&read)).unwrap();
+        let next = update_note(tmp.path(), &filename, "mine", mock_context, Some(&read)).unwrap();
 
         assert_eq!(body_of(&tmp, &filename), "mine");
         assert_eq!(next, Revision::of("mine"));
         // The returned revision lets the next write go through
-        update_note(tmp.path(), &filename, "again", &mock_context(), Some(&next)).unwrap();
+        update_note(tmp.path(), &filename, "again", mock_context, Some(&next)).unwrap();
         assert_eq!(body_of(&tmp, &filename), "again");
     }
 
@@ -284,7 +289,7 @@ mod tests {
         let read = Revision::of(&body_of(&tmp, &filename));
         update_note_view(tmp.path(), &filename, Some("mindmap")).unwrap();
 
-        update_note(tmp.path(), &filename, "mine", &mock_context(), Some(&read)).unwrap();
+        update_note(tmp.path(), &filename, "mine", mock_context, Some(&read)).unwrap();
 
         let meta = read_note_meta(tmp.path(), &filename).unwrap();
         assert_eq!(meta.view, Some("mindmap".to_string()));
@@ -322,18 +327,36 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         let filename = draft(&tmp, "original", &[]);
 
-        let other_device = Context {
+        let other_device = || Context {
             battery: Some(1),
             is_charging: Some(true),
             ..Context::default()
         };
-        update_note(tmp.path(), &filename, "updated", &other_device, None).unwrap();
+        update_note(tmp.path(), &filename, "updated", other_device, None).unwrap();
 
         let updated = fs::read_to_string(path_of(&tmp, &filename)).unwrap();
         let (fm, _) = frontmatter::parse::<NoteFrontmatter>(&updated).unwrap();
         let ctx = fm.context.unwrap();
         assert_eq!(ctx.battery, Some(50));
         assert_eq!(ctx.is_charging, Some(false));
+    }
+
+    /// The record already says which device wrote the note, so the device is not asked again.
+    #[test]
+    fn update_note_does_not_ask_for_a_context_it_would_drop() {
+        let tmp = TempDir::new().unwrap();
+        let filename = draft(&tmp, "original", &[]);
+
+        update_note(
+            tmp.path(),
+            &filename,
+            "updated",
+            || panic!("asked for the context"),
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(body_of(&tmp, &filename), "updated");
     }
 
     /// Editing a note tagged back when the tag field was used must not lose its category.
