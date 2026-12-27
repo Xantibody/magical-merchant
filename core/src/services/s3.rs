@@ -1,5 +1,5 @@
-//! An S3-compatible bucket, reached with a key of its own. It reads and writes objects,
-//! nothing else; what they mean is the caller's.
+//! An S3-compatible bucket, reached with a key of its own. It reads, lists and writes
+//! objects, nothing else; what they mean is the caller's.
 //!
 //! The `reqwest::Client` is received, not built here: Android alone has to build it with a
 //! TLS setup of its own, and that decision can only live on the app side.
@@ -7,6 +7,7 @@
 use std::time::Duration;
 
 use reqwest::StatusCode;
+use rusty_s3::actions::ListObjectsV2;
 use rusty_s3::{Credentials, S3Action, UrlStyle};
 
 use crate::utils::error::{SyncError, describe};
@@ -81,6 +82,34 @@ impl Bucket {
             return Ok(None);
         }
         Err(refusal(status, &body))
+    }
+
+    /// Every name under `prefix` that sorts after `after`, in order.
+    pub async fn list(&self, prefix: &str, after: &str) -> Result<Vec<String>, SyncError> {
+        let mut names = Vec::new();
+        let mut rest: Option<String> = None;
+        loop {
+            let mut action = self.address.list_objects_v2(Some(&self.key));
+            action.with_prefix(prefix);
+            action.with_start_after(after);
+            if let Some(token) = &rest {
+                action.with_continuation_token(token);
+            }
+            let request = self.http.get(action.sign(SIGNATURE_LIFE));
+            let answer = self.send(request).await?;
+            let status = answer.status();
+            let body = answer.text().await.map_err(network_error)?;
+            if !status.is_success() {
+                return Err(refusal(status, &body));
+            }
+            let page = ListObjectsV2::parse_response(&body)
+                .map_err(|e| SyncError::other(format!("Not a list of objects: {e}")))?;
+            names.extend(page.contents.into_iter().map(|object| object.key));
+            rest = page.next_continuation_token;
+            if rest.is_none() {
+                return Ok(names);
+            }
+        }
     }
 
     /// Writes an object that does not exist yet. `false`, with nothing written, when the name
@@ -202,6 +231,28 @@ mod tests {
         assert_eq!(
             bucket.get("log/0000000001").await.unwrap(),
             Some(b"one".to_vec())
+        );
+    }
+
+    /// A bucket answers with a thousand names at a time.
+    #[tokio::test]
+    async fn a_list_goes_on_past_the_first_page_and_starts_after_a_name() {
+        let server = TestBucket::start().await;
+        let bucket = open(&server.endpoint, SECRET).unwrap();
+        let log = server.objects().as_ref().join("log");
+        std::fs::create_dir(&log).unwrap();
+        for number in 1..=1_205 {
+            std::fs::write(log.join(format!("{number:010}")), "").unwrap();
+        }
+        bucket.create("other/1", Vec::new()).await.unwrap();
+
+        let names = bucket.list("log/", "log/0000000003").await.unwrap();
+
+        let expected: Vec<String> = (4..=1_205).map(|n| format!("log/{n:010}")).collect();
+        assert_eq!(names, expected);
+        assert_eq!(
+            bucket.list("log/", "log/0000001205").await.unwrap(),
+            Vec::<String>::new()
         );
     }
 
