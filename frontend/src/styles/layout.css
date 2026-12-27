@@ -38,6 +38,46 @@
   position: relative;
 }
 
+/* A page that could not be drawn, in the place it would have had */
+.page-error {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: var(--size-3);
+  text-align: center;
+}
+
+.page-error-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* A reason can be a path, which has nowhere to break of its own */
+.page-error-reason {
+  margin: 0;
+  max-width: 480px;
+  font-size: 13px;
+  color: var(--app-text-muted);
+  overflow-wrap: anywhere;
+}
+
+.page-error-retry {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 20px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-input-bg);
+  color: var(--app-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
 /* ---------------- hit areas on a phone ---------------- */
 
 /* A finger needs 44px (ui-design skill). These controls are drawn smaller than that on

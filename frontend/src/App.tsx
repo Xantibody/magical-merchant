@@ -1,7 +1,8 @@
-import { lazy, Loading } from "solid-js";
+import { lazy } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { createRouter } from "@solidjs/router";
 import AppLayout from "./layouts/AppLayout";
+import PageBoundary from "./components/PageBoundary";
 import Scrawl from "./views/Scrawl";
 import { ROUTES } from "./lib/routes";
 
@@ -50,9 +51,7 @@ export default function App(): JSX.Element {
     <Router>
       {(props) => (
         <AppLayout>
-          {/* The chrome is up while the first screen's chunk loads. A move from one screen to
-              another keeps the old one until the new one is there */}
-          <Loading>{props.children}</Loading>
+          <PageBoundary>{props.children}</PageBoundary>
         </AppLayout>
       )}
     </Router>
