@@ -21,6 +21,7 @@ const TODAY = isoOf(NOW);
 const LONG_AGO = isoOf(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - 60));
 
 const NOTE_FILE = "20260919_101500.md";
+const CODEX_FILE = "20260720_090000.md";
 
 const HITS = [
   {
@@ -50,7 +51,7 @@ const HITS = [
     title: "見取り図",
     snippet: "面は 3 つ",
     date: LONG_AGO,
-    filename: "20260720_090000.md",
+    filename: CODEX_FILE,
     index: null,
     tags: ["design", "perf"],
     match_start: null,
@@ -80,6 +81,8 @@ function manyHits(count: number): typeof HITS {
 let scans: number;
 /** What `browse_all` answers. The three records above unless a test needs a long list. */
 let served: typeof HITS;
+/** Bodies that arrive when the test says so, by filename. */
+const held = new Map<unknown, Promise<unknown>>();
 
 const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   browse_all: () => {
@@ -90,10 +93,11 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
     '- [08:00:00] 起きた {"os":"macos"}',
     '- [08:15:00] 朝ラン 5km #run {"os":"android","os_version":"16"}',
   ],
-  read_note: () => ({
-    body: "# レールの設計\n\nヘッダを畳んで柱にする。\n\n## 決めたこと\n\n- **柱**は 48px\n- 詳しくは [[20260720_090000]]",
-    revision: "r1",
-  }),
+  read_note: ({ filename }) =>
+    held.get(filename) ?? {
+      body: "# レールの設計\n\nヘッダを畳んで柱にする。\n\n## 決めたこと\n\n- **柱**は 48px\n- 詳しくは [[20260720_090000]]",
+      revision: "r1",
+    },
   read_note_meta: () => ({
     time: "2026-09-19T10:15:00+09:00",
     tags: ["design"],
@@ -168,6 +172,10 @@ function clickRow(title: string): void {
   fireEvent.click(label.parentElement);
 }
 
+/** The heading of the record shown on the right. */
+const previewTitle = (): string | undefined =>
+  document.querySelector(".browse-preview-title")?.textContent;
+
 const group = (name: string): HTMLElement => screen.getByRole("group", { name });
 
 const chipTexts = (name: string): string[] =>
@@ -208,6 +216,7 @@ async function setup(): Promise<void> {
 }
 
 function teardown(): void {
+  held.clear();
   cleanup();
   clearMocks();
   document.body.innerHTML = "";
@@ -320,6 +329,26 @@ describe("Browse › 選んだ 1 件", () => {
     clickRow("レールの設計");
 
     expect(activeTitles()).toStrictEqual(["レールの設計"]);
+  });
+
+  // A title over another record's body reads as that record's. The row alone answers at once
+  it("changes the whole record at once, when it has been read", async () => {
+    const codex = Promise.withResolvers<unknown>();
+    held.set(CODEX_FILE, codex.promise);
+    await openBrowse();
+    clickRow("レールの設計");
+    await screen.findByText("決めたこと");
+
+    clickRow("見取り図");
+
+    expect(activeTitles()).toStrictEqual(["見取り図"]);
+    expect(previewTitle()).toBe("レールの設計");
+    expect(screen.getByText("決めたこと")).toBeDefined();
+
+    codex.resolve({ body: "# 見取り図\n\n面は 3 つある。", revision: "r1" });
+    await screen.findByText("面は 3 つある。");
+    expect(previewTitle()).toBe("見取り図");
+    expect(screen.queryByText("決めたこと")).toBeNull();
   });
 
   it("reads the whole body, the time and the device of the row it is given", async () => {

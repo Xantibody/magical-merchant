@@ -109,6 +109,11 @@ async function loadDetail(hit: SearchHit): Promise<HitDetail> {
   }
 }
 
+/** A record with its details, so what is drawn of the two is always of one record. */
+async function readRecord(hit: SearchHit): Promise<{ hit: SearchHit; detail: HitDetail }> {
+  return { hit, detail: await loadDetail(hit) };
+}
+
 /**
  * The Browse screen: narrow by kind / tag / period. **It has no text search.** That
  * is the job of Cmd+K; this screen takes the other case, reaching a record without
@@ -208,13 +213,6 @@ export default function Browse(): JSX.Element {
     const id = selectedId();
     return shown().find((hit) => hitId(hit) === id) ?? shown()[0] ?? null;
   });
-  const detail = createDeferred<HitDetail | undefined>(
-    () => {
-      const hit = selected();
-      return hit ? loadDetail(hit) : undefined;
-    },
-    { loadingValue: undefined },
-  );
 
   /**
    * The table that resolves `[[ID]]` to a title, the same one the note's own view reads. The scan
@@ -245,6 +243,18 @@ export default function Browse(): JSX.Element {
 
   /** The row shown on the right. A phone has no right, so it marks none. */
   const shownBeside = createMemo(() => (twoPane() ? selected() : null));
+  /**
+   * The record in the right column, a step behind the row: the one before it stands, title and
+   * all, until this one has been read. Taken from the row, the new title would stand over the
+   * old body meanwhile.
+   */
+  const beside = createDeferred<{ hit: SearchHit; detail: HitDetail } | undefined>(
+    () => {
+      const hit = shownBeside();
+      return hit ? readRecord(hit) : undefined;
+    },
+    { loadingValue: undefined },
+  );
 
   /** Opens what was found. A note is pointed at by the route as that one note, a Scrawl entry as its day. */
   const open = (hit: SearchHit): void => {
@@ -384,17 +394,17 @@ export default function Browse(): JSX.Element {
           </Show>
         </div>
 
-        <Show when={shownBeside()} keyed>
-          {(hit) => (
+        <Show when={beside()} keyed>
+          {({ hit, detail }) => (
             <article class="browse-preview">
               <div class="browse-preview-meta">
                 <Icon name={HIT_ICONS[hit.kind]} size={14} />
                 <span>{MODE_LABELS[HIT_ROUTES[hit.kind]]}</span>
-                <Show when={detail()?.at}>
+                <Show when={detail.at}>
                   <span class="browse-dot" aria-hidden="true">
                     ·
                   </span>
-                  <span>{detail()?.at}</span>
+                  <span>{detail.at}</span>
                 </Show>
                 <Show when={hit.tags.length}>
                   <span class="browse-dot" aria-hidden="true">
@@ -404,7 +414,7 @@ export default function Browse(): JSX.Element {
                     {hit.tags.map((tag) => `#${tag}`).join(" ")}
                   </span>
                 </Show>
-                <Show when={detail()?.device}>
+                <Show when={detail.device}>
                   {(device) => (
                     <span class="browse-preview-device">
                       <Icon name={device().icon} size={12} />
@@ -420,7 +430,7 @@ export default function Browse(): JSX.Element {
               {/* Drawn by the same renderer as a read-only note, so a heading, a list or a
                   diagram looks here as it does there, not as the stored Markdown */}
               <Show
-                when={detail()?.body}
+                when={detail.body}
                 fallback={<p class="browse-preview-empty">{t().browse.noBody}</p>}
               >
                 {(body) => (
