@@ -111,7 +111,7 @@ let
   # What wrapGAppsHook3 gives the packaged app, for `just dev`. Without the
   # schemas GTK3 leaves gtk-xft-dpi at -1 on Wayland, WebKitGTK takes that as
   # the scale, and the page lays out at devicePixelRatio -1/96. Without
-  # glib-networking the webview has no TLS, so the sign-in page cannot load
+  # glib-networking the webview has no TLS, so a picture on the web cannot load
   linuxWebviewHook = lib.optionalString pkgs.stdenv.hostPlatform.isLinux ''
     export XDG_DATA_DIRS="${
       lib.concatMapStringsSep ":" pkgs.glib.getSchemaDataDirPath [

@@ -35,7 +35,7 @@ pub fn delete_scrawl_entry(
 /// the same day is written between `read_raw` -> `expect_same_entry` -> write, the old
 /// `DayLog` is checked and written back, and the record that slipped in is lost.
 /// Closing this needs everyone who writes this day file to take one lock:
-/// `save_scrawl_entry`, and the sync's `write_under` / `delete_local_file`.
+/// `save_scrawl_entry`, and the sync's `take` (`sync/log.rs`).
 // AIDEV-NOTE: read -> compare -> write is not atomic. Reusing SyncLock was rejected because capture fails with busy; exclusion is a separate PR
 fn rewrite<F>(base_dir: &Path, date: Day, edit: F) -> Result<(), CoreError>
 where

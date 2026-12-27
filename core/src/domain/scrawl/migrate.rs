@@ -1,11 +1,10 @@
 //! A one-time repair that moves `data/timeline/` to `data/scrawl/`.
 //!
 //! The surface is named Scrawl, but its directory alone kept the pre-rename `timeline`.
-//! The name on disk is the sync key as is, so moving it looks to the other devices like
-//! "`timeline/*` disappeared and `scrawl/*` appeared": the diff becomes `UploadNew` and
-//! `DeleteRemote`, and one sync carries it over in full (`sync/diff.rs`).
+//! The name on disk is the sync key as is, so a day that went out under the old one would
+//! reach every other device as a second Scrawl beside the first.
 //!
-//! Call it before the scan: inside the sync lock (`repair_tree` in `sync/run.rs`), at app
+//! Call it before the scan: inside the sync lock (`repair_tree` in `sync/repair.rs`), at app
 //! start, on the widget's read, and on every capture (`save_scrawl_entry`). Called later,
 //! the scan would see a tree halfway through the rename.
 //!
