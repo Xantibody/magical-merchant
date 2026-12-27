@@ -4,6 +4,7 @@ import type { JSX } from "@solidjs/web";
 import { NO_FILTER } from "./browse";
 import type { BrowseFilter } from "./browse";
 import type { NoteKind } from "./commands";
+import type { NoteItem, ScrawlDays } from "./items";
 import type { PaletteScope } from "./search-scope";
 import { createLeaveHandlers } from "./leave";
 import type { LeaveHandlers } from "./leave";
@@ -80,6 +81,16 @@ interface SearchSeed {
   tags?: string[];
   /** Called to go somewhere rather than to type: a phone's keyboard stays down. */
   places?: boolean;
+}
+
+/**
+ * What the lists read last, held while another screen is up. Coming back draws it at once and
+ * the reread lands over it: an empty page filling up on every visit read as a different screen
+ * each time.
+ */
+interface Kept {
+  scrawl?: ScrawlDays;
+  notes?: NoteItem[];
 }
 
 /** Only one popover can be open at a time. */
@@ -209,6 +220,7 @@ export interface Shell {
   toast: Accessor<Toast | null>;
   showToast: (message: string, undo?: () => void, detail?: string) => void;
   dismissToast: () => void;
+  kept: Kept;
   /** The signal to reread the data. When it increases, everything is fetched again. */
   dataVersion: Accessor<number>;
   refreshData: () => void;
@@ -322,6 +334,7 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
       clearToastTimer();
       setToast(null);
     },
+    kept: {},
     dataVersion,
     refreshData: () => setDataVersion((v) => v + 1),
     onLeave: leaveHandlers.register,

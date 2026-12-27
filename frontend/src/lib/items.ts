@@ -34,6 +34,13 @@ export interface NoteItem {
   template?: string;
 }
 
+/** The journal as it is read: the records of the days loaded, and every date that has one. */
+export interface ScrawlDays {
+  items: ScrawlItem[];
+  /** Newest first. */
+  dates: string[];
+}
+
 export type Item = ScrawlItem | NoteItem;
 
 export interface ItemGroup {

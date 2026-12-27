@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, within, waitFor } from "@solidjs/testing-library";
 import { mockIPC, mockWindows, clearMocks } from "@tauri-apps/api/mocks";
 import { page } from "vitest/browser";
-import { useLocation } from "@solidjs/router";
+import { useLocation, useNavigate } from "@solidjs/router";
 import { Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ShellProvider, useShell } from "../lib/shell";
@@ -59,6 +59,10 @@ let captureFailure: Error | undefined;
 /** What `list_notes` returns. Each test starts with none. */
 let notes: Record<string, unknown>[];
 
+/** Stand-ins for the two reads of the first screen, to hold one back or fail it. */
+let readDays: (() => Promise<unknown>) | undefined;
+let listNotes: (() => Promise<unknown>) | undefined;
+
 /** The commands called, in order. This is how the number of trips to the core is counted. */
 let calls: string[];
 
@@ -71,6 +75,9 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   read_scrawl_by_date: ({ date }) => days[String(date)] ?? [],
   // The same pick as core: the newest `recent` days and the ones named, newest first, once each
   read_scrawl_days: ({ recent, extra }) => {
+    if (readDays) {
+      return readDays();
+    }
     const wanted = [...new Set([...DATES.slice(0, Number(recent)), ...(extra as string[])])];
     return {
       dates: DATES,
@@ -79,7 +86,7 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
         .map((date) => ({ date, entries: days[date] ?? [] })),
     };
   },
-  list_notes: () => notes,
+  list_notes: () => (listNotes ? listNotes() : notes),
   // It appends, so it becomes the newest record of that day
   save_quick_capture: ({ text }) => {
     if (captureFailure) {
@@ -110,9 +117,11 @@ function ShellHandle(): null {
 
 /** The current location, used to see where pressing a chip leads. */
 let location: ReturnType<typeof useLocation>;
+let navigate: ReturnType<typeof useNavigate>;
 
 function RouterRoot(props: { children?: JSX.Element }): JSX.Element {
   location = useLocation();
+  navigate = useNavigate();
   return <>{props.children}</>;
 }
 
@@ -157,6 +166,23 @@ function mountScrawl(phone: boolean): void {
   ));
 }
 
+/** Two frames on: whatever has arrived has been drawn. */
+async function drawn(): Promise<void> {
+  const painted = Promise.withResolvers<number>();
+  requestAnimationFrame(() => requestAnimationFrame(painted.resolve));
+  await painted.promise;
+}
+
+/** A Note written today, as `list_notes` hands it over. */
+const noteOf = (title: string): Record<string, unknown> => ({
+  kind: "note",
+  filename: "20260101_090000.md",
+  path: "",
+  time: `${TODAY}T09:30:00+09:00`,
+  preview: `# ${title}`,
+  tags: [],
+});
+
 /** Wait until the list arrives. */
 async function openScrawl(phone = false): Promise<void> {
   mountScrawl(phone);
@@ -171,6 +197,8 @@ async function setupScrawl(): Promise<void> {
   localStorage.clear();
   days = structuredClone(DAYS);
   notes = [];
+  readDays = undefined;
+  listNotes = undefined;
   captureFailure = undefined;
   calls = [];
   mockWindows("main");
@@ -202,6 +230,47 @@ describe("Scrawl › 読み込み", () => {
     expect(countOf("read_scrawl_days")).toBe(1);
     expect(countOf("list_scrawl_dates")).toBe(0);
     expect(countOf("read_scrawl_by_date")).toBe(0);
+  });
+
+  // The Notes come from a second read. Drawn as each arrived, a Note cut in between rows
+  // already being read and pushed every day below it down
+  it("draws nothing until the records and the Notes are both here", async () => {
+    const late = Promise.withResolvers<Record<string, unknown>[]>();
+    listNotes = () => late.promise;
+    mountScrawl(true);
+    await waitFor(() => expect(countOf("list_notes")).toBe(1));
+    // The records have landed by now, and the page has had its turn to draw them
+    await drawn();
+
+    expect(document.querySelector(".entry")).toBeNull();
+    expect(screen.queryByText("今日はまだ何も記録していません。")).toBeNull();
+
+    late.resolve([noteOf("混ざる Note")]);
+    await screen.findByText("混ざる Note");
+    expect(screen.getByText("ベガのラッシュ止まらん")).not.toBeNull();
+  });
+
+  it("draws the records alone when the Notes cannot be read", async () => {
+    listNotes = () => Promise.reject(new Error("unreadable"));
+    await openScrawl();
+
+    expect(document.querySelector(".entry--note")).toBeNull();
+  });
+
+  it("comes back as it was left, before anything is read again", async () => {
+    notes = [noteOf("混ざる Note")];
+    await openScrawl();
+    navigate("/notes");
+    await screen.findByText("NOTES");
+    const never = Promise.withResolvers<never>();
+    readDays = () => never.promise;
+    listNotes = () => never.promise;
+
+    navigate("/");
+    await waitFor(() => expect(document.querySelector(".scrawl")).not.toBeNull());
+
+    expect(screen.getByText("ベガのラッシュ止まらん")).not.toBeNull();
+    expect(screen.getByText("混ざる Note")).not.toBeNull();
   });
 
   // dataVersion rises on every return to the window, and the journal is reread each time

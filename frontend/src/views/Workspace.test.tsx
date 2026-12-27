@@ -156,6 +156,9 @@ const BODY_T = `# ${TITLE_T}\n\n今日やったこと`;
 /** The body's revision. The test checks "write with the revision you read" the way core does. */
 const revisionOf = (body: string): string => `rev:${body}`;
 
+/** Stands in for the read of the list, to hold it back. */
+let listNotes: (() => Promise<unknown>) | undefined;
+
 const countOf = (command: string): number => calls.filter((c) => c.cmd === command).length;
 
 /** Picks out only the writes to that note. Used to see that none landed on the next note. */
@@ -193,7 +196,8 @@ const saveError = (kind: string, message: string): Error =>
   Object.assign(new Error(message), { kind });
 
 const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
-  list_notes: () => [...disk.keys()].map((filename) => summaryOf(filename)),
+  list_notes: () =>
+    listNotes ? listNotes() : [...disk.keys()].map((filename) => summaryOf(filename)),
   list_templates: () => [TEMPLATE],
   // The template as written, examples and all. A note made from it never holds them
   read_template: () => ({
@@ -650,6 +654,7 @@ async function setupWorkspace(): Promise<void> {
   readsWithoutRevision = false;
   backlinkHits = new Map();
   templateRefused = false;
+  listNotes = undefined;
   calls = [];
   shell = undefined;
   navigateTo = undefined;
@@ -700,6 +705,21 @@ describe("Workspace › 一覧の行", () => {
     await rowOf(TITLE_A);
 
     expect(document.querySelector(".list-scroll")?.textContent).toBe(`9月${TITLE_A}`);
+  });
+
+  // The page filled up from blank on every visit, so each one looked like another screen
+  it("draws the list as it was last read, before it is read again", async () => {
+    renderWorkspace();
+    await rowOf(TITLE_A);
+    const never = Promise.withResolvers<never>();
+    listNotes = () => never.promise;
+
+    navigateTo?.("/codex");
+    await waitFor(() => expect(here?.pathname).toBe("/codex"));
+    navigateTo?.("/");
+    await waitFor(() => expect(here?.pathname).toBe("/"));
+
+    expect(screen.getByRole("button", { name: new RegExp(TITLE_A, "u") })).toBeDefined();
   });
 });
 

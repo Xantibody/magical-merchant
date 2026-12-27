@@ -218,7 +218,20 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const [markdownEditor, setMarkdownEditor] = createSignal<Editor | undefined>();
   let reportTyped: (() => void) | undefined;
 
-  const notes = createDeferred<NoteItem[] | undefined>(loadNotes, { loadingValue: undefined });
+  /** The list as another screen left it, unless the note asked for is too new to be on it. */
+  const keptNotes = (): NoteItem[] | undefined => {
+    const file = untrack(() => searchParams.file);
+    const kept = shell.kept.notes;
+    return typeof file !== "string" || kept?.some((item) => item.filename === file)
+      ? kept
+      : undefined;
+  };
+  const notes = createDeferred<NoteItem[] | undefined>(loadNotes, { loadingValue: keptNotes() });
+  createEffect(notes, (list) => {
+    if (list) {
+      shell.kept.notes = list;
+    }
+  });
   const refetchNotes = (): Promise<unknown> => refresh(notes);
   // It does not open until "new" is pressed, but starting the read at that moment draws an empty
   // menu once. There are only a few of them, so fetching them with the list costs nothing visible

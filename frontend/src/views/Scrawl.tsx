@@ -22,7 +22,6 @@ import ScrawlScrubber from "../components/ScrawlScrubber";
 import HoldButton from "../components/HoldButton";
 import PromoteDialog from "../components/PromoteDialog";
 import { useNavigate, useSearchParams } from "@solidjs/router";
-import { createAside } from "../lib/aside";
 import { typedInvoke } from "../lib/commands";
 import { getClientContext } from "../lib/client-context";
 import { useShell } from "../lib/shell";
@@ -37,7 +36,7 @@ import {
   toNoteItems,
   toScrawlItems,
 } from "../lib/items";
-import type { NoteItem, ScrawlItem } from "../lib/items";
+import type { NoteItem, ScrawlDays, ScrawlItem } from "../lib/items";
 import { places } from "../lib/places";
 import { noteRoute, writeRoute } from "../lib/note-route";
 import { scrawlDays } from "../lib/scrawl-days";
@@ -71,12 +70,6 @@ const TAKE_BACK_MS = 5000;
  */
 const CALENDAR_HEIGHT_PX = 320;
 
-interface ScrawlData {
-  items: ScrawlItem[];
-  /** Every date with a record (newest first). The digest's "a year ago today" check uses it. */
-  dates: string[];
-}
-
 /**
  * Returns the recent days and the full date list as one value. Split into separate
  * resources, they would render in separate flushes, and the digest would cut into
@@ -85,12 +78,22 @@ interface ScrawlData {
  * One call, not the date list and then a call per day: this is the first screen, and each
  * of those ran on the main thread one after another.
  */
-async function loadScrawl(extraDates: string[]): Promise<ScrawlData> {
+async function loadScrawl(extraDates: string[]): Promise<ScrawlDays> {
   const { dates, days } = await typedInvoke("read_scrawl_days", {
     recent: RECENT_DAYS,
     extra: extraDates,
   });
   return { items: days.flatMap((day) => toScrawlItems(day.date, day.entries)), dates };
+}
+
+/** The journal is worth reading without its Notes, so a list that cannot be read is an empty one. */
+async function loadNotes(): Promise<NoteItem[]> {
+  try {
+    return toNoteItems(await typedInvoke("list_notes"));
+  } catch (error) {
+    console.error(error);
+    return [];
+  }
 }
 
 /**
@@ -195,14 +198,29 @@ export default function Scrawl(): JSX.Element {
     shell.showToast(untrack(t).scrawl.selectionCleared);
   };
 
-  const onDisk = createDeferred<ScrawlData | undefined>(() => loadScrawl(extraDates()), {
-    loadingValue: undefined,
+  const onDisk = createDeferred<ScrawlDays | undefined>(() => loadScrawl(extraDates()), {
+    loadingValue: shell.kept.scrawl,
   });
   /** What the disk held when it was last read, with the days written to since put in. */
   const [scrawl, setScrawl] = createSignal(() => onDisk());
-  // Used for the promoted-note chips. Scrawl's render does not wait for it: the
-  // chips alone appear later, once the note list arrives
-  const notes = createAside(async () => toNoteItems(await typedInvoke("list_notes")));
+  const notes = createDeferred<NoteItem[] | undefined>(loadNotes, {
+    loadingValue: shell.kept.notes,
+  });
+  /**
+   * The two reads, once both are here. The page is drawn from the pair: a Note cutting in
+   * between records already on screen pushes every day below it down.
+   */
+  const read = createMemo<{ days: ScrawlDays; notes: NoteItem[] } | undefined>((previous) => {
+    const inDays = scrawl();
+    const beside = notes();
+    return inDays && beside ? { days: inDays, notes: beside } : previous;
+  });
+  createEffect(read, (now) => {
+    if (now) {
+      shell.kept.scrawl = now.days;
+      shell.kept.notes = now.notes;
+    }
+  });
 
   // The first read has happened by itself. Without defer, the same full read would run
   // once more right after mount, doubling the IPC at startup
@@ -226,7 +244,7 @@ export default function Scrawl(): JSX.Element {
   // Both a one-day reread and a full one parse every line anew; the lines that read the
   // same keep their objects here, so their rows are not rebuilt
   const entries = createMemo<ScrawlItem[]>((previous = []) =>
-    keepUnchangedItems(previous, scrawl()?.items ?? []),
+    keepUnchangedItems(previous, read()?.days.items ?? []),
   );
   // A place name is not part of the record, so the list does not wait for it. Rows
   // are laid out with coordinates first and swap to names as each one is resolved.
@@ -239,7 +257,7 @@ export default function Scrawl(): JSX.Element {
   );
   const knownTags = createMemo(() => countTags(entries().map((item) => item.text)));
 
-  const days = createMemo(() => scrawlDays(entries(), notes() ?? [], toIsoDate(today)));
+  const days = createMemo(() => scrawlDays(entries(), read()?.notes ?? [], toIsoDate(today)));
 
   /** The calendar opens beside whichever control asked for it: the band's button, the scrubber. */
   const calendarPlace = createMemo(() => {
@@ -274,7 +292,7 @@ export default function Scrawl(): JSX.Element {
   const currentHeading = createMemo(() => formatDayHeading(currentDay(), today));
 
   // Entry datetime -> notes. A chip sits right under its origin entry
-  const originNotes = createMemo(() => notesByOrigin(notes() ?? []));
+  const originNotes = createMemo(() => notesByOrigin(read()?.notes ?? []));
   const notesFor = (item: ScrawlItem): NoteItem[] => originNotes().get(originKeyOf(item)) ?? [];
 
   // ---- Weekly digest (once a week, in a wide window's band at the foot until dismissed) ----
@@ -282,7 +300,7 @@ export default function Scrawl(): JSX.Element {
     localStorage.getItem(DIGEST_DISMISS_KEY),
   );
   const weekSummary = createMemo(() => summarizeWeek(entries(), today));
-  const yearAgo = createMemo(() => yearAgoToday(today, scrawl()?.dates ?? []));
+  const yearAgo = createMemo(() => yearAgoToday(today, read()?.days.dates ?? []));
   const digestVisible = createMemo(() => {
     if (isDigestDismissed(digestDismissed(), today)) {
       return false;
@@ -757,7 +775,8 @@ export default function Scrawl(): JSX.Element {
               </header>
             </Show>
 
-            <Show when={days().length === 0}>
+            {/* Not yet read is not empty: until then the page says nothing */}
+            <Show when={read() && days().length === 0}>
               <EmptyScrawl quiet={!wide()} />
             </Show>
             <For each={currentRows()}>{renderRow}</For>
