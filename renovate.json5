@@ -7,7 +7,9 @@
   mode: "full",
 
   timezone: "Asia/Tokyo",
-  schedule: ["before 6am on monday"],
+  // 毎晩に散らす。1 依存 1 PR なので週 1 回だと月曜の朝に集中し、prHourlyLimit (既定 2) で
+  // あふれた分が次の週に回る
+  schedule: ["before 6am"],
   labels: ["dependencies"],
 
   // renovate-hash.yml が Renovate のブランチに積む commit の author。これが無いと Renovate は
@@ -31,24 +33,38 @@
 
   packageRules: [
     {
-      description: "入力は 4 つとも branch 追従なので、個別に出すと毎週 digest bump が 4 本並ぶ",
-      matchManagers: ["nix"],
-      groupName: "flake inputs",
+      description: [
+        "1 依存 1 PR で出し、major 以外は CI (必須チェックの ci) が緑になったら人を待たずに入れる。",
+        "落ちた 1 つが残りを止めないように、まとめるのは下の「同じ版でないと動かない」組だけにする",
+      ],
+      matchUpdateTypes: ["minor", "patch", "digest"],
+      automerge: true,
+      // auto だと squash になる。このリポジトリの PR はどれも merge commit で入れている
+      automergeStrategy: "merge-commit",
     },
     {
       description: [
-        "frontend の JS 依存。pnpm-lock.yaml が動くと nix/package.nix の pnpmDeps.hash が必ず腐り、",
-        "取り直しは手作業になる (postUpgradeTasks は Mend hosted では使えない)。",
-        "CI の nix-package が PR で落として知らせる。1 PR にまとめて、その手間を更新ごとではなく週 1 回に閉じ込める",
+        "人が見ずに入るので、出た直後の版は避ける。3 日は npm が公開を取り消せる期間。",
+        "frontend/pnpm-workspace.yaml の minimumReleaseAge と揃える (ずれると pnpm が lock を拒む)。",
+        "nix の入力は公開日を持たず、待ちを付けると永久に出てこないので入れない",
       ],
-      matchManagers: ["npm"],
-      matchFileNames: ["frontend/package.json"],
-      groupName: "frontend dependencies",
-      minimumReleaseAge: "1 day",
-      internalChecksFilter: "strict",
-      prBodyNotes: [
-        "この PR は `nix-package` が赤のままではマージできない。ブランチを取ってきて `just pnpm-hash` を回し、書き換わった `nix/package.nix` を push すること。",
-      ],
+      matchManagers: ["npm", "cargo", "github-actions"],
+      minimumReleaseAge: "3 days",
+    },
+    {
+      description: "入力は 4 つとも branch 追従で毎日動く。毎晩出すと、開発環境の作り直しと全ジョブの CI が毎日走る",
+      matchManagers: ["nix"],
+      schedule: ["before 6am on monday"],
+    },
+    {
+      description: "@milkdown/plugin-highlight は他の @milkdown/* を同じ版に固定している",
+      matchPackageNames: ["@milkdown/**"],
+      groupName: "milkdown",
+    },
+    {
+      description: "@solidjs/web は同じリポジトリから solid-js と同じ版で出る描画側。片方だけ動かさない",
+      matchPackageNames: ["solid-js", "@solidjs/web"],
+      groupName: "solid",
     },
     {
       description: [
@@ -74,27 +90,18 @@
       enabled: false,
     },
     {
-      description: "ワークスペース 3 crate ぶんが個別に出ると多い。major は config:recommended が切り出す",
-      matchManagers: ["cargo"],
-      matchUpdateTypes: ["minor", "patch"],
-      groupName: "cargo dependencies",
-    },
-    {
       description: [
         "tests/screens は本物のアプリの中でスクリプトを走らせる道具なので、待ちを 2 週間にする。",
         "tests/screens/pnpm-workspace.yaml の minimumReleaseAge と揃える。",
         "app/ の crate も同じ待ちにする (WebDriver サーバーそのものがここにある)。",
-        "後の規則が勝つので、上の cargo dependencies より後に置く",
+        "後の規則が勝つので、上の 3 days より後に置く。frontend と同じ依存 (vitest など) を持ち、",
+        "待ちが違って版がずれるので、ブランチを分ける",
       ],
       matchManagers: ["npm", "cargo"],
       matchFileNames: ["tests/screens/**"],
-      groupName: "screens dependencies",
       minimumReleaseAge: "14 days",
-      internalChecksFilter: "strict",
-    },
-    {
-      matchManagers: ["github-actions"],
-      groupName: "github actions",
+      additionalBranchPrefix: "screens-",
+      commitMessageSuffix: "(screens)",
     },
   ],
 }
