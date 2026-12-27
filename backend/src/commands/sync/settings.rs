@@ -66,14 +66,17 @@ mod tests {
         };
         connected.save(app.base()).unwrap();
 
-        save_sync_timing(app.handle(), true, false).unwrap();
+        for (auto_sync, sync_on_start) in [(true, false), (false, true)] {
+            save_sync_timing(app.handle(), auto_sync, sync_on_start).unwrap();
 
-        let saved = get_sync_config(app.handle()).unwrap();
-        let expected = SyncConfig {
-            auto_sync: true,
-            ..connected
-        };
-        assert_eq!(saved, expected);
+            let saved = get_sync_config(app.handle()).unwrap();
+            let expected = SyncConfig {
+                auto_sync,
+                sync_on_start,
+                ..connected.clone()
+            };
+            assert_eq!(saved, expected);
+        }
     }
 
     #[test]
