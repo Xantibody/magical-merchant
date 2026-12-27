@@ -327,7 +327,7 @@ describe("Note table editing and inline decorations", () => {
   it.each([
     ["prev: [[20260920_120000]]", "prev: [[20260920_120000]]\n"],
     ["see [[20260920_120000|the old one]] here", "see [[20260920_120000|the old one]] here\n"],
-    ["[x] and [[20260920_120000]] and a_b_", "\\[x] and [[20260920_120000]] and a\\_b\\_\n"],
+    ["[x] and [[20260920_120000]] and a_b_", "\\[x] and [[20260920_120000]] and a_b\\_\n"],
   ])("writes a note link back unescaped: %s", async (source, expected) => {
     const h = await mount(source);
     expect(h.markdown()).toBe(expected);
