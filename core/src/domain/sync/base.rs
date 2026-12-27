@@ -53,7 +53,10 @@ impl Base {
             bucket: bucket.to_string(),
             ..Mark::default()
         };
-        Ok(Self { dir, mark })
+        let base = Self { dir, mark };
+        // At once, so that the copies of a first sync that stops halfway still count
+        base.save()?;
+        Ok(base)
     }
 
     #[must_use]
@@ -156,6 +159,19 @@ mod tests {
         assert_eq!(base.sending().unwrap(), None);
         assert_eq!(keys(&base), Vec::<String>::new());
         assert_eq!(base.read("notes/a.md").unwrap(), None);
+    }
+
+    /// The first sync may stop halfway. What it got done is not to be done again.
+    #[test]
+    fn what_the_first_sync_agreed_on_counts_before_it_is_finished() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = Base::open(dir.path(), BUCKET).unwrap();
+        base.agree("notes/a.md", Some(b"one")).unwrap();
+
+        let base = Base::open(dir.path(), BUCKET).unwrap();
+
+        assert_eq!(base.applied(), 0);
+        assert_eq!(keys(&base), ["notes/a.md"]);
     }
 
     #[test]

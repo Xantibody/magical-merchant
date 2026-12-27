@@ -256,6 +256,14 @@ impl<S: Storage + Sync> LogSync<'_, S> {
             .unwrap_or_else(|| key.to_string());
         let target = conflicts_dir(self.base_dir).join(copy);
         files::ensure_dir(&target)?;
+        // A sync that stopped after this comes to the same conflict again, under a later name
+        let copies = target.parent().map(files::walk_files).unwrap_or_default();
+        if copies
+            .iter()
+            .any(|copy| files::read(copy).is_ok_and(|text| text == theirs))
+        {
+            return Ok(());
+        }
         // Two conflicts of one file within a second ask for the same name, and the second
         // must not replace the first
         let arriving = target.with_file_name(format!("{}copy", files::TEMP_PREFIX));
@@ -752,6 +760,29 @@ mod tests {
         assert_eq!(other.files("data").len(), 3);
         assert_eq!(one.files("data"), other.files("data"));
         assert_eq!(other.conflict_copies(), Vec::<String>::new());
+    }
+
+    /// Stopped after the copy was made, the next sync comes to the same conflict again.
+    #[tokio::test]
+    async fn a_conflict_met_twice_leaves_one_copy() {
+        let server = TestBucket::start().await;
+        let (one, other) = Device::pair(&server).await;
+        one.write(NOTE, "# Title\n\none\n\nsecond\n");
+        one.write("notes/20261226_120000.md", "blocked\n");
+        one.sync().await;
+        let fresh = Device::new(&server);
+        let blocked = |device: &Device| device.path("notes/20261226_120000.md").join("in the way");
+        for device in [&other, &fresh] {
+            device.write(NOTE, "# Title\n\nother\n\nsecond\n");
+            fs::create_dir_all(blocked(device)).unwrap();
+
+            run(&device.bucket, device.dir.path()).await.unwrap_err();
+            // The copy of what was agreed on did not get written either
+            fs::remove_dir_all(device.dir.path().join(BASE_DIR).join("files")).unwrap();
+            run(&device.bucket, device.dir.path()).await.unwrap_err();
+
+            assert_eq!(device.conflict_copies(), ["# Title\n\none\n\nsecond\n"]);
+        }
     }
 
     /// A note that became a Codex arrives as a new file and a deleted one.
