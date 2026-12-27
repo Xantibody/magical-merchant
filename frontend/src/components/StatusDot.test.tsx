@@ -8,6 +8,7 @@ import {
   StatusLinks,
   dotLabel,
   dotTone,
+  statusWords,
   syncLine,
 } from "./StatusDot";
 import { ShellProvider, useShell } from "../lib/shell";
@@ -62,6 +63,12 @@ describe("dotTone", () => {
     expect(dotTone("saving", "error")).toBe("failed");
   });
 
+  // Being out of reach passes on its own, and what was written is safe on this device
+  it("is grey while the server is out of reach", () => {
+    expect(dotTone("savedAt", "offline")).toBe("busy");
+    expect(dotTone("failed", "offline")).toBe("failed");
+  });
+
   // Set up, then stopped: the user asked for sync and is not getting it
   it("is red when the login is gone", () => {
     expect(dotTone("idle", "signed-out")).toBe("failed");
@@ -78,6 +85,12 @@ describe("dotLabel", () => {
     expect(dotLabel("ok", "needs-setup")).toBe("保存しました");
     expect(dotLabel("ok", "success")).toBe("保存・同期済み");
   });
+
+  // Grey is also the tone of work in flight, and "syncing…" would never come true
+  it("says offline rather than syncing", () => {
+    expect(dotLabel("busy", "offline")).toBe("オフライン");
+    expect(dotLabel("busy", "syncing")).toBe("保存・同期中…");
+  });
 });
 
 describe("syncLine", () => {
@@ -87,11 +100,19 @@ describe("syncLine", () => {
     expect(syncLine("syncing")).toBe("同期中…");
     expect(syncLine("error")).toBe("同期に失敗しました");
     expect(syncLine("signed-out")).toBe("ログインが切れています");
+    expect(syncLine("offline")).toBe("オフライン");
   });
 
   // This device keeps everything to itself: no line to show
   it("says nothing on a device never set up", () => {
     expect(syncLine("needs-setup")).toBe("");
+  });
+});
+
+describe("statusWords", () => {
+  // With no save on this screen the save half borrows the dot's words, which are the sync's here
+  it("says offline once, beside a save that is on the device", () => {
+    expect(statusWords({ status: "idle", at: "" }, "offline")).toBe("保存しました · オフライン");
   });
 });
 

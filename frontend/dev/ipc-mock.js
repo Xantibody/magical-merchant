@@ -1399,7 +1399,14 @@ const unifiedDiff = (from, to, fromName, toName) => {
     // 本物と同じく、押した側には何も返さない。結果は sync-complete で届く。
     // 1 回目は成功、2 回目は失敗を 1 件混ぜて交互に流す: 失敗の文言だけは
     // core が kind で返して画面側が訳すので、押し直せば両方の道が見られる
+    //
+    // ブラウザを圏外にすると、本物と同じ kind の失敗で終わる
     sync_start: () => {
+      if (!navigator.onLine) {
+        const message = "Network error: error sending request: dns error";
+        setTimeout(() => emit("sync-error", { kind: "network", message }), 400);
+        return;
+      }
       syncRuns += 1;
       const result =
         syncRuns % 2 === 0

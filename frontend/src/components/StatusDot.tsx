@@ -16,13 +16,14 @@ export type DotTone = "ok" | "busy" | "failed";
 /**
  * Folds the save and the sync into one of three tones. A failure wins over work in flight,
  * because a red dot is the only one that asks for anything. `needs-setup` is not a failure:
- * a device that never asked for sync would otherwise stay red forever.
+ * a device that never asked for sync would otherwise stay red forever. Neither is `offline`: it
+ * passes without the user, and until then the sync is still to come, which is what grey says.
  */
 export function dotTone(save: SaveStatus, sync: SyncStatus): DotTone {
   if (save === "failed" || sync === "error" || sync === "signed-out") {
     return "failed";
   }
-  if (save === "saving" || sync === "syncing") {
+  if (save === "saving" || sync === "syncing" || sync === "offline") {
     return "busy";
   }
   return "ok";
@@ -34,7 +35,7 @@ export function dotLabel(tone: DotTone, sync: SyncStatus): string {
     return t().status.failed;
   }
   if (tone === "busy") {
-    return t().status.busy;
+    return sync === "offline" ? t().sync.offline : t().status.busy;
   }
   return sync === "needs-setup" ? t().common.saved : t().status.ok;
 }
@@ -108,6 +109,9 @@ export function syncLine(sync: SyncStatus): string {
     case "error": {
       return t().sync.failed;
     }
+    case "offline": {
+      return t().sync.offline;
+    }
     case "signed-out": {
       return t().sync.signedOut;
     }
@@ -141,13 +145,21 @@ function saveLine(status: SaveStatus, at: string): string {
 }
 
 /**
+ * The save half, never blank: with no save on this screen a word stands in. That is "saved"
+ * while all is well or only the network is missing, because the sync half says its own part.
+ */
+function saveHalf(save: { status: SaveStatus; at: string }, sync: SyncStatus): string {
+  const tone = dotTone(save.status, sync);
+  const quiet = tone === "ok" || sync === "offline";
+  return saveLine(save.status, save.at) || (quiet ? t().common.saved : dotLabel(tone, sync));
+}
+
+/**
  * The whole state as one short line, the save's time then the sync: what the phone's bar says
  * once it has folded while reading (12). The save half falls back the way the status line's does.
  */
 export function statusWords(save: { status: SaveStatus; at: string }, sync: SyncStatus): string {
-  const tone = dotTone(save.status, sync);
-  const first =
-    saveLine(save.status, save.at) || (tone === "ok" ? t().common.saved : dotLabel(tone, sync));
+  const first = saveHalf(save, sync);
   const second = syncLine(sync);
   return second ? `${first} · ${second}` : first;
 }
@@ -168,11 +180,6 @@ export function saveWords(save: { status: SaveStatus; at: string }, sync: SyncSt
 export function StatusLine(props: DotProps): JSX.Element {
   const shell = useShell();
   const tone = (): DotTone => dotTone(shell.saveState().status, props.sync);
-  // With no save on this screen, a word stands in so the line is never blank. While all is
-  // well that is just "saved": the sync half has a line of its own and is not said twice
-  const save = (): string =>
-    saveLine(shell.saveState().status, shell.saveState().at) ||
-    (tone() === "ok" ? t().common.saved : dotLabel(tone(), props.sync));
   const label = (): string => `${t().status.label}: ${dotLabel(tone(), props.sync)}`;
 
   return (
@@ -188,7 +195,7 @@ export function StatusLine(props: DotProps): JSX.Element {
     >
       <span class="status-dot-mark" />
       <span class="status-line-text">
-        <span class="status-line-save">{save()}</span>
+        <span class="status-line-save">{saveHalf(shell.saveState(), props.sync)}</span>
         <Show when={syncLine(props.sync)}>{(line) => <span>{line()}</span>}</Show>
       </span>
     </button>

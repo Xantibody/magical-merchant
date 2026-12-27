@@ -105,9 +105,11 @@ describe("describeSyncError", () => {
     expect(ui.message).toBe("Not logged in.");
   });
 
-  it("maps network errors to error with message", () => {
+  // Out of reach is not a failure to act on. The reason stays, because a wrong address and a
+  // broken certificate arrive here too, and it is the only thing that tells them apart
+  it("maps network errors to offline, keeping the reason", () => {
     const ui = describeSyncError({ kind: "network", message: "Network error: timeout" });
-    expect(ui.status).toBe("error");
+    expect(ui.status).toBe("offline");
     expect(ui.message).toBe("Network error: timeout");
   });
 
