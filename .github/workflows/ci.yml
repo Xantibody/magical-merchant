@@ -365,6 +365,12 @@ jobs:
       # 通るレースになっていた。env を消すほうが待つより確実
       - name: The debug APK builds
         run: env -u ANDROID_SDK_ROOT nix develop .#android --command just android::build-debug
+      # プラグインのビルドスクリプトはマニフェストを書き換える。git にある姿と違うまま
+      # 通すと、組んだ APK の中身がどこにも残らず、手元では毎回差分が出る
+      - name: The build leaves the project as git has it
+        run: |
+          git diff --exit-code -- backend/gen
+          test -z "$(git status --porcelain -- backend/gen | tee /dev/stderr)"
       - uses: actions/cache/save@v6
         if: github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
         with:
