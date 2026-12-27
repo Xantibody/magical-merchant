@@ -7,6 +7,10 @@
 let
   cfg = config.services.magical-merchant;
   common = import ./module-options.nix { inherit lib pkgs; };
+  path = [
+    "services"
+    "magical-merchant"
+  ];
   etcPath = "magical-merchant/sync-config.json";
   # Guarded so a missing user reaches the assertion below, not an eval error
   dataDir =
@@ -14,6 +18,8 @@ let
       "${config.users.users.${cfg.user}.home}/.local/share/com.magical-merchant.app";
 in
 {
+  imports = [ (common.withoutWorker path) ];
+
   options.services.magical-merchant = common.options // {
     user = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
@@ -21,7 +27,7 @@ in
       example = "alice";
       description = ''
         The user whose data directory gets sync-config.json. Needed only when
-        workersUrl is set; the app and the CLI look for it under that user's
+        bucketUrl is set; the app and the CLI look for it under that user's
         ~/.local/share/com.magical-merchant.app.
       '';
     };
@@ -29,13 +35,16 @@ in
 
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
-      { environment.systemPackages = common.packages cfg; }
+      {
+        environment.systemPackages = common.packages cfg;
+        assertions = common.assertions path cfg;
+      }
 
-      (lib.mkIf (cfg.workersUrl != "") {
+      (lib.mkIf (cfg.bucketUrl != "") {
         assertions = [
           {
             assertion = cfg.user != null;
-            message = "services.magical-merchant.user must be set when workersUrl is.";
+            message = "services.magical-merchant.user must be set when bucketUrl is.";
           }
         ];
 

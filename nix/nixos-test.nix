@@ -18,7 +18,8 @@
       enable = true;
       cli.enable = true;
       user = "alice";
-      workersUrl = "https://sync.example.workers.dev";
+      bucketUrl = "https://r2.example/notes";
+      accessKeyId = "key-id";
       autoSync = true;
     };
   };
@@ -34,7 +35,9 @@
     path = "/home/alice/.local/share/com.magical-merchant.app/sync-config.json"
     config = json.loads(machine.succeed(f"su alice -c 'cat {path}'"))
     assert config == {
-        "workers_url": "https://sync.example.workers.dev",
+        "bucket_url": "https://r2.example/notes",
+        "region": "auto",
+        "key_id": "key-id",
         "auto_sync": True,
         "sync_on_start": False,
     }, config
