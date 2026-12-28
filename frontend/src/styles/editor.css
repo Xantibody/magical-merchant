@@ -425,15 +425,6 @@
   border-radius: 3px;
 }
 
-.note-link-chip {
-  display: inline;
-  padding: 1px 4px;
-  border-radius: 4px;
-  background: var(--app-accent-soft);
-  color: var(--app-accent);
-  cursor: pointer;
-}
-
 /* What a `[[` being typed could be, at its line: the rows start where the text does, and cover it */
 .line-rows {
   position: absolute;

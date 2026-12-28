@@ -11,6 +11,44 @@ async function registerGlyphs(assets: { name: string; url: string }[]): Promise<
   await loadGlyphs();
 }
 
+const TITLES = new Map([["20260813_083000", "短いメモ"]]);
+
+describe("TagText › a link to a Note", () => {
+  afterEach(cleanup);
+
+  const drawn = (text: string): { words: string | null; links: (string | undefined)[] } => {
+    const { container } = render(() => <TagText text={text} noteTitles={TITLES} />);
+    return {
+      words: container.textContent,
+      links: [...container.querySelectorAll<HTMLElement>(".note-link")].map(
+        (link) => link.dataset.file,
+      ),
+    };
+  };
+
+  it("reads as the title of the Note it points at", () => {
+    expect(drawn("続きは [[20260813_083000]] にまとめた #design")).toStrictEqual({
+      words: "続きは 短いメモ にまとめた #design",
+      links: ["20260813_083000.md"],
+    });
+  });
+
+  it("reads as the words written for it", () => {
+    expect(drawn("詳しくは [[20260813_083000|あのメモ]] で")).toStrictEqual({
+      words: "詳しくは あのメモ で",
+      links: ["20260813_083000.md"],
+    });
+  });
+
+  // A Note that is not there is not made to look like it is
+  it("stays as it was written when there is no such Note", () => {
+    expect(drawn("続きは [[20200101_000000]] に")).toStrictEqual({
+      words: "続きは [[20200101_000000]] に",
+      links: [],
+    });
+  });
+});
+
 describe("TagText", () => {
   beforeEach(() => registerGlyphs([{ name: "236p", url: URL_236P }]));
 

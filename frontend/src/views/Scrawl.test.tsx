@@ -73,6 +73,7 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
     };
   },
   list_notes: () => (listNotes ? listNotes() : notes),
+  read_note: () => ({ body: "# Weekly review\n\nRead on", revision: "1" }),
   // It appends, so it becomes the newest record of that day
   save_quick_capture: ({ text }) => {
     if (captureFailure) {
@@ -587,6 +588,32 @@ describe("Scrawl › Note among the rows", () => {
 
     await waitFor(() => expect(location.pathname).toBe("/notes"));
     expect(location.search).toBe("?file=20260903_091200.md");
+  });
+});
+
+describe("Scrawl › a link to a Note in a record", () => {
+  beforeEach(async () => {
+    await setupScrawl();
+    days[TODAY]?.push("- [22:10:00] 続きは [[20260101_090000]] に");
+    notes = [noteOf("Weekly review")];
+  });
+  afterEach(teardownScrawl);
+
+  // The same press as in a Note: read it and put it away, or open it for real
+  it("raises the Note over the journal, and opens it when asked to", async () => {
+    await openScrawl();
+    const link = await screen.findByText("Weekly review", { selector: ".note-link" });
+
+    fireEvent.click(link);
+
+    const sheet = await screen.findByRole("dialog", { name: "Weekly review" });
+    await within(sheet).findByText("Read on");
+    expect(screen.queryByRole("toolbar", { name: "この記録の操作" })).toBeNull();
+
+    fireEvent.click(within(sheet).getByRole("button", { name: "開く" }));
+
+    await waitFor(() => expect(location.pathname).toBe("/notes"));
+    expect(location.search).toBe("?file=20260101_090000.md");
   });
 });
 

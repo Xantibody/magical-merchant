@@ -298,17 +298,6 @@
   color: var(--shiki-dark);
 }
 
-/* ---- Links between notes. Drawn with the title; clicking one opens that note ---- */
-
-.markdown-preview .note-link {
-  color: var(--app-accent);
-  background: var(--app-accent-soft);
-  border-radius: 4px;
-  padding: 1px 4px;
-  cursor: pointer;
-  text-decoration: none;
-}
-
 /* ---- Marks shown while a version is compared ----
    The difference is not drawn in a separate pane. A "+"/"-" and a 2px line stand to the
    left of each body block, with 10% of the color laid under it

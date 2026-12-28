@@ -89,6 +89,17 @@ describe("toNoteItems", () => {
     expect(item.time).toBe("");
   });
 
+  // A record grown into a Note opens with whatever the record said, a link included
+  it("reads a link in the first line as the title it points at", () => {
+    const titles = toNoteItems([
+      note({ filename: "20260803_090000.md", preview: "# 短いメモ" }),
+      note({ filename: "20260804_090000.md", preview: "続きは [[20260803_090000]] に" }),
+      note({ filename: "20260805_090000.md", preview: "前は [[20200101_000000]] に" }),
+    ]).map((item) => item.title);
+
+    expect(titles).toStrictEqual(["短いメモ", "続きは 短いメモ に", "前は [[20200101_000000]] に"]);
+  });
+
   it("carries the origin of a promoted note", () => {
     const [item] = toNoteItems([note({ origin: "2026-08-03T08:30:00" })]);
     expect(item.origin).toBe("2026-08-03T08:30:00");

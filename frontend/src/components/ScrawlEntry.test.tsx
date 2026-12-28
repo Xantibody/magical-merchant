@@ -12,6 +12,8 @@ function at(latitude: number, longitude: number): DeviceContext {
   return { os: "macos", arch: "aarch64", location: { latitude, longitude } };
 }
 
+const NO_TITLES = new Map<string, string>();
+
 /** One record written at `context`, pressed. */
 function renderEntry(context: DeviceContext): HTMLElement {
   const [item] = toScrawlItems("2026-11-08", [`- [09:00:00] walk ${JSON.stringify(context)}`]);
@@ -28,6 +30,8 @@ function renderEntry(context: DeviceContext): HTMLElement {
       onPromote={vi.fn<() => void>()}
       onCopy={vi.fn<() => void>()}
       onDelete={vi.fn<() => Promise<void>>().mockResolvedValue()}
+      noteTitles={NO_TITLES}
+      onOpenLink={vi.fn<() => void>()}
       onOpenNote={vi.fn<() => void>()}
       onUnlinkNote={vi.fn<() => void>()}
     />
@@ -115,6 +119,8 @@ function renderOpenable(given: Openable = {}): Opened {
       onCopy={vi.fn<() => void>()}
       onDelete={given.onDelete ?? vi.fn<() => Promise<void>>().mockResolvedValue()}
       onTakeBack={given.onTakeBack}
+      noteTitles={NO_TITLES}
+      onOpenLink={vi.fn<() => void>()}
       onOpenNote={onOpenNote}
       onUnlinkNote={onUnlinkNote}
     />

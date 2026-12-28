@@ -22,11 +22,27 @@ const HITS: SearchHit[] = [
   hit({ snippet: "朝に書いた一行", date: "2026-09-01" }),
 ];
 
+const NO_TITLES = new Map<string, string>();
+
 describe("RecordDays", () => {
   afterEach(cleanup);
 
+  it("reads a link in a record as the title it points at", () => {
+    render(() => (
+      <RecordDays
+        hits={[hit({ snippet: "続きは [[20260903_130000]] に" })]}
+        noteTitles={new Map([["20260903_130000", "買い物メモ"]])}
+        onOpen={vi.fn<(hit: SearchHit) => void>()}
+      />
+    ));
+
+    expect(document.querySelector(".record")?.textContent).toBe("続きは 買い物メモ に");
+  });
+
   it("puts records under the day they were written on, in the order they came", () => {
-    render(() => <RecordDays hits={HITS} onOpen={vi.fn<(hit: SearchHit) => void>()} />);
+    render(() => (
+      <RecordDays hits={HITS} noteTitles={NO_TITLES} onOpen={vi.fn<(hit: SearchHit) => void>()} />
+    ));
 
     expect(
       [...document.querySelectorAll(".record-day")].map((day) =>
@@ -47,6 +63,7 @@ describe("RecordDays", () => {
           hit({ title: "献立", snippet: "金曜はカレー", match_start: 3, match_len: 3, index: 1 }),
           hit({ title: "旅行", snippet: "荷物は前の日に", index: 2 }),
         ]}
+        noteTitles={NO_TITLES}
         word="カレー"
         onOpen={vi.fn<(hit: SearchHit) => void>()}
       />

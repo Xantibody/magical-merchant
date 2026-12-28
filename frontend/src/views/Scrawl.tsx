@@ -5,6 +5,8 @@ import {
   createSignal,
   For,
   isPending,
+  lazy,
+  Loading,
   refresh,
   Show,
   untrack,
@@ -34,11 +36,16 @@ import {
   toScrawlItems,
 } from "../lib/items";
 import type { NoteItem, ScrawlDays, ScrawlItem } from "../lib/items";
+import { noteTitlesOf } from "../lib/note-link";
 import { places } from "../lib/places";
+import { sameEntries } from "../lib/same-entries";
 import { noteRoute, writeRoute } from "../lib/note-route";
 import { scrawlDays } from "../lib/scrawl-days";
 import type { ScrawlRow } from "../lib/scrawl-days";
 import { countTags, parseTags } from "../lib/tags";
+
+// It brings the Markdown renderer, which the first paint does without
+const LinkPeek = lazy(() => import("../components/LinkPeek"));
 
 /** Days loaded into the list from the start. A day jumped to is added as needed. */
 const RECENT_DAYS = 14;
@@ -93,6 +100,8 @@ export default function Scrawl(): JSX.Element {
   const [openId, setOpenId] = createSignal<string | null>(null);
   /** The record a Note is asked to be made of, while the sheet says what comes of it. */
   const [promoting, setPromoting] = createSignal<ScrawlItem | null>(null);
+  /** The Note a record's link points at, while its sheet is up. */
+  const [peekFile, setPeekFile] = createSignal<string | null>(null);
   /** The line just sent, while it can still be taken back (36). */
   const [takeBackId, setTakeBackId] = createSignal<string | null>(null);
   /** A line taken back goes back into the field, to be fixed and sent again. */
@@ -200,6 +209,9 @@ export default function Scrawl(): JSX.Element {
   // Entry datetime -> notes. A chip sits right under its origin entry
   const originNotes = createMemo(() => notesByOrigin(read()?.notes ?? []));
   const notesFor = (item: ScrawlItem): NoteItem[] => originNotes().get(originKeyOf(item)) ?? [];
+
+  /** Kept when a reread changes no title, so the rows with a link are not drawn again. */
+  const noteTitles = createMemo(() => noteTitlesOf(read()?.notes ?? []), { equals: sameEntries });
 
   const jumpToDay = (iso: string): void => {
     setExtraDates((dates) => (dates.includes(iso) ? dates : [...dates, iso]));
@@ -325,6 +337,16 @@ export default function Scrawl(): JSX.Element {
     navigate(noteRoute(note.kind, note.filename));
   };
 
+  /** Only a Note the list holds is drawn as a link, so one pressed is always found here. */
+  const linked = (): NoteItem | undefined =>
+    read()?.notes.find((note) => note.filename === peekFile());
+
+  /** Read over the journal first, as a link in a Note is (88). */
+  const openLink = (filename: string): void => {
+    setPeekFile(filename);
+    shell.openSheet("link");
+  };
+
   /**
    * Unlinks a note from its origin entry. Only the record of the link goes; the
    * note itself is untouched. Restoring is just writing the same value back, so
@@ -440,6 +462,7 @@ export default function Scrawl(): JSX.Element {
       <ScrawlEntry
         item={row.item}
         notes={notesFor(row.item)}
+        noteTitles={noteTitles()}
         fresh={freshId() === row.item.id}
         selecting={selecting()}
         selected={selected().has(row.item.id)}
@@ -466,6 +489,7 @@ export default function Scrawl(): JSX.Element {
             : undefined
         }
         onOpenNote={openNote}
+        onOpenLink={openLink}
         onUnlinkNote={(note) => {
           void unlinkNote(note);
         }}
@@ -603,6 +627,23 @@ export default function Scrawl(): JSX.Element {
             />
           </Show>
         </div>
+      </Show>
+
+      <Show when={shell.sheet() === "link" && linked()}>
+        {(note) => (
+          <Loading>
+            <LinkPeek
+              filename={note().filename}
+              title={note().title}
+              noteTitles={noteTitles()}
+              onOpen={() => {
+                shell.closeSheet();
+                openNote(note());
+              }}
+              onClose={shell.closeSheet}
+            />
+          </Loading>
+        )}
       </Show>
 
       {/* Every other press on a record is undone from a toast. This one makes a new file and moves

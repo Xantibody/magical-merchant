@@ -43,6 +43,7 @@ import type { SaveStatus } from "../lib/note-session";
 import { getDeviceSignals } from "../lib/client-context";
 import { createDebouncedAccessor } from "../lib/debounce";
 import { glyphs } from "../lib/glyphs";
+import { noteTitlesOf } from "../lib/note-link";
 import { sameEntries } from "../lib/same-entries";
 import { examplesShown, extractExamples, setExamplesShown } from "../lib/template-examples";
 import { useShell } from "../lib/shell";
@@ -302,8 +303,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * dropped, so the preview does not draw the whole body again for nothing.
    */
   const noteTitles = createMemo(
-    (): ReadonlyMap<string, string> =>
-      new Map(allItems().map((item) => [item.filename.replace(/\.md$/u, ""), item.title])),
+    () => noteTitlesOf(allItems()),
     { equals: sameEntries },
   );
 
@@ -1674,6 +1674,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
               <FootSheet label={t().viewer.pointedFrom} onClose={shell.closeSheet}>
                 <RecordDays
                   hits={newestFirst(backlinks() ?? [])}
+                  noteTitles={noteTitles()}
                   onOpen={(hit) => {
                     shell.closeSheet();
                     openBacklink(hit);

@@ -26,6 +26,8 @@ import { typesCharacter } from "../lib/shortcuts";
 import { readUsedTags } from "../lib/used-tags";
 
 interface SearchFieldProps {
+  /** What a `[[ID]]` in a record found is called. */
+  noteTitles: ReadonlyMap<string, string>;
   /** The one thing a record found does. */
   onOpen: (hit: SearchHit) => void;
   onClose: () => void;
@@ -242,7 +244,12 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
         listing() ? (
           <div ref={foundRef} class="sheet-found" role="presentation" onKeyDown={onKeyDown}>
             <div class="sheet-found-column">
-              <RecordDays hits={hits.found()} word={searchWord(word())} onOpen={open} />
+              <RecordDays
+                hits={hits.found()}
+                noteTitles={props.noteTitles}
+                word={searchWord(word())}
+                onOpen={open}
+              />
               <Show when={hits.found().length >= SEARCH_CAP}>
                 <p class="sheet-line">{t().search.capped(SEARCH_CAP)}</p>
               </Show>

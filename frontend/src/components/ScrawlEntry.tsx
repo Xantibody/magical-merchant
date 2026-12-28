@@ -43,6 +43,8 @@ interface ScrawlEntryProps {
   item: ScrawlItem;
   /** Notes grown from this entry. They are listed under the body once the record is pressed. */
   notes: NoteItem[];
+  /** What a `[[ID]]` in the record is called. */
+  noteTitles: ReadonlyMap<string, string>;
   /** Just left from the input line: it rises into its place, so the eye finds where it landed. */
   fresh?: boolean;
   selecting: boolean;
@@ -60,6 +62,8 @@ interface ScrawlEntryProps {
   /** Just sent from the field: for a few seconds it can be taken back (36). */
   onTakeBack?: () => void;
   onOpenNote: (note: NoteItem) => void;
+  /** A link in the record was pressed: the file it points at. */
+  onOpenLink: (filename: string) => void;
   onUnlinkNote: (note: NoteItem) => void;
 }
 
@@ -73,14 +77,20 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
   const press = createLongPress(() => props.onPromote());
 
   /**
-   * A tap opens or closes the record. A long press has its own click to swallow, and a mouse
-   * drag that selected some of the text is a copy in progress, not a tap.
+   * A tap opens or closes the record, and on a link it is the link's. A long press has its own
+   * click to swallow, and a mouse drag that selected some of the text is a copy in progress, not
+   * a tap.
    */
-  const tap = (): void => {
+  const tap = (e: MouseEvent): void => {
     if (!press.shouldClick()) {
       return;
     }
     if (globalThis.getSelection()?.isCollapsed === false) {
+      return;
+    }
+    const link = e.target instanceof Element ? e.target.closest<HTMLElement>(".note-link") : null;
+    if (link?.dataset.file) {
+      props.onOpenLink(link.dataset.file);
       return;
     }
     props.onOpenChange(!props.open);
@@ -138,7 +148,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
             aria-pressed={props.selected ? "true" : "false"}
             onClick={() => props.onToggle()}
           >
-            <TagText text={props.item.text} />
+            <TagText text={props.item.text} noteTitles={props.noteTitles} />
           </button>
         </Show>
 
@@ -156,7 +166,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
             onPointerCancel={() => press.onPointerCancel()}
             onContextMenu={(e) => press.onContextMenu(e)}
           >
-            <TagText text={props.item.text} />
+            <TagText text={props.item.text} noteTitles={props.noteTitles} />
           </p>
           {/* The line just sent says how to take it back, on itself, for a few seconds */}
           <Show when={!props.open && props.onTakeBack}>

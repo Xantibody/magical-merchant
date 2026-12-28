@@ -92,7 +92,8 @@ What follows from them:
 - **Scrawl** (`views/Scrawl.tsx`): one column grouped by day, the day and the words alone. The
   time, the place, the device and the actions (`components/ScrawlEntry.tsx`) come under a record
   when it is pressed, one at a time; 選択 among them starts the bulk delete. Records are
-  read-only, and the one thing a record leads to is a Note made from it (asked first). Notes and
+  read-only. The one thing a record becomes is a Note (asked first), and a `[[ID]]` in it reads as
+  the title and raises the note it points to (`components/LinkPeek.tsx`), as in a note. Notes and
   Codexes sit among the lines (`lib/scrawl-days.ts`) as their title and which of the two they are,
   unless a pressed record already leads to them. A thumb on the right edge
   (`components/ScrawlScrubber.tsx`) goes through the days, and is seen only while the list moves.

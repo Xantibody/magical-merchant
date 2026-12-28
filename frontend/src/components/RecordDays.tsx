@@ -13,6 +13,8 @@ import type { SnippetParts } from "../lib/snippet-highlight";
 interface RecordDaysProps {
   /** Newest first (`newestFirst`). */
   hits: SearchHit[];
+  /** What a `[[ID]]` in a record is called. */
+  noteTitles: ReadonlyMap<string, string>;
   /** The word they were found by, underlined where it stands. */
   word?: string;
   onOpen: (hit: SearchHit) => void;
@@ -37,19 +39,27 @@ function byDay(hits: readonly SearchHit[]): Day[] {
 }
 
 /** A tag or a shortcode the word cuts through stays text: the stored text is what was searched. */
-function Marked(props: { parts: SnippetParts }): JSX.Element {
+function Marked(props: {
+  parts: SnippetParts;
+  noteTitles: ReadonlyMap<string, string>;
+}): JSX.Element {
   return (
     <>
-      <TagText text={props.parts.before} />
+      <TagText text={props.parts.before} noteTitles={props.noteTitles} />
       <mark>
         <GlyphText text={props.parts.match} />
       </mark>
-      <TagText text={props.parts.after} />
+      <TagText text={props.parts.after} noteTitles={props.noteTitles} />
     </>
   );
 }
 
-function Found(props: { hit: SearchHit; word: string; onOpen: () => void }): JSX.Element {
+function Found(props: {
+  hit: SearchHit;
+  word: string;
+  noteTitles: ReadonlyMap<string, string>;
+  onOpen: () => void;
+}): JSX.Element {
   const words = (): string => props.hit.title || props.hit.snippet || t().notes.untitled;
   const inWords = createMemo(() => matchInLabel(words(), props.word));
   /** Found further down in it, the row would otherwise not say why it is there. */
@@ -66,14 +76,14 @@ function Found(props: { hit: SearchHit; word: string; onOpen: () => void }): JSX
         <Show when={inBody()}>
           {(parts) => (
             <span class="record-below">
-              <Marked parts={parts()} />
+              <Marked parts={parts()} noteTitles={props.noteTitles} />
             </span>
           )}
         </Show>
       }
     >
-      <Show when={inWords()} fallback={<TagText text={words()} />}>
-        {(parts) => <Marked parts={parts()} />}
+      <Show when={inWords()} fallback={<TagText text={words()} noteTitles={props.noteTitles} />}>
+        {(parts) => <Marked parts={parts()} noteTitles={props.noteTitles} />}
       </Show>
     </RecordRow>
   );
@@ -93,7 +103,12 @@ export default function RecordDays(props: RecordDaysProps): JSX.Element {
           <DayHeading date={day().date} today={today} />
           <For each={day().hits} keyed={hitId}>
             {(hit) => (
-              <Found hit={hit()} word={props.word ?? ""} onOpen={() => props.onOpen(hit())} />
+              <Found
+                hit={hit()}
+                word={props.word ?? ""}
+                noteTitles={props.noteTitles}
+                onOpen={() => props.onOpen(hit())}
+              />
             )}
           </For>
         </section>

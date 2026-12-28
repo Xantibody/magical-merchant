@@ -186,7 +186,8 @@ The map itself is the same on either surface, Note or Codex.
 Type `[[` in the editor and your notes are listed by the line you are writing.
 The stored form is `[[YYYYMMDD_HHMMSS]]` — the filename is an immutable ID, so
 links survive title changes. The editor and the viewer render links as the
-target's current title. Pressing one while reading does not leave the page:
+target's current title, and so do Scrawl, the search and ここを指す記録 when a
+line carries one. Pressing one while reading does not leave the page:
 the record it points to is raised over it, with 開く to go there. Write
 `[[YYYYMMDD_HHMMSS|display text]]` when the title does not fit the sentence —
 the link still points at the same note. A link whose target is gone stays

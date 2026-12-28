@@ -54,6 +54,7 @@ import type { PickRow } from "../lib/pick";
 import { faultWords, saveLine } from "../lib/state-words";
 import { toTop } from "../lib/to-top";
 import type { RoutePath } from "../lib/routes";
+import { noteTitlesOf } from "../lib/note-link";
 import { noteRoute, writeRoute } from "../lib/note-route";
 import { typedInvoke } from "../lib/commands";
 import type { NoteKind, SearchHit, Template } from "../lib/commands";
@@ -688,6 +689,8 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         </Match>
         <Match when={shell.sheet() === "search"}>
           <SearchField
+            // As the screens read them last: the search itself never reads the list
+            noteTitles={noteTitlesOf(shell.kept.notes ?? [])}
             lift={keyboard()}
             onOpen={(hit) => {
               shell.closeSheet();
