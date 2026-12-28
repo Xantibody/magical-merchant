@@ -21,7 +21,7 @@ dev: deps
 
 # デバッグ APK を建てる
 build-debug: deps
-  pnpm --dir ../frontend tauri android build --debug --target aarch64
+  pnpm --dir ../frontend tauri android build --debug --apk --target aarch64
 
 # arm64 のみ: x86 系はエミュレータ専用で実機には要らず、universal だと
 # 4 ABI ぶんの .so で APK が 52MB まで膨らむ。

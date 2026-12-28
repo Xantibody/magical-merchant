@@ -1,7 +1,7 @@
 name: Publish
 
-# The nix distributions for macOS and Linux, called from ci.yml's build
-# stage on a push to main only, once the checks the app is made of passed.
+# The nix distributions for macOS and Linux, called from ci.yml on a push to
+# main only, once the checks the app is made of passed.
 # Each job builds .#default and .#cli and pushes them to Cachix, which takes
 # the 10 minutes of rebuilding the Tauri app off a local
 # `nix profile install`, darwin-rebuild or nixos-rebuild.

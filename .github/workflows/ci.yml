@@ -23,12 +23,11 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# キャッシュは main でだけ保存する (save/purge の条件と actions/cache の
-# restore/save 分割はすべてこのため)。PR ごとに保存すると重複分で repo の
-# 10GB 上限を超え、LRU 追い出しで macOS の nix store キャッシュが毎回消えて
-# nix-package-macos が常にフルビルド (10 分) になっていた。PR は main の
-# キャッシュを restore するだけ。purge-created: 0 + purge-primary-key: never
-# は「保存時に同じ prefix の古い世代を消し、main に 1 世代だけ残す」の意
+# Caches are saved on main only; a PR restores main's. Saved per PR, the copies
+# went over the repository's 10 GB and pushed out the ones that matter. What is
+# cached is kept to what is slow to get again, for the same limit: the Android
+# SDK, the compiled dependencies, Gradle's and pnpm's downloads. The other dev
+# shells come from cache.nixos.org in the time a cache of them takes to unpack
 
 jobs:
   # 変更検出を1ジョブに集約し、各ジョブをジョブ単位で gate する。
@@ -62,14 +61,9 @@ jobs:
         id: filter
         with:
           filters: |
-            # .github/actions/** はここにだけ入れる。setup-nix は全 nix ジョブが
-            # 使うが、7 つ全部の filter に入れると action の 1 行直しが 45 分の
-            # APK ビルドを連れてくる。rust はそれを使うジョブの中で一番安い
-            #
             # backend/gen は Android のプロジェクト。Rust はそこに無いので、Kotlin を
             # 直しただけの PR で rust と desktop-package を回さないように除く
             rust:
-              - '.github/actions/**'
               - 'core/**'
               - 'backend/!(gen)/**'
               - 'cli/**'
@@ -140,15 +134,17 @@ jobs:
               - 'nix/nixos-test.nix'
               - 'flake.nix'
               - 'flake.lock'
-            # core/** はここに入れない。core が壊れれば rust ジョブが先に落ちるし、
-            # 15 分のビルドを core の変更のたびに足すと待ち時間だけが増える。
-            # backend/src/widget/bridge.rs, built only for android, sits under backend/ and is caught
+            # core/src is here because the rust job compiles neither what core has
+            # for android alone (the key file) nor the widgets' calls into core.
             # このジョブの定義そのものを変えたときは workflow_dispatch で回す。
             # 手動実行だけは filter を通さないので全ジョブが走る。
             # ci.yml をここに入れると、フロントのジョブを 1 行直しただけで
-            # 12 分の APK ビルドが乗る
+            # APK のビルドが乗る
             android:
               - 'backend/**'
+              - 'core/src/**'
+              - 'core/Cargo.toml'
+              - '.github/actions/**'
               - 'android/justfile'
               - 'Cargo.lock'
               - 'flake.nix'
@@ -169,13 +165,14 @@ jobs:
               - 'nix/devshells.nix'
               - 'flake.lock'
 
-  # ---- Stage 1: static analysis. Cheap, on every run; a failure here stops the rest ----
+  # ---- Before the merge: static analysis and tests, side by side ----
+  # Nothing waits for lint: it takes 40 seconds, and every PR would wait them
+  # out to save minutes that a public repository does not pay for.
   # Each part's own analysis (clippy, tsc, oxlint) runs as the first step of
-  # its stage 2 job: a job of its own would restore the same devshell and
-  # caches a second time
+  # its test job: a job of its own would restore the same devshell and caches
+  # a second time
 
-  # The checks every run makes, in one job. Billing rounds each job up to a
-  # whole minute, so the three 20-second jobs this used to be cost three.
+  # The checks every run makes, in one job.
   #
   # actionlint reads the syntax and the expressions of the workflows, zizmor
   # the patterns that leak (credentials left behind, an expression expanded
@@ -201,58 +198,48 @@ jobs:
           advanced-security: false
           min-severity: low
           config: .github/zizmor.yml
-      - uses: ./.github/actions/setup-nix
-        with:
-          name: lint
-          hash: ${{ hashFiles('flake.lock', 'flake.nix', 'nix/treefmt.nix', 'nix/devshells.nix') }}
-          max-store-size: 2G
+      - uses: nixbuild/nix-quick-install-action@v36
       - name: format
         run: nix fmt -- --fail-on-change
       - name: comments
         if: needs.changes.outputs.comments == 'true'
         run: nix develop .#comments --command just comments
 
-  # ---- Stage 2: test. Each part of the tree, gated by its filter ----
-
   rust:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env: &cargo-env
+      # Neither is of use to a run that starts from a clean checkout and that
+      # nobody attaches a debugger to, and both weigh: target/ is a third of
+      # the size without them
+      CARGO_INCREMENTAL: 0
+      CARGO_PROFILE_DEV_DEBUG: 0
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # store 3G + target で 21GB の空きに「収まっていた」が、2026-09-17 から
-      # 同じキャッシュ・同じ image で cargo の crate 取得が ENOSPC で落ちる。
-      # android と同じく、キャッシュ復元と並行してバックグラウンドで消す
-      # (前面で消すと 87 秒かかる)
-      - name: Free disk space (background)
-        run: nohup sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache >/dev/null 2>&1 &
-      - uses: ./.github/actions/setup-nix
+      - uses: nixbuild/nix-quick-install-action@v36
+      # Its own step, so the action below is not charged for the download
+      - name: enter the dev shell
+        run: nix develop .#rust --command true
+      # Keeps the compiled dependencies and leaves out our own crates, which a
+      # fresh checkout compiles again whatever the cache holds. Saving all of
+      # target/ made it grow with every change of Cargo.lock, up to 5 GB
+      - uses: Swatinem/rust-cache@v2
         with:
-          name: rust
-          hash: ${{ hashFiles('flake.lock', 'flake.nix', 'nix/devshells.nix') }}
-      - uses: actions/cache/restore@v6
-        id: cargo-cache
-        with:
-          path: target
-          key: cargo-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'flake.lock') }}
-          restore-keys: |
-            cargo-${{ runner.os }}-
+          cmd-format: nix develop .#rust --command {0}
+          key: ${{ hashFiles('flake.lock') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       # Includes check-rustls (rust/justfile), so the local verify runs it too
       - name: check
         run: nix develop .#rust --command just rust::check
       - name: test
         run: nix develop .#rust --command just rust::test
-      - uses: actions/cache/save@v6
-        if: github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
-        with:
-          path: target
-          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
 
   frontend:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -260,10 +247,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-nix
-        with:
-          name: frontend
-          hash: ${{ hashFiles('flake.lock', 'flake.nix', 'nix/devshells.nix') }}
+      - uses: nixbuild/nix-quick-install-action@v36
       - name: Get pnpm store directory
         id: pnpm-cache
         run: echo "STORE_PATH=$(nix develop .#frontend --command pnpm store path)" >> "$GITHUB_OUTPUT"
@@ -285,7 +269,7 @@ jobs:
           key: ${{ steps.pnpm-store.outputs.cache-primary-key }}
 
   screens:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.screens == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -293,11 +277,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-nix
-        with:
-          name: screens
-          hash: ${{ hashFiles('flake.lock', 'flake.nix', 'nix/devshells.nix') }}
-          max-store-size: 2G
+      - uses: nixbuild/nix-quick-install-action@v36
       - name: Get pnpm store directory
         id: pnpm-cache
         run: echo "STORE_PATH=$(nix develop .#screens --command pnpm store path)" >> "$GITHUB_OUTPUT"
@@ -330,10 +310,11 @@ jobs:
   # ABI も aarch64 だけ: x86 系はエミュレータ専用で、検証したいのは
   # コンパイルとリソースの解決であって ABI ごとの差ではない。
   android:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env: *cargo-env
     steps:
       - uses: actions/checkout@v7
         with:
@@ -342,22 +323,38 @@ jobs:
       # APK ビルドが始まる頃(2 分後)には終わっている
       - name: Free disk space (background)
         run: nohup sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache >/dev/null 2>&1 &
+      # The one dev shell worth a cache: Google's SDK is not on cache.nixos.org.
       # name は release.yml と揃えてある。SDK と NDK は同じものなので、
       # どちらが先に走っても取り直さない
       - uses: ./.github/actions/setup-nix
         with:
           name: android
           hash: ${{ hashFiles('flake.lock', 'flake.nix', 'nix/devshells.nix') }}
-          max-store-size: 6G
-      # rust ジョブとキーを分ける。同じ target/ でもホスト向けと Android 向けで
-      # 中身が入れ替わり、共有すると毎回どちらかが作り直しになる
-      - uses: actions/cache/restore@v6
-        id: cargo-cache
+          max-store-size: 1M
+      # The profile is a gc root. Before saving, the store is cut down to what
+      # has one (max-store-size), so the cache is this shell and nothing else.
+      # Cut to a size instead, the gc threw out parts of the shell itself
+      - name: enter the dev shell
+        run: nix develop .#android --profile "$RUNNER_TEMP/android-shell" --command true
+      # The build scripts of wry and tauri write Kotlin into the project and
+      # watch it, so without these files they run again, and everything that
+      # depends on them compiles again
+      - uses: Swatinem/rust-cache@v2
         with:
-          path: target
-          key: cargo-android-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'flake.lock') }}
-          restore-keys: |
-            cargo-android-${{ runner.os }}-
+          cmd-format: nix develop .#android --command {0}
+          key: ${{ hashFiles('flake.lock') }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-directories: backend/gen/android/app/src/main/java/com/magical_merchant/app/generated
+      # Gradle itself and what it downloads. Cargo.lock, because the plugins
+      # bring Android libraries of their own
+      - uses: actions/cache/restore@v6
+        id: gradle
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('backend/gen/android/**/*.gradle*', 'backend/gen/android/gradle/**', 'Cargo.lock') }}
+          restore-keys: gradle-
       # ランナーが置く ANDROID_SDK_ROOT (/usr/local/lib/android/sdk) は落とす。
       # nix の devshell が入れる ANDROID_HOME と別の SDK を指すので、両方が
       # 生きていると Gradle が「SDK の場所が複数ある」と言って組み立てを拒む。
@@ -372,16 +369,18 @@ jobs:
           git diff --exit-code -- backend/gen
           test -z "$(git status --porcelain -- backend/gen | tee /dev/stderr)"
       - uses: actions/cache/save@v6
-        if: github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.gradle.outputs.cache-hit != 'true'
         with:
-          path: target
-          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle.outputs.cache-primary-key }}
 
   # Boots a NixOS VM with the module and checks it installs the apps and
   # sync-config.json. The app it installs comes from Cachix when its sources
   # have not changed since main last published it
   nixos-module:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.nixos-module == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -412,9 +411,9 @@ jobs:
   # builds green with the old dependencies. So this has to fail the PR,
   # where `just pnpm-hash` fixes it; on Renovate's branches
   # renovate-hash.yml runs that recipe.
-  # AIDEV-NOTE: runs on PRs, unlike the stage 3 builds; on main only (393f3a2) it let #407 merge green and break main
+  # AIDEV-NOTE: runs on PRs, unlike the builds after the merge; on main only (393f3a2) it let #407 merge green and break main
   nix-package:
-    needs: [changes, lint]
+    needs: changes
     if: needs.changes.outputs.nix-package == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -435,7 +434,7 @@ jobs:
         if: failure()
         run: echo "pnpmDeps.hash in nix/package.nix is stale. Run \`just pnpm-hash\` and push the result." >> "$GITHUB_STEP_SUMMARY"
 
-  # ---- Stage 3: build after the merge. On main only: the nix builds, then the push to Cachix ----
+  # ---- After the merge. On main only: the nix builds, then the push to Cachix ----
 
   # The jobs and the reason they wait for main are in publish.yml
   publish:
