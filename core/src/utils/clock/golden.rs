@@ -5,7 +5,7 @@
 
 use std::time::{Duration, SystemTime};
 
-use super::{ClockError, Day, Stamp, Time, UtcStamp, WallClock, Zone};
+use super::{ClockError, Day, Stamp, Time, UtcStamp, WallClock};
 
 fn shown<T>(result: Result<T, ClockError>, show: impl Fn(T) -> String) -> String {
     match result {
@@ -246,7 +246,7 @@ const RELAXED: &[(&str, &str)] = &[
     ),
 ];
 
-/// The strict grammar repair and a metadata edit read with.
+/// The strict grammar a metadata edit is read with.
 #[test]
 fn strict_rfc3339_reads() {
     check(
@@ -558,28 +558,22 @@ fn stamps_compare_by_instant() {
     assert!(stamp("2026-03-20T23:59:60.999Z") < stamp("2026-03-21T00:00:00Z"));
 }
 
-/// A stamp's wall clock and date are its own offset's; a fixed zone places a wall clock.
+/// A stamp's wall clock and date are its own offset's, up to a day either way.
 #[test]
-fn walls_days_and_fixed_zones() {
+fn walls_days_and_fixed_offsets() {
     let west = stamp("2026-03-20T23:30:00-05:00");
-    let wall = WallClock::new(2026, 3, 20, 14, 30, 45).unwrap();
     let got = vec![
         west.day().ymd(),
         west.wall().id_stem(),
         format!("{}", west.wall().weekday_from_sunday()),
         format!(
             "{:?}",
-            Zone::fixed(9 * 3600)
-                .and_then(|z| z.earliest(wall))
-                .map(|s| s.rfc3339())
+            Stamp::new(2026, 3, 20, 14, 30, 45, 9 * 3600).map(|s| s.rfc3339())
         ),
         format!(
             "{:?}",
-            Zone::fixed(-86_399)
-                .and_then(|z| z.earliest(wall))
-                .map(|s| s.rfc3339())
+            Stamp::new(2026, 3, 20, 14, 30, 45, -86_399).map(|s| s.rfc3339())
         ),
-        format!("{:?}", Zone::fixed(86_400).map(|_| ())),
         format!(
             "{:?}",
             Stamp::new(2026, 2, 30, 0, 0, 0, 0).map(|s| s.rfc3339())
@@ -603,7 +597,6 @@ fn walls_days_and_fixed_zones() {
             "5",
             "Some(\"2026-03-20T14:30:45+09:00\")",
             "Some(\"2026-03-20T14:30:45-24:00\")",
-            "None",
             "None",
             "None",
             "None",

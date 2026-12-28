@@ -164,7 +164,7 @@ impl Stamp {
     }
 
     /// The strict RFC 3339 grammar: fixed widths, seconds required, `T` / `t` / space, `Z` /
-    /// `z` / `±HH:MM`. What a metadata edit sends and what repair counts as a `time:` line.
+    /// `z` / `±HH:MM`. What a metadata edit sends.
     pub fn parse_strict(text: &str) -> Result<Self, ClockError> {
         parse::strict(text)
     }

@@ -91,27 +91,27 @@ pub(crate) struct NoteRead {
 ///
 /// It is not done in `setup` because Android's `app_data_dir` cannot be called from
 /// the main thread, and to keep a listing from before the repair off the screen even
-/// for a moment. Either one failing is passed over silently: that beats leaving
-/// notes unreadable, and the next launch tries again.
+/// for a moment. One that fails is passed over silently: that beats showing no notes
+/// at all, and the next launch tries again.
 ///
 /// This is not repair for the sake of sync. The engine does that inside
 /// `.sync.lock` (`core/src/domain/sync/repair.rs`). What stays here is so that the listing
-/// does not show broken notes even for someone who never syncs.
+/// does not show one note twice even for someone who never syncs.
 ///
 /// AIDEV-NOTE: this one at startup is outside the lock. The window where it overlaps the CLI's sync remains. To close it, `try_lock` and skip when it cannot be taken
 pub(crate) fn repair_once(base_dir: &std::path::Path) {
     static REPAIR: std::sync::Once = std::sync::Once::new();
-    REPAIR.call_once(|| {
-        // `data/timeline/`, from before the rename
-        let _ = magical_merchant_core::migrate_scrawl_dir(base_dir);
-        // Garbled metadata that past edits mixed into the body
-        let _ = magical_merchant_core::repair_notes(base_dir);
-        // Conflict copies an older version of the app put in `data/`
-        let _ = magical_merchant_core::relocate_conflict_copies(base_dir);
-        // The same ID that came down into both `notes/` and `codex/` because a
-        // promotion overlapped with an offline edit on another device
-        let _ = magical_merchant_core::relocate_duplicate_ids(base_dir);
-    });
+    REPAIR.call_once(|| tidy(base_dir));
+}
+
+fn tidy(base_dir: &std::path::Path) {
+    // `data/timeline/`, from before the rename
+    let _ = magical_merchant_core::migrate_scrawl_dir(base_dir);
+    // Conflict copies an older version of the app put in `data/`
+    let _ = magical_merchant_core::relocate_conflict_copies(base_dir);
+    // The same ID that came down into both `notes/` and `codex/` because a
+    // promotion overlapped with an offline edit on another device
+    let _ = magical_merchant_core::relocate_duplicate_ids(base_dir);
 }
 
 #[tauri::command]
@@ -244,6 +244,34 @@ mod tests {
             client(),
             revision.to_string(),
         )
+    }
+
+    /// What has to move does, and no body is rewritten on the way: one that opens with a
+    /// rule, a line that reads as a time and a line of dashes stays as it is.
+    #[test]
+    fn the_first_listing_moves_what_old_versions_left_and_rewrites_nothing() {
+        const NOTE: &str = "---\ntime: 2026-05-03T15:39:10+09:00\ntags: []\n---\n\
+            ***\n\ntime: 2026-05-03T15:47:06+09:00\n------\n\n# Body\n";
+        let dir = tempfile::TempDir::new().unwrap();
+        let at = |path: &str| dir.path().join(path);
+        for (path, content) in [
+            ("data/timeline/2026-03-20.md", "- [09:00:00] a"),
+            ("data/notes/20260503_153910.md", NOTE),
+            (
+                "data/notes/20260503_153910.sync-conflict-20260511-031336.md",
+                "a copy",
+            ),
+        ] {
+            std::fs::create_dir_all(at(path).parent().unwrap()).unwrap();
+            std::fs::write(at(path), content).unwrap();
+        }
+
+        tidy(dir.path());
+
+        assert!(at("data/scrawl/2026-03-20.md").exists());
+        assert!(at("conflicts/notes/20260503_153910/20260511-031336.md").exists());
+        let note = std::fs::read_to_string(at("data/notes/20260503_153910.md")).unwrap();
+        assert_eq!(note, NOTE);
     }
 
     /// The screen opens what it made by the ID alone, as every other note command takes it.

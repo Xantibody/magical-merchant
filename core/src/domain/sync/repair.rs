@@ -26,8 +26,6 @@ pub(super) fn repair_tree(base_dir: &Path) {
     // `data/timeline/` from before the rename. Unless it moves before the scan, the sync
     // builds on the old keys
     let _ = crate::migrate_scrawl_dir(base_dir);
-    // Garbled metadata that past edits mixed into the head of the body
-    let _ = crate::repair_notes(base_dir);
     // Conflict copies an old version put in `data/`. Unless they move out before the
     // scan, the leftovers get handed to every device as new notes
     let _ = crate::relocate_conflict_copies(base_dir);
@@ -62,30 +60,13 @@ mod tests {
         fs::write(path, content).unwrap();
     }
 
-    /// One broken note's worth. Only the remains of an opening fence, a line that reads
-    /// as a time, and a closing line of dashes together count as "garbled metadata"
-    /// (`core/src/domain/note/repair.rs`). The reproduction of the file that was actually broken is there.
-    const MANGLED: &str = concat!(
-        "---\n",
-        "time: 2026-05-03T15:39:10+09:00\n",
-        "tags: []\n",
-        "---\n",
-        "***\n",
-        "\n",
-        "time: 2026-05-03T15:47:06+09:00\n",
-        "------\n",
-        "\n",
-        "# Body\n",
-    );
-
     #[test]
-    fn a_broken_note_is_mended_and_an_old_conflict_copy_leaves_the_notes() {
+    fn an_old_conflict_copy_leaves_the_notes() {
         let dir = TempDir::new().unwrap();
         let base = dir.path();
         let leftover = "data/notes/20260320_033440.sync-conflict-20260511-031336.md";
         seed(base, leftover, "leftover");
         seed(base, "data/notes/20260320_033440.md", "the note");
-        seed(base, "data/notes/20260503_153910.md", MANGLED);
 
         repair_tree(base);
 
@@ -96,8 +77,22 @@ mod tests {
                 .exists()
         );
         assert!(base.join("data/notes/20260320_033440.md").exists());
-        let mended = fs::read_to_string(base.join("data/notes/20260503_153910.md")).unwrap();
-        assert!(!mended.contains("***"), "{mended}");
+    }
+
+    /// What a repair moves, it moves whole. A body that opens with a rule, a line that reads
+    /// as a time and a line of dashes used to be taken for the remains of metadata.
+    #[test]
+    fn a_note_is_never_rewritten() {
+        const NOTE: &str = "---\ntime: 2026-05-03T15:39:10+09:00\ntags: []\n---\n\
+            ***\n\ntime: 2026-05-03T15:47:06+09:00\n------\n\n# Body\n";
+        let dir = TempDir::new().unwrap();
+        let base = dir.path();
+        seed(base, "data/notes/20260503_153910.md", NOTE);
+
+        repair_tree(base);
+
+        let note = fs::read_to_string(base.join("data/notes/20260503_153910.md")).unwrap();
+        assert_eq!(note, NOTE);
     }
 
     #[test]
