@@ -57,6 +57,9 @@ code-block component (CodeMirror ~150KB), indent/upload/image-\*/table-block
   escaped text and corrupts the file. Read/write body only (`note-view.ts`)
 - **IME**: Enter during composition belongs to the IME — guard every
   Enter-to-commit with `isImeComposing(e)` (see #102, `SearchField`)
+- The title is a textarea (`TitleField`) so that it wraps, and a line break never
+  gets into it: Enter and a keyboard's own `insertLineBreak` go to the body, and
+  pasted lines are joined with a space
 - Autosave: 1s debounce + serialized save chain (`update_draft`); don't refetch
   the note list on every save — once, when editing ends
 - Milkdown reports typing 200 ms late. Whatever reads the body as the person leaves

@@ -101,7 +101,8 @@ What follows from them:
   `/` answers to row names only, so `/tmp` stays a record
 - **Note** (`views/Workspace.tsx`): opens in the **viewer** (`MarkdownPreview`): the title as a
   heading and the body, and nothing else. Enter, e, a double click or 書く open the **writing
-  screen** (the Milkdown editor under a title field that _is_ the body's leading `# heading`); Esc
+  screen** (the Milkdown editor under a title field that _is_ the body's leading `# heading` and
+  wraps where it does, `components/TitleField.tsx`); Esc
   or 完了 come back. The URL carries it (`edit=1`), and what was just made opens there
   (`writeRoute`). Everything per-note is on the **note's sheet** (`components/NoteSheet.tsx`,
   `lib/note-rows.ts`; … or ⌘., or a push up on the foot): the tags (`components/TagEditor.tsx`;

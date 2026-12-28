@@ -19,12 +19,12 @@ import ListPane from "../components/ListPane";
 import TagEditor from "../components/TagEditor";
 import TemplateSheet from "../components/TemplateSheet";
 import TemplateToday from "../components/TemplateToday";
+import TitleField from "../components/TitleField";
 import { createAside } from "../lib/aside";
 import { typedInvoke } from "../lib/commands";
 import type { Template, TemplateDetail } from "../lib/commands";
 import { useShell } from "../lib/shell";
 import { t } from "../lib/i18n";
-import { isImeComposing } from "../lib/ime";
 import { createKeyboardInset } from "../lib/keyboard-inset";
 import { createWide } from "../lib/media";
 import { joinTitle, splitTitle } from "../lib/note-title";
@@ -137,7 +137,7 @@ export default function Templates(): JSX.Element {
   const [tagEditing, setTagEditing] = createSignal(false);
 
   let bodyRef: HTMLTextAreaElement | undefined;
-  let titleRef: HTMLInputElement | undefined;
+  let titleRef: HTMLTextAreaElement | undefined;
   /** Counts what has been opened, so a save that lands late knows it is no longer the one open. */
   let opening = 0;
 
@@ -734,29 +734,22 @@ export default function Templates(): JSX.Element {
           }
         >
           <div class="detail-head">
-            <div class="detail-title-row">
-              <input
-                type="text"
-                class="note-title-input"
-                ref={titleRef}
-                aria-label={t().templates.titleLabel}
-                placeholder={t().templates.titlePlaceholder}
-                value={title()}
-                onFocus={() => varMenu.touched("title")}
-                onBlur={varMenu.close}
-                onKeyDown={(e) => {
-                  // The Enter that ends IME conversion is the IME's (#102)
-                  if (!varMenu.keys(e) && e.key === "Enter" && !isImeComposing(e)) {
-                    e.preventDefault();
-                    bodyRef?.focus();
-                  }
-                }}
-                onInput={(e) => {
-                  setTitle(e.currentTarget.value);
-                  edited();
-                }}
-              />
-            </div>
+            <TitleField
+              ref={(el) => {
+                titleRef = el;
+              }}
+              label={t().templates.titleLabel}
+              placeholder={t().templates.titlePlaceholder}
+              value={title()}
+              keys={varMenu.keys}
+              onFocus={() => varMenu.touched("title")}
+              onBlur={varMenu.close}
+              onNext={() => bodyRef?.focus()}
+              onInput={(typed) => {
+                setTitle(typed);
+                edited();
+              }}
+            />
           </div>
           <div class="detail-panes">
             <div class="detail-body">

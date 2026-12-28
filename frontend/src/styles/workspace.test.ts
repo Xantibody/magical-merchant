@@ -75,7 +75,7 @@ function mountDetail(body: string, view: "editor" | "mindmap" | "preview" = "edi
       <main class="app-main">
         <div class="workspace workspace--detail">
           <div class="detail-pane">
-            <input class="note-title-input" value="タイトル" />
+            <div class="detail-title-row" data-title="タイトル"><textarea rows="1" class="note-title-input">タイトル</textarea></div>
             <div class="detail-body" data-view="${view}">${body}</div>
           </div>
         </div>
@@ -395,7 +395,7 @@ describe("note head: the title column follows the body", () => {
           <div class="workspace">
             <div class="list-pane"></div>
             <div class="detail-pane detail-pane${flag}">
-              <div class="detail-head"><div class="detail-title-row"><input class="note-title-input" value="題" /></div></div>
+              <div class="detail-head"><div class="detail-title-row" data-title="題"><textarea rows="1" class="note-title-input">題</textarea></div></div>
               <div class="detail-panes detail-panes${flag}">
                 <div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div>
                 ${mapOpen ? '<aside class="detail-map"></aside>' : ""}
@@ -500,7 +500,7 @@ describe("a phone's list", () => {
 });
 
 const READ_TITLE = `<h1 class="note-title-view">題</h1>`;
-const WRITTEN_TITLE = `<div class="detail-title-row"><input class="note-title-input" value="題" /></div>`;
+const WRITTEN_TITLE = `<div class="detail-title-row" data-title="題"><textarea rows="1" class="note-title-input">題</textarea></div>`;
 
 function mountNote(title: string): void {
   document.body.innerHTML = `
@@ -625,7 +625,7 @@ describe("a phone's Note: titles under months, then a title over its words", () 
     document.body.innerHTML = `
       <div class="app"><main class="app-main"><div class="workspace workspace--detail">
         <div class="detail-pane">
-          <div class="detail-head"><div class="detail-title-row"><input class="note-title-input" value="題" /></div></div>
+          <div class="detail-head"><div class="detail-title-row" data-title="題"><textarea rows="1" class="note-title-input">題</textarea></div></div>
           <div class="detail-panes"><div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div></div>
         </div>
       </div></main></div>`;

@@ -18,7 +18,7 @@ type VarField = "title" | "body";
 
 interface VarMenuDeps {
   /** The element of a field, where the caret is read and put back. */
-  input: (field: VarField) => HTMLInputElement | HTMLTextAreaElement | undefined;
+  input: (field: VarField) => HTMLTextAreaElement | undefined;
   /** A field's value once a variable has gone into it. */
   write: (field: VarField, value: string) => void;
 }
@@ -59,8 +59,8 @@ export function createVarMenu(deps: VarMenuDeps): VarMenu {
     }
     const replacing = opened() === "typed" && target === "body";
     setOpened(null);
-    const start = replacing ? typedAt - 2 : (el.selectionStart ?? el.value.length);
-    const end = replacing ? typedAt : (el.selectionEnd ?? start);
+    const start = replacing ? typedAt - 2 : el.selectionStart;
+    const end = replacing ? typedAt : el.selectionEnd;
     deps.write(target, `${el.value.slice(0, start)}${token}${el.value.slice(end)}`);
 
     const caret = start + token.length;

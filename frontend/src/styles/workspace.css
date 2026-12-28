@@ -166,10 +166,9 @@
   --head-right: 28px;
 }
 
+/* The field and the same words under it, one box: the words give it its height */
 .detail-title-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
+  display: grid;
 }
 
 /* A phone's failed save, the one state its note says over the words */
@@ -181,7 +180,8 @@
 
 /* The viewer's title: the same heading the field writes, read rather than typed */
 .note-title-view,
-.note-title-input {
+.note-title-input,
+.detail-title-row::after {
   margin: 0;
   color: var(--app-text);
   font-size: 30px;
@@ -190,20 +190,43 @@
   letter-spacing: -0.01em;
 }
 
+/* normalize balances a heading's lines, which a field does not: they would break elsewhere */
 .note-title-view {
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+
+/* The title is the H1 at the head of the body. No frame, so it reads as large words
+   continuing into the body. It sits outside the scrolling body, so even in a long note what
+   the note is about never disappears; past four lines it scrolls, and the body keeps its room */
+.note-title-input,
+.detail-title-row::after {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  max-height: calc(4lh + 2 * var(--title-pad, 0px));
+  padding: var(--title-pad, 0px) 0;
+  border: none;
+  font-family: inherit;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-/* The title is the H1 at the head of the body. No frame, so it reads as one large
-   line continuing into the body. It sits outside the scrolling body, so even in a
-   long note what the note is about never disappears */
 .note-title-input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: none;
+  height: 100%;
+  field-sizing: fixed;
+  resize: none;
   background: none;
-  font-family: inherit;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* The space after it stands for the line of an empty title */
+.detail-title-row::after {
+  content: attr(data-title) " ";
+  visibility: hidden;
+  overflow: hidden;
 }
 
 .note-title-input::placeholder {
@@ -385,7 +408,8 @@
 
   /* Read and written at one size, so the title does not shrink under the pencil */
   .note-title-view,
-  .note-title-input {
+  .note-title-input,
+  .detail-title-row::after {
     margin: 0;
     font-size: 28px;
     font-weight: 700;
@@ -393,8 +417,8 @@
     letter-spacing: 0;
   }
 
-  .note-title-input {
-    min-height: 44px;
+  .detail-title-row {
+    --title-pad: 3.1px;
   }
 }
 

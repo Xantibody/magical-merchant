@@ -26,6 +26,7 @@ import NoteSheet from "../components/NoteSheet";
 import PickRows from "../components/PickRows";
 import RecordDays from "../components/RecordDays";
 import TagEditor from "../components/TagEditor";
+import TitleField from "../components/TitleField";
 import { createAside } from "../lib/aside";
 import { createCodexHistory } from "../lib/codex-history";
 import { isStaleSave, typedInvoke } from "../lib/commands";
@@ -302,10 +303,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * The list is reread on every return to the window. A rebuilt table with the same titles is
    * dropped, so the preview does not draw the whole body again for nothing.
    */
-  const noteTitles = createMemo(
-    () => noteTitlesOf(allItems()),
-    { equals: sameEntries },
-  );
+  const noteTitles = createMemo(() => noteTitlesOf(allItems()), { equals: sameEntries });
 
   /** The candidates for `[[` completion. From both surfaces. A link to itself is not offered. */
   const linkTargets = (): NoteLinkTarget[] =>
@@ -1437,28 +1435,18 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                     written back into the body as a `# heading` (`note-title.ts`), so the editor
                     and the preview do not hold the title line. The viewer reads it as a heading */}
                 <Show when={writing()}>
-                  <div class="detail-title-row">
-                    <input
-                      type="text"
-                      class="note-title-input"
-                      placeholder={t().notes.titlePlaceholder}
-                      aria-label={t().notes.titlePlaceholder}
-                      value={noteTitle()}
-                      // It does not move until the body arrives (the previous note's title is up)
-                      readonly={!loaded()}
-                      onInput={(e) => editTitle(e.currentTarget.value)}
-                      onChange={() => {
-                        void commitTitle();
-                      }}
-                      onKeyDown={(e) => {
-                        // The Enter that ends IME conversion is the IME's (#102)
-                        if (e.key === "Enter" && !isImeComposing(e)) {
-                          e.preventDefault();
-                          focusBody();
-                        }
-                      }}
-                    />
-                  </div>
+                  <TitleField
+                    placeholder={t().notes.titlePlaceholder}
+                    label={t().notes.titlePlaceholder}
+                    value={noteTitle()}
+                    // It does not move until the body arrives (the previous note's title is up)
+                    readonly={!loaded()}
+                    onInput={editTitle}
+                    onChange={() => {
+                      void commitTitle();
+                    }}
+                    onNext={focusBody}
+                  />
                 </Show>
 
                 <Show when={!writing()}>

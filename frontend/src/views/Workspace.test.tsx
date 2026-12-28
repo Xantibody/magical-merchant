@@ -463,15 +463,15 @@ async function viewNoteA(): Promise<void> {
   await screen.findByText(TEXT_A);
 }
 
-function titleInput(): HTMLInputElement {
-  return screen.getByPlaceholderText<HTMLInputElement>("タイトル");
+function titleInput(): HTMLTextAreaElement {
+  return screen.getByPlaceholderText<HTMLTextAreaElement>("タイトル");
 }
 
 /** The note's title on either screen: the viewer's heading, or the writing screen's field. */
 function shownTitle(): string {
   return (
     document.querySelector(".note-title-view")?.textContent ??
-    document.querySelector<HTMLInputElement>(".note-title-input")?.value ??
+    document.querySelector<HTMLTextAreaElement>(".note-title-input")?.value ??
     ""
   );
 }

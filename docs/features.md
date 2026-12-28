@@ -112,7 +112,9 @@ them when the pointer comes to the foot.
 書く, Enter, `e` or a double click opens the **writing screen**: the Milkdown
 editor under a **title field** that _is_ the body's leading `# heading` — there
 is no separate title in the frontmatter, so the file stays readable in any
-Markdown tool and the heading can never drift from the title. Esc or 完了 comes
+Markdown tool and the heading can never drift from the title. A long title
+wraps in the field where it wraps in the viewer, and Enter goes on to the body.
+Esc or 完了 comes
 back to the viewer, and the URL carries which one you are on (`edit=1`), so
 back and forward move between them. Saving is automatic (debounced), and the
 first content-changing save of a session keeps the pre-edit body on the device,

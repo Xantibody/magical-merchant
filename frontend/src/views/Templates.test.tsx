@@ -131,8 +131,8 @@ function renderTemplates() {
   ));
 }
 
-function titleInput(): HTMLInputElement {
-  return screen.getByLabelText<HTMLInputElement>("Note のタイトル");
+function titleInput(): HTMLTextAreaElement {
+  return screen.getByLabelText<HTMLTextAreaElement>("Note のタイトル");
 }
 
 function bodyInput(): HTMLTextAreaElement {
