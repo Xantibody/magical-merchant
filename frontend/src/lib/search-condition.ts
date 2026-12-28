@@ -1,37 +1,31 @@
 /**
- * The search field's condition: words, tags, one kind, one period. ADR 0002's "search is one
- * thing" starts here, with its first consumer (ADR 0015).
+ * What a search is narrowed to: words, tags, one kind, one period. The search is the one way to
+ * look across the three surfaces, so there is one meaning to each (ADR 0015): tags are AND,
+ * because adding a condition has to narrow.
  *
- * AIDEV-NOTE: Browse does not use this. Its tags are OR and it counts every record, while here
- * tags are AND because adding a condition has to narrow, and the result is capped. Folding the
- * two together changes what Browse's chips mean.
- *
- * Pure functions; the date comes in as an argument, as in `browse.ts`.
+ * Pure functions; the date comes in as an argument, so a test does not depend on its day.
  */
 
 import type { HitKind, SearchFilter } from "./commands";
-import { toIsoDate } from "./day-labels";
-import { searchRequest } from "./search-scope";
-import { digestWeekKey, yearAgoDate } from "./weekly-digest";
+import { toIsoDate, weekStart } from "./day-labels";
+import { normalizeTag, parseTags, sameTag, splitTagged } from "./tags";
+import { typedDays } from "./typed-day";
 
 export type SearchKind = HitKind | "all";
-export type SearchPeriod = "today" | "week" | "yearAgo";
+export type SearchPeriod = "any" | "today" | "week" | "month";
 
 export const SEARCH_KINDS: readonly SearchKind[] = ["all", "scrawl", "note", "codex"];
-export const SEARCH_PERIODS: readonly SearchPeriod[] = ["today", "week", "yearAgo"];
+export const SEARCH_PERIODS: readonly SearchPeriod[] = ["any", "today", "week", "month"];
 
-/** core's `MAX_HITS`. A list this long may have stopped short, so the count says so. */
+/** core's `MAX_HITS`. A list this long may have stopped short, and says so. */
 export const SEARCH_CAP = 100;
-
-/** How many of the newest records the field opens on, before anything is asked. */
-export const RECENT_ROWS = 20;
 
 export interface SearchCondition {
   text: string;
-  /** Tags pressed or carried in. A `#tag` typed in `text` counts too (`searchRequest`). */
+  /** Tags pressed. A `#tag` typed in `text` counts too (`searchArgs`). */
   tags: string[];
   kind: SearchKind;
-  period: SearchPeriod | null;
+  period: SearchPeriod;
 }
 
 export function hasCondition(condition: SearchCondition): boolean {
@@ -39,23 +33,46 @@ export function hasCondition(condition: SearchCondition): boolean {
     condition.text.trim() !== "" ||
     condition.tags.length > 0 ||
     condition.kind !== "all" ||
-    condition.period !== null
+    condition.period !== "any"
   );
 }
 
-export function periodRange(period: SearchPeriod, today: Date): { from: string; to: string } {
-  const now = toIsoDate(today);
+/** Where the period starts. It ends today, whichever it is. */
+function periodStart(period: Exclude<SearchPeriod, "any">, today: Date): string {
   if (period === "today") {
-    return { from: now, to: now };
+    return toIsoDate(today);
   }
   if (period === "week") {
-    return { from: digestWeekKey(today), to: now };
+    return weekStart(today);
   }
-  const yearAgo = yearAgoDate(today);
-  return { from: yearAgo, to: yearAgo };
+  return toIsoDate(new Date(today.getFullYear(), today.getMonth(), 1));
 }
 
-interface SearchArgs {
+/** What was typed without its `#tag`s: the word looked for in a record. */
+export function searchWord(text: string): string {
+  return splitTagged(text)
+    .filter((segment) => !segment.tag)
+    .map((segment) => segment.text)
+    .join("")
+    .replaceAll(/\s+/gu, " ")
+    .trim();
+}
+
+/** The tags pressed, then the ones typed. The spelling is kept: core folds it. */
+function searchTags(condition: SearchCondition): string[] {
+  const tags: string[] = [];
+  for (const tag of [
+    ...condition.tags.map((one) => normalizeTag(one)),
+    ...parseTags(condition.text),
+  ]) {
+    if (tag && !tags.some((own) => sameTag(own, tag))) {
+      tags.push(tag);
+    }
+  }
+  return tags;
+}
+
+export interface SearchArgs {
   query: string;
   tags: string[];
   filter: SearchFilter;
@@ -66,15 +83,25 @@ export function searchArgs(condition: SearchCondition, today: Date): SearchArgs 
   if (!hasCondition(condition)) {
     return null;
   }
-  const request = searchRequest(condition.text, condition.tags);
-  const range = condition.period ? periodRange(condition.period, today) : null;
+  const { kind, period } = condition;
   return {
-    query: request?.query ?? "",
-    tags: request?.tags ?? [],
+    query: searchWord(condition.text),
+    tags: searchTags(condition),
     filter: {
-      kind: condition.kind === "all" ? null : condition.kind,
-      from: range?.from ?? null,
-      to: range?.to ?? null,
+      kind: kind === "all" ? null : kind,
+      from: period === "any" ? null : periodStart(period, today),
+      to: period === "any" ? null : toIsoDate(today),
     },
   };
+}
+
+/**
+ * The records of the days the words name, when they are a date (`8/3`, `0803`). They are asked
+ * for beside the words, not instead of them: a number can also be what was written.
+ */
+export function dayArgs(condition: SearchCondition, today: Date): SearchArgs | null {
+  const args = searchArgs(condition, today);
+  // A chosen period has said which days already
+  const days = args && condition.period === "any" ? typedDays(args.query, today) : null;
+  return args && days ? { ...args, query: "", filter: { ...args.filter, ...days } } : null;
 }

@@ -1,7 +1,7 @@
 /**
  * The URL that opens one note. Note and Codex live on different surfaces, so an ID
  * alone on `/notes?file=` leaves a Codex absent from the screen it opens. Every
- * opening path (palette, widget, backlink, chip) goes through here, so that one
+ * opening path (search, widget, backlink, chip) goes through here, so that one
  * more surface does not mean a branch in each path.
  */
 

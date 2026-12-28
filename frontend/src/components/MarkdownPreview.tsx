@@ -1,7 +1,5 @@
 import { createDeferred, createSignal, onCleanup, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import copyIcon from "@phosphor-icons/core/assets/regular/copy.svg?raw";
-import checkIcon from "@phosphor-icons/core/assets/regular/check.svg?raw";
 import { typedInvoke } from "../lib/commands";
 import { createCopyFeedback } from "../lib/copy-feedback";
 import { exportName, rasterize, sizedSvg, textToBase64 } from "../lib/diagram-export";
@@ -32,15 +30,8 @@ interface MarkdownPreviewProps {
   marks?: readonly (LineMark | undefined)[];
 }
 
-/** Time until the check shown after a copy is reset. Same as the editor's node view */
+/** Time until "copied" goes back to "copy". Same as the editor's node view */
 const COPY_RESET_MS = 1500;
-
-/** The diagram the pressed tool belongs to. Tool icons are svg too, so narrow by the figure container */
-function diagramOf(from: Element): { figure: Element; svg: SVGSVGElement } | undefined {
-  const figure = from.closest(".mermaid-block");
-  const svg = figure?.querySelector<SVGSVGElement>(".mermaid-figure svg");
-  return figure && svg ? { figure, svg } : undefined;
-}
 
 /** The PNG background. Left transparent, the lines vanish in a viewer with a dark background */
 function surfaceColor(): string {
@@ -49,7 +40,8 @@ function surfaceColor(): string {
 }
 
 export default function MarkdownPreview(props: MarkdownPreviewProps): JSX.Element {
-  const [zoomed, setZoomed] = createSignal<ZoomedDiagram | undefined>();
+  /** The diagram on its sheet, and which of the note's it is: what it is saved as counts them */
+  const [zoomed, setZoomed] = createSignal<(ZoomedDiagram & { index: number }) | undefined>();
 
   let root: HTMLDivElement | undefined;
 
@@ -67,16 +59,15 @@ export default function MarkdownPreview(props: MarkdownPreviewProps): JSX.Elemen
     { loadingValue: "" },
   );
 
-  // The button showing "copied". The tools live inside innerHTML, so a signal
-  // cannot hold them; the pressed button itself is marked. Losing the mark on a redraw is fine
+  // The button showing "copied". It lives inside innerHTML, so a signal cannot hold it; the
+  // pressed button itself is changed. Losing that on a redraw is fine
   let copiedButton: HTMLElement | undefined;
 
   const applyCopyState = (copied: boolean): void => {
     if (!copiedButton) {
       return;
     }
-    copiedButton.classList.toggle("is-copied", copied);
-    copiedButton.innerHTML = copied ? checkIcon : copyIcon;
+    copiedButton.textContent = copied ? t().common.copied : t().common.copy;
   };
 
   const copyFeedback = createCopyFeedback(
@@ -101,34 +92,29 @@ export default function MarkdownPreview(props: MarkdownPreviewProps): JSX.Elemen
 
   // Unlike the body, a diagram cannot wrap. On a narrow screen it is shrunk to
   // fit the width and opens at full size only when pressed
-  const openZoom = (from: Element): void => {
-    const diagram = diagramOf(from);
-    if (!diagram) {
-      return;
-    }
-    const { svg } = diagram;
-    const size = zoomSize(svg.viewBox.baseVal, svg.getBoundingClientRect());
-    // A diagram that cannot be measured does not open. Opened with no measurable size it is a white screen with only a close button
-    if (!size) {
-      return;
-    }
-    setZoomed({ svg: svg.outerHTML, ...size });
-  };
-
-  /** To the native save dialog. Cancel is not a failure, so it says nothing */
-  const exportDiagram = async (from: Element, format: ExportFormat): Promise<void> => {
-    const diagram = diagramOf(from);
-    if (!diagram) {
+  const openZoom = (figure: Element): void => {
+    const svg = figure.querySelector<SVGSVGElement>(".mermaid-figure svg");
+    const size = svg && zoomSize(svg.viewBox.baseVal, svg.getBoundingClientRect());
+    // A diagram that cannot be measured does not open: it would be an empty sheet
+    if (!svg || !size) {
       return;
     }
     const figures = [...(root?.querySelectorAll(".mermaid-block") ?? [])];
-    const index = figures.indexOf(diagram.figure) + 1;
+    setZoomed({ svg: svg.outerHTML, ...size, index: figures.indexOf(figure) + 1 });
+  };
+
+  /** To the native save dialog. Cancel is not a failure, so it says nothing */
+  const exportDiagram = async (
+    diagram: { svg: string; index: number },
+    format: ExportFormat,
+  ): Promise<void> => {
     try {
-      const source = diagram.svg.outerHTML;
       const dataBase64 =
-        format === "svg" ? textToBase64(sizedSvg(source)) : await rasterize(source, surfaceColor());
+        format === "svg"
+          ? textToBase64(sizedSvg(diagram.svg))
+          : await rasterize(diagram.svg, surfaceColor());
       await typedInvoke("save_export", {
-        suggestedName: exportName(props.exportStem, index, format),
+        suggestedName: exportName(props.exportStem, diagram.index, format),
         dataBase64,
       });
     } catch {
@@ -136,36 +122,26 @@ export default function MarkdownPreview(props: MarkdownPreviewProps): JSX.Elemen
     }
   };
 
-  /** The tools sit as static HTML inside the render output, so presses are received in this one place */
+  /** What is pressed is static HTML inside the render output, so it is received in this one place */
   const onClick = (e: MouseEvent): void => {
     const target = e.target instanceof Element ? e.target : null;
-    if (!target) {
+    const copy = target?.closest<HTMLElement>(".code-copy");
+    if (copy) {
+      copyBlock(copy);
       return;
     }
-    const tool = target.closest<HTMLElement>("[data-action]");
-    if (!tool) {
-      if (target.closest(".mermaid-block")) {
-        openZoom(target);
-      }
-      return;
+    const figure = target?.closest(".mermaid-block");
+    if (figure) {
+      openZoom(figure);
     }
-    switch (tool.dataset.action) {
-      case "copy": {
-        copyBlock(tool);
-        break;
-      }
-      case "zoom": {
-        openZoom(tool);
-        break;
-      }
-      case "svg":
-      case "png": {
-        void exportDiagram(tool, tool.dataset.action);
-        break;
-      }
-      default: {
-        break;
-      }
+  };
+
+  // Enter anywhere else in the viewer starts writing: standing on a diagram it opens that
+  const onKeyDown = (e: KeyboardEvent): void => {
+    if (e.key === "Enter" && e.target instanceof Element && e.target.matches(".mermaid-block")) {
+      e.preventDefault();
+      e.stopPropagation();
+      openZoom(e.target);
     }
   };
 
@@ -176,11 +152,20 @@ export default function MarkdownPreview(props: MarkdownPreviewProps): JSX.Elemen
         class={["markdown-preview", { "markdown-preview--marked": props.marks !== undefined }]}
         innerHTML={html()}
         onClick={onClick}
+        onKeyDown={onKeyDown}
         role="presentation"
       />
 
       <Show when={zoomed()}>
-        {(diagram) => <DiagramZoom diagram={diagram()} onClose={() => setZoomed(undefined)} />}
+        {(diagram) => (
+          <DiagramZoom
+            diagram={diagram()}
+            onSave={(format) => {
+              void exportDiagram(diagram(), format);
+            }}
+            onClose={() => setZoomed(undefined)}
+          />
+        )}
       </Show>
     </>
   );

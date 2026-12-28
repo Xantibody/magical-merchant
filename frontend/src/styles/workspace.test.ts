@@ -75,7 +75,7 @@ function mountDetail(body: string, view: "editor" | "mindmap" | "preview" = "edi
       <main class="app-main">
         <div class="workspace workspace--detail">
           <div class="detail-pane">
-            <input class="note-title-input" value="タイトル" />
+            <div class="detail-title-row" data-title="タイトル"><textarea rows="1" class="note-title-input">タイトル</textarea></div>
             <div class="detail-body" data-view="${view}">${body}</div>
           </div>
         </div>
@@ -135,6 +135,11 @@ function measureBlocks(
   return Object.fromEntries(
     BLOCK_SELECTORS.map((selector) => [selector, geometry(element(selector, root), detail)]),
   );
+}
+
+function middle(el: HTMLElement): number {
+  const box = el.getBoundingClientRect();
+  return box.top + box.height / 2;
 }
 
 describe("note body: preview and editor draw the same page", () => {
@@ -378,23 +383,23 @@ describe("note head: the title column follows the body", () => {
     document.body.innerHTML = "";
   });
 
-  function mountHead(
-    mapOpen: boolean,
-    pinned = false,
-  ): { head: HTMLElement; title: HTMLElement; text: HTMLElement } {
+  function mountHead(mapOpen: boolean): {
+    head: HTMLElement;
+    title: HTMLElement;
+    text: HTMLElement;
+  } {
     const flag = mapOpen ? "--map" : "";
     document.body.innerHTML = `
       <div class="app">
         <main class="app-main">
           <div class="workspace">
             <div class="list-pane"></div>
-            <div class="detail-pane detail-pane${flag} ${pinned ? "detail-pane--panel" : ""}">
-              <div class="detail-head"><div class="detail-title-row"><input class="note-title-input" value="題" /></div></div>
+            <div class="detail-pane detail-pane${flag}">
+              <div class="detail-head"><div class="detail-title-row" data-title="題"><textarea rows="1" class="note-title-input">題</textarea></div></div>
               <div class="detail-panes detail-panes${flag}">
                 <div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div>
                 ${mapOpen ? '<aside class="detail-map"></aside>' : ""}
               </div>
-              <aside class="note-panel ${pinned ? "note-panel--open" : ""}"></aside>
             </div>
           </div>
         </main>
@@ -407,63 +412,19 @@ describe("note head: the title column follows the body", () => {
   }
 
   const leftOf = (el: HTMLElement): number => round(el.getBoundingClientRect().left);
-  const centerOf = (el: HTMLElement): number => {
-    const rect = el.getBoundingClientRect();
-    return round(rect.left + rect.width / 2);
-  };
 
   // Laying the map alongside on the right shifts the body column left. The title starts where
   // the body text starts, whatever stands to the right of it
   it.each([
-    ["without the map", false, false],
-    ["with the map alongside", true, false],
-    ["with the panel docked", false, true],
-    ["with the map and the panel", true, true],
-  ])("starts the title where the body text starts (%s)", async (_name, mapOpen, pinned) => {
+    ["without the map", false],
+    ["with the map alongside", true],
+  ])("starts the title where the body text starts (%s)", async (_name, mapOpen) => {
     await page.viewport(1400, 800);
-    const { title, text } = mountHead(mapOpen, pinned);
+    const { title, text } = mountHead(mapOpen);
 
     expect(leftOf(title)).toBe(leftOf(text));
+    expect(text.getBoundingClientRect().width).toBeCloseTo(640, 0);
   });
-
-  // Docking the panel must not throw the text you are reading sideways. Where the room to the
-  // right of the column covers the panel's 320px, the column does not move at all
-  it.each([
-    ["without the map", 1720, false],
-    ["with the map alongside", 2080, true],
-  ])(
-    "keeps the body column in place when the panel docks with room to spare (%s)",
-    async (_name, width, mapOpen) => {
-      await page.viewport(width, 800);
-      const before = leftOf(mountHead(mapOpen).text);
-      const docked = mountHead(mapOpen, true);
-
-      expect(leftOf(docked.text)).toBe(before);
-      expect(docked.text.getBoundingClientRect().width).toBeCloseTo(640, 0);
-      expect(leftOf(docked.title)).toBe(leftOf(docked.text));
-    },
-  );
-
-  // Where that room runs out, the column moves left only as far as it must to end 28px short
-  // of the panel, and no further. Re-centring would move it by half the panel, 160px
-  it.each([
-    ["without the map", 1280, false],
-    ["with the map alongside", 1600, true],
-  ])(
-    "moves the body column only by what the panel cannot take from the margin (%s)",
-    async (_name, width, mapOpen) => {
-      await page.viewport(width, 800);
-      const before = leftOf(mountHead(mapOpen).text);
-      const docked = mountHead(mapOpen, true);
-      const body = element(".detail-body").getBoundingClientRect();
-      const shift = before - leftOf(docked.text);
-
-      expect(shift).toBeGreaterThan(0);
-      expect(shift).toBeLessThan(160);
-      expect(round(docked.text.getBoundingClientRect().right)).toBe(round(body.right - 28));
-      expect(leftOf(docked.title)).toBe(leftOf(docked.text));
-    },
-  );
 
   // Cut at the map's edge, a long title would wrap over a column of empty space. It runs on
   // over the map and stops 28px before the right edge
@@ -476,74 +437,18 @@ describe("note head: the title column follows the body", () => {
     expect(round(right)).toBe(round(element(".detail-map").getBoundingClientRect().right - 28));
   });
 
-  // Where there is no width to stand them side by side, the map replaces the body. The
-  // title is centred over the map, which now holds the whole column
-  it("centers the head over the map once the map replaces the body", async () => {
+  // Where there is no width to stand them side by side, the map replaces the body. The title
+  // stays where it was, as if there were no map
+  it("holds the title still when the map replaces the body", async () => {
     await page.viewport(1000, 800);
-    const { head } = mountHead(true);
+    const alone = leftOf(mountHead(false).title);
 
-    expect(centerOf(head)).toBe(centerOf(element(".detail-map")));
+    expect(leftOf(mountHead(true).title)).toBe(alone);
   });
 });
 
-describe("the note panel", () => {
-  beforeAll(async () => {
-    await import("../index.css");
-    await import("./workspace.css");
-    await import("./note-panel.css");
-  });
-
-  afterEach(async () => {
-    document.body.innerHTML = "";
-    await page.viewport(1280, 800);
-  });
-
-  function mountPanel(state: "closed" | "open"): HTMLElement {
-    document.body.innerHTML = `
-      <div class="app">
-        <div class="app-column">
-          <main class="app-main">
-            <div class="workspace">
-              <div class="detail-pane ${state === "open" ? "detail-pane--panel" : ""}">
-                <div class="detail-head"></div>
-                <div class="detail-panes"><div class="detail-body"></div></div>
-                <aside class="note-panel ${state === "open" ? "note-panel--open" : ""}"></aside>
-              </div>
-            </div>
-          </main>
-        </div>
-      </div>`;
-    return element(".note-panel");
-  }
-
-  // Open, the body column gives it room. With no shadow it is part of the page
-  it("takes its width from the body", () => {
-    const panel = mountPanel("open");
-
-    expect(element(".detail-panes").getBoundingClientRect().right).toBeCloseTo(
-      panel.getBoundingClientRect().left,
-      0,
-    );
-    expect(getComputedStyle(panel).boxShadow).toBe("none");
-  });
-
-  // If the hit area stayed while it is closed, the right 320px of the body could not be pressed
-  it("is out of the way and out of reach while it is closed", () => {
-    const style = getComputedStyle(mountPanel("closed"));
-
-    expect(style.opacity).toBe("0");
-    expect(style.visibility).toBe("hidden");
-    expect(style.pointerEvents).toBe("none");
-    expect(style.transform).toBe("matrix(1, 0, 0, 1, 24, 0)");
-  });
-});
-
-/**
- * The list is a fixed column beside the body, out unless the note's grip has tucked it. An
- * invisible edge that opens it on hover would leave a wide window with no visible way to the
- * other notes (D1, D2).
- */
-function mountList(detail = false, panel = false): HTMLElement {
+/** A phone's surface as Workspace draws it: the list a page, the note another in its place. */
+function mountList(detail = false): HTMLElement {
   document.body.innerHTML = `
     <div class="app">
       <div class="app-column">
@@ -551,9 +456,8 @@ function mountList(detail = false, panel = false): HTMLElement {
           <div class="workspace ${detail ? "workspace--detail" : ""}">
             <div class="list-pane">
               <div class="list-scroll"></div>
-              <div class="list-pane-foot"></div>
             </div>
-            <div class="detail-pane ${panel ? "detail-pane--panel" : ""}"></div>
+            <div class="detail-pane"></div>
           </div>
         </main>
       </div>
@@ -561,7 +465,7 @@ function mountList(detail = false, panel = false): HTMLElement {
   return element(".list-pane");
 }
 
-describe("the list column", () => {
+describe("a phone's list", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
@@ -570,53 +474,6 @@ describe("the list column", () => {
   afterEach(async () => {
     document.body.innerHTML = "";
     await page.viewport(1280, 800);
-  });
-
-  it("stands 300px wide and pushes the body to its right", async () => {
-    await page.viewport(1280, 800);
-    const pane = mountList();
-
-    const rect = pane.getBoundingClientRect();
-    const detail = element(".detail-pane").getBoundingClientRect();
-
-    expect(rect.width).toBeCloseTo(300, 0);
-    // One page: only the line on the list's own edge parts the two (palm.css)
-    expect(detail.left - rect.right).toBeCloseTo(0, 0);
-  });
-
-  it("runs down to the bottom of the page", async () => {
-    await page.viewport(1280, 800);
-    const pane = mountList();
-
-    const main = element(".app-main").getBoundingClientRect();
-
-    expect(pane.getBoundingClientRect().bottom).toBeCloseTo(main.bottom, 0);
-  });
-
-  // A column of the row, not a sheet laid over the body
-  it("stands in the flow", async () => {
-    await page.viewport(1280, 800);
-
-    expect(getComputedStyle(mountList()).position).toBe("relative");
-  });
-
-  // List + docked panel would leave the body too little at 860. While the panel
-  // is docked on a window that narrow, the list steps aside; with room it stays
-  it.each([
-    [860, "none"],
-    [1099, "none"],
-    [1100, "flex"],
-    [1280, "flex"],
-  ])("at %ipx with the panel docked, the list's display is %s", async (width, display) => {
-    await page.viewport(width, 800);
-
-    expect(getComputedStyle(mountList(false, true)).display).toBe(display);
-  });
-
-  it("stays out under 1100px while the panel is closed", async () => {
-    await page.viewport(860, 800);
-
-    expect(getComputedStyle(mountList()).display).toBe("flex");
   });
 
   it("is the whole page on a phone", async () => {
@@ -629,8 +486,7 @@ describe("the list column", () => {
   /**
    * On a phone the list and the body are one page each and swap in the same place. Without
    * motion in the swap it cannot be read whether the row that was tapped opened or the
-   * screen jumped somewhere else. It rises over 180ms, the same as the history page
-   * (`history.css`).
+   * screen jumped somewhere else. It rises over 180ms, as everything that enters does.
    */
   it("rises when the note takes the page on a phone", async () => {
     await page.viewport(390, 800);
@@ -641,23 +497,15 @@ describe("the list column", () => {
     expect(style.animationName).toBe("mm-rise");
     expect(style.animationDuration).toBe("0.18s");
   });
-
-  // In a wide window the list and the body stand side by side and the pages do not swap
-  it("does not rise where the list and the body stand side by side", async () => {
-    await page.viewport(1280, 800);
-    mountList(true);
-
-    expect(getComputedStyle(element(".detail-pane")).animationName).toBe("none");
-  });
 });
 
-function mountViewer({ panel = false, peek = false } = {}): void {
+const READ_TITLE = `<h1 class="note-title-view">題</h1>`;
+const WRITTEN_TITLE = `<div class="detail-title-row" data-title="題"><textarea rows="1" class="note-title-input">題</textarea></div>`;
+
+function mountNote(title: string): void {
   document.body.innerHTML = `
-    <div class="detail-pane ${panel || peek ? "detail-pane--panel" : ""}">
-      <div class="note-strip">
-        <button type="button" class="icon-button note-panel-toggle" aria-expanded="${panel}">…</button>
-      </div>
-      <div class="detail-head"><h1 class="note-title-view">題</h1></div>
+    <div class="detail-pane">
+      <div class="detail-head">${title}</div>
       <div class="detail-panes">
         <div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div>
       </div>
@@ -676,10 +524,8 @@ describe("the viewer on a wide window: a title, then its words", () => {
     document.body.innerHTML = "";
   });
 
-  const stripOpacity = (): string => getComputedStyle(element(".note-strip")).opacity;
-
   it("sets the title 30px with a 1% tighter spacing, 32px over the body", () => {
-    mountViewer();
+    mountNote(READ_TITLE);
     const title = element(".note-title-view");
 
     expect(getComputedStyle(title).fontSize).toBe("30px");
@@ -692,41 +538,22 @@ describe("the viewer on a wide window: a title, then its words", () => {
     ).toBe(32);
   });
 
-  // Its buttons are on the board ⌘ calls. The row stays, so nothing moves when they show
-  it("keeps the strip out of sight and its row in place", () => {
-    mountViewer();
+  // Writing starts where the eye is: the title is one size, and no line moves under the caret
+  it("keeps the title and the words in place when writing starts", () => {
+    mountNote(READ_TITLE);
+    const title = middle(element(".note-title-view"));
+    const words = element(".markdown-preview").getBoundingClientRect().top;
+    const { fontSize } = getComputedStyle(element(".note-title-view"));
 
-    expect(stripOpacity()).toBe("0");
-    expect(element(".note-strip").getBoundingClientRect().height).toBe(52);
-  });
+    mountNote(WRITTEN_TITLE);
 
-  it("shows the strip once the keyboard is in it", async () => {
-    mountViewer();
-
-    element(".note-strip button").focus();
-
-    await expect.poll(stripOpacity).toBe("1");
-  });
-
-  // The strip holds the button that folds the panel away again
-  it("keeps the strip in sight while the note panel is open", () => {
-    mountViewer({ panel: true });
-
-    expect(stripOpacity()).toBe("1");
-  });
-
-  // The record beside the page has its own way out, so nothing over the page is needed for it
-  it("stays out of sight while a pressed link's record stands beside the page", () => {
-    mountViewer({ peek: true });
-
-    expect(stripOpacity()).toBe("0");
+    expect(getComputedStyle(element(".note-title-input")).fontSize).toBe(fontSize);
+    expect(Math.abs(middle(element(".note-title-input")) - title)).toBeLessThan(1);
+    expect(Math.abs(element(".markdown-preview").getBoundingClientRect().top - words)).toBeLessThan(
+      1,
+    );
   });
 });
-
-function middle(el: HTMLElement): number {
-  const box = el.getBoundingClientRect();
-  return box.top + box.height / 2;
-}
 
 function mountPhone(detail: string): void {
   document.body.innerHTML = `
@@ -751,7 +578,6 @@ describe("a phone's Note: titles under months, then a title over its words", () 
     await import("../index.css");
     await import("./palm.css");
     await import("./workspace.css");
-    await import("./history.css");
   });
 
   afterEach(() => {
@@ -790,30 +616,6 @@ describe("a phone's Note: titles under months, then a title over its words", () 
     );
   });
 
-  // The bar says what is being compared and holds the way out of it
-  it("stands the compare bar clear over the line at the foot", async () => {
-    await page.viewport(390, 844);
-    document.body.innerHTML = `
-      <div class="app"><div class="app-column"><main class="app-main">
-        <div class="workspace workspace--detail"><div class="detail-pane">
-          <div class="detail-panes"><div class="detail-body"></div></div>
-          <div class="compare-bar"><span class="compare-bar-text">版 2 と比較中</span>
-            <button class="icon-button compare-bar-close">×</button></div>
-        </div></div>
-        <div class="foot-line"><button class="foot-word">‹ Codex</button></div>
-      </main></div></div>`;
-    // The page and the bar both rise into their places
-    await Promise.all(document.getAnimations().map((animation) => animation.finished));
-    const bar = element(".compare-bar").getBoundingClientRect();
-    const close = element(".compare-bar-close");
-    const box = close.getBoundingClientRect();
-
-    expect(bar.bottom).toBeLessThanOrEqual(element(".foot-word").getBoundingClientRect().top);
-    expect(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)).toBe(
-      close,
-    );
-  });
-
   it("keeps the title and the words in place when the pencil is pressed", async () => {
     await page.viewport(390, 844);
     mountPhone("workspace--detail");
@@ -823,7 +625,7 @@ describe("a phone's Note: titles under months, then a title over its words", () 
     document.body.innerHTML = `
       <div class="app"><main class="app-main"><div class="workspace workspace--detail">
         <div class="detail-pane">
-          <div class="detail-head"><div class="detail-title-row"><input class="note-title-input" value="題" /></div></div>
+          <div class="detail-head"><div class="detail-title-row" data-title="題"><textarea rows="1" class="note-title-input">題</textarea></div></div>
           <div class="detail-panes"><div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div></div>
         </div>
       </div></main></div>`;

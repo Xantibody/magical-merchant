@@ -1,8 +1,7 @@
 /**
- * The table of actions that can be called from the keyboard. The key matching, what the
- * boards print beside a name (`key-rows.ts`) and what the palette prints at its right edge
- * are all handed out from here. Writing the same "⌘N" in three places leaves a lying key
- * behind when only one of them is fixed.
+ * The table of actions that can be called from the keyboard. The key matching and what the keys'
+ * sheet prints after a name (`key-rows.ts`, `foot-places.ts`) are both handed out from here:
+ * writing the same "⌘N" in two places leaves a lying key behind when only one of them is fixed.
  *
  * The modifier is spelled ⌘ on macOS and Ctrl elsewhere, but matching accepts both: with
  * an external keyboard or a browser on Android there is no telling which one arrives.
@@ -19,35 +18,35 @@ interface Shortcut {
 
 const SHORTCUTS = {
   search: { key: "k" },
+  // The same search, by the key every other app has for it
+  find: { key: "f" },
   newNote: { key: "n" },
   scrawl: { key: "1" },
   notes: { key: "2" },
   codex: { key: "3" },
-  // The screen that narrows by kind / tag / period. Typing to find something is ⌘K's job
-  browse: { key: "f" },
   syncNow: { key: "s", shift: true },
   settings: { key: "," },
-  // Tucks the list beside a note under it, or brings it back. A wide window only, and only
-  // where a list stands beside the page (Note, Codex)
-  sidebar: { key: "\\" },
+  // Calls up the places, with the list over them on a wide window's Note and Codex, or puts
+  // them away
+  list: { key: "\\" },
   // These work on the open note. Workspace takes them, and they can be pressed only
-  // while one note is open. ⌘. docks the right panel beside the body, or folds it
+  // while one note is open. ⌘. calls the note's sheet up, or puts it away
   noteActions: { key: "." },
   noteMap: { key: "m", shift: true },
   // ⌘⇧ plus the initial. ⌘Z / ⌘⇧Z (redo) and ⌘I (italic) belong to Milkdown and cannot be
   // taken while the caret is in the always-editable body (#211)
   noteRevert: { key: "r", shift: true },
-  // The panel's details (created, updated, surroundings), docked and unfolded
+  // The same sheet with the details (created, updated, surroundings) unfolded
   noteInfo: { key: "i", shift: true },
   // The K of "commit a version". ⇧ separates it from ⌘K (search). Only while a Codex is open
   codexCommit: { key: "k", shift: true },
-  // The panel's history tab. It never opens on hover, so the tab and this are the only ways in
+  // Its versions
   noteHistory: { key: "h", shift: true },
   notePrev: { key: "arrowup" },
   noteNext: { key: "arrowdown" },
 } as const satisfies Record<string, Shortcut>;
 
-/** An arrow key's own name does not read. These are the spellings a board prints. */
+/** An arrow key's own name does not read. These are the spellings the keys' sheet prints. */
 const PRINTED: Partial<Record<string, string>> = {
   arrowup: "↑",
   arrowdown: "↓",
@@ -98,16 +97,18 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   return target.closest('[contenteditable="true"], [contenteditable=""]') !== null;
 }
 
+/** Whether the key types a character. A space is left out: it presses what has the focus. */
+export function typesCharacter(e: KeyboardEvent): boolean {
+  return e.key.length === 1 && e.key !== " " && !e.metaKey && !e.ctrlKey && !e.altKey;
+}
+
 /**
  * Whether this key is the first character of a search. Nothing typed is ever stolen: not from
  * a field or the editor, not from a dialog or a menu that has keys of its own, and not from an
  * IME. The caller leaves the event alone, so the character lands in the field it just opened.
  */
 export function startsTypedSearch(e: KeyboardEvent): boolean {
-  if (e.key.length !== 1 || e.key === " " || e.metaKey || e.ctrlKey || e.altKey) {
-    return false;
-  }
-  if (isImeComposing(e) || isTypingTarget(e.target)) {
+  if (!typesCharacter(e) || isImeComposing(e) || isTypingTarget(e.target)) {
     return false;
   }
   return !(e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]'));

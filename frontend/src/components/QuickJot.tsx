@@ -1,6 +1,7 @@
 import type { JSX } from "@solidjs/web";
 import { useNavigate } from "@solidjs/router";
-import CapturePill from "./CapturePill";
+import CaptureLine from "./CaptureLine";
+import FootSheet from "./FootSheet";
 import { typedInvoke } from "../lib/commands";
 import { getClientContext } from "../lib/client-context";
 import { toIsoDate } from "../lib/day-labels";
@@ -8,11 +9,8 @@ import { t } from "../lib/i18n";
 import { toScrawlItems } from "../lib/items";
 import { writeRoute } from "../lib/note-route";
 import { useShell } from "../lib/shell";
-import { ROUTES } from "../lib/routes";
 
 interface QuickJotProps {
-  /** A wide window floats it at the foot of the page, where the pointer's hand writes. */
-  wide?: boolean;
   /** How far an on-screen keyboard reaches into the window. */
   lift?: number;
   onClose: () => void;
@@ -37,11 +35,9 @@ async function takeBackNewest(date: string, text: string): Promise<boolean> {
 }
 
 /**
- * One line into Scrawl over whatever is open (68): the ring's first petal, from a held word or a
- * +. It is the pill in its own shape (CapturePill), the same one the OS key floats over other
- * apps, at the foot where the thumb (or the pointer's page) is. Sent, it closes and says so with
- * a way to take it back (36); the screen under it never moved. Esc or a tap outside closes it
- * and the draft stays for next time.
+ * One line into Scrawl over whatever is open (68): the foot's line turns into Scrawl's own, and
+ * the page stays under it, dimmed. Sent, it closes and says so with a way to take it back (36).
+ * Esc or a tap on the page closes it and the draft stays for next time.
  */
 export default function QuickJot(props: QuickJotProps): JSX.Element {
   const shell = useShell();
@@ -75,37 +71,26 @@ export default function QuickJot(props: QuickJotProps): JSX.Element {
   };
 
   return (
-    <div
-      class={["quick-jot-layer", { "quick-jot-layer--wide": props.wide === true }]}
-      style={{ "--keyboard-lift": `${props.lift ?? 0}px` }}
-    >
-      <button
-        type="button"
-        class="quick-jot-scrim"
-        tabindex={-1}
-        aria-label={t().common.close}
-        onClick={() => props.onClose()}
-      />
-      <div class="quick-jot">
-        <CapturePill
-          hint={props.wide ? t().reach.captureHint("Enter") : t().palm.jot}
+    <FootSheet
+      label={t().make.jot}
+      full
+      lift={props.lift}
+      onClose={() => props.onClose()}
+      foot={
+        <CaptureLine
           onSend={send}
           onPromote={promote}
           onClose={() => props.onClose()}
           onError={() => shell.showToast(t().capture.saveFailed)}
           onSearch={() => {
             props.onClose();
-            shell.openSearch();
+            shell.openSheet("search");
           }}
           onNewNote={() => {
             void promote("");
           }}
-          onJumpToDate={() => {
-            props.onClose();
-            navigate(ROUTES.SCRAWL);
-          }}
         />
-      </div>
-    </div>
+      }
+    />
   );
 }

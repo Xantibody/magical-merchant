@@ -23,28 +23,6 @@
   }
 }
 
-@media (max-width: 767px) {
-  /* The rows start where every list's do, and clear the line at the foot */
-  .workspace.templates .list-scroll {
-    padding: 24px 0 96px;
-  }
-
-  /* Leaving a template closes its level, not the template: it stays chosen, so the editor is
-     still mounted. Out of its level it is not drawn at all, as a note's body is not under its
-     list; workspace.css only folds a note's own parts and would leave the form under the rows */
-  .workspace.templates:not(.workspace--detail) > .detail-pane {
-    display: none;
-  }
-}
-
-/* A toast stands clear above the foot's line whatever it holds: a draft of five lines, the
-   keyboard under it (FootLine measures --dock-top). Without that line it keeps its own height */
-@media (max-width: 767px) {
-  .undo-toast {
-    bottom: calc(var(--dock-top, 64px) + 12px);
-  }
-}
-
 /* What a level slides away from (61): the list under a note or a template, drawn back into
    its place for as long as the finger holds the page, dimmed and set back a quarter by the
    finger's own transform (palm-gestures.ts). The page itself is lifted above it */
@@ -86,10 +64,10 @@
 }
 
 /* The row stays; the stroke draws its actions in over the row's end, 196px of them
-   (ROW_ACTIONS_PX in gesture.ts), so the start of what is acted on (a line's time and first
-   words, a note's title) is still read. They come on the row's own ground, which fades in over
-   the words they cover rather than cutting them. Two pills, each a mark and one word, centred
-   on the row's height. Until a stroke places them they wait off the row's right end */
+   (ROW_ACTIONS_PX in gesture.ts), so the start of what is acted on (a line's first words, a
+   note's title) is still read. They come on the row's own ground, which fades in over the words
+   they cover rather than cutting them. Two words, centred on the row's height. Until a stroke
+   places them they wait off the row's right end */
 .swipe-face {
   position: relative;
   z-index: 1;
@@ -112,11 +90,6 @@
   transform: translateX(100%);
 }
 
-/* One set of actions on a row at a time: the hover icons step aside for the drawn ones */
-.swipe-row:has(> [data-swipe-actions]) .entry-actions {
-  visibility: hidden;
-}
-
 /* Two equal halves, whatever their words: the held one says more after a short press */
 .swipe-actions > * {
   flex: 1 1 0;
@@ -125,20 +98,19 @@
 
 .swipe-action,
 .swipe-actions .hold-button {
-  display: inline-flex;
-  align-items: center;
   justify-content: center;
-  gap: 5px;
-  min-height: 40px;
-  padding: 0 8px;
+  min-height: 44px;
+  padding: 0;
   border: none;
-  border-radius: 999px;
-  background: var(--app-surface-2);
-  color: var(--app-text);
+  background: none;
   font: inherit;
-  font-size: 12px;
+  font-size: 14px;
   white-space: nowrap;
   cursor: pointer;
+}
+
+.swipe-action {
+  color: var(--app-text);
 }
 
 /* A wide window opens a row the same way with two fingers on a trackpad. Nothing waits behind
@@ -146,21 +118,16 @@
 
 /* ---------------- hold to confirm (96) ---------------- */
 
+/* A word like the ones beside it. What it stands among (a foot's words, a sheet's rows, the
+   actions behind a row) decides how high it is and where it lies */
 .hold-button {
   position: relative;
-  overflow: hidden;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 0 14px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: var(--app-input-bg);
-  color: var(--app-text);
+  padding: 0;
+  border: none;
+  background: none;
   font: inherit;
-  font-size: 13px;
   cursor: pointer;
   user-select: none;
   -webkit-touch-callout: none;
@@ -171,229 +138,34 @@
   cursor: default;
 }
 
-.hold-button > :not(.hold-button-fill) {
+.hold-button-label {
   position: relative;
 }
 
-/* The gauge of the press. Drawn frame by frame from the elapsed time (HoldButton.tsx), so it
-   carries no transition of its own */
+/* The gauge of the press: a line drawn under the word. Frame by frame from the elapsed time
+   (HoldButton.tsx), so it carries no transition of its own */
 .hold-button-fill {
   position: absolute;
-  inset: 0;
-  /* Strong enough to read on the button's own ground in both themes: the accent's soft tint
-     is the selected row's, and on a dark field it all but vanishes */
-  background: color-mix(in oklab, var(--app-text) 24%, transparent);
+  inset: auto 0 -3px;
+  height: 2px;
+  background: currentcolor;
   transform-origin: left center;
 }
 
-.hold-button--danger {
+.hold-button.hold-button--danger {
   color: var(--app-danger);
 }
 
-/* The gauge is a tint, not the full danger fill, so the label stays readable as it passes */
-.hold-button--danger .hold-button-fill {
-  background: color-mix(in oklab, var(--app-danger) 28%, transparent);
-}
-
-/* The label in the fill's own colour pair once the fill is under it would need a second
-   layer; the hint instead says itself in the muted tone while it stands */
+/* What it says after a press too short to count is not its name */
 .hold-button--told .hold-button-label {
   color: var(--app-text-muted);
 }
 
-/* ---------------- the page alone (85) ---------------- */
-
-.app--paper .compose-fab,
-.app--paper .palm-actions,
-.app--paper .note-strip,
-.app--paper .list-pane,
-.app--paper .scrawl-newest {
-  display: none;
-}
-
-/* The way back for a hand with one finger free: small, low and quiet, over the page */
-.paper-back {
-  position: absolute;
-  right: 16px;
-  bottom: 16px;
-  z-index: 40;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: none;
-  border-radius: 999px;
-  background: var(--app-surface-2);
-  color: var(--app-text-muted);
-  font: inherit;
-  font-size: 12px;
-  opacity: 0.7;
-  cursor: pointer;
-  animation: mm-rise 180ms var(--app-ease);
-}
-
-/* ---------------- one line from anywhere (68) ---------------- */
-
-.quick-jot-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 70;
-}
-
-.quick-jot-scrim {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  border: none;
-  background: var(--app-scrim);
-  cursor: default;
-}
-
-/* Low, where the thumb that held Scrawl still is, over the keyboard when it is up */
-.quick-jot {
-  position: absolute;
-  left: 12px;
-  right: 12px;
-  bottom: calc(12px + var(--keyboard-lift, 0px));
-  animation: mm-rise 180ms var(--app-ease);
-}
-
-/* A wide window dims nothing under it, and floats it at the page's foot (reach.css places it) */
-.quick-jot-layer--wide .quick-jot-scrim {
-  background: transparent;
-}
-
-/* ---------------- small parts ---------------- */
-
-/* An action behind a row is a mark and one short word, on one line */
-.swipe-actions .hold-button-label {
-  white-space: nowrap;
-}
-
-.swipe-actions .icon {
-  flex-shrink: 0;
-}
-
 /* ---------------- a wide window: one page, parted by one line ---------------- */
 
-/* The list and the page are one ground, and the line between them is all that parts them. It
-   stands at the same place on every screen that has a list (Note, Codex, Templates, Browse,
-   Settings), so a move between them moves nothing but the words. Scrawl has no list, and so no
-   line. A note's list goes under its page by the grip on the line, or by two fingers on a
-   trackpad (palm-gestures.ts) */
+/* What is slid over the list carries the page's ground with it */
 @media (min-width: 768px) {
-  .workspace > .list-pane,
-  .browse-facets,
-  .settings-nav {
-    box-sizing: border-box;
-    width: var(--list-w);
-    border-right: 1px solid var(--app-rule);
-  }
-
-  /* What is slid over the list carries the page's ground with it */
   .workspace > .detail-pane {
     background: var(--app-surface);
-  }
-
-  /* Tucked, the list lies under the note, which takes its room */
-  .workspace--tucked > .list-pane {
-    display: none;
-  }
-}
-
-/* Between these widths the page's own column comes down to where the word at the foot stands, once
-   no list keeps them apart. The word gets a row of its own there */
-@media (min-width: 768px) and (max-width: 920px) {
-  .scrawl,
-  .workspace--tucked .detail-panes {
-    margin-bottom: var(--foot-h);
-  }
-}
-
-/* A docked panel sends the list away under 1100px (workspace.css), with the same end */
-@media (min-width: 768px) and (max-width: 1099px) {
-  .detail-pane--panel .detail-panes {
-    margin-bottom: var(--foot-h);
-  }
-}
-
-.sheet-grip {
-  display: none;
-}
-
-/* Where a note's page holds its grip: no box of its own, the grip lies against the pane */
-.sheet-grip-host {
-  display: contents;
-}
-
-@media (min-width: 768px) {
-  /* On the line itself, half way down. The line is all there is to see until a pointer comes
-     near; then it thickens into something to take hold of */
-  .sheet-grip {
-    position: absolute;
-    top: 50%;
-    left: -7px;
-    z-index: 30;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 14px;
-    height: 80px;
-    padding: 0;
-    border: none;
-    border-radius: 7px;
-    background: none;
-    cursor: grab;
-    transform: translateY(-50%);
-  }
-
-  .sheet-grip:active {
-    cursor: grabbing;
-  }
-
-  /* Tucked, the line is gone with the list and the grip waits at the window's edge */
-  .workspace--tucked .sheet-grip {
-    left: 0;
-  }
-
-  .sheet-grip-bar {
-    width: 4px;
-    height: 40px;
-    border-radius: 2px;
-    background: var(--app-text-faint);
-    opacity: 0;
-    transition: opacity 120ms var(--app-ease);
-  }
-
-  .sheet-grip:hover .sheet-grip-bar,
-  .sheet-grip:focus-visible .sheet-grip-bar {
-    opacity: 1;
-  }
-}
-
-/* A finger has nothing to come near with, so the bar is there to be found */
-@media (min-width: 768px) and (hover: none) {
-  .sheet-grip-bar {
-    opacity: 0.6;
-  }
-}
-
-/* A template open in its editor is a form: its way back stands in the form's own bar, where its
-   save and its menu already are (the foot's word steps away). The reach lays that bar at the
-   foot */
-@media (max-width: 767px) {
-  .templates .detail-meta-bar .detail-back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-  }
-}
-
-/* Under 1100px a docked panel already sets the list aside (workspace.css), so its grip has
-   nothing to tuck until the panel goes */
-@media (min-width: 768px) and (max-width: 1099px) {
-  .workspace:has(.detail-pane--panel) .sheet-grip--list {
-    display: none;
   }
 }

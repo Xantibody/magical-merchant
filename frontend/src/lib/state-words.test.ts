@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { faultWords, stateTone, stateWords, syncLine } from "./state-words";
+import { faultWords, stateTone, syncLine } from "./state-words";
 
 describe("stateTone", () => {
   it("is ok when everything landed", () => {
@@ -68,31 +68,5 @@ describe("faultWords", () => {
     expect(faultWords("savedAt", "error")).toBe("同期に失敗しました");
     expect(faultWords("idle", "no-key")).toBe("同期の鍵が使えません");
     expect(faultWords("failed", "error")).toBe("保存できませんでした");
-  });
-});
-
-// The board's last row: the whole state in one line, asked for rather than always there
-describe("stateWords", () => {
-  const saved = { status: "savedAt", at: "14:02" } as const;
-  const idle = { status: "idle", at: "" } as const;
-
-  it("says both halves in one phrase, and when the save landed", () => {
-    expect(stateWords(saved, "success")).toBe("保存・同期済み 14:02");
-    expect(stateWords(idle, "success")).toBe("保存・同期済み");
-    expect(stateWords({ status: "saving", at: "14:02" }, "success")).toBe("保存・同期中…");
-  });
-
-  it("does not claim a sync on a device that has none", () => {
-    expect(stateWords(saved, "needs-setup")).toBe("保存しました 14:02");
-  });
-
-  // "Syncing…" would never come true
-  it("says offline rather than syncing", () => {
-    expect(stateWords(saved, "offline")).toBe("オフライン");
-  });
-
-  it("says what failed", () => {
-    expect(stateWords(saved, "error")).toBe("同期に失敗しました");
-    expect(stateWords({ status: "failed", at: "" }, "success")).toBe("保存できませんでした");
   });
 });

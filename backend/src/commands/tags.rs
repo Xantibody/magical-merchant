@@ -1,4 +1,4 @@
-//! The tags in use, for the tag editor's suggestions.
+//! The tags in use, for the search field's choices and the tag suggestions.
 
 use magical_merchant_core::TagUsage;
 use tauri::{AppHandle, Runtime};
@@ -6,8 +6,8 @@ use tauri::{AppHandle, Runtime};
 use super::error::CommandError;
 use crate::services::tauri::{app_base_dir, off_main_thread};
 
-/// How many records carry each tag, most used first, for the tag editor's suggestions. The
-/// scan is `browse_all`'s; what crosses to the screen is one row per tag, not every record.
+/// How many records carry each tag, most used first. Every record is read; what crosses to
+/// the screen is one row per tag.
 #[tauri::command]
 pub(crate) async fn count_tags<R: Runtime>(
     handle: AppHandle<R>,

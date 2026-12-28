@@ -11,8 +11,7 @@
    Spacing and font size are given the same value for both sides here. */
 .mermaid-caption {
   margin-top: var(--size-2);
-  text-align: center;
-  text-wrap: balance;
+  text-wrap: pretty;
   font-size: var(--font-size-0);
   color: var(--app-text-muted);
 }

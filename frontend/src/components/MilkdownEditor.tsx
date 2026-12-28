@@ -1,7 +1,6 @@
-import { createEffect, createSignal, Show, onSettled } from "solid-js";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import TableMenu from "./TableMenu";
-import { tableMenuPlugin } from "../lib/table-menu-plugin";
+import { tableTargetPlugin } from "../lib/table-target-plugin";
 import {
   Editor,
   rootCtx,
@@ -21,7 +20,6 @@ import { cursor } from "@milkdown/kit/plugin/cursor";
 import { history } from "@milkdown/kit/plugin/history";
 import { clipboard } from "@milkdown/kit/plugin/clipboard";
 import { trailing } from "@milkdown/kit/plugin/trailing";
-import { linkTooltipConfig, linkTooltipPlugin } from "@milkdown/kit/component/link-tooltip";
 import { highlight, highlightPluginConfig } from "@milkdown/plugin-highlight";
 import { createParser } from "@milkdown/plugin-highlight/shiki";
 import { getHighlighter } from "../lib/highlighter";
@@ -43,11 +41,13 @@ import { DIAGRAM_SETTLED_EVENT, hasPendingDiagram } from "../lib/diagram-pending
 import { createPlaceholderPlugin } from "../lib/placeholder-plugin";
 import { createNoteLinkPlugin } from "../lib/note-link-plugin";
 import { noteLinkText } from "../lib/note-link-serializer";
-import type { NoteLinkTarget } from "../lib/note-link-plugin";
+import type { NoteLinkOffer, NoteLinkTarget } from "../lib/note-link-plugin";
+import { lineRoom, seenThrough } from "../lib/line-room";
 import { createGlyphPlugin } from "../lib/glyph-plugin";
 import { createExamplePlugin } from "../lib/example-plugin";
 import { getShikiTheme } from "../lib/theme";
 import { t } from "../lib/i18n";
+import FieldRows from "./FieldRows";
 import "../styles/editor.css";
 
 /** The spot pressed in the preview. Once the editor is up, the caret goes here. */
@@ -82,6 +82,9 @@ interface MilkdownEditorProps {
  * Looking at overflow instead of binding to a class name keeps this component
  * free of the structure it is placed in.
  */
+/** How tall one row of a list of words is (foot-sheet.css). */
+const ROW_H = 47;
+
 function closestScroller(el: HTMLElement): HTMLElement | undefined {
   for (let node: HTMLElement | null = el; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node);
@@ -93,13 +96,15 @@ function closestScroller(el: HTMLElement): HTMLElement | undefined {
 }
 
 export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element {
+  let host: HTMLDivElement | undefined;
   let ref: HTMLDivElement | undefined;
   let editor: Editor | undefined;
-  const [ready, setReady] = createSignal<Editor>();
   /** Keeps the deferred caret placement from running after unmount. */
   let disposed = false;
   let cancelCaret: (() => void) | undefined;
   let report: (() => void) | undefined;
+  /** What the `[[` being typed could be. */
+  const [offered, setOffered] = createSignal<NoteLinkOffer | null>(null);
 
   /** Restore the view the preview had, then put the caret on the character at the pressed point. */
   const placeCaret = (created: Editor): void => {
@@ -216,13 +221,6 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
           ctx.set(defaultValueCtx, props.defaultValue);
         }
         ctx.set(highlightPluginConfig.key, { parser });
-        // Read once, as the editor is made. Only the Settings page switches the language, and
-        // it is a route of its own, so no editor is open across a switch
-        ctx.update(linkTooltipConfig.key, (config) => ({
-          ...config,
-          inputPlaceholder: t().editor.linkPlaceholder,
-          confirmButton: t().editor.linkConfirm,
-        }));
         ctx.update(remarkStringifyOptionsCtx, (options) => ({
           ...options,
           handlers: { ...options.handlers, text: noteLinkText(options.handlers?.text) },
@@ -247,7 +245,7 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       // paragraphs of pipes the moment it opens. Column resizing
       // (columnResizingPlugin) is not part of gfm and not in Markdown, so it stays out
       .use(gfm)
-      .use(tableMenuPlugin)
+      .use(tableTargetPlugin)
       .use(listener)
       .use(highlight)
       .use(cursor)
@@ -255,7 +253,6 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       .use(clipboard)
       .use(trailing)
       .use(inputRuleUndoPlugin)
-      .use(linkTooltipPlugin)
       .use(exitCodeBlockPlugin)
       .use(codeBlockViewPlugin)
       .use(codeBlockActivePlugin)
@@ -266,7 +263,7 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       .use(tabKeymapPlugin)
       .use(hrSelectionPlugin)
       .use(props.placeholder ? createPlaceholderPlugin(props.placeholder) : [])
-      .use(props.noteLinks ? createNoteLinkPlugin(props.noteLinks) : [])
+      .use(props.noteLinks ? createNoteLinkPlugin(props.noteLinks, setOffered) : [])
       .use(props.glyphs ? createGlyphPlugin(props.glyphs) : [])
       .use(props.examples ? createExamplePlugin(props.examples) : [])
       .create();
@@ -283,7 +280,6 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
     }
 
     placeCaret(editor);
-    setReady(editor);
     const typed = editor.ctx.get(listenerCtx);
     report = (): void => typed.flush();
     props.onEditorReady?.(editor, report);
@@ -303,6 +299,21 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
     };
   });
 
+  /** The rows hang under the line being typed, or stand on it where the page ends below it. */
+  const beside = ({ items, line }: NoteLinkOffer): JSX.CSSProperties => {
+    if (!host) {
+      return {};
+    }
+    const page = host.getBoundingClientRect();
+    const room = lineRoom(line, seenThrough(closestScroller(host)), items.length * ROW_H);
+    return {
+      "max-height": `${room.height}px`,
+      ...(room.up
+        ? { bottom: `${page.bottom - line.top + 4}px` }
+        : { top: `${line.bottom - page.top + 4}px` }),
+    };
+  };
+
   const handleClick = (e: MouseEvent) => {
     if (!ref) {
       return;
@@ -314,11 +325,24 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
   };
 
   return (
-    <div class="milkdown-editor" role="presentation" onClick={handleClick}>
-      <div class="editor-table-slot">
-        <Show when={ready()}>{(created) => <TableMenu editor={created()} />}</Show>
-      </div>
+    <div ref={host} class="milkdown-editor" role="presentation" onClick={handleClick}>
       <div ref={ref} class="editor-content" />
+      {/* What a `[[` could be: the rows a tag or a `/` lists, at the line being typed */}
+      <Show when={offered()}>
+        {(offer) => (
+          <div class="line-rows" style={beside(offer())}>
+            <FieldRows
+              label={t().editor.noteLink}
+              rows={offer().items.map((target) => ({
+                id: target.id,
+                label: target.title,
+                run: () => offer().pick(target),
+              }))}
+              at={offer().at}
+            />
+          </div>
+        )}
+      </Show>
     </div>
   );
 }

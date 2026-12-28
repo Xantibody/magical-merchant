@@ -77,20 +77,3 @@ export function faultWords(save: SaveStatus, sync: SyncStatus): string {
   }
   return save === "failed" ? t().status.saveFailed : syncLine(sync);
 }
-
-/**
- * The whole state in one line, for the last row of a wide window's board. The time is the save's:
- * it is the half that changes while you write.
- */
-export function stateWords(save: { status: SaveStatus; at: string }, sync: SyncStatus): string {
-  const tone = stateTone(save.status, sync);
-  if (tone === "failed") {
-    return faultWords(save.status, sync);
-  }
-  if (tone === "busy") {
-    return sync === "offline" ? t().sync.offline : t().status.busy;
-  }
-  const kept = sync === "needs-setup" ? t().common.saved : t().status.ok;
-  const landed = save.status === "savedAt" || save.status === "saved";
-  return landed ? `${kept} ${save.at}` : kept;
-}

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll, afterEach } from "vitest";
 import { page } from "vitest/browser";
 
 /**
- * A finger needs 44px. On a phone the chips are 34px and the way back from the page alone 32px.
+ * A finger needs 44px. On a phone the shortest word at the foot is 15px wide.
  * They keep the size they are drawn at; what grows is where a tap lands. So this taps around
  * each control, the way a thumb lands a little off, and asks what was hit: that also catches a
  * hit area cut off by a scrolling row, or covered by the next control's.
@@ -54,9 +54,6 @@ function missedTaps(control: Element): string[] {
 
 const ICON = `<span class="icon" style="display: inline-flex; width: 18px; height: 18px"></span>`;
 
-/** The strip's map and pencil are a pixel smaller than its other icons. */
-const SMALL_ICON = `<span class="icon" style="display: inline-flex; width: 17px; height: 17px"></span>`;
-
 /** The app's frame around one screen, as AppLayout draws it on a phone. */
 function shell(screen: string, word: string, slot = ""): string {
   return `
@@ -64,8 +61,8 @@ function shell(screen: string, word: string, slot = ""): string {
       <div class="app-column">
         <main class="app-main">
           ${screen}
-          <div class="foot-line">
-            <button class="foot-word">${word}</button>
+          <div class="foot-line foot-row">
+            <button class="foot-word foot-word--first foot-place">${word}</button>
             <div class="foot-slot">${slot}</div>
           </div>
         </main>
@@ -77,16 +74,40 @@ function shell(screen: string, word: string, slot = ""): string {
 const SCRAWL = shell(
   `<div class="scrawl"><div class="scrawl-scroll"><div class="scrawl-column"></div></div></div>`,
   "Scrawl",
-  `<div class="scrawl-dock">
-    <div class="capture-bar">
-      <textarea class="capture-input" rows="1" placeholder="いま何を記録する？"></textarea>
-      <button class="capture-send" aria-label="記録する">${ICON}</button>
-    </div>
+  `<div class="capture-bar">
+    <button class="foot-word foot-word--first capture-send">記録する</button>
+    <textarea class="capture-input" rows="1" placeholder="いま何を記録する？"></textarea>
   </div>`,
 );
 
-/** The page alone (85): its way back is the one thing over it. */
-const PAPER = `<div class="app app--paper"><button class="paper-back">${ICON}戻す</button></div>`;
+/** An open note's sheet, its tags being edited: a tag, its ×, and the ones in use. */
+const NOTE_SHEET = `
+  <div class="foot-sheet-layer">
+    <div class="foot-sheet">
+      <div class="foot-sheet-body">
+        <div class="sheet-words tag-editor">
+          <span class="sheet-own">
+            <button class="sheet-word">#daily</button>
+            <button class="sheet-own-remove">${ICON}</button>
+          </span>
+          <span class="sheet-own">
+            <button class="sheet-word">#2026-08</button>
+            <button class="sheet-own-remove">${ICON}</button>
+          </span>
+          <input class="tag-editor-input" />
+          <div class="sheet-words tag-editor-offered">
+            <button class="sheet-word">#design</button>
+            <button class="sheet-word">#perf</button>
+          </div>
+        </div>
+        <button class="pick-row">マップ</button>
+        <button class="hold-button long-press pick-row hold-button--danger">
+          <span class="hold-button-label">削除</span>
+        </button>
+      </div>
+      <div class="foot-row"><button class="foot-word foot-word--first">閉じる</button></div>
+    </div>
+  </div>`;
 
 const NOTE_LIST = shell(
   `
@@ -96,66 +117,60 @@ const NOTE_LIST = shell(
         <div class="list-group-label">9月</div>
         <button class="list-row"><span class="list-row-title">短いメモ</span></button>
       </div>
-      <div class="list-pane-foot"><button class="new-note" aria-label="新規">${SMALL_ICON}</button></div>
-      <button class="compose-fab" aria-label="Note を作る">${ICON}</button>
     </div>
   </div>`,
   "Note",
+  `<button class="foot-word">作る</button>`,
 );
 
-/** A note being read: the sheet's button and the pencil low on the right (63), no strip on top. */
+/** A note being read: what can be done with it after the way back. */
 const NOTE = shell(
   `
   <div class="workspace workspace--detail">
-    <div class="detail-pane">
-      <div class="note-strip">
-        <span class="note-strip-fill"></span>
-        <button class="icon-button" aria-label="マップ">${SMALL_ICON}</button>
-      </div>
-      <div class="palm-actions">
-        <button class="palm-action-more" aria-label="この Note">${ICON}</button>
-        <button class="compose-fab" aria-label="書く">${ICON}</button>
-      </div>
-    </div>
+    <div class="detail-pane"></div>
   </div>`,
   "‹ Note",
+  `<button class="foot-word">書く</button><button class="foot-word" aria-label="この Note">…</button>`,
 );
 
-const BROWSE = shell(
-  `
-  <div class="browse">
-    <aside class="browse-facets">
-      <div class="browse-group">
-        <span class="browse-group-label">種類</span>
-        <button class="browse-chip">Codex<span class="browse-chip-count">2</span></button>
-        <button class="browse-chip">Note<span class="browse-chip-count">5</span></button>
-        <button class="browse-chip">Scrawl<span class="browse-chip-count">122</span></button>
+/** The search before anything is asked: the narrowest words stand side by side. */
+const SEARCH = `
+  <div class="foot-sheet-layer">
+    <div class="foot-sheet foot-sheet--full" role="dialog">
+      <div class="foot-sheet-body">
+        <div class="sheet-words">
+          <button class="sheet-word" aria-pressed="true">すべて</button>
+          <button class="sheet-word">Scrawl</button>
+          <button class="sheet-word">Note</button>
+          <button class="sheet-word">Codex</button>
+        </div>
+        <div class="sheet-words">
+          <button class="sheet-word" aria-pressed="true">いつでも</button>
+          <button class="sheet-word">今日</button>
+          <button class="sheet-word">今週</button>
+          <button class="sheet-word">今月</button>
+        </div>
+        <div class="sheet-words">
+          <button class="sheet-word">#ai</button>
+          <button class="sheet-word">#fgc</button>
+          <button class="sheet-word">#perf</button>
+          <button class="sheet-word">#CognitiveBias</button>
+          <button class="sheet-word">#sync</button>
+          <button class="sheet-word">#design</button>
+        </div>
       </div>
-      <div class="browse-group browse-group--tags">
-        <span class="browse-group-label">タグ</span>
-        <button class="browse-chip">#design<span class="browse-chip-count">15</span></button>
-        <button class="browse-chip">#perf<span class="browse-chip-count">15</span></button>
-        <button class="browse-chip">#fgc<span class="browse-chip-count">14</span></button>
-        <button class="browse-chip">#CognitiveBias<span class="browse-chip-count">13</span></button>
-        <button class="browse-chip">#sync<span class="browse-chip-count">13</span></button>
+      <div class="foot-row">
+        <button class="foot-word foot-word--first">閉じる</button>
+        <input type="search" class="search-input" placeholder="探す" />
       </div>
-      <div class="browse-group">
-        <span class="browse-group-label">期間</span>
-        <button class="browse-chip" aria-pressed="true">すべて</button>
-        <button class="browse-chip">今月</button>
-        <button class="browse-chip">今週</button>
-      </div>
-      <button class="browse-clear">クリア</button>
-    </aside>
-  </div>`,
-  "絞る",
-);
+    </div>
+  </div>`;
 
 describe("the small controls on a phone", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
-    await import("./browse.css");
+    await import("./tag-editor.css");
     await page.viewport(390, 844);
   });
 
@@ -164,12 +179,13 @@ describe("the small controls on a phone", () => {
   });
 
   it.each([
-    ["the word at the foot, and Scrawl's send beside it", SCRAWL, ".foot-word, .capture-send"],
-    ["the shortest word at the foot, and the list's +", NOTE_LIST, ".foot-word, .compose-fab"],
+    ["the word that sends, where the place was", SCRAWL, ".capture-send"],
+    ["the word at the foot, and what makes one", NOTE_LIST, ".foot-word"],
     ["the rows of the note list", NOTE_LIST, ".list-row"],
-    ["the way back and the note's two marks", NOTE, ".foot-word, .palm-actions button"],
-    ["the way back from the page alone", PAPER, ".paper-back"],
-    ["Browse's chips", BROWSE, ".browse-chip, .browse-clear"],
+    ["the way back and what can be done with a note", NOTE, ".foot-word"],
+    ["a tag's × and the tags in use", NOTE_SHEET, ".sheet-own-remove, .tag-editor-offered *"],
+    ["the rows of an open note's sheet", NOTE_SHEET, ".pick-row"],
+    ["what a search is narrowed by, and its field", SEARCH, ".sheet-word, .foot-word, input"],
   ])("takes a tap anywhere within 44px of %s", async (_place, html, selector) => {
     document.body.innerHTML = html;
     // A page still rising is a layer of its own, under the foot's line until it lands
@@ -188,8 +204,7 @@ describe("the small controls on a phone", () => {
     return element(".scrubber-thumb");
   }
 
-  // Unseen at rest, so the whole edge is the lines' there: a tap must never open a calendar
-  // nobody saw a way to
+  // Unseen at rest, so the whole edge is the lines' there
   it("takes no tap on the scrubber's tab at rest", () => {
     const thumb = mountScrubber("scrubber");
     const box = thumb.getBoundingClientRect();
@@ -209,29 +224,5 @@ describe("the small controls on a phone", () => {
       expect(thumb.contains(document.elementFromPoint(x, y))).toBe(true);
     }
     expect(thumb.contains(document.elementFromPoint(356, y))).toBe(false);
-  });
-
-  // The rule is about where a finger lands, not about drawing bigger chrome
-  it.each([
-    [".browse-chip", BROWSE],
-    [".paper-back", PAPER],
-  ])("keeps %s drawn at its own size", (selector, html) => {
-    document.body.innerHTML = html;
-
-    expect(element(selector).getBoundingClientRect().height).toBeLessThan(44);
-  });
-
-  // The + at the foot of a wide window's list gives way to the one on the foot's line (R2)
-  it("leaves the list's own + to the one on the foot's line", () => {
-    document.body.innerHTML = NOTE_LIST;
-
-    expect(element(".new-note").getBoundingClientRect().height).toBe(0);
-  });
-
-  // A phone reads a note from the veil and the foot; the strip on top has nothing left to carry
-  it("puts the strip over a note away on a phone", () => {
-    document.body.innerHTML = NOTE;
-
-    expect(getComputedStyle(element(".note-strip")).display).toBe("none");
   });
 });

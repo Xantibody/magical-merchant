@@ -1,6 +1,5 @@
-import { flush } from "solid-js";
+import { flush, lazy } from "solid-js";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import type { Mock } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { page } from "vitest/browser";
@@ -9,7 +8,6 @@ import type { Location } from "@solidjs/router";
 import type { JSX } from "@solidjs/web";
 import { useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
-import { NO_FILTER } from "../lib/browse";
 import { t } from "../lib/i18n";
 import { landing } from "../test-landing";
 import { TestRouter } from "../test-router";
@@ -29,6 +27,8 @@ vi.mock(import("@tauri-apps/api/app"), () => ({
     return Promise.resolve({ unregister: () => Promise.resolve() });
   },
   exit: android.exit,
+  // Read by Settings, the one real screen mounted here
+  getVersion: () => Promise.resolve("1.2.3"),
 }));
 
 // AppLayout owns its ShellProvider, so the shell and the URL are read from inside a route. Every
@@ -80,7 +80,7 @@ let calls: { cmd: string; args: Record<string, unknown> }[];
 let refused: Set<string>;
 
 const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
-  // Connected, with its key: the first-run card stays away and the state reads "synced"
+  // Connected, with its key: the first run's sheet stays away and the state reads "synced"
   get_sync_config: () => ({
     bucket_url: "https://r2.invalid/notes",
     region: "auto",
@@ -89,6 +89,8 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
     sync_on_start: false,
   }),
   has_sync_key: () => true,
+  is_sync_config_editable: () => true,
+  list_glyphs: () => [],
   read_glyphs: () => [],
   "plugin:deep-link|get_current": () => null,
   "plugin:geolocation|check_permissions": () => ({
@@ -98,12 +100,13 @@ const HANDLERS: Record<string, (args: Record<string, unknown>) => unknown> = {
   create_draft: () => NEW_FILE,
   // The one-line window rereads the day to take a line back
   read_scrawl_by_date: () => [],
-  // What the search field and the palette read the moment they open, with or without a scope
-  recent_records: () => [],
+  // What the search offers the moment it opens, and what it finds
+  count_tags: () => [],
   search_records: () => [],
-  search_all: () => [],
   list_notes: () => [],
   list_scrawl_dates: () => [],
+  list_templates: () => [{ filename: "weekly.md", name: "週次", tags: [], body: "" }],
+  create_from_template: () => ({ filename: NEW_FILE }),
 };
 
 function mockCommands(): void {
@@ -124,14 +127,23 @@ function mockCommands(): void {
   );
 }
 
-const ROUTE_PATHS = ["/", "/notes", "/codex", "/browse", "/templates", "/settings"];
+const ROUTE_PATHS = ["/", "/notes", "/codex", "/templates", "/settings"];
 
-/** Mounts the chrome at `/`, then moves to `path` the way a press inside the app would. */
-async function renderApp(path = "/"): Promise<void> {
+/**
+ * Mounts the chrome at `/`, then moves to `path` the way a press inside the app would. A test
+ * about what a screen and the chrome do together names the real one in `screens`.
+ */
+async function renderApp(
+  path = "/",
+  screens: Record<string, () => JSX.Element> = {},
+): Promise<void> {
   render(() => (
     <TestRouter
       root={AppLayout}
-      screens={Object.fromEntries(ROUTE_PATHS.map((routePath) => [routePath, Screen]))}
+      screens={{
+        ...Object.fromEntries(ROUTE_PATHS.map((routePath) => [routePath, Screen])),
+        ...screens,
+      }}
     />
   ));
   await waitFor(() => expect(location?.pathname).toBe("/"));
@@ -172,23 +184,41 @@ describe("AppLayout › キーの振り分け", () => {
   beforeEach(setupApp);
   afterEach(teardownApp);
 
-  it("opens the search field on ⌘K", async () => {
+  // One search, by the app's own key and by the one every other app has
+  it.each(["k", "f"])("opens the search on ⌘%s, the keys already in its field", async (key) => {
     await renderApp("/notes");
 
-    press("k", { metaKey: true });
+    press(key, { metaKey: true });
 
-    await waitFor(() => expect(theShell().searchSeed()).toStrictEqual({}));
-    expect(document.querySelector(".search-input")).not.toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("searchbox"));
   });
 
-  // Browse's one chosen tag is carried in, so the search stays inside what is on screen
-  it("opens the search field within the tag chosen on Browse", async () => {
-    await renderApp("/browse");
-    theShell().setBrowseFilter({ ...NO_FILTER, tags: ["sf6"] });
+  it("keeps what is in the search when its key is pressed again", async () => {
+    await renderApp("/notes");
+    press("k", { metaKey: true });
+    const field = screen.getByRole<HTMLInputElement>("searchbox");
+    fireEvent.input(field, { target: { value: "sf6" } });
+    field.blur();
 
     press("k", { metaKey: true });
 
-    await waitFor(() => expect(theShell().searchSeed()).toStrictEqual({ tags: ["sf6"] }));
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe("sf6");
+  });
+
+  it("opens the record found where it lives, and puts the search away", async () => {
+    HANDLERS.search_records = () => [
+      { kind: "scrawl", title: "朝の一行", snippet: "", date: "2026-09-03", index: 0, tags: [] },
+    ];
+    await renderApp("/notes");
+    press("k", { metaKey: true });
+    fireEvent.input(screen.getByRole("searchbox"), { target: { value: "朝" } });
+
+    fireEvent.click(await screen.findByRole("button", { name: "朝の一行" }));
+
+    await waitFor(() => expect(here()).toBe("/?day=2026-09-03"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    HANDLERS.search_records = () => [];
   });
 
   it("makes a Note from the table's ⌘N and opens it to write", async () => {
@@ -198,17 +228,7 @@ describe("AppLayout › キーの振り分け", () => {
 
     await waitFor(() => expect(here()).toBe(`/notes?file=${NEW_FILE}&edit=1`));
     expect(createDrafts()).toHaveLength(1);
-    expect(createDrafts()[0].args).toMatchObject({ body: "", tags: [] });
-    expect(createDrafts()[0].args).not.toHaveProperty("kind");
-  });
-
-  it("opens the palette on ?", async () => {
-    await renderApp("/notes");
-
-    press("?");
-
-    await waitFor(() => expect(theShell().paletteOpen()).toBe(true));
-    expect(screen.getByRole("dialog", { name: t().palette.dialogLabel })).toBeDefined();
+    expect(createDrafts()[0].args).toMatchObject({ body: "", tags: [], kind: "note" });
   });
 
   it("leaves ? to a field being typed into", async () => {
@@ -218,26 +238,15 @@ describe("AppLayout › キーの振り分け", () => {
 
     press("?", {}, field);
 
-    expect(theShell().paletteOpen()).toBe(false);
+    expect(theShell().sheet()).toBeNull();
   });
 
-  // The palette already open keeps the scope it was opened with; a second `?` would reset it
-  it("does not reopen the palette on ? while it is open", async () => {
-    await renderApp("/notes");
-    theShell().openPalette({ tags: ["sf6"] });
-
-    press("?", {}, globalThis);
-
-    expect(theShell().paletteOpen()).toBe(true);
-    expect(theShell().paletteScope()).toStrictEqual({ tags: ["sf6"] });
-  });
-
-  it.each(["/", "/browse"])("starts a search from a typed character on %s", async (path) => {
-    await renderApp(path);
+  it("starts a search from a character typed on Scrawl", async () => {
+    await renderApp("/");
 
     press("a");
 
-    await waitFor(() => expect(theShell().searchSeed()).toStrictEqual({}));
+    expect(document.activeElement).toBe(screen.getByRole("searchbox"));
   });
 
   // A note's viewer has keys of its own (e and Enter write)
@@ -246,79 +255,184 @@ describe("AppLayout › キーの振り分け", () => {
 
     press("a");
 
-    expect(theShell().searchSeed()).toBeNull();
+    expect(theShell().sheet()).toBeNull();
   });
 
-  it("closes the popover and the page alone on Esc", async () => {
+  it("closes the sheet and the page alone on Esc", async () => {
     await renderApp("/notes");
-    theShell().togglePopover("sync");
+    theShell().openSheet("sync");
     theShell().setPaper(true);
 
     press("Escape", {}, globalThis);
 
-    expect(theShell().popover()).toBeNull();
+    expect(theShell().sheet()).toBeNull();
     expect(theShell().paper()).toBe(false);
   });
 
-  it("closes the palette and the page alone on Esc", async () => {
+  // A search is typed with an IME too, and its Esc cancels the conversion (#102)
+  it("leaves the Esc that cancels a conversion to the IME", async () => {
     await renderApp("/notes");
-    theShell().openPalette();
+    press("k", { metaKey: true });
+
+    press("Escape", { isComposing: true }, screen.getByRole("searchbox"));
+
+    expect(theShell().sheet()).toBe("search");
+  });
+
+  // The view under the sheet listens for the same key. It must hear that the press was taken, or
+  // one Esc would put the sheet away and leave the writing with it
+  it("takes the Esc that closes a sheet, and leaves the next one", async () => {
+    await renderApp("/notes");
+    theShell().openSheet("note");
+    const [first, next] = ["first", "next"].map(
+      () => new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }),
+    ) as [KeyboardEvent, KeyboardEvent];
+
+    fireEvent(document.body, first);
+    fireEvent(document.body, next);
+
+    expect(first.defaultPrevented).toBe(true);
+    expect(theShell().sheet()).toBeNull();
+    expect(next.defaultPrevented).toBe(false);
+  });
+
+  // What was called up belongs to the page it was called on
+  it("puts the sheet away when the page changes under it", async () => {
+    await renderApp("/notes");
+    theShell().openSheet("sync");
+
+    navigateTo?.("/codex");
+
+    await waitFor(() => expect(theShell().sheet()).toBeNull());
+  });
+
+  it("says when the save landed over how the sync stands, and a failed one as a failure", async () => {
+    await renderApp("/notes");
+    theShell().setSaveState({ status: "savedAt", at: "22:18" });
+    theShell().openSheet("sync");
+    const sheet = await screen.findByRole("dialog", { name: t().header.sync });
+    expect(sheet.querySelector(".sheet-line")?.textContent).toBe("22:18 に保存");
+
+    theShell().setSaveState({ status: "failed", at: "22:18" });
+
+    const line = await within(sheet).findByText("保存できませんでした");
+    expect(line.dataset.tone).toBe("danger");
+  });
+
+  // The page alone has one word where the foot's stood, and no control over the text
+  it("brings the foot back from the page alone", async () => {
+    await renderApp("/notes");
     theShell().setPaper(true);
 
-    press("Escape", {}, globalThis);
+    fireEvent.click(await screen.findByRole("button", { name: "操作を戻す" }));
 
-    expect(theShell().paletteOpen()).toBe(false);
     expect(theShell().paper()).toBe(false);
+    await waitFor(() => expect(document.querySelector(".foot-place")).not.toBeNull());
   });
 });
 
-/** The word at a phone's foot, or null where the foot belongs to something else. */
-const footWord = (): HTMLElement | null => document.querySelector<HTMLElement>(".foot-word");
+/** The word at the foot that says where you are, or null where the foot belongs to something else. */
+const footWord = (): HTMLElement | null => document.querySelector<HTMLElement>(".foot-place");
 
 const nothing = (): void => {
   // Stands in for a call whose effect is not under test
 };
 
-/** Presses one of the places the word at the foot lists. */
-async function choosePlace(name: string): Promise<void> {
+function pressWord(): void {
   const word = footWord();
   if (!word) {
     throw new Error("the foot's word is not mounted");
   }
   fireEvent.click(word);
-  await waitFor(() => expect(document.querySelector(".search")).not.toBeNull());
-  // The word is still there under the list, and it may say the same name
-  const list = document.querySelector<HTMLElement>(".search");
-  if (list) {
-    fireEvent.click(within(list).getByRole("button", { name }));
-  }
 }
 
-describe("AppLayout › スマホの足元", () => {
-  beforeEach(async () => {
-    await setupApp();
-    await page.viewport(390, 844);
-  });
+/** The words a sheet lists and the words at its foot, as they are read. */
+function wordsOn(sheet: HTMLElement): { rows: string[]; foot: string[] } {
+  const texts = (selector: string): string[] =>
+    [...sheet.querySelectorAll(selector)].map((one) => one.textContent ?? "");
+  return { rows: texts(".pick-row"), foot: texts(".foot-row button") };
+}
+
+/** The sheet of places, called by a press on the word at the foot. */
+function callPlaces(): Promise<HTMLElement> {
+  pressWord();
+  return screen.findByRole("dialog", { name: t().library.places });
+}
+
+/** One press on the sheet of places: a row, or a word at its foot. */
+async function choose(name: string): Promise<void> {
+  fireEvent.click(within(await callPlaces()).getByRole("button", { name }));
+}
+
+/** One of the things that can be made, from "make" on the sheet of places. */
+async function makeOne(name: string): Promise<void> {
+  await choose(t().make.word);
+  const sheet = await screen.findByRole("dialog", { name: t().make.word });
+  fireEvent.click(within(sheet).getByRole("button", { name }));
+}
+
+/** Holds the word at the foot until what can be made stands over it, and lets go in place. */
+async function holdWord(): Promise<HTMLElement> {
+  const word = footWord();
+  if (!word) {
+    throw new Error("the foot's word is not mounted");
+  }
+  const box = word.getBoundingClientRect();
+  const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
+  fireEvent.pointerDown(word, { button: 0, pointerId: 1, ...at });
+  const sheet = await screen.findByRole("dialog", { name: t().make.word });
+  fireEvent.pointerUp(word, { button: 0, pointerId: 1, ...at });
+  return sheet;
+}
+
+/** The two widths, and the page they are read at. The foot is the same row on both. */
+const WIDTHS = [
+  ["a phone", 390],
+  ["a wide window", 1280],
+] as const;
+
+describe("AppLayout › 足元の 1 行", () => {
+  beforeEach(setupApp);
   afterEach(teardownApp);
 
-  it("says where you are in one word, and nothing else stands over the page", async () => {
-    await renderApp("/notes");
+  it.each(WIDTHS)("says where you are, and nothing else stands on the page on %s", async (_, w) => {
+    await page.viewport(w, 844);
+    await renderApp("/settings");
 
-    expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
-    expect(document.querySelector(".app-route")?.querySelectorAll("button")).toHaveLength(1);
+    expect(document.querySelector(".foot-line")?.textContent).toBe("設定");
+    expect(document.querySelector(".app")?.querySelectorAll("button")).toHaveLength(1);
   });
 
-  it("lists the places on a press, and goes to the one chosen", async () => {
+  // The complaint this sheet answers: Codex stood in one row with Settings, as if both were
+  // places to write. The places are the rows; what is asked for from anywhere is at the foot
+  it.each(WIDTHS)("lists the three places, and the rest beside close, on %s", async (_, width) => {
+    await page.viewport(width, 844);
     await renderApp("/notes");
 
-    await choosePlace("Codex");
+    const sheet = await callPlaces();
+
+    expect(wordsOn(sheet)).toStrictEqual({
+      rows: ["Codex", "Note", "Scrawl"],
+      foot: ["閉じる", "探す", "作る", "設定"],
+    });
+    expect(within(sheet).getByRole("button", { name: "Note" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(sheet.querySelector(".icon")).toBeNull();
+  });
+
+  it("goes to the place chosen, and the sheet goes with it", async () => {
+    await renderApp("/notes");
+
+    await choose("Codex");
 
     await waitFor(() => expect(here()).toBe("/codex"));
-    expect(theShell().searchSeed()).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   // The one you are on is open already, so its top is the only thing left to ask for
   it("goes back to the top when the place you are on is chosen", async () => {
+    await page.viewport(390, 844);
     await renderApp("/notes");
     const list = document.createElement("div");
     list.className = "list-scroll";
@@ -327,19 +441,77 @@ describe("AppLayout › スマホの足元", () => {
     document.querySelector(".app-main")?.append(list);
     list.scrollTop = 900;
 
-    await choosePlace("Note");
+    await choose("Note");
 
     await waitFor(() => expect(list.scrollTop).toBe(0));
     expect(here()).toBe("/notes");
   });
 
-  it("asks for a day in Scrawl, wherever it is asked from", async () => {
+  it("opens the search and Settings from the words beside close", async () => {
     await renderApp("/notes");
 
-    await choosePlace(t().capture.menuDate);
+    await choose(t().palm.search);
+    expect(document.activeElement).toBe(screen.getByRole("searchbox"));
+    theShell().closeSheet();
 
-    await waitFor(() => expect(here()).toBe("/"));
-    await waitFor(() => expect(theShell().popover()).toBe("calendar"));
+    await choose(t().header.settings);
+    await waitFor(() => expect(here()).toBe("/settings"));
+  });
+
+  it("puts the sheet away on close, on Esc and on a press on the page", async () => {
+    await renderApp("/notes");
+
+    await choose(t().common.close);
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await callPlaces();
+    press("Escape", {}, globalThis);
+    flush();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    await callPlaces();
+    fireEvent.click(document.querySelector(".foot-sheet-veil") as HTMLElement);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // Quiet while all is well: only what failed marks the page
+  it("marks a failed save, and says it over the places, which leads to its details", async () => {
+    await renderApp("/notes");
+    expect(document.querySelector(".foot-fault")).toBeNull();
+
+    theShell().setSaveState({ status: "failed", at: "" });
+    await waitFor(() => expect(document.querySelector(".foot-fault")).not.toBeNull());
+    expect(footWord()?.getAttribute("aria-label")).toBe(`Note · ${t().status.saveFailed}`);
+    const sheet = await callPlaces();
+    expect(wordsOn(sheet).rows[0]).toBe(t().status.saveFailed);
+    fireEvent.click(within(sheet).getByRole("button", { name: t().status.saveFailed }));
+
+    await screen.findByRole("dialog", { name: t().header.sync });
+  });
+
+  it.each(WIDTHS)("goes away for the page alone on %s", async (_, width) => {
+    await page.viewport(width, 844);
+    await renderApp("/notes");
+
+    theShell().setPaper(true);
+
+    await waitFor(() => expect(footWord()).toBeNull());
+  });
+});
+
+describe("AppLayout › スマホの足元", () => {
+  beforeEach(async () => {
+    await setupApp();
+    await page.viewport(390, 844);
+  });
+  afterEach(teardownApp);
+
+  it("says make beside the name of a list, and on no other screen", async () => {
+    await renderApp("/notes");
+    expect(document.querySelector(".foot-line")?.textContent).toBe("Note作る");
+
+    navigateTo?.("/");
+    await waitFor(() => expect(document.querySelector(".foot-line")?.textContent).toBe("Scrawl"));
   });
 
   it("is the way out on a level", async () => {
@@ -351,27 +523,7 @@ describe("AppLayout › スマホの足元", () => {
     fireEvent.click(screen.getByRole("button", { name: `${t().common.back} · Note` }));
 
     expect(headerBack).toHaveBeenCalledTimes(1);
-    expect(theShell().searchSeed()).toBeNull();
-  });
-
-  it("marks a failed save, and its details are the first row of the list", async () => {
-    await renderApp("/notes");
-    expect(document.querySelector(".foot-fault")).toBeNull();
-
-    theShell().setSaveState({ status: "failed", at: "" });
-    await waitFor(() => expect(document.querySelector(".foot-fault")).not.toBeNull());
-    fireEvent.click(screen.getByRole("button", { name: `Note · ${t().status.saveFailed}` }));
-    fireEvent.click(await screen.findByRole("button", { name: t().status.saveFailed }));
-
-    await waitFor(() => expect(theShell().popover()).toBe("sync"));
-  });
-
-  it("goes away for the page alone", async () => {
-    await renderApp("/notes");
-
-    theShell().setPaper(true);
-
-    await waitFor(() => expect(footWord()).toBeNull());
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("gives the foot to the one-line window", async () => {
@@ -379,7 +531,7 @@ describe("AppLayout › スマホの足元", () => {
 
     theShell().setQuickJot(true);
 
-    await waitFor(() => expect(footWord()).toBeNull());
+    await waitFor(() => expect(footWord()?.closest(".foot-line")).toBeNull());
   });
 
   it("gives the foot to the writing screen", async () => {
@@ -388,211 +540,128 @@ describe("AppLayout › スマホの足元", () => {
     expect(footWord()).toBeNull();
   });
 
-  // A template open in its editor is a form like writing
-  it("gives a template's editor the foot", async () => {
+  // An open template is a level like a note: the word is the way back, and its own words follow it
+  it("keeps the word under an open template, as the way out of it", async () => {
     await renderApp("/templates");
-    expect(footWord()).not.toBeNull();
+    expect(footWord()?.textContent).toBe("テンプレート");
 
     theShell().setHeaderBack(nothing);
 
-    await waitFor(() => expect(footWord()).toBeNull());
+    await waitFor(() => expect(footWord()?.textContent).toBe("‹ テンプレート"));
   });
 });
 
-/** The board that names the places, or null while nobody has asked for it. */
-const placeBoard = (): HTMLElement | null =>
-  document.querySelector<HTMLElement>(".popover-anchor--places .key-panel");
-
-/** One row of that board, called by a press on the word at the foot. */
-async function boardRow(label: string): Promise<HTMLElement> {
-  const word = footWord();
-  if (!word) {
-    throw new Error("the foot's word is not mounted");
+/** Two fingers to the right on a trackpad, one whole stroke. */
+function strokeOut(): void {
+  for (let i = 0; i < 6; i += 1) {
+    fireEvent.wheel(document.querySelector(".app-main") as HTMLElement, { deltaX: -30 });
   }
-  fireEvent.click(word);
-  await waitFor(() => expect(placeBoard()).not.toBeNull());
-  const board = placeBoard();
-  if (!board) {
-    throw new Error("the board did not open");
-  }
-  // A row says its key after its name
-  return within(board).getByRole("button", { name: new RegExp(`^${label}`, "u") });
 }
 
-/**
- * Hands the shell a list beside the page, the way Workspace does on a wide window. The grip is
- * portalled onto `edge`, so it has to be a real element on the page.
- */
-function listBeside(tucked: boolean): Mock<(tucked: boolean) => void> {
-  const tuck = vi.fn<(tucked: boolean) => void>();
-  const edge = document.createElement("div");
-  document.body.append(edge);
-  theShell().setPageLevels({
-    out: () => null,
-    cover: () => null,
-    beside: { tucked: () => tucked, tuck, edge },
-  });
-  return tuck;
-}
-
-/** Holds the word at the foot until its ring blooms, and lets go where it was pressed. */
-async function standRing(): Promise<void> {
-  const word = footWord();
-  if (!word) {
-    throw new Error("the foot's word is not mounted");
-  }
-  const box = word.getBoundingClientRect();
-  const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
-  fireEvent.pointerDown(word, { button: 0, pointerId: 1, ...at });
-  await waitFor(() => expect(screen.queryByRole("menu", { name: t().reach.ring })).not.toBeNull());
-  fireEvent.pointerUp(word, { button: 0, pointerId: 1, ...at });
-}
-
-async function chooseFromRing(label: string): Promise<void> {
-  await standRing();
-  fireEvent.click(screen.getByRole("menuitem", { name: label }));
-}
-
-describe("AppLayout › 広い窓の足元", () => {
+describe("AppLayout › 場所のキー", () => {
   beforeEach(setupApp);
   afterEach(teardownApp);
 
-  it("says where you are in one word, and nothing else stands over the page", async () => {
-    await renderApp("/notes");
+  it("calls the templates up over the places on ⌘\\", async () => {
+    await renderApp("/templates");
 
-    expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
-    expect(document.querySelector(".app-route")?.querySelectorAll("button")).toHaveLength(1);
-    expect(placeBoard()).toBeNull();
+    press("\\", { metaKey: true });
+
+    await waitFor(() => expect(theShell().listSlot()?.isConnected).toBe(true));
   });
 
-  it("opens the board of places over itself, and folds it on the same press", async () => {
-    await renderApp("/notes");
-
-    const note = await boardRow("Note");
-    expect(note.getAttribute("aria-current")).toBe("page");
-    expect(footWord()?.getAttribute("aria-expanded")).toBe("true");
-
-    footWord()?.click();
-    await waitFor(() => expect(placeBoard()).toBeNull());
-  });
-
-  it("goes to the place chosen and puts the board away", async () => {
-    await renderApp("/notes");
-
-    fireEvent.click(await boardRow("Codex"));
-
-    await waitFor(() => expect(here()).toBe("/codex"));
-    await waitFor(() => expect(placeBoard()).toBeNull());
-  });
-
-  it("opens the search field from the board", async () => {
-    await renderApp("/notes");
-
-    fireEvent.click(await boardRow(t().palm.search));
-
-    await waitFor(() => expect(theShell().searchSeed()).toStrictEqual({}));
-    expect(theShell().popover()).toBeNull();
-  });
-
-  // Quiet while all is well: only what failed marks the page
-  it("marks a failure on the word, and says it on the board, which leads to its details", async () => {
-    await renderApp("/notes");
-    expect(document.querySelector(".foot-fault")).toBeNull();
-
-    theShell().setSaveState({ status: "failed", at: "" });
-    await waitFor(() => expect(document.querySelector(".foot-fault")).not.toBeNull());
-    const state = await boardRow(t().status.saveFailed);
-    expect(state.dataset.tone).toBe("failed");
-    fireEvent.click(state);
-
-    await waitFor(() => expect(theShell().popover()).toBe("sync"));
-  });
-
-  // The list is still there while a note is written, so the word under it is too
-  it("stays while a note is written, and goes away for the page alone", async () => {
-    await renderApp("/notes?file=a.md&edit=1");
-    expect(footWord()).not.toBeNull();
-
-    theShell().setPaper(true);
-
-    await waitFor(() => expect(footWord()).toBeNull());
-  });
-});
-
-describe("AppLayout › 場所の移動と作成", () => {
-  beforeEach(setupApp);
-  afterEach(teardownApp);
-
-  // The place you are on, pressed again with its list tucked: the list is what was asked for
-  it("brings the tucked list back instead of moving when the board's Note is pressed on /notes", async () => {
+  // The place you are on, asked for again: its list is what was asked for
+  it("calls the list up instead of moving on ⌘2 on /notes", async () => {
     await renderApp("/notes?file=a.md");
-    const tuck = listBeside(true);
 
-    fireEvent.click(await boardRow("Note"));
+    press("2", { metaKey: true });
 
-    expect(tuck).toHaveBeenCalledExactlyOnceWith(false);
-    // The router commits a move inside a transition, a few ms after the click (the next test
+    await waitFor(() => expect(theShell().listSlot()?.isConnected).toBe(true));
+    // The router commits a move inside a transition, a few ms after the press (the next test
     // waits for one); give it far longer than that before saying none happened
     await sleep(150);
     expect(here()).toBe("/notes?file=a.md");
   });
 
-  it("moves to /notes when the list beside the page is out", async () => {
-    await renderApp("/notes?file=a.md");
-    const tuck = listBeside(false);
-
-    fireEvent.click(await boardRow("Note"));
-
-    await waitFor(() => expect(here()).toBe("/notes"));
-    expect(tuck).not.toHaveBeenCalled();
-  });
-
-  it("moves to /notes from another place even with a list tucked", async () => {
+  it("moves to /notes from another place, and calls nothing up", async () => {
     await renderApp("/codex?file=a.md");
-    const tuck = listBeside(true);
 
-    fireEvent.click(await boardRow("Note"));
+    press("2", { metaKey: true });
 
     await waitFor(() => expect(here()).toBe("/notes"));
-    expect(tuck).not.toHaveBeenCalled();
+    expect(theShell().sheet()).toBeNull();
   });
 
-  it("makes a Codex from the ring and opens it to write", async () => {
+  it("calls the list and puts it away with the one key", async () => {
+    await renderApp("/notes?file=a.md");
+
+    press("\\", { metaKey: true });
+    await waitFor(() => expect(theShell().listSlot()?.isConnected).toBe(true));
+
+    press("\\", { metaKey: true });
+    await waitFor(() => expect(theShell().listSlot()).toBeUndefined());
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // Two fingers to the right: writing gives way to reading, and the note to the list it came from
+  it("steps out of the writing first, then to the list", async () => {
+    await renderApp("/notes?file=a.md");
+    const done = vi.fn<() => void>();
+    theShell().setNoteState(noteState({ writing: true, done }));
+
+    strokeOut();
+    expect(done).toHaveBeenCalledTimes(1);
+    expect(theShell().sheet()).toBeNull();
+
+    theShell().setNoteState(noteState({ writing: false }));
+    // Another stroke, once the first has stopped (WHEEL_GAP_MS)
+    await sleep(400);
+    strokeOut();
+    await waitFor(() => expect(theShell().sheet()).toBe("places"));
+  });
+});
+
+describe("AppLayout › 作る", () => {
+  beforeEach(setupApp);
+  afterEach(teardownApp);
+
+  const MADE = ["テンプレートから作る", "Codex を作る", "Note を作る", "Scrawl に 1 行"];
+
+  // One order and one look, whichever way it was asked for
+  it("lists the same four from the sheet of places and from the word held", async () => {
     await renderApp("/notes");
 
-    await chooseFromRing(t().reach.newCodex);
+    await choose(t().make.word);
+    const called = await screen.findByRole("dialog", { name: t().make.word });
+    expect(wordsOn(called).rows).toStrictEqual(MADE);
+    fireEvent.click(within(called).getByRole("button", { name: t().common.close }));
 
-    await waitFor(() => expect(here()).toBe(`/codex?file=${NEW_FILE}&edit=1`));
+    expect(wordsOn(await holdWord()).rows).toStrictEqual(MADE);
+  });
+
+  it.each([
+    ["Codex", () => t().make.codex, "codex", "codex"],
+    ["Note", () => t().make.note, "notes", "note"],
+  ])("makes a %s and opens it to write", async (_name, row, path, kind) => {
+    await renderApp("/settings");
+
+    await makeOne(row());
+
+    await waitFor(() => expect(here()).toBe(`/${path}?file=${NEW_FILE}&edit=1`));
     expect(createDrafts()).toHaveLength(1);
-    expect(createDrafts()[0].args).toMatchObject({ body: "", tags: [], kind: "codex" });
+    expect(createDrafts()[0].args).toMatchObject({ body: "", tags: [], kind });
   });
 
-  it("makes a Note from the ring with its kind named", async () => {
-    await renderApp("/");
-
-    await chooseFromRing(t().reach.newNote);
-
-    await waitFor(() => expect(here()).toBe(`/notes?file=${NEW_FILE}&edit=1`));
-    expect(createDrafts()[0].args).toMatchObject({ kind: "note" });
-  });
-
-  it("says a Codex could not be made when the ring's Codex is refused", async () => {
+  it.each([
+    ["Codex", () => t().make.codex, () => t().codex.createFailed],
+    ["Note", () => t().make.note, () => t().notes.createFailed],
+  ])("says a %s could not be made when it is refused", async (_name, row, words) => {
     refused.add("create_draft");
     await renderApp("/notes");
 
-    await chooseFromRing(t().reach.newCodex);
+    await makeOne(row());
 
-    await waitFor(() => expect(theShell().toast()?.message).toBe(t().codex.createFailed));
-    expect(here()).toBe("/notes");
-  });
-
-  it("says a Note could not be made when the ring's Note is refused", async () => {
-    refused.add("create_draft");
-    await renderApp("/notes");
-
-    await chooseFromRing(t().reach.newNote);
-
-    await waitFor(() => expect(theShell().toast()?.message).toBe(t().notes.createFailed));
+    await waitFor(() => expect(theShell().toast()?.message).toBe(words()));
     expect(here()).toBe("/notes");
   });
 
@@ -606,24 +675,45 @@ describe("AppLayout › 場所の移動と作成", () => {
     expect(here()).toBe("/");
   });
 
-  // The template sheet hangs from a list's own "new", so from Scrawl the Note list is where it opens
-  it("opens the template sheet over the Note list from Scrawl, a frame later", async () => {
-    await renderApp("/");
+  it("calls the line up over any page but Scrawl, whose own is there already", async () => {
+    await renderApp("/notes");
+    await makeOne(t().make.jot);
+    await waitFor(() => expect(theShell().quickJot()).toBe(true));
+    theShell().setQuickJot(false);
 
-    await chooseFromRing(t().palm.fromTemplate);
+    navigateTo?.("/");
+    await waitFor(() => expect(here()).toBe("/"));
+    await makeOne(t().make.jot);
 
-    expect(theShell().popover()).toBeNull();
-    await waitFor(() => expect(here()).toBe("/notes"));
-    await waitFor(() => expect(theShell().popover()).toBe("new-note-menu"));
+    expect(theShell().quickJot()).toBe(false);
   });
 
-  it("opens the template sheet where it is on /codex", async () => {
-    await renderApp("/codex");
+  // The templates rise where they were asked for: no other screen has to be opened first
+  it("lists the templates over the page it was asked on, and opens what is made", async () => {
+    await renderApp("/");
+    await makeOne(t().make.fromTemplate);
+    const sheet = await screen.findByRole("dialog", { name: t().make.fromTemplate });
+    expect(here()).toBe("/");
 
-    await chooseFromRing(t().palm.fromTemplate);
+    fireEvent.click(await within(sheet).findByRole("button", { name: "週次" }));
 
-    await waitFor(() => expect(theShell().popover()).toBe("new-note-menu"));
-    expect(here()).toBe("/codex");
+    await waitFor(() => expect(here()).toBe(`/notes?file=${NEW_FILE}&edit=1`));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const made = calls.find((c) => c.cmd === "create_from_template");
+    // The template's variables are written in the language on screen
+    expect(made?.args).toMatchObject({ filename: "weekly.md", locale: "ja" });
+    expect(made?.args.client).toBeTypeOf("object");
+  });
+
+  it("says so when a template is refused, and stays where it was", async () => {
+    refused.add("create_from_template");
+    await renderApp("/");
+    await makeOne(t().make.fromTemplate);
+
+    fireEvent.click(await screen.findByRole("button", { name: "週次" }));
+
+    await waitFor(() => expect(theShell().toast()?.message).toBe(t().templates.createFailed));
+    expect(here()).toBe("/");
   });
 });
 
@@ -660,27 +750,21 @@ describe("AppLayout › Android の戻る", () => {
     await waitFor(() => expect(android.press).toBeDefined());
     theShell().setHeaderBack(headerBack);
     theShell().setQuickJot(true);
-    theShell().openSearch();
-    await standRing();
+    await holdWord();
 
     pressBack();
-    await waitFor(() => expect(screen.queryByRole("menu", { name: t().reach.ring })).toBeNull());
+    expect(screen.queryByRole("dialog", { name: t().make.word })).toBeNull();
     expect(theShell().quickJot()).toBe(true);
-    // The page alone takes the word away, so its ring can only have stood before
+    // The page alone takes the word away, so its sheet can only have stood before
     theShell().setPaper(true);
 
     pressBack();
     expect(theShell().quickJot()).toBe(false);
-    expect(theShell().searchSeed()).not.toBeNull();
-
-    pressBack();
-    expect(theShell().searchSeed()).toBeNull();
     expect(theShell().paper()).toBe(true);
 
-    // The palette and the search field never stand together; the palette sits under the field
-    theShell().openPalette();
+    theShell().openSheet("search");
     pressBack();
-    expect(theShell().paletteOpen()).toBe(false);
+    expect(theShell().sheet()).toBeNull();
     expect(theShell().paper()).toBe(true);
 
     pressBack();
@@ -700,49 +784,60 @@ describe("AppLayout › Android の戻る", () => {
   });
 });
 
-/** The names on a board, top to bottom. */
-const namesOn = (board: string): string[] =>
-  [...document.querySelectorAll(`${board} .key-panel-row`)].map(
-    (row) => row.firstChild?.textContent ?? "",
-  );
-
 const releaseCommand = (): void => {
   document.body.dispatchEvent(new KeyboardEvent("keyup", { key: "Meta", bubbles: true }));
 };
 
-describe("AppLayout › ⌘ を押しているあいだの板", () => {
-  beforeEach(setupApp);
-  afterEach(teardownApp);
+const MAC_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
 
-  const PLACES = ".popover-anchor--places";
-  const PAGE = ".popover-anchor--page";
+// The one time the keys are drawn: on the same sheet the word raises, for as long as ⌘ is held
+describe("AppLayout › ⌘ を押しているあいだ", () => {
+  // The keys are printed as this machine names them, and CI is not a Mac
+  beforeEach(async () => {
+    await setupApp();
+    Object.defineProperty(navigator, "userAgent", { value: MAC_UA, configurable: true });
+  });
+  afterEach(() => {
+    teardownApp();
+    Reflect.deleteProperty(navigator, "userAgent");
+  });
 
   const holdCommand = (): void => press("Meta", { metaKey: true });
-  /** What Workspace hands over for an open note, with `write` watched. */
-  function openNote(write = vi.fn<() => void>()): typeof write {
-    theShell().setNoteState(noteState({ write }));
-    return write;
-  }
 
-  it("names the places and what the open note can be asked, and goes when the key is let go", async () => {
+  it("says what the open note can be asked and the places, each with its key, until let go", async () => {
     await renderApp("/notes");
-    openNote();
+    // What Workspace hands over for an open note
+    theShell().setNoteState(noteState({}));
 
     holdCommand();
 
-    await waitFor(() =>
-      expect(namesOn(PLACES).slice(0, 5)).toStrictEqual([
-        "Scrawl",
-        "Note",
-        "Codex",
-        "絞る",
-        "探す",
-      ]),
-    );
-    expect(namesOn(PAGE)).toStrictEqual(["書く", "マップ", "この Note のこと"]);
+    expect(wordsOn(await screen.findByRole("dialog"))).toStrictEqual({
+      rows: [
+        "書く E",
+        "マップ ⌘⇧M",
+        "この Note のこと ⌘.",
+        "一覧をしまう・出す ⌘\\",
+        "今すぐ同期 ⌘⇧S",
+        "Codex ⌘3",
+        "Note ⌘2",
+        "Scrawl ⌘1",
+      ],
+      foot: ["閉じる", "探す ⌘K", "作る ⌘N", "設定 ⌘,"],
+    });
 
     releaseCommand();
-    await waitFor(() => expect(document.querySelector(".key-panel")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  // It is read while the page goes on: a press beside its rows is the page's
+  it("lays nothing over the page while it is up", async () => {
+    await renderApp("/notes");
+
+    holdCommand();
+    await screen.findByRole("dialog");
+
+    expect(document.querySelector(".foot-sheet-veil")).toBeNull();
   });
 
   // A shortcut pressed at the usual speed is not a question
@@ -753,38 +848,85 @@ describe("AppLayout › ⌘ を押しているあいだの板", () => {
     press("b", { metaKey: true });
     await sleep(HINT_HOLD_MS + 100);
 
-    expect(document.querySelector(".key-panel")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("leaves the page's corner alone where no note is open", async () => {
+  it("says the places alone where no note is open", async () => {
     await renderApp("/settings");
 
     holdCommand();
 
-    await waitFor(() => expect(namesOn(PLACES)).not.toHaveLength(0));
-    expect(document.querySelector(PAGE)).toBeNull();
+    expect(wordsOn(await screen.findByRole("dialog")).rows).toStrictEqual([
+      "今すぐ同期 ⌘⇧S",
+      "Codex ⌘3",
+      "Note ⌘2",
+      "Scrawl ⌘1",
+    ]);
   });
 
-  // The pointer is a way in too: a row pressed does it, and the boards have done their work
-  it("does what a pressed row says, and goes with ⌘ still down", async () => {
+  it("does not come up over the search", async () => {
     await renderApp("/notes");
-    const write = openNote();
-    holdCommand();
-
-    fireEvent.click(await screen.findByRole("button", { name: /^書く/u }));
-
-    expect(write).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(document.querySelector(".key-panel")).toBeNull());
-  });
-
-  it("does not come up over the search field", async () => {
-    await renderApp("/notes");
-    theShell().openSearch();
-    await waitFor(() => expect(document.querySelector(".search-input")).not.toBeNull());
+    theShell().openSheet("search");
 
     holdCommand();
     await sleep(HINT_HOLD_MS + 100);
 
-    expect(document.querySelector(".key-panel")).toBeNull();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.queryByRole("searchbox")).not.toBeNull();
+  });
+
+  // The same rows, for a hand that would rather press one than hold a key to read them
+  it("stays up on ?, and does what is pressed on it", async () => {
+    await renderApp("/notes");
+    press("?");
+    const sheet = await screen.findByRole("dialog", { name: "キー" });
+
+    expect(wordsOn(sheet).rows).toStrictEqual([
+      "一覧をしまう・出す ⌘\\",
+      "今すぐ同期 ⌘⇧S",
+      "Codex ⌘3",
+      "Note ⌘2",
+      "Scrawl ⌘1",
+    ]);
+    fireEvent.click(within(sheet).getByRole("button", { name: /Codex/u }));
+
+    await waitFor(() => expect(here()).toBe("/codex"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("AppLayout › the first run", () => {
+  beforeEach(async () => {
+    await setupApp();
+    // A device that cannot tell of any key was never set up
+    refused.add("has_sync_key");
+  });
+  afterEach(teardownApp);
+
+  it("says once that the sync can be set up later", async () => {
+    await renderApp("/");
+    await screen.findByLabelText("接続コード");
+
+    press("Escape");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    cleanup();
+    calls = [];
+    await renderApp("/");
+    await sleep(50);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // The place changes and a sheet is asked for in the same moment: the change must not fold it
+  it("goes to where the first device is set up, and raises it", async () => {
+    // Loaded when it is first gone to, as in the app: the order of the two hangs on that
+    await renderApp("/", { "/settings": lazy(() => import("../views/Settings")) });
+
+    fireEvent.click(await screen.findByRole("button", { name: "1 台目を設定する" }));
+
+    await waitFor(() => expect(location?.pathname).toBe("/settings"));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "バケット" })).not.toBeNull());
+    await sleep(50);
+    expect(screen.queryByRole("dialog", { name: "バケット" })).not.toBeNull();
   });
 });

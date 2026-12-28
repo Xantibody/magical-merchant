@@ -41,3 +41,20 @@ export function splitNoteLinks(text: string): NoteLinkSegment[] {
 export function noteLinkFile(id: string): string {
   return `${id}.md`;
 }
+
+/** The table from ID to title that draws a link, from the list of Notes and Codexes. */
+export function noteTitlesOf(
+  notes: readonly { filename: string; title: string }[],
+): ReadonlyMap<string, string> {
+  return new Map(notes.map((note) => [note.filename.replace(/\.md$/u, ""), note.title]));
+}
+
+/** The text with each link read as its title, for a place that holds plain words. */
+export function linksAsTitles(text: string, titles: ReadonlyMap<string, string>): string {
+  return splitNoteLinks(text)
+    .map((part) => {
+      const title = part.id === null ? undefined : titles.get(part.id);
+      return title === undefined ? part.text : (part.alias ?? title);
+    })
+    .join("");
+}

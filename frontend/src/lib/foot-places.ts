@@ -1,51 +1,43 @@
 /**
- * What a press on the word at a phone's foot lists (`components/FootLine.tsx`): every place, by
- * its name alone. One order, read from the bottom up, because the thumb is at the bottom: the
- * three surfaces, then what is asked for less and less often.
+ * What a press on the word at the foot lists (`components/FootLine.tsx`): the three surfaces, by
+ * name alone, the first of them lowest, where the thumb is. Settings, the search and what can be
+ * made are not places; they are the words beside "close" on the same sheet.
  */
 
-import { t } from "./i18n";
+import type { PickRow } from "./pick";
 import { ROUTES, routeLabel } from "./routes";
 import type { RoutePath } from "./routes";
-
-export interface FootPlace {
-  id: string;
-  label: string;
-  /** The screen you are on. */
-  here?: boolean;
-  /** Not a place: what could not be saved or synced, and the way to its details. */
-  fault?: boolean;
-  run: () => void;
-}
+import { shortcutLabel } from "./shortcuts";
+import type { ShortcutName } from "./shortcuts";
 
 export interface FootPlaceDeps {
   /** The route's path. */
   at: string;
   go: (path: RoutePath) => void;
-  /** Scrawl's calendar. A day is a place in the journal, so it is listed among them. */
-  toDate: () => void;
+  /** Whether each says its key: only while ⌘ is held (`lib/hints.ts`). */
+  keys: boolean;
   /** What failed, in words. Absent while all is well: a state that needs nothing says nothing. */
   fault?: string;
   openFault: () => void;
 }
 
-export function footPlaces(deps: FootPlaceDeps): FootPlace[] {
-  const place = (path: RoutePath): FootPlace => ({
-    id: path,
-    label: routeLabel(path),
-    here: deps.at === path,
-    run: () => deps.go(path),
-  });
-  return [
-    ...(deps.fault
-      ? [{ id: "fault", label: deps.fault, fault: true, run: () => deps.openFault() }]
-      : []),
-    place(ROUTES.SETTINGS),
-    place(ROUTES.TEMPLATES),
-    { id: "date", label: t().capture.menuDate, run: () => deps.toDate() },
-    place(ROUTES.BROWSE),
-    place(ROUTES.CODEX),
-    place(ROUTES.NOTES),
-    place(ROUTES.SCRAWL),
-  ];
+const PLACES: readonly { path: RoutePath; key: ShortcutName }[] = [
+  { path: ROUTES.CODEX, key: "codex" },
+  { path: ROUTES.NOTES, key: "notes" },
+  { path: ROUTES.SCRAWL, key: "scrawl" },
+];
+
+export function footPlaces(deps: FootPlaceDeps): PickRow[] {
+  const places = PLACES.map(
+    ({ path, key }): PickRow => ({
+      id: path,
+      label: routeLabel(path),
+      aside: deps.keys ? shortcutLabel(key) : undefined,
+      here: deps.at === path,
+      run: () => deps.go(path),
+    }),
+  );
+  return deps.fault
+    ? [{ id: "fault", label: deps.fault, tone: "danger", run: deps.openFault }, ...places]
+    : places;
 }

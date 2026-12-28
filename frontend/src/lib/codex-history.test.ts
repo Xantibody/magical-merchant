@@ -142,46 +142,46 @@ describe("createCodexHistory", () => {
     });
   });
 
-  describe("比較モードの出入り", () => {
-    // Another device may have committed since the list was read: enter rereads and takes its head
-    it("enters on the head of the reread list, not the one already held", async () => {
+  describe("比べる版を選ぶ", () => {
+    it("compares with nothing until a version is chosen, and reads no diff", async () => {
       const s = setup();
       await settled(s);
+      await pause(50);
+
+      expect(s.history.compared()).toBeUndefined();
+      expect(callsOf("diff_note_versions")).toStrictEqual([]);
+      expect(s.history.marked()).toBeUndefined();
+      expect(s.history.same()).toBe(false);
+      s.dispose();
+    });
+
+    it("compares with the version chosen, and with none once it is left", async () => {
       disk.versions = [version("v2", 120), version("v1", 100)];
-
-      await s.history.enter();
-
-      expect(callsOf("list_note_versions")).toHaveLength(2);
-      expect(callsOf("note_version_status")).toHaveLength(2);
-      expect(s.history.open()).toBe(true);
-      expect(s.history.selectedVersionId()).toBe("v2");
-      expect(s.history.selectedRow()?.number).toBe(2);
-      s.dispose();
-    });
-
-    it("enters with nothing chosen when there is no version", async () => {
-      disk.versions = [];
-      disk.status = { count: 0, dirty: false, bytes_delta: 0 };
       const s = setup();
       await settled(s);
 
-      await s.history.enter();
+      s.history.compare("v1");
 
-      expect(s.history.open()).toBe(true);
-      expect(s.history.selectedVersionId()).toBeNull();
-      expect(s.history.compareLine()).toStrictEqual([]);
-      s.dispose();
-    });
-
-    it("drops the chosen version as it leaves", async () => {
-      const s = setup();
-      await settled(s);
-      await s.history.enter();
+      expect(s.history.compared()?.number).toBe(1);
 
       s.history.leave();
 
-      expect(s.history.open()).toBe(false);
-      expect(s.history.selectedVersionId()).toBeNull();
+      expect(s.history.compared()).toBeUndefined();
+      s.dispose();
+    });
+
+    // An undo can remove the version being compared, and another device can too
+    it("stops comparing when the version is gone", async () => {
+      disk.versions = [version("v2", 120), version("v1", 100)];
+      const s = setup();
+      await settled(s);
+      s.history.compare("v1");
+
+      disk.versions = [version("v2", 120)];
+      s.history.refresh();
+
+      await vi.waitFor(() => expect(s.history.rows()).toHaveLength(1));
+      expect(s.history.compared()).toBeUndefined();
       s.dispose();
     });
   });
@@ -189,24 +189,11 @@ describe("createCodexHistory", () => {
   describe("差分の印", () => {
     const DIFF = "--- v1\n+++ draft\n@@ -1,3 +1,3 @@\n a\n-b\n+B\n c\n";
 
-    it("reads no diff and has no marks while the history is closed", async () => {
+    it("marks the body where it differs from the version", async () => {
       disk.diff = DIFF;
       const s = setup();
       await settled(s);
-      s.history.setSelectedVersionId("v1");
-      await pause(50);
-
-      expect(callsOf("diff_note_versions")).toStrictEqual([]);
-      expect(s.history.marked()).toBeUndefined();
-      expect(s.history.compareDetail()).toBe("");
-      s.dispose();
-    });
-
-    it("marks the body while open and the version differs from it", async () => {
-      disk.diff = DIFF;
-      const s = setup();
-      await settled(s);
-      await s.history.enter();
+      s.history.compare("v1");
 
       await vi.waitFor(() => expect(s.history.marked()).toBeDefined());
       expect(callsOf("diff_note_versions")).toStrictEqual([{ filename: FILE, from: "v1" }]);
@@ -214,24 +201,33 @@ describe("createCodexHistory", () => {
         source: "a\nb\nB\nc",
         marks: [undefined, "del", "add", undefined],
       });
-      expect(s.history.compareDetail()).toBe("1 行追加 · 1 行削除");
-      expect(s.history.compareLine()).toStrictEqual([
-        "版 1 と比較中",
-        "1 行追加 · 1 行削除",
-        "読み取り専用",
-      ]);
+      expect(s.history.same()).toBe(false);
       s.dispose();
     });
 
     // An empty diff is "same content": no marks, and the body is drawn as it is
-    it("has no marks and reads as the same when the diff is empty", async () => {
-      disk.diff = "";
+    it("has no marks and says it is the same when the diff is empty", async () => {
       const s = setup();
       await settled(s);
-      await s.history.enter();
+      s.history.compare("v1");
 
-      await vi.waitFor(() => expect(s.history.compareDetail()).toBe("同じ内容"));
+      await vi.waitFor(() => expect(s.history.same()).toBe(true));
       expect(s.history.marked()).toBeUndefined();
+      s.dispose();
+    });
+
+    // The draft may have moved since the list was read, and the marks move with it
+    it("reads the difference again when the versions are read again", async () => {
+      const s = setup();
+      await settled(s);
+      s.history.compare("v1");
+      await vi.waitFor(() => expect(s.history.same()).toBe(true));
+
+      disk.versions = [version("v1", 100)];
+      disk.diff = DIFF;
+      s.history.refresh();
+
+      await vi.waitFor(() => expect(s.history.marked()).toBeDefined());
       s.dispose();
     });
   });
@@ -288,7 +284,7 @@ describe("createCodexHistory", () => {
       expect(s.toasts).toHaveLength(1);
       expect(s.toasts[0]?.text).toBe("版 1 を刻みました");
       expect(s.toasts[0]?.detail).toBe("820 B");
-      // The count, the spine and the list mark are reread together
+      // The count, the versions and the list are reread together
       expect(callsOf("note_version_status")).toHaveLength(2);
       expect(callsOf("list_note_versions")).toHaveLength(2);
       expect(s.listRefreshes()).toBe(1);
@@ -331,20 +327,9 @@ describe("createCodexHistory", () => {
       s.dispose();
     });
 
-    it("pops only the version just committed, and only for a moment", async () => {
-      const s = setup();
-      await settled(s);
-
-      await s.history.commit({ filename: FILE });
-
-      expect(s.history.freshId()).toBe("v2");
-      await vi.waitFor(() => expect(s.history.freshId()).toBeNull());
-      s.dispose();
-    });
-
     // The same body in the same second makes core hand back the version that already existed.
     // Undoing it would delete that older version
-    it("offers no undo and pops nothing when the version already existed", async () => {
+    it("offers no undo when the version already existed", async () => {
       disk.commit = version("v1", 100);
       const s = setup();
       await settled(s);
@@ -353,7 +338,6 @@ describe("createCodexHistory", () => {
 
       expect(s.toasts[0]?.text).toBe("版 1 を刻みました");
       expect(s.toasts[0]?.undo).toBeUndefined();
-      expect(s.history.freshId()).toBeNull();
       s.dispose();
     });
 
@@ -370,45 +354,6 @@ describe("createCodexHistory", () => {
       ]);
       expect(callsOf("list_note_versions")).toHaveLength(1);
       expect(s.listRefreshes()).toBe(0);
-      expect(s.history.freshId()).toBeNull();
-      s.dispose();
-    });
-  });
-
-  describe("選んでいた版が消えたとき", () => {
-    // An undo can remove the exact version the history had chosen
-    it("chooses the newest version again when the chosen one is gone", async () => {
-      disk.versions = [version("v2", 120), version("v1", 100)];
-      const s = setup();
-      await settled(s);
-      await s.history.enter();
-      s.history.setSelectedVersionId("v1");
-      expect(s.history.selectedVersionId()).toBe("v1");
-
-      disk.versions = [version("v2", 120)];
-      s.history.refresh();
-
-      await vi.waitFor(() => expect(s.history.selectedVersionId()).toBe("v2"));
-      s.dispose();
-    });
-
-    it("chooses the newest version that arrives when it opened before the list did", async () => {
-      const s = setup();
-      s.history.setOpen(true);
-
-      await vi.waitFor(() => expect(s.history.selectedVersionId()).toBe("v1"));
-      s.dispose();
-    });
-
-    it("leaves the choice alone while the history is closed", async () => {
-      disk.versions = [version("v2", 120), version("v1", 100)];
-      const s = setup();
-      await settled(s);
-      s.history.setSelectedVersionId("gone");
-
-      await pause(50);
-
-      expect(s.history.selectedVersionId()).toBe("gone");
       s.dispose();
     });
   });

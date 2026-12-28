@@ -1,13 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  addTemplateTag,
-  formatStamp,
-  hasVariable,
-  resolveBody,
-  resolveLine,
-  splitVariables,
-  usesPrev,
-} from "./template-vars";
+import { formatStamp, resolveBody, resolveLine, splitVariables } from "./template-vars";
 
 /** 2026-08-31 (Mon) 09:12:45 */
 const now = new Date(2026, 7, 31, 9, 12, 45);
@@ -62,10 +54,10 @@ describe("resolveBody", () => {
     );
   });
 
-  // The previous note cannot be read from here. Collapsing it to empty would leave a line
-  // with only the label and no sign of what belongs there, so it is shown as written
-  it("leaves the link to the previous note as written", () => {
-    expect(resolveBody("上\n前回: {{prev}}\n下", now, "ja")).toBe("上\n前回: {{prev}}\n下");
+  it("puts the link to the previous note in its line", () => {
+    expect(resolveBody("上\n前回: {{prev}}\n下", now, "ja", "[[20260830_090000]]")).toBe(
+      "上\n前回: [[20260830_090000]]\n下",
+    );
   });
 
   it("leaves a body without variables untouched", () => {
@@ -73,17 +65,9 @@ describe("resolveBody", () => {
     expect(resolveBody(body, now, "ja")).toBe(body);
   });
 
-  // Known to have no previous note, it drops the line the way core does on creation
+  // It drops the line the way core does on creation
   it("drops the lines that use the previous note when there is none", () => {
-    expect(resolveBody("上\n前回: {{prev}}\n下", now, "ja", { dropPrev: true })).toBe("上\n下");
-  });
-});
-
-describe("usesPrev", () => {
-  it("finds {{prev}} outside the example blocks only", () => {
-    expect(usesPrev("前回: {{prev}}")).toBe(true);
-    expect(usesPrev("## 状況\n{{eg}}\n{{prev}} を見る")).toBe(false);
-    expect(usesPrev("{{date}}")).toBe(false);
+    expect(resolveBody("上\n前回: {{prev}}\n下", now, "ja")).toBe("上\n下");
   });
 });
 
@@ -93,34 +77,6 @@ describe("formatStamp", () => {
   it("keeps everything that is not a token", () => {
     expect(formatStamp(now, "YYYY年MM月DD日")).toBe("2026年08月31日");
     expect(formatStamp(now, "100% YYYY")).toBe("100% 2026");
-  });
-});
-
-describe("hasVariable", () => {
-  it("tells a variable tag from a fixed one", () => {
-    expect(hasVariable("{{date:YYYY-MM}}")).toBe(true);
-    expect(hasVariable("daily")).toBe(false);
-  });
-});
-
-describe("addTemplateTag", () => {
-  it("drops the leading hash and keeps the spelling of a plain tag", () => {
-    expect(addTemplateTag([], "#Daily")).toStrictEqual(["Daily"]);
-  });
-
-  // Lowercasing it would stop `YYYY` from being a token, and the tag would become the
-  // literal string "yyyy-mm" instead of that month
-  it("keeps a tag with a variable exactly as written", () => {
-    expect(addTemplateTag([], "{{date:YYYY-MM}}")).toStrictEqual(["{{date:YYYY-MM}}"]);
-  });
-
-  it("does not add the same tag twice", () => {
-    expect(addTemplateTag(["daily"], "daily")).toStrictEqual(["daily"]);
-    expect(addTemplateTag(["daily"], "Daily")).toStrictEqual(["daily"]);
-  });
-
-  it("ignores an empty input", () => {
-    expect(addTemplateTag(["daily"], "  ")).toStrictEqual(["daily"]);
   });
 });
 

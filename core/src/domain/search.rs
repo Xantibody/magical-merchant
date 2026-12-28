@@ -8,4 +8,4 @@ mod score;
 
 #[cfg(feature = "search-by-score")]
 pub use by_score::{HitOrder, ScoredHit, ScoredHits, search_by_score};
-pub use field::{HitKind, SearchFilter, SearchHit, search_all, search_records};
+pub use field::{HitKind, SearchFilter, SearchHit, search_records};

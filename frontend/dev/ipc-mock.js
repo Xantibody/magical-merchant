@@ -165,17 +165,6 @@ const charCount = (text) => [...text].length;
  */
 const entryText = (raw) => raw.replace(/^- \[\d\d:\d\d:\d\d\] /u, "").replace(/ \{.*\}$/u, "");
 
-/**
- * 絞り込みの無い一覧の抜粋。本流(core)の `utils::text::head` と同じで、本文の
- * 先頭 40 字と、超えた分の省略記号だけ — 一致が無いので光らせる場所も無い。
- * @param {string} text
- */
-const headExcerpt = (text) => {
-  const flat = text.replaceAll("\n", " ");
-  const chars = [...flat];
-  return chars.length > 40 ? `${chars.slice(0, 40).join("")}…` : flat;
-};
-
 /** lib/tags.ts の TAG と同じ。 */
 const TAG = /(?<![\p{L}\p{N}_-])#(?<tag>[\p{L}\p{N}_-]+)/gu;
 
@@ -946,8 +935,6 @@ const unifiedDiff = (from, to, fromName, toName) => {
       }
       return answers;
     },
-    /** @param {{ query: string, tags: string[] }} args */
-    search_all: ({ query, tags }) => commands.search_records({ query, tags, filter: {} }),
     /** @param {{ query: string, tags: string[], filter: { kind?: string | null, from?: string | null, to?: string | null } }} args */
     search_records: ({ query, tags, filter }) => {
       const needle = query.trim().toLowerCase();
@@ -1028,58 +1015,25 @@ const unifiedDiff = (from, to, fromName, toName) => {
       }
       return hits.toSorted((a, b) => b.date.localeCompare(a.date)).slice(0, 100);
     },
-    // 文字列で絞らない全件。件数を切らないのは、画面がここから種類 / タグ /
-    // 期間の件数を数えるため — 切ると 101 件目からチップの数字が嘘になる
-    browse_all: () => {
-      const hits = [];
-      for (const [iso, lines] of scrawl) {
-        lines.forEach((raw, index) => {
-          const text = entryText(raw);
-          hits.push({
-            kind: "scrawl",
-            title: text.split("\n")[0],
-            snippet: headExcerpt(text),
-            date: iso,
-            filename: null,
-            index,
-            tags: parseTags(text),
-            match_start: null,
-            match_len: null,
-          });
-        });
-      }
-      for (const [filename, note] of notes) {
-        hits.push({
-          kind: note.kind ?? "note",
-          title: note.body.split("\n")[0].replace(/^#+\s*/u, ""),
-          snippet: headExcerpt(note.body),
-          date: note.time.slice(0, 10),
-          filename,
-          index: null,
-          tags: noteTags(note),
-          match_start: null,
-          match_len: null,
-        });
-      }
-      return hits.toSorted((a, b) => b.date.localeCompare(a.date));
-    },
-    /** @param {{ limit: number }} args */
-    recent_records: ({ limit }) => commands.browse_all().slice(0, limit),
     // Core's `count_tags`: one row per folded tag, named by the first spelling met in the
     // newest-first list, most used first and a tie by the folded name
     count_tags: () => {
       /** @type {Map<string, { tag: string, notes: number, entries: number }>} */
       const rows = new Map();
-      // tsc loses the Scrawl rows `browse_all` pushes inside a callback, so the shape is said here
-      const hits = /** @type {{ kind: string, tags: string[] }[]} */ (commands.browse_all());
-      for (const hit of hits) {
-        for (const tag of hit.tags) {
+      const hits = [
+        ...[...scrawl].flatMap(([date, lines]) =>
+          lines.map((raw) => ({ date, counts: "entries", tags: parseTags(entryText(raw)) })),
+        ),
+        ...[...notes.values()].map((note) => ({
+          date: note.time.slice(0, 10),
+          counts: "notes",
+          tags: noteTags(note),
+        })),
+      ].toSorted((a, b) => b.date.localeCompare(a.date));
+      for (const { counts, tags } of hits) {
+        for (const tag of tags) {
           const row = rows.get(foldTag(tag)) ?? { tag, notes: 0, entries: 0 };
-          if (hit.kind === "scrawl") {
-            row.entries += 1;
-          } else {
-            row.notes += 1;
-          }
+          row[/** @type {"notes" | "entries"} */ (counts)] += 1;
           rows.set(foldTag(tag), row);
         }
       }

@@ -5,8 +5,7 @@
  *
  * Touch events, not pointer events. A pointer stream is cancelled the moment the browser takes
  * a stroke for its own scroll; touchmove keeps arriving either way. A mouse has none of this: on a wide
- * window every one of these strokes has a control instead (the grip on the page's edge, a row's
- * actions on hover, the word at the foot).
+ * window every one of these strokes has a control instead (the word at the foot, the note's panel).
  *
  * One listener on the app, not one per surface, so the rule is the only arbiter: a row
  * listening for itself could not know that the same stroke is also the way back.
@@ -46,13 +45,12 @@ export interface GestureHooks {
   /** Two fingers tapped twice: the page alone, or the chrome back (85). */
   paper: () => void;
   /**
-   * A wide window's two-finger trackpad strokes, read by the same rule: what one level out and
-   * one level in would do right now (null: nothing), and the sheet that leans with the fingers.
+   * A wide window's two-finger trackpad strokes, read by the same rule: what one level out would
+   * do right now (null: nothing), and the page that leans with the fingers.
    */
   wide: {
     active: () => boolean;
     out: () => (() => void) | null;
-    cover: () => (() => void) | null;
     page: () => HTMLElement | null;
   };
 }
@@ -67,7 +65,7 @@ const WHEEL_COMMIT_PX = 110;
 const WHEEL_LEAN_PX = 28;
 
 /** Where a press must not start any of these: things with drags of their own. */
-const OWN_DRAGS = ".note-sheet, .search, .palette-overlay, [role='dialog'], [data-no-gesture]";
+const OWN_DRAGS = ".foot-sheet-layer, [role='dialog'], [data-no-gesture]";
 
 const TEXT = "[contenteditable='true'], input, textarea, select";
 
@@ -129,8 +127,8 @@ export function createArmed(): [Accessor<boolean>, (row: HTMLElement) => void] {
 }
 
 /**
- * Said by a control that has taken the finger for a drag of its own after it landed (the ring,
- * which opens on a press held still): whatever stroke the rule was still weighing ends here, so
+ * Said by a control that has taken the finger for a drag of its own after it landed (the word at
+ * the foot, held still): whatever stroke the rule was still weighing ends here, so
  * the same finger is never also a back or a raised sheet.
  */
 const CLAIM_EVENT = "palm:claim";
@@ -530,7 +528,7 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
     if (!swipe || now - swipe.last > WHEEL_GAP_MS) {
       finishSwipe();
       const target = e.target instanceof Element ? e.target : null;
-      if (!target || target.closest(OWN_DRAGS)) {
+      if (!target || (target.closest(OWN_DRAGS) && !target.closest("[data-swipe]"))) {
         return;
       }
       swipe = {
@@ -554,7 +552,6 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
     swipeEnd = setTimeout(finishSwipe, WHEEL_GAP_MS);
     if (s.intent === "pending") {
       const out = hooks.wide.out();
-      const cover = hooks.wide.cover();
       s.intent = decideGesture(
         {
           // The edge is a finger's; two fingers can start anywhere
@@ -564,7 +561,6 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
           sideScroll: sideScroller(s.target, root),
           inText: s.target.closest(TEXT) !== null,
           onSheetBar: false,
-          canCover: cover !== null,
         },
         s.dx,
         s.dy,
@@ -575,11 +571,11 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
         }
         arm(s.row, true);
       }
-      if (s.intent === "back" || s.intent === "cover") {
+      if (s.intent === "back") {
         s.page = hooks.wide.page();
       }
     }
-    if (s.intent !== "back" && s.intent !== "cover" && s.intent !== "row") {
+    if (s.intent !== "back" && s.intent !== "row") {
       return;
     }
     // Ours: neither the page's own scroll nor the browser's history swipe takes it
@@ -598,8 +594,7 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
     }
     if (Math.abs(s.dx) >= WHEEL_COMMIT_PX) {
       s.done = true;
-      const step = s.intent === "back" ? hooks.wide.out() : hooks.wide.cover();
-      step?.();
+      hooks.wide.out()?.();
     }
   };
 

@@ -77,7 +77,6 @@ core/src/
                    + usage (counting over all records)
     search/        score (how well a text fits some words)
                    + field (the search field), by_score (the MCP server's search)
-    browse.rs      Browse
     backlinks.rs   records pointing here
     device/        context, place
                    + place_names, current_context, visits
@@ -109,8 +108,8 @@ Imports between things inside `domain/`:
   its versions).
 - No cycle between files. Two things may still lean on each other, as
   `note/` and `codex/` do, while every file-level edge points one way.
-- `browse.rs` and `backlinks.rs` walk the Scrawl days and title their rows
-  through `search/field.rs`, which imports neither. The `#tag` rules are
+- `backlinks.rs` walks the Scrawl days and titles its rows through
+  `search/field.rs`, which does not import it. The `#tag` rules are
   the rule file `tags/tag.rs`, which the note list row uses; the counting in
   `tags/usage.rs` scans every note, which is why `tags/` is a directory
   rather than one file.
@@ -162,7 +161,7 @@ Names:
 - A first-level name is the same thing in every layer; the layer directory
   says which side of it a file is.
 - Proper nouns and actions are singular (`note`, `codex`, `scrawl`, `sync`,
-  `search`, `browse`); collections are plural after their `data/` directory
+  `search`); collections are plural after their `data/` directory
   (`templates`, `glyphs`, `conflicts`, `backlinks`).
 - A module's entry file (`note.rs`) holds only `mod` lines and `pub use`.
 - `lib.rs` re-exports keep their public names. Callers in `backend/` and
@@ -193,8 +192,8 @@ backend/src/
   app.rs           run(): the plugins, setup, the managed state, the one generate_handler! list;
                    run_with(), the same with plugins added first (tests/screens/app)
   commands/        what the webview calls, one file per thing in core/src/domain's words
-    note.rs  codex.rs  scrawl.rs  templates.rs  glyphs.rs  search.rs  browse.rs
-    tags.rs  backlinks.rs  device.rs  markdown.rs (the diagram export)
+    note.rs  codex.rs  scrawl.rs  templates.rs  glyphs.rs  search.rs  tags.rs
+    backlinks.rs  device.rs  markdown.rs (the diagram export)
     sync/          run.rs (one sync)  connection.rs (to a bucket and back)  settings.rs
                    (sync-config.json)
     error.rs       CommandError, the one shape every command refuses with
@@ -284,16 +283,16 @@ parties and app-agnostic code are shared.
 ```
 frontend/src/
   main.tsx  capture.tsx  env.d.ts  test-setup.ts  index.css  capture.css  __mocks__/  styles/
-  views/       the screens: AppLayout, Scrawl, Workspace (Note / Codex), Browse,
-               Templates, CaptureWindow, Settings (+ Settings/ pages)
-  <thing>/     note/ codex/ scrawl/ templates/ glyphs/ tags/ search/ browse/
+  views/       the screens: AppLayout, Scrawl, Workspace (Note / Codex),
+               Templates, CaptureWindow, Settings (+ settings/ sheets)
+  <thing>/     note/ codex/ scrawl/ templates/ glyphs/ tags/ search/
                backlinks/ device/ sync/ editor/ markdown/ shell/ i18n/ theme/
-  ui/          components that belong to no thing (Icon, Popover, HoldButton, …)
+  ui/          components that belong to no thing (FootSheet, PickRows, HoldButton, …)
   services/    one outside party each: backend.ts (Tauri invoke and the wire
                types), window.ts, app.ts, deep-link.ts, geolocation.ts, os.ts,
                local-storage.ts, clipboard.ts, vibration.ts
-  utils/       knows nothing about this app: clock, calendar, diff, text,
-               debounce, platform, media, …
+  utils/       knows nothing about this app: clock, diff, text, debounce,
+               platform, media, …
 ```
 
 A thing uses the same first-level word as `core/src/domain` where it is the

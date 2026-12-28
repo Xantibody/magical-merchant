@@ -1,19 +1,13 @@
 /**
- * Preview resolution of template variables.
+ * What a template would make today.
  *
- * The real resolution is done by core (`domain/templates/variables.rs`). What lives here is a
- * copy that shows the title and tags being edited as "this is what today would
- * produce", placed so that each keystroke does not round-trip the IPC. The file that
+ * The real resolution is done by core (`domain/templates/variables.rs`), on creation. What lives
+ * here is a copy that shows a template as it is being written, before it is saved. The file that
  * gets saved never passes through these functions.
- *
- * The rule that drops a whole line containing `{{prev}}` is not here. The preview
- * shows only one line's value; keeping or dropping lines is the job of the core that
- * writes the body.
  */
 
 import { locale as currentLocale, t } from "./i18n";
 import type { Locale } from "./i18n";
-import { sameTag } from "./tags";
 import { dropExamples } from "./template-examples";
 
 const WEEKDAYS: Record<Locale, string[]> = {
@@ -70,55 +64,16 @@ export function resolveLine(line: string, now: Date, locale: Locale, prev = ""):
 }
 
 /**
- * Preview of the whole body. Resolving line by line is the same as core; the only
- * difference is `{{prev}}`. The previous note cannot be read from here, so it is
- * left as written to show "a link goes here". Collapsed to empty, a line of just
- * "prev: " would remain and nobody could read what it waits for.
- *
- * On actual creation it becomes a link if there is a previous note, and the whole
- * line is dropped if there is none (`domain/templates/variables.rs`). A caller that knows there is none
- * says `dropPrev`, and the lines go here too.
+ * The whole body, title line included, as core writes it: the example blocks go, and without a
+ * previous note so does every line that would link to it. `prev` is the `[[ID]]` link to the
+ * note last made from this template.
  */
-export function resolveBody(
-  body: string,
-  now: Date,
-  locale: Locale,
-  { dropPrev = false }: { dropPrev?: boolean } = {},
-): string {
+export function resolveBody(body: string, now: Date, locale: Locale, prev?: string): string {
   return dropExamples(body)
     .split("\n")
-    .filter((line) => !(dropPrev && PREV.test(line)))
-    .map((line) => resolveLine(line, now, locale, "{{prev}}"))
+    .filter((line) => prev !== undefined || !PREV.test(line))
+    .map((line) => resolveLine(line, now, locale, prev))
     .join("\n");
-}
-
-/** Whether the body links to the previous note anywhere that is written into the note. */
-export function usesPrev(body: string): boolean {
-  return PREV.test(dropExamples(body));
-}
-
-/** Whether the string contains a variable. Used to draw a tag solid or dashed. */
-export function hasVariable(text: string): boolean {
-  return /\{\{[^}]*\}\}/u.test(text);
-}
-
-/**
- * Adds one automatic tag. The spelling is kept as typed.
- *
- * Only the duplicate check differs from note tags (addTag in `note-meta.ts`): one
- * that contains a variable is compared without folding a single character.
- * `{{date:YYYY-MM}}` and `{{date:yyyy-mm}}` are different tokens; folded into one,
- * the one written later silently disappears.
- */
-export function addTemplateTag(tags: string[], raw: string): string[] {
-  const tag = raw.trim().replace(/^#+/u, "");
-  if (!tag) {
-    return tags;
-  }
-  const duplicate = hasVariable(tag)
-    ? tags.includes(tag)
-    : tags.some((own) => !hasVariable(own) && sameTag(own, tag));
-  return duplicate ? tags : [...tags, tag];
 }
 
 /** Splits text into variable and non-variable runs, for highlighting. */
@@ -147,30 +102,27 @@ export function splitVariables(text: string): TextRun[] {
 export interface TemplateVar {
   /** The string inserted at the cursor. */
   token: string;
-  /** Short description attached to the chip. A function so it redraws after a language switch. */
+  /** Its name. A function so it redraws after a language switch. */
   label: () => string;
-  /** One line on what it becomes, for the list of suggestions. Examples are today's values. */
+  /** What it becomes: today's value, or what happens to its line. */
   hint: () => string;
 }
 
-/** Variables shown in the toolbar and the "insert variable" row. The only ones the PoC resolves. */
+const today = (token: string) => (): string => resolveLine(token, new Date(), currentLocale());
+
+/** The month, for a tag that groups the notes of one, and the day. */
+const MONTH = "{{date:YYYY-MM}}";
+const DAY = "{{date}}";
+
+/** The variables a template's tag is offered before the tags already in use. */
+export const TEMPLATE_TAGS: readonly string[] = [MONTH, DAY];
+
+/** The variables core resolves, in the order they are offered. */
 export const TEMPLATE_VARS: readonly TemplateVar[] = [
-  {
-    token: "{{date}}",
-    label: () => t().templates.varDate,
-    hint: () => t().templates.varDateHint(formatStamp(new Date(), DEFAULT_DATE)),
-  },
-  {
-    token: "{{time}}",
-    label: () => t().templates.varTime,
-    hint: () => t().templates.varTimeHint(formatStamp(new Date(), DEFAULT_TIME)),
-  },
-  {
-    token: "{{weekday}}",
-    label: () => t().templates.varWeekday,
-    hint: () =>
-      t().templates.varWeekdayHint(resolveLine("{{weekday}}", new Date(), currentLocale())),
-  },
+  { token: DAY, label: () => t().templates.varDate, hint: today(DAY) },
+  { token: MONTH, label: () => t().templates.varMonth, hint: today(MONTH) },
+  { token: "{{time}}", label: () => t().templates.varTime, hint: today("{{time}}") },
+  { token: "{{weekday}}", label: () => t().templates.varWeekday, hint: today("{{weekday}}") },
   {
     token: "{{prev}}",
     label: () => t().templates.varPrev,

@@ -6,7 +6,7 @@ import { listenerCtx } from "@milkdown/kit/plugin/listener";
 import { Schema } from "@milkdown/kit/prose/model";
 import { EditorState, TextSelection } from "@milkdown/kit/prose/state";
 import type { Editor } from "@milkdown/kit/core";
-import type { Selection, Transaction } from "@milkdown/kit/prose/state";
+import type { Transaction } from "@milkdown/kit/prose/state";
 import MarkdownToolbar from "./MarkdownToolbar";
 import { setLocale } from "../lib/i18n";
 
@@ -64,11 +64,17 @@ function createMockEditor(
 
   const fired: unknown[] = [];
   const dispatched: Transaction[] = [];
-  const selectionListeners: ((ctx: unknown, selection: Selection) => void)[] = [];
+  const stateListeners: ((ctx: unknown, state: EditorState) => void)[] = [];
   const view = {
     state: stateWithCursorIn(options.cursorIn ?? "paragraph"),
     dispatch: (tr: Transaction) => dispatched.push(tr),
     dom: body,
+  };
+  const moveTo = (block: Block): void => {
+    view.state = stateWithCursorIn(block);
+    for (const fn of stateListeners) {
+      fn(undefined, view.state);
+    }
   };
   const ctx = {
     get: (slice: unknown) => {
@@ -82,19 +88,15 @@ function createMockEditor(
         return {
           call: (key: unknown) => {
             fired.push(key);
-            // The real createCodeBlockCommand changes only the node type and
-            // leaves the selection alone, so the listener hears nothing. That
-            // silence is reproduced here
             if (options.commandRetypesTo) {
-              view.state = stateWithCursorIn(options.commandRetypesTo);
+              moveTo(options.commandRetypesTo);
             }
           },
         };
       }
       if (slice === listenerCtx) {
         return {
-          selectionUpdated: (fn: (ctx: unknown, selection: Selection) => void) =>
-            selectionListeners.push(fn),
+          stateUpdated: (fn: (ctx: unknown, state: EditorState) => void) => stateListeners.push(fn),
         };
       }
       throw new Error("unexpected ctx slice");
@@ -110,10 +112,7 @@ function createMockEditor(
     fired,
     dispatched,
     moveCursorTo: (block) => {
-      view.state = stateWithCursorIn(block);
-      for (const fn of selectionListeners) {
-        fn(ctx, view.state.selection);
-      }
+      moveTo(block);
       flush();
     },
   };
@@ -123,7 +122,7 @@ function createMockEditor(
 function labels(): (string | null)[] {
   return screen
     .getAllByRole("button", { hidden: true })
-    .map((button) => button.getAttribute("aria-label"));
+    .map((button) => button.getAttribute("aria-label") ?? button.textContent);
 }
 
 describe("MarkdownToolbar", () => {
@@ -135,7 +134,7 @@ describe("MarkdownToolbar", () => {
   });
 
   it("does not render when editor is undefined", () => {
-    render(() => <MarkdownToolbar editor={undefined} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={undefined} onDone={() => {}} onTable={() => {}} />);
     expect(screen.queryByRole("toolbar")).toBeNull();
   });
 
@@ -143,7 +142,7 @@ describe("MarkdownToolbar", () => {
   // English on a Japanese screen
   it("names the bar in the reader's language", () => {
     const { editor } = createMockEditor();
-    render(() => <MarkdownToolbar editor={editor} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={editor} onDone={() => {}} onTable={() => {}} />);
     const bar = screen.getByRole("toolbar", { hidden: true });
 
     expect(bar.getAttribute("aria-label")).toBe("書式");
@@ -155,12 +154,13 @@ describe("MarkdownToolbar", () => {
 
   it("shows eight formatting buttons and the one that closes the keyboard", () => {
     const { editor } = createMockEditor();
-    render(() => <MarkdownToolbar editor={editor} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={editor} onDone={() => {}} onTable={() => {}} />);
 
     expect(screen.getByRole("toolbar", { hidden: true })).toBeDefined();
     // Hardest syntax to type first, the table among them rather than alone at the page's top.
     // The last one folds the keyboard once writing is done
     expect(labels()).toStrictEqual([
+      "完了",
       "箇条書き",
       "番号付きリスト",
       "チェックリスト",
@@ -170,7 +170,6 @@ describe("MarkdownToolbar", () => {
       "コードブロック",
       "表を挿入",
       "キーボードを閉じる",
-      "完了",
     ]);
     // Dropped because they compete for width. The `---` input rule and select-and-delete suffice
     expect(screen.queryByLabelText("区切り線")).toBeNull();
@@ -179,7 +178,7 @@ describe("MarkdownToolbar", () => {
 
   it("writes [[ as the character itself, not an icon", () => {
     const mock = createMockEditor();
-    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} onTable={() => {}} />);
 
     const button = screen.getByLabelText("記録へのリンク");
     expect(button.textContent).toBe("[[");
@@ -193,7 +192,7 @@ describe("MarkdownToolbar", () => {
 
   it("offers the way out of a code block only from inside one", () => {
     const mock = createMockEditor({ cursorIn: "paragraph" });
-    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} onTable={() => {}} />);
 
     expect(screen.queryByLabelText("ブロックから抜ける")).toBeNull();
 
@@ -208,7 +207,7 @@ describe("MarkdownToolbar", () => {
   // A table goes on an empty caret in a plain paragraph, never into a code block
   it("inserts a table only from a paragraph", () => {
     const mock = createMockEditor({ cursorIn: "paragraph" });
-    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} onTable={() => {}} />);
     const table = screen.getByLabelText<HTMLButtonElement>("表を挿入");
 
     expect(table.disabled).toBe(false);
@@ -224,7 +223,7 @@ describe("MarkdownToolbar", () => {
   // disappear until the caret moves
   it("offers the way out as soon as a press makes the block a code block", () => {
     const mock = createMockEditor({ cursorIn: "paragraph", commandRetypesTo: "code_block" });
-    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} onTable={() => {}} />);
 
     expect(screen.queryByLabelText("ブロックから抜ける")).toBeNull();
 
@@ -235,7 +234,7 @@ describe("MarkdownToolbar", () => {
 
   it("takes it away again when a press turns the code block back into a paragraph", () => {
     const mock = createMockEditor({ cursorIn: "code_block", commandRetypesTo: "paragraph" });
-    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} onTable={() => {}} />);
 
     expect(screen.getByLabelText("ブロックから抜ける")).toBeDefined();
 
@@ -246,14 +245,14 @@ describe("MarkdownToolbar", () => {
 
   it("offers it from the moment the bar opens inside a code block", () => {
     const mock = createMockEditor({ cursorIn: "code_block" });
-    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} onTable={() => {}} />);
 
     expect(screen.getByLabelText("ブロックから抜ける")).toBeDefined();
   });
 
   it("never takes the focus off the body", () => {
     const mock = createMockEditor();
-    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} onTable={() => {}} />);
     mock.body.focus();
 
     const button = screen.getByLabelText("インデント");
@@ -268,7 +267,7 @@ describe("MarkdownToolbar", () => {
 
   it("lets the body go when asked to close the keyboard", () => {
     const mock = createMockEditor();
-    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={mock.editor} onDone={() => {}} onTable={() => {}} />);
     mock.body.focus();
 
     fireEvent.click(screen.getByLabelText("キーボードを閉じる"));
@@ -281,25 +280,41 @@ describe("MarkdownToolbar", () => {
   it("ends the writing from the bar when the page gives it the way", () => {
     const mock = createMockEditor();
     const done = vi.fn<() => void>();
-    render(() => <MarkdownToolbar editor={mock.editor} onDone={done} />);
+    render(() => <MarkdownToolbar editor={mock.editor} onDone={done} onTable={() => {}} />);
 
-    fireEvent.click(screen.getByLabelText("完了"));
+    fireEvent.click(screen.getByText("完了"));
 
     expect(done).toHaveBeenCalledTimes(1);
   });
 
   it("marks the body only while the toolbar is up", () => {
     const { editor } = createMockEditor();
-    const { unmount } = render(() => <MarkdownToolbar editor={editor} onDone={() => {}} />);
+    const { unmount } = render(() => (
+      <MarkdownToolbar editor={editor} onDone={() => {}} onTable={() => {}} />
+    ));
 
     expect(document.body.classList.contains("md-toolbar-open")).toBe(true);
     unmount();
     expect(document.body.classList.contains("md-toolbar-open")).toBe(false);
   });
 
+  // On the row at the foot nothing is under it, so the page keeps its height
+  it("stands on the row it is given, and leaves the page alone", () => {
+    const { editor } = createMockEditor();
+    const row = document.createElement("div");
+    document.body.append(row);
+    render(() => (
+      <MarkdownToolbar editor={editor} onDone={() => {}} onTable={() => {}} row={row} />
+    ));
+
+    expect(row.contains(screen.getByRole("toolbar", { hidden: true }))).toBe(true);
+    expect(document.body.classList.contains("md-toolbar-open")).toBe(false);
+    row.remove();
+  });
+
   it("hides toolbar when editor becomes undefined", () => {
     const [editor, setEditor] = createSignal<Editor | undefined>(createMockEditor().editor);
-    render(() => <MarkdownToolbar editor={editor()} onDone={() => {}} />);
+    render(() => <MarkdownToolbar editor={editor()} onDone={() => {}} onTable={() => {}} />);
 
     expect(screen.getByRole("toolbar", { hidden: true })).toBeDefined();
 

@@ -1,5 +1,5 @@
 /**
- * Whether ⌘ (Ctrl) is being held, which is the question a wide window's boards answer: what can
+ * Whether ⌘ (Ctrl) is being held, which is the question a wide window's key sheet answers: what can
  * be done from here, and with which key (`lib/key-rows.ts`). Holding it is asking to be shown the
  * keys; what is hidden does not have to turn into a permanent cheat sheet for that.
  */
@@ -7,14 +7,14 @@
 import { createSignal, onCleanup } from "solid-js";
 import type { Accessor } from "solid-js";
 
-/** From press to boards. A normal shortcut, pressed and released at once, shows nothing. */
+/** From press to sheet. A normal shortcut, pressed and released at once, shows nothing. */
 export const HINT_HOLD_MS = 300;
 
 const MODIFIER_KEYS = new Set(["Meta", "Control"]);
 
 /**
- * Keys that do nothing on their own and only accompany ⌘. A board says "⌘⇧S",
- * so that ⇧ cannot be the key that hides the board.
+ * Keys that do nothing on their own and only accompany ⌘. The sheet says "⌘⇧S",
+ * so that ⇧ cannot be the key that hides it.
  */
 const COMPANION_KEYS = new Set(["Shift", "Alt", "CapsLock"]);
 

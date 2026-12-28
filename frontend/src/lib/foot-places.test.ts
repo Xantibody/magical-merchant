@@ -2,47 +2,58 @@ import { describe, it, expect, vi } from "vitest";
 import { footPlaces } from "./foot-places";
 import type { FootPlaceDeps } from "./foot-places";
 import { ROUTES } from "./routes";
+import { shortcutLabel } from "./shortcuts";
 
 function deps(change: Partial<FootPlaceDeps> = {}): FootPlaceDeps {
   return {
     at: ROUTES.SCRAWL,
     go: vi.fn<FootPlaceDeps["go"]>(),
-    toDate: vi.fn<FootPlaceDeps["toDate"]>(),
+    keys: false,
     openFault: vi.fn<FootPlaceDeps["openFault"]>(),
     ...change,
   };
 }
 
 describe("footPlaces", () => {
-  // Read from the bottom up: the thumb is there, and the surfaces are where it goes most
-  it("lists every place, the three surfaces nearest the thumb", () => {
+  // Read from the bottom up: the thumb is there. Settings is not a place a record lives in, so it
+  // does not stand among them
+  it("lists the three surfaces and nothing else", () => {
     expect(footPlaces(deps()).map((place) => place.label)).toStrictEqual([
-      "設定",
-      "テンプレート",
-      "日付へ",
-      "絞る",
       "Codex",
       "Note",
       "Scrawl",
     ]);
   });
 
-  it("marks the one you are on", () => {
-    const here = footPlaces(deps({ at: ROUTES.NOTES })).filter((place) => place.here);
+  it("marks the one you are on, and none on a screen that is not a place", () => {
+    const here = (at: string): string[] =>
+      footPlaces(deps({ at }))
+        .filter((place) => place.here)
+        .map((place) => place.label);
 
-    expect(here.map((place) => place.label)).toStrictEqual(["Note"]);
+    expect(here(ROUTES.NOTES)).toStrictEqual(["Note"]);
+    expect(here(ROUTES.SETTINGS)).toStrictEqual([]);
   });
 
   it("goes where its row says", () => {
     const go = vi.fn<FootPlaceDeps["go"]>();
-    const toDate = vi.fn<FootPlaceDeps["toDate"]>();
-    const places = footPlaces(deps({ go, toDate }));
+    const places = footPlaces(deps({ go }));
 
     places.find((place) => place.label === "Codex")?.run();
-    places.find((place) => place.label === "日付へ")?.run();
 
     expect(go).toHaveBeenCalledExactlyOnceWith(ROUTES.CODEX);
-    expect(toDate).toHaveBeenCalledTimes(1);
+  });
+
+  it("says each place's key only when asked for them", () => {
+    const asides = (keys: boolean): (string | undefined)[] =>
+      footPlaces(deps({ keys })).map((place) => place.aside);
+
+    expect(asides(false)).toStrictEqual([undefined, undefined, undefined]);
+    expect(asides(true)).toStrictEqual([
+      shortcutLabel("codex"),
+      shortcutLabel("notes"),
+      shortcutLabel("scrawl"),
+    ]);
   });
 
   // Farthest from the thumb, so the places keep the height they always have
@@ -51,8 +62,8 @@ describe("footPlaces", () => {
     const [first, ...rest] = footPlaces(deps({ fault: "同期できていません", openFault }));
     first?.run();
 
-    expect(first).toMatchObject({ label: "同期できていません", fault: true });
-    expect(rest).toHaveLength(7);
+    expect(first).toMatchObject({ label: "同期できていません", tone: "danger" });
+    expect(rest).toHaveLength(3);
     expect(openFault).toHaveBeenCalledTimes(1);
   });
 });

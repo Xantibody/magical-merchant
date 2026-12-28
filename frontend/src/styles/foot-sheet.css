@@ -1,0 +1,347 @@
+/* What is called up (FootSheet.tsx): the row at the foot, risen as far as what was asked for
+   needs. The places, what can be made, the templates, the state, what an open note can be asked
+   and the search are all this one sheet with the same rows on it */
+
+/* Over everything but the toasts, which say what became of a press here */
+.foot-sheet-layer {
+  position: fixed;
+  inset: var(--safe-top) 0 calc(var(--safe-bottom) + var(--keyboard-lift, 0px));
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+}
+
+/* While the press that raised it is still held, or it is only being read, it takes no tap: what is
+   carried past it finds the page under it (elementFromPoint) */
+.foot-sheet-layer--held {
+  pointer-events: none;
+}
+
+/* The page fades under its own ground, so nothing on it competes with the words on the sheet. A
+   dark scrim left the rows legible in the dark theme */
+.foot-sheet-veil {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--app-surface) 64%, transparent);
+}
+
+.foot-sheet {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  border-top: 1px solid var(--app-rule);
+  background: var(--app-surface);
+  font-size: 15px;
+  animation: mm-rise 180ms var(--app-ease);
+}
+
+/* More words than a narrow phone is wide go on a line over the first, so close stays put */
+.foot-sheet > .foot-row {
+  flex-wrap: wrap-reverse;
+  row-gap: 0;
+}
+
+.foot-sheet-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px var(--gutter) 0;
+}
+
+.foot-sheet-body:empty {
+  display: none;
+}
+
+/* A wide window's sheet is as wide as the list it stands under, and wider only for its keys. The
+   page goes on beside it, so the line over it runs down that side too */
+@media (min-width: 768px) {
+  .foot-sheet:not(.foot-sheet--full) {
+    width: max-content;
+    min-width: var(--list-w);
+    max-width: 480px;
+    border-right: 1px solid var(--app-rule);
+  }
+}
+
+/* With something over its rows it runs to the top of the window */
+.foot-sheet--tall {
+  height: 100%;
+  border-top: none;
+}
+
+/* A wide window's list, over the places: the whole height of the window, parted from the places
+   by a line. What is in it never makes the sheet wider */
+.foot-sheet-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  contain: inline-size;
+  border-bottom: 1px solid var(--app-rule);
+}
+
+.foot-sheet-list .list-pane {
+  flex: 1;
+}
+
+/* What a search found, over what it was asked: the days as Scrawl has them, in Scrawl's column */
+.sheet-found {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* With the first day's own, its heading stands where Scrawl's does */
+  padding: 14px var(--gutter) 28px;
+  border-bottom: 1px solid var(--app-rule);
+}
+
+.sheet-found-column {
+  max-width: var(--page-w);
+  margin-inline: auto;
+}
+
+/* ---------------- its rows ---------------- */
+
+.pick-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 47px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--app-text);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* The one under a finger that has not let go yet, and the place you are on. Bold is "this one"
+   wherever something is chosen, and nothing else is */
+.pick-row--under,
+.pick-row[aria-current="page"] {
+  font-weight: 700;
+}
+
+.pick-row[data-tone="danger"] {
+  color: var(--app-danger);
+}
+
+.pick-row:disabled {
+  color: var(--app-text-muted);
+  cursor: default;
+}
+
+/* What belongs to the word follows it, a step quieter: its key, a tag, "on" */
+.pick-row-aside {
+  color: var(--app-text-muted);
+  font-size: 14px;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+@media (hover: hover) {
+  .pick-row:not(:disabled, [data-tone]):hover {
+    font-weight: 700;
+  }
+
+  .pick-row:not(:disabled):hover .pick-row-aside {
+    font-weight: 400;
+  }
+}
+
+/* A field that takes the place of a row's aside, for as long as it is being changed */
+.sheet-field {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--app-text);
+  color-scheme: inherit;
+  font: inherit;
+}
+
+/* Words take the room there is; a date is as long as it is */
+.sheet-field:is([type="text"], [type="password"]) {
+  flex: 1;
+}
+
+.sheet-field:focus {
+  outline: none;
+}
+
+.sheet-field::placeholder {
+  color: var(--app-text-faint);
+}
+
+/* What an unfolded row says stands in from it, so it is read as that row's */
+.sheet-details {
+  padding-left: 14px;
+}
+
+.sheet-details > * {
+  min-height: 32px;
+  padding: 4px 0;
+  color: var(--app-text-muted);
+  font-size: 14px;
+}
+
+/* Words that stand side by side and run on to the next line: a note's tags, what a search is
+   narrowed to. Each is as high as a row, and the chosen one is bold as a row is. A short one is
+   narrower than a finger, so each takes half the gap on either side, and is never less than one */
+.sheet-words {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 18px;
+}
+
+.sheet-word {
+  display: inline-flex;
+  align-items: center;
+  min-width: 44px;
+  min-height: 47px;
+  margin-inline: -9px;
+  padding: 0 9px;
+  border: none;
+  background: none;
+  color: var(--app-text);
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+button.sheet-word {
+  cursor: pointer;
+}
+
+.sheet-word:disabled {
+  color: var(--app-text-faint);
+  cursor: default;
+}
+
+/* A word that can be taken off the line, and the × that does it */
+.sheet-own {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sheet-own .sheet-word {
+  gap: 8px;
+}
+
+/* A small mark in a finger's box. The box takes the gap before the next word as well */
+.sheet-own-remove {
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 47px;
+  margin-right: -9px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: var(--app-text-muted);
+  cursor: pointer;
+}
+
+.sheet-own-remove:hover {
+  color: var(--app-text);
+}
+
+/* It asks for something that is not there yet */
+.sheet-word--ask {
+  color: var(--app-text-muted);
+}
+
+.sheet-word[aria-selected="true"],
+.sheet-word[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+/* Words among the rows that nothing happens to when they are pressed */
+.sheet-line {
+  margin: 0;
+  padding: 10px 0;
+  color: var(--app-text-muted);
+  font-size: 14px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.sheet-line[data-tone="danger"] {
+  color: var(--app-danger);
+}
+
+/* A returned message is shown as it came, so its line breaks follow the original */
+.sheet-reason {
+  max-height: 8lh;
+  padding-top: 0;
+  background: none;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-y: auto;
+}
+
+/* ---------------- a word carried into the page ---------------- */
+
+/* Past the sheet, what was pressed is carried: what it would land on is marked in the page, and
+   the row at the foot says what letting go does */
+.carry-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  pointer-events: none;
+}
+
+.carry-words {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--safe-bottom);
+  align-items: center;
+  margin: 0;
+  border-top: 1px solid var(--app-rule);
+  background: var(--app-surface);
+  font-weight: 600;
+}
+
+.carry-box {
+  position: absolute;
+  box-sizing: border-box;
+  border-block: 2px solid var(--app-text);
+}
+
+.carry-line {
+  position: absolute;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--app-text);
+}
+
+/* ---------------- what a word being typed could be ---------------- */
+
+/* A tag, or a `/` command: the same rows on the same ground, risen from the field's own row */
+.foot-row .field-rows,
+.capture-line .field-rows {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  z-index: 1;
+  max-height: 60dvh;
+  overflow-y: auto;
+  padding: 10px var(--gutter) 0;
+  border-top: 1px solid var(--app-rule);
+  background: var(--app-surface);
+}

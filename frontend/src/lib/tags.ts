@@ -42,9 +42,12 @@ export interface TagSegment {
  * A difference in case is the same tag to the writer, so only ASCII is folded to lower
  * case (Japanese has no case, and no locale-dependent conversion is brought in).
  * The same rule exists as `fold_tag` in `core/src/domain/tags/tag.rs`.
+ *
+ * Only here can a tag still hold a template's variable, and there case is meaning:
+ * `{{date:MM}}` is the month and `{{date:mm}}` the minute.
  */
 function foldTag(tag: string): string {
-  return tag.replaceAll(/[A-Z]/gu, (c) => c.toLowerCase());
+  return tag.includes("{{") ? tag : tag.replaceAll(/[A-Z]/gu, (c) => c.toLowerCase());
 }
 
 /** Whether two tags are the same. The difference in spelling is ignored. */

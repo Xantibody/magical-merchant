@@ -48,10 +48,7 @@ function isUndersized(rule: Rule): boolean {
 }
 
 function usesLineColourForWords(rule: Rule): boolean {
-  return (
-    /(?:^|[\s;])color:\s*var\(--app-text-hint\)/u.test(rule.body) &&
-    !HINT_TEXT_EXCEPTIONS.has(name(rule))
-  );
+  return /(?:^|[\s;])color:\s*var\(--app-(?:border|hairline|rule)\)/u.test(rule.body);
 }
 
 function hasOtherShadow(rule: Rule): boolean {
@@ -72,6 +69,20 @@ function isShadowedToast(rule: Rule): boolean {
   return rule.selector === ".undo-toast" && rule.body.includes("box-shadow");
 }
 
+/** Whatever sets words, or what holds them, anywhere but at the left edge of where they are. */
+function startsElsewhere(rule: Rule): boolean {
+  return [
+    /text-align:\s*(?:center|right|end)/u,
+    /justify-content:\s*(?:center|right|end|flex-end|space-between)/u,
+    /margin(?:-left|-inline-start):\s*auto/u,
+    /translateX\(-50%\)/u,
+  ].some((way) => way.test(rule.body));
+}
+
+function casts(rule: Rule): boolean {
+  return shadowOf(rule) === "var(--shadow-pop)";
+}
+
 /** The rules a predicate catches, by name. */
 function caught(predicate: (rule: Rule) => boolean): string[] {
   return rules()
@@ -84,13 +95,37 @@ describe("helper text", () => {
     expect(caught(isUndersized)).toStrictEqual([]);
   });
 
-  // The step that is left for lines reads 1.5:1 as text
-  it("does not use the line colour for words", () => {
+  // They stop at about 1.5:1 as text
+  it("does not use a line's colour for words", () => {
     expect(caught(usesLineColourForWords)).toStrictEqual([]);
   });
 });
 
+// Some words began at the left and some at the right, and that read as two apps. What is left
+// here is a mark in the middle of its own hit area, and a column that ends at its foot
+describe("where words start", () => {
+  it("is the left edge", () => {
+    expect(caught(startsElsewhere)).toStrictEqual([
+      "./foot-sheet.css .foot-sheet-layer",
+      "./markdown-preview.css .markdown-preview .diff-sign",
+      "./markdown-toolbar.css .markdown-toolbar-tool",
+      "./palm.css .swipe-action, .swipe-actions .hold-button",
+      "./scrawl.css .scrubber-thumb",
+    ]);
+  });
+});
+
 describe("elevation", () => {
+  // What is called up is parted from the page by a line, not lifted off it. These are lifted: a
+  // page a finger slides, the thumb it holds, and the window over someone else's
+  it("is cast by what a hand moves, and by the window of its own", () => {
+    expect(caught(casts)).toStrictEqual([
+      "./foot.css :is(html.capture-page, .capture-stand-in-window) .capture-line",
+      "./palm.css .palm-lifted",
+      "./scrawl.css .scrubber--awake .scrubber-thumb",
+    ]);
+  });
+
   it("has one shadow; only cancelling it, a focus ring and an inset mark are something else", () => {
     expect(caught(hasOtherShadow)).toStrictEqual([]);
   });

@@ -40,7 +40,7 @@ describe("t", () => {
   it("fills in the numbers a sentence needs", () => {
     setLocale("en");
     flush();
-    expect(t().scrawl.selectedCount(3)).toContain("3");
+    expect(t().scrawl.deleteCount(3)).toContain("3");
   });
 });
 

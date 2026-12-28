@@ -2,6 +2,7 @@ import { untrack } from "solid-js";
 import type { Note, NoteKind } from "./commands";
 import { formatMonthLine } from "./day-labels";
 import { t } from "./i18n";
+import { linksAsTitles, noteTitlesOf } from "./note-link";
 import { parseScrawlEntry } from "./parse-scrawl";
 import { isPreservedEmptyLine } from "./preserved-empty-line";
 import type { DeviceContext } from "./parse-scrawl";
@@ -32,6 +33,13 @@ export interface NoteItem {
   origin?: string;
   /** Name of the template it was born from. Used to look up the examples when it is opened. */
   template?: string;
+}
+
+/** The journal as it is read: the records of the days loaded, and every date that has one. */
+export interface ScrawlDays {
+  items: ScrawlItem[];
+  /** Newest first. */
+  dates: string[];
 }
 
 export type Item = ScrawlItem | NoteItem;
@@ -74,7 +82,7 @@ export function toScrawlItems(date: string, raws: string[]): ScrawlItem[] {
 }
 
 export function toNoteItems(notes: Note[]): NoteItem[] {
-  return notes.map((note) => ({
+  const items = notes.map((note) => ({
     kind: note.kind,
     id: note.filename,
     filename: note.filename,
@@ -87,6 +95,11 @@ export function toNoteItems(notes: Note[]): NoteItem[] {
     origin: note.origin,
     template: note.template,
   }));
+  const titles = noteTitlesOf(items);
+  for (const item of items) {
+    item.title = linksAsTitles(item.title, titles);
+  }
+  return items;
 }
 
 /** Key that names an entry in the origin format (`YYYY-MM-DDTHH:MM:SS`). Built the same way as at promotion. */

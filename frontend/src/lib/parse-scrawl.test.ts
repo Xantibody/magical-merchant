@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseScrawlEntry, getBatteryIcon, getNetworkIcon } from "./parse-scrawl";
+import { parseScrawlEntry } from "./parse-scrawl";
 
 describe("parseScrawlEntry", () => {
   it("parses entry with context JSON", () => {
@@ -48,62 +48,5 @@ describe("parseScrawlEntry", () => {
     expect(result.time).toBe("");
     expect(result.text).toBe("just some text");
     expect(result.context).toBeNull();
-  });
-});
-
-function ctx(battery: number, charging = false) {
-  return { battery, is_charging: charging, os: "", arch: "" } as const;
-}
-
-describe("getBatteryIcon", () => {
-  it("returns battery-charging when charging", () => {
-    expect(getBatteryIcon(ctx(50, true))).toBe("battery-charging");
-  });
-
-  it("returns battery-full for >= 75%", () => {
-    expect(getBatteryIcon(ctx(75))).toBe("battery-full");
-    expect(getBatteryIcon(ctx(100))).toBe("battery-full");
-  });
-
-  it("returns battery-high for 50-74%", () => {
-    expect(getBatteryIcon(ctx(50))).toBe("battery-high");
-    expect(getBatteryIcon(ctx(74))).toBe("battery-high");
-  });
-
-  it("returns battery-medium for 25-49%", () => {
-    expect(getBatteryIcon(ctx(25))).toBe("battery-medium");
-    expect(getBatteryIcon(ctx(49))).toBe("battery-medium");
-  });
-
-  it("returns battery-low for 5-24%", () => {
-    expect(getBatteryIcon(ctx(5))).toBe("battery-low");
-    expect(getBatteryIcon(ctx(24))).toBe("battery-low");
-  });
-
-  it("returns battery-empty for 0-4%", () => {
-    expect(getBatteryIcon(ctx(0))).toBe("battery-empty");
-    expect(getBatteryIcon(ctx(4))).toBe("battery-empty");
-  });
-
-  it("returns null when battery is undefined", () => {
-    expect(getBatteryIcon({ os: "", arch: "" })).toBeNull();
-  });
-});
-
-describe("getNetworkIcon", () => {
-  it("returns wifi-high for WiFi", () => {
-    expect(getNetworkIcon({ network_type: "WiFi", os: "", arch: "" })).toBe("wifi-high");
-  });
-
-  it("returns cell-signal-full for Mobile", () => {
-    expect(getNetworkIcon({ network_type: "Mobile", os: "", arch: "" })).toBe("cell-signal-full");
-  });
-
-  it("returns wifi-slash for Offline", () => {
-    expect(getNetworkIcon({ network_type: "Offline", os: "", arch: "" })).toBe("wifi-slash");
-  });
-
-  it("returns null when network_type is undefined", () => {
-    expect(getNetworkIcon({ os: "", arch: "" })).toBeNull();
   });
 });

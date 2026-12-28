@@ -1,9 +1,8 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { cleanup, render, screen, waitFor } from "@solidjs/testing-library";
-import { createSignal } from "solid-js";
-import Popover from "../components/Popover";
-import PromoteDialog from "../components/PromoteDialog";
+import { createSignal, Show } from "solid-js";
+import FootSheet from "../components/FootSheet";
 
 function element(root: ParentNode, selector: string): HTMLElement {
   const found = root.querySelector<HTMLElement>(selector);
@@ -32,19 +31,19 @@ describe("reduced motion in the browser", () => {
     await motion("no-preference");
   });
 
-  it("stops animations and transitions, including the switch thumb", async () => {
+  it("stops animations and transitions", async () => {
     await motion("no-preference");
     const { container } = render(() => (
       <>
-        <div class="palette">Search</div>
-        <span class="switch" />
+        <div class="foot-sheet">Search</div>
+        <span class="foot-near" />
       </>
     ));
-    const palette = element(container, ".palette");
-    const toggle = element(container, ".switch");
+    const sheet = element(container, ".foot-sheet");
+    const near = element(container, ".foot-near");
     const moving = [
-      () => getComputedStyle(palette).animationDuration,
-      () => getComputedStyle(toggle, "::after").transitionDuration,
+      () => getComputedStyle(sheet).animationDuration,
+      () => getComputedStyle(near).transitionDuration,
     ];
     for (const duration of moving) {
       expect(
@@ -65,9 +64,8 @@ describe("reduced motion in the browser", () => {
     }
   });
 
-  // The entrance animation sits on the inner box. If reduced motion left the dialog
-  // waiting on it, the confirmation would never unmount after Escape
-  it("opens the promote confirmation, and Escape unmounts it", async () => {
+  // The entrance animation must not be what a sheet waits on: it would rise and never go
+  it("raises a sheet at once, and puts it away", async () => {
     await motion("reduce");
     const [open, setOpen] = createSignal(false);
     render(() => (
@@ -75,53 +73,17 @@ describe("reduced motion in the browser", () => {
         <button type="button" onClick={() => setOpen(true)}>
           Open
         </button>
-        <PromoteDialog
-          open={open()}
-          icon="book"
-          title="Codex にする"
-          body="Codex に移ります。"
-          yes="Codex にする"
-          no="やめる"
-          onClose={() => setOpen(false)}
-          onConfirm={vi.fn<() => void>()}
-        />
-      </>
-    ));
-    const trigger = screen.getByRole("button", { name: "Open" });
-    await userEvent.click(trigger);
-    const dialog = await screen.findByRole("dialog");
-    expect(getComputedStyle(element(dialog, ".promote-dialog")).animationDuration).toBe("0s");
-    // The press that confirms is offered first
-    await waitFor(() => expect(screen.getByRole("button", { name: "Codex にする" })).toHaveFocus());
-    // The way out is read by its own words, not by a bare "close"
-    expect(screen.getByRole("button", { name: "やめる" })).toBeDefined();
-
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).toBeNull());
-
-    await userEvent.click(trigger);
-    await screen.findByRole("dialog");
-  });
-
-  it("unmounts a popover on an outside press and opens it again", async () => {
-    await motion("reduce");
-    const [open, setOpen] = createSignal(false);
-    render(() => (
-      <>
-        <button type="button" onClick={() => setOpen(true)}>
-          Open
-        </button>
-        <button type="button">Outside</button>
-        <Popover open={open()} onClose={() => setOpen(false)} label="Sync">
-          <div class="popover">Sync status</div>
-        </Popover>
+        <Show when={open()}>
+          <FootSheet label="Places" onClose={() => setOpen(false)} />
+        </Show>
       </>
     ));
     await userEvent.click(screen.getByRole("button", { name: "Open" }));
-    await screen.findByRole("dialog", { name: "Sync" });
-    await userEvent.click(screen.getByRole("button", { name: "Outside" }));
+    const sheet = await screen.findByRole("dialog", { name: "Places" });
+    expect(getComputedStyle(sheet).animationDuration).toBe("0s");
+
+    await userEvent.click(screen.getByRole("button", { name: "閉じる" }));
+
     await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).toBeNull());
-    await userEvent.click(screen.getByRole("button", { name: "Open" }));
-    await screen.findByRole("dialog", { name: "Sync" });
   });
 });

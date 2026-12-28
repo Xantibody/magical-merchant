@@ -143,7 +143,7 @@ describe("renderMarkdown", () => {
 
   // A single handler inside innerHTML catches the copy. Unless the pressed block's raw
   // source can be read from the DOM, it has to be worked back out of the render result
-  it("hangs a copy tool and the fence source on a highlighted block", async () => {
+  it("hangs the word that copies it and the fence source on a highlighted block", async () => {
     const source = ["```ts", 'const a = "<b>";', "```"].join("\n");
 
     const html = await renderMarkdown(source);
@@ -151,25 +151,17 @@ describe("renderMarkdown", () => {
     expect(html).toMatch(
       /<pre class="shiki[^>]* data-source="const a = &quot;&lt;b&gt;&quot;;\n"/u,
     );
-    expect(html).toContain('data-action="copy"');
-    expect(html).toContain('<span class="preview-tools-lang">ts</span>');
-    // The tools go inside the block. Outside, they are no reference for positioning the pre
-    expect(html.indexOf('data-action="copy"')).toBeLessThan(html.lastIndexOf("</pre>"));
+    // Inside the block: outside, the pre is no origin for its position
+    expect(html).toContain('class="code-copy">コピー</button></pre>');
   });
 
-  it("hangs the same copy tool on a diff fence", async () => {
+  it("hangs the same word on a diff fence", async () => {
     const source = ["```diff", "+new", "```"].join("\n");
 
     const html = await renderMarkdown(source);
 
     expect(html).toContain('<pre data-source="+new\n"><code>');
-    expect(html).toContain('data-action="copy"');
-  });
-
-  it("names the copy tool in the current language", async () => {
-    const html = await renderMarkdown(["```ts", "1", "```"].join("\n"));
-
-    expect(html).toContain('aria-label="コードをコピー"');
+    expect(html).toContain('class="code-copy">コピー</button></pre>');
   });
 
   // Each kind is sorted into its own array to be drawn, so the index slips easily on the way back
@@ -237,14 +229,12 @@ describe("renderMarkdown with mermaid", () => {
     expect(html).not.toContain("<figcaption");
   });
 
-  it("puts the zoom and export tools inside the figure", async () => {
+  // What can be done with it is on the sheet it opens on, so the note shows the diagram alone
+  it("puts nothing to press on the figure but the figure", async () => {
     const html = await renderMarkdown(FLOWCHART);
 
-    for (const action of ["zoom", "svg", "png"]) {
-      const at = html.indexOf(`data-action="${action}"`);
-      expect(at).toBeGreaterThan(html.indexOf("<figure"));
-      expect(at).toBeLessThan(html.indexOf("</figure>"));
-    }
+    expect(html).toContain('<figure class="mermaid-block" tabindex="0">');
+    expect(html).not.toContain("<button");
   });
 
   it("keeps diagrams and code blocks in source order", async () => {

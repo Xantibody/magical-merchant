@@ -1,7 +1,7 @@
-import { createEffect, createSignal, onSettled, Show } from "solid-js";
+import { createEffect, createSignal, Show } from "solid-js";
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
-import type { Editor } from "@milkdown/kit/core";
+import type { CmdKey, Editor } from "@milkdown/kit/core";
 import { commandsCtx, editorViewCtx, rootCtx } from "@milkdown/kit/core";
 import { listenerCtx } from "@milkdown/kit/plugin/listener";
 import {
@@ -23,16 +23,15 @@ import "../styles/markdown-toolbar.css";
 
 interface MarkdownToolbarProps {
   editor: Editor | undefined;
-  /**
-   * Done writing, back to reading: the reach keeps it here at the foot, by the thumb, rather
-   * than in a strip at the top of the page where the writing hand cannot reach.
-   */
+  /** Done writing, back to reading. */
   onDone: () => void;
+  /** Asks the table the caret is in (TableSheet): one is not put inside another. */
+  onTable: () => void;
   /**
-   * Where a wide window lays the bar: the page being written, at its foot. A phone keeps it on
-   * the body, over the keyboard.
+   * The row at the foot, where a pointer comes to it. Without one it is a bar of its own on the
+   * body, over the keyboard.
    */
-  mount?: HTMLElement;
+  row?: HTMLElement;
 }
 
 /** One button. label is used for both aria-label and title. */
@@ -53,7 +52,7 @@ interface ToolbarButton {
 
 /** Fire a command registered with Milkdown. */
 const milkdown =
-  (key: typeof sinkListItemCommand.key) =>
+  <T,>(key: CmdKey<T>) =>
   (editor: Editor): void => {
     editor.action((ctx) => ctx.get(commandsCtx).call(key));
   };
@@ -86,12 +85,12 @@ function closeKeyboard(editor: Editor): void {
 }
 
 /**
- * The writing bar: above the phone keyboard, and at the foot of the page on a wide window, so
- * every tool for writing is in one place by the hand instead of a lone table button at the
- * page's top. Same order as the mobile versions of Slack, Notion and Obsidian, hardest syntax to
+ * The writing bar: above the phone keyboard, and on the row at the foot of a wide window: the word
+ * that ends the writing, then the notation. Same order as the mobile versions of Slack, Notion and
+ * Obsidian, hardest syntax to
  * type first: list kinds (`- `, `1. ` and `- [ ]` input rules rarely fire through an IME),
- * indentation, a link to a note, code, a table. Inside a table its own controls stand beside
- * the row (TableMenu).
+ * indentation, a link to a note, code, a table. Inside a table the last of them raises what that
+ * table can be asked instead.
  *
  * Kept to 8 buttons plus close (the exit-block button shows only inside a code
  * block). One row above the keyboard runs out of width just lining up 44px hit
@@ -105,26 +104,33 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
   // A table goes only on an empty caret in a plain paragraph: never over selected prose, never
   // into a code fragment, never into another table
   const [canInsertTable, setCanInsertTable] = createSignal(false);
+  const [inTable, setInTable] = createSignal(false);
   const readCaret = (state: EditorState): void => {
     const { selection } = state;
     const { $from, $to } = selection;
     setInCodeBlock(isInCodeBlock(selection));
+    const inside = isInTable(state);
+    setInTable(inside);
     setCanInsertTable(
-      selection.empty &&
-        $from.sameParent($to) &&
-        $from.parent.type.name === "paragraph" &&
-        !isInTable(state),
+      selection.empty && $from.sameParent($to) && $from.parent.type.name === "paragraph" && !inside,
     );
   };
 
-  // Mark the body while the toolbar is up (that is, while editing): the column gives up
-  // the toolbar's height so the lines being typed never sit behind the buttons
-  onSettled(() => {
-    document.body.classList.add("md-toolbar-open");
-    return () => document.body.classList.remove("md-toolbar-open");
-  });
+  // Mark the body while the bar floats: the column gives up its height, so the lines being typed
+  // never sit behind the buttons. On the row at the foot it lies over nothing
+  createEffect(
+    () => props.row === undefined,
+    (floats) => {
+      if (!floats) {
+        return;
+      }
+      document.body.classList.add("md-toolbar-open");
+      return () => document.body.classList.remove("md-toolbar-open");
+    },
+  );
 
-  // Track where the caret is. A listener subscription cannot be removed, but it
+  // Track where the caret is. `selectionUpdated` is told while the transaction is still being
+  // applied, and hears nothing when a press turns a paragraph into a code block. A listener subscription cannot be removed, but it
   // attaches to an instance discarded with the editor, so it does not pile up.
   // live shuts it so nothing is written after teardown
   createEffect(
@@ -133,15 +139,15 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
       if (!editor) {
         setInCodeBlock(false);
         setCanInsertTable(false);
+        setInTable(false);
         return;
       }
       let live = true;
       editor.action((ctx) => {
-        const view = ctx.get(editorViewCtx);
-        readCaret(view.state);
-        ctx.get(listenerCtx).selectionUpdated(() => {
+        readCaret(ctx.get(editorViewCtx).state);
+        ctx.get(listenerCtx).stateUpdated((_ctx, state) => {
           if (live) {
-            readCaret(view.state);
+            readCaret(state);
           }
         });
       });
@@ -157,11 +163,6 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
       return;
     }
     button.run(editor);
-    // Re-check right away whether the press moved the caret's location. Making
-    // or unmaking a code block changes only the node type and leaves the
-    // selection alone, so `selectionUpdated` never fires; waiting on it, "exit"
-    // would not appear or disappear until the caret moves
-    editor.action((ctx) => readCaret(ctx.get(editorViewCtx).state));
     if (!button.releases) {
       bodyElement(editor)?.focus();
     }
@@ -185,9 +186,15 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
     },
     {
       icon: "table",
-      label: () => t().editor.insertTable,
-      run: (editor) => editor.action((ctx) => ctx.get(commandsCtx).call(insertTableCommand.key)),
-      enabled: canInsertTable,
+      label: () => (inTable() ? t().editor.table : t().editor.insertTable),
+      run: (editor) => {
+        if (inTable()) {
+          props.onTable();
+        } else {
+          milkdown(insertTableCommand.key)(editor);
+        }
+      },
+      enabled: () => inTable() || canInsertTable(),
     },
     // A phone has no Mod-Enter, so inside a code block this is the only way out
     {
@@ -206,18 +213,24 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
 
   return (
     <Show when={props.editor}>
-      <Portal mount={props.mount}>
+      <Portal mount={props.row}>
         <div
-          class="markdown-toolbar"
+          class={["markdown-toolbar", props.row ? "foot-near" : "markdown-toolbar--bar"]}
           role="toolbar"
           aria-label={t().editor.toolbar}
-          style={keyboardTopStyle(toolbarTop())}
+          style={props.row ? undefined : keyboardTopStyle(toolbarTop())}
         >
+          <button type="button" class="foot-word" onClick={() => props.onDone()}>
+            {t().viewer.done}
+          </button>
           {buttons.map((button) => (
             <Show when={button.when?.() ?? true}>
               <button
                 type="button"
-                class={button.releases ? "markdown-toolbar-release" : undefined}
+                class={[
+                  "markdown-toolbar-tool",
+                  { "markdown-toolbar-release": button.releases === true },
+                ]}
                 // The default pointerdown action takes focus off the body. During an
                 // IME conversion that drops the half-typed characters unconfirmed (#102)
                 onPointerDown={(e) => e.preventDefault()}
@@ -235,15 +248,6 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
               </button>
             </Show>
           ))}
-          <button
-            type="button"
-            class="markdown-toolbar-done"
-            aria-label={t().viewer.done}
-            title={t().viewer.done}
-            onClick={() => props.onDone()}
-          >
-            <Icon name="check" size={20} />
-          </button>
         </div>
       </Portal>
     </Show>

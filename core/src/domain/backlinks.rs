@@ -20,13 +20,7 @@ pub fn find_backlinks(base_dir: &Path, target: &NoteFilename) -> Result<Vec<Sear
     // same single link, and a backlink must not vanish over the way it is written
     let needle = format!("[[{stem}");
 
-    let mut hits = scrawl_hits(
-        base_dir,
-        &needle,
-        &[],
-        &SearchFilter::default(),
-        Some(MAX_HITS),
-    )?;
+    let mut hits = scrawl_hits(base_dir, &needle, &[], &SearchFilter::default())?;
 
     // An unreadable note comes with an empty body and just drops out of the backlinks.
     // Better than showing a list that cannot be opened

@@ -115,11 +115,10 @@ async function shoot(
   await browser.url(new URL(scene.url, await browser.getUrl()).href);
   await browser.$(".app").waitForExist({ timeout: 20_000 });
   await stopMotion(browser);
-  await scene.act?.(browser, width);
-  const ready = typeof scene.ready === "string" ? scene.ready : scene.ready(width);
-  await browser.$(ready, { strict: false }).waitForExist({
+  await scene.act?.(browser);
+  await browser.$(scene.ready, { strict: false }).waitForExist({
     timeout: 10_000,
-    timeoutMsg: `${scene.name} (${width}) never showed ${ready}`,
+    timeoutMsg: `${scene.name} (${width}) never showed ${scene.ready}`,
   });
   await settle(browser);
   // WebKit shows focus only in a focused page; the app focuses it on every load (app/src/main.rs)

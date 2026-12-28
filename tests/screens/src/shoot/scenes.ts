@@ -13,9 +13,9 @@ export interface Scene {
   /** localStorage on top of the shot's own (theme, language, first run seen); null removes a key. */
   storage?: Record<string, string | null>;
   /** What is done once the page is up. */
-  act?: (browser: WebdriverIO.Browser, width: Width) => Promise<void>;
+  act?: (browser: WebdriverIO.Browser) => Promise<void>;
   /** Present once the scene is reached, once or many times over (a list's rows). */
-  ready: string | ((width: Width) => string);
+  ready: string;
 }
 
 const both: Width[] = ["wide", "phone"];
@@ -28,29 +28,6 @@ const codex = "/codex?file=20260701_090000.md";
 /** Ctrl, not ⌘: the app takes either, and ⌘ would reach the macOS menu first (⌘H, ⌘W). */
 async function press(browser: WebdriverIO.Browser, ...keys: string[]): Promise<void> {
   await browser.keys(["Control", ...keys]);
-}
-
-/**
- * A press and release where it stands, as a finger would: the ring opens on pointer events,
- * which a WebDriver click may not send.
- */
-async function tap(browser: WebdriverIO.Browser, selector: string): Promise<void> {
-  const element = await browser.$(selector);
-  await element.waitForExist({ timeout: 10_000 });
-  await browser.execute((target: Element) => {
-    const box = target.getBoundingClientRect();
-    const at = {
-      bubbles: true,
-      button: 0,
-      clientX: box.x + box.width / 2,
-      clientY: box.y + box.height / 2,
-      isPrimary: true,
-      pointerId: 1,
-      pointerType: "mouse",
-    };
-    target.dispatchEvent(new PointerEvent("pointerdown", at));
-    target.dispatchEvent(new PointerEvent("pointerup", at));
-  }, element);
 }
 
 /**
@@ -77,20 +54,59 @@ async function click(
   await clickOn(browser, element);
 }
 
-/** The + that opens the ring: at the list's foot on a wide window, on the foot's line on a phone. */
-function ringButton(width: Width): string {
-  return width === "wide" ? ".list-pane .new-note" : ".list-pane .list-plus";
+/** A row of the sheet that is up, by its id (`lib/pick.ts`). */
+function row(id: string): string {
+  return `.foot-sheet [data-pick="${id}"]`;
 }
 
-/** The ring's petals in their fixed order (`lib/ring.ts`): Scrawl, Note, Codex, template. */
-async function petal(browser: WebdriverIO.Browser, width: Width, index: number): Promise<void> {
-  await tap(browser, ringButton(width));
-  const petals = await browser.$$(".ring-layer .ring-petal");
-  const target = petals[index];
-  if (target === undefined) {
-    throw new Error(`the ring shows ${petals.length} petals, not ${index + 1}`);
+/** The places, called up by the word at the foot. */
+async function places(browser: WebdriverIO.Browser): Promise<void> {
+  await click(browser, ".foot-line .foot-place");
+  await browser.$(row("/codex")).waitForExist({ timeout: 10_000 });
+}
+
+/** What can be made, called up by the word after "close" and "search" on the places. */
+async function make(browser: WebdriverIO.Browser): Promise<void> {
+  await places(browser);
+  await click(browser, ".foot-sheet > .foot-row > .foot-word:nth-child(3)");
+  await browser.$(row("jot")).waitForExist({ timeout: 10_000 });
+}
+
+/** The search with something typed: a word, or a day in figures. */
+async function search(browser: WebdriverIO.Browser, words: string): Promise<void> {
+  await press(browser, "k");
+  const field = await browser.$(".search-input");
+  await field.waitForExist({ timeout: 10_000 });
+  await field.setValue(words);
+}
+
+/** The template the fixtures write a day with. A wide window's list is called up first. */
+async function openDaily(browser: WebdriverIO.Browser): Promise<void> {
+  await browser.$(".templates").waitForExist({ timeout: 10_000 });
+  const listed = await browser.$(".templates .list-pane").isExisting();
+  if (!listed) {
+    await places(browser);
   }
-  await clickOn(browser, target);
+  await browser.$(".list-pane .list-row", { strict: false }).waitForExist({ timeout: 10_000 });
+  // webdriverio's own map on $$ answers a promise; a plain array maps as usual
+  const rows = [...(await browser.$$(".list-pane .list-row"))];
+  const titles = await Promise.all(rows.map((one) => one.getText()));
+  const daily = rows[titles.findIndex((title) => title.includes("daily"))];
+  if (daily === undefined) {
+    throw new Error(`no template row reads "daily": ${titles.join(" / ")}`);
+  }
+  await clickOn(browser, daily);
+}
+
+/** A sheet one of the settings raises. */
+function setting(name: string, id: string): Scene {
+  return {
+    name: `settings-${name}`,
+    widths: both,
+    url: "/settings",
+    act: (browser) => click(browser, `.settings [data-pick="${id}"]`),
+    ready: ".foot-sheet",
+  };
 }
 
 export const scenes: Scene[] = [
@@ -99,7 +115,7 @@ export const scenes: Scene[] = [
     widths: both,
     url: "/",
     storage: { "first-run-dismissed": null },
-    ready: ".first-run-overlay .first-run",
+    ready: ".foot-sheet",
   },
   { name: "scrawl", widths: both, url: "/", ready: '.day-group[data-day="2026-08-01"]' },
   {
@@ -110,92 +126,63 @@ export const scenes: Scene[] = [
     act: (browser) => click(browser, "[data-entry] .entry-text", { strict: false }),
     ready: ".entry-open",
   },
+  { name: "places", widths: both, url: "/", act: places, ready: row("/codex") },
   {
-    name: "scrawl-calendar",
-    widths: both,
-    url: "/",
-    // A phone asks for a day by name, the third of the places from the top (`lib/foot-places.ts`)
-    act: async (browser, width) => {
-      if (width === "wide") {
-        await click(browser, ".scrawl-head > .icon-button[aria-expanded]");
-        return;
-      }
-      await click(browser, ".foot-word");
-      await click(browser, '.search [data-row="2"]');
-    },
-    ready: ".popover-anchor--calendar",
-  },
-  {
-    name: "places",
-    widths: ["phone"],
-    url: "/",
-    act: (browser) => click(browser, ".foot-word"),
-    ready: ".search .palette-row--place",
-  },
-  {
-    name: "search",
-    widths: ["wide"],
-    url: "/notes",
-    act: (browser) => press(browser, "k"),
-    ready: ".search .palette-row",
-  },
-  {
-    name: "search-query",
-    widths: both,
-    url: "/notes",
-    act: async (browser) => {
-      await press(browser, "k");
-      const field = await browser.$(".search-input");
-      await field.waitForExist({ timeout: 10_000 });
-      await field.setValue("flyout");
-    },
-    ready: ".search [data-hit]",
-  },
-  {
-    name: "palette",
+    // A wide window's list stands over the places, and nowhere else
+    name: "places-list",
     widths: ["wide"],
     url: note,
-    act: (browser) => browser.keys(["?"]),
-    ready: ".palette[role=dialog]",
+    act: places,
+    ready: ".foot-sheet .list-row",
   },
-  {
-    name: "ring",
-    widths: both,
-    url: "/notes",
-    act: (browser, width) => tap(browser, ringButton(width)),
-    ready: ".ring-layer .ring-petal",
-  },
+  { name: "make", widths: both, url: "/notes", act: make, ready: row("jot") },
   {
     name: "quick-jot",
     widths: both,
     url: "/notes",
-    act: (browser, width) => petal(browser, width, 0),
-    ready: ".quick-jot",
+    act: async (browser) => {
+      await make(browser);
+      await click(browser, row("jot"));
+    },
+    ready: ".foot-sheet-layer .capture-line",
   },
   {
     name: "template-picker",
     widths: both,
     url: "/notes",
-    act: (browser, width) => petal(browser, width, 3),
-    ready: ".template-picker",
+    act: async (browser) => {
+      await make(browser);
+      await click(browser, row("template"));
+    },
+    ready: row("daily.md"),
   },
   {
-    // The places and the state, behind the word at the foot
-    name: "places-board",
+    name: "search",
+    widths: both,
+    url: "/notes",
+    act: (browser) => press(browser, "k"),
+    ready: ".foot-sheet .search-input",
+  },
+  {
+    name: "search-word",
+    widths: both,
+    url: "/notes",
+    act: (browser) => search(browser, "flyout"),
+    ready: ".sheet-found .record",
+  },
+  {
+    name: "search-day",
+    widths: both,
+    url: "/notes",
+    act: (browser) => search(browser, "8/1"),
+    ready: ".sheet-found .record",
+  },
+  {
+    name: "keys",
     widths: ["wide"],
     url: note,
-    act: (browser) => click(browser, ".foot-line .foot-word"),
-    ready: ".key-panel .key-panel-row",
-  },
-  {
-    name: "status-details",
-    widths: ["wide"],
-    url: codex,
-    act: async (browser) => {
-      await click(browser, ".foot-line .foot-word");
-      await click(browser, ".key-panel-row[data-tone]");
-    },
-    ready: ".sync-popover .status-details",
+    act: (browser) => browser.keys(["?"]),
+    ready: ".foot-sheet .pick-row-aside",
   },
   { name: "notes-list", widths: ["phone"], url: "/notes", ready: ".list-pane .list-row" },
   { name: "note-viewer", widths: both, url: note, ready: ".note-title-view" },
@@ -213,72 +200,62 @@ export const scenes: Scene[] = [
   },
   { name: "note-writing", widths: both, url: `${note}&edit=1`, ready: ".ProseMirror" },
   {
-    name: "note-panel",
+    name: "note-sheet",
     widths: both,
     url: "/notes?file=20260806_120000.md",
     act: (browser) => press(browser, "."),
-    ready: (width) => (width === "wide" ? ".note-panel" : ".note-sheet"),
+    ready: row("map"),
   },
   {
-    // Wide only: the phone's sheet opens at its middle stop, under which the details are cut
-    name: "note-panel-details",
-    widths: ["wide"],
+    name: "note-details",
+    widths: both,
     url: note,
     act: (browser) => press(browser, "Shift", "I"),
-    ready: ".note-panel-details",
-  },
-  {
-    name: "note-list-tucked",
-    widths: ["wide"],
-    url: note,
-    storage: { "list-tucked": "tucked" },
-    ready: ".workspace--tucked",
+    ready: ".foot-sheet .sheet-details",
   },
   { name: "codex-list", widths: ["phone"], url: "/codex", ready: ".list-pane .list-row" },
   { name: "codex-viewer", widths: both, url: codex, ready: ".note-title-view" },
   {
-    name: "codex-history",
+    name: "codex-versions",
     widths: both,
     url: codex,
     act: (browser) => press(browser, "Shift", "H"),
-    ready: ".history-panel .history-row",
-  },
-  { name: "browse", widths: both, url: "/browse", ready: ".browse-row" },
-  { name: "browse-tag", widths: both, url: "/browse?tag=design", ready: ".browse-row" },
-  { name: "settings", widths: ["phone"], url: "/settings", ready: ".settings-nav" },
-  {
-    name: "settings-general",
-    widths: both,
-    url: "/settings?page=general",
-    ready: ".settings-page-title",
+    ready: ".foot-sheet [data-pick]",
   },
   {
-    name: "settings-records",
+    name: "codex-compared",
     widths: both,
-    url: "/settings?page=records",
-    ready: ".settings-page-title",
+    url: codex,
+    act: async (browser) => {
+      await press(browser, "Shift", "H");
+      // The last of them is the oldest, which differs the most
+      await click(browser, ".foot-sheet [data-pick]:last-child");
+    },
+    ready: ".markdown-preview--marked",
   },
-  {
-    name: "settings-sync",
-    widths: both,
-    url: "/settings?page=sync",
-    ready: ".settings-page-title",
-  },
-  { name: "templates", widths: both, url: "/templates", ready: ".templates .list-row" },
+  { name: "settings", widths: both, url: "/settings", ready: ".settings .pick-row" },
+  setting("language", "language"),
+  setting("theme", "theme"),
+  setting("glyphs", "glyphs"),
+  setting("outside", "outside"),
+  setting("connection", "sync"),
+  { name: "templates", widths: ["phone"], url: "/templates", ready: ".templates .list-row" },
   {
     name: "template-editor",
     widths: both,
     url: "/templates",
+    act: openDaily,
+    ready: ".template-body-input",
+  },
+  {
+    name: "template-sheet",
+    widths: both,
+    url: "/templates",
     act: async (browser) => {
-      // webdriverio's own map on $$ answers a promise; a plain array maps as usual
-      const rows = [...(await browser.$$(".templates .list-row"))];
-      const titles = await Promise.all(rows.map((row) => row.getText()));
-      const daily = rows[titles.findIndex((title) => title.includes("daily"))];
-      if (daily === undefined) {
-        throw new Error(`no template row reads "daily": ${titles.join(" / ")}`);
-      }
-      await clickOn(browser, daily);
+      await openDaily(browser);
+      await browser.$(".template-body-input").waitForExist({ timeout: 10_000 });
+      await press(browser, ".");
     },
-    ready: ".templates-tabs",
+    ready: row("today"),
   },
 ];

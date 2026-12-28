@@ -1,3 +1,4 @@
+@import "./code-copy.css";
 @import "./diagram-caption.css";
 
 .markdown-preview {
@@ -45,7 +46,7 @@
 }
 
 .markdown-preview pre {
-  /* Positioning origin for the hover tools (same as the pre in editor.css) */
+  /* Positioning origin for .code-copy (same as the pre in editor.css) */
   position: relative;
   /* Drop normalize's max-content fit so this takes the body width (same reason as
      editor.css). The total padding also matches the pre in editor.css: if it differs, the
@@ -59,7 +60,7 @@
 }
 
 /* A long line is shown by scrolling. The scroll box is code, not pre, because when pre
-   scrolls the hover tools at its top right (absolutely positioned) slide away with the
+   scrolls the word at its top right (.code-copy, absolutely positioned) slides away with the
    content. sticky cannot fix it: the containing block it would stick to is the content box
    of the side that does not scroll, so there is no room for it to move at all.
    The horizontal padding moves here because a diff line reaches its background into the
@@ -225,27 +226,28 @@
    on the editor side) */
 .markdown-preview .mermaid-block {
   display: block;
+  /* normalize centres what a figure holds, and a browser does that in a block as well */
+  place-items: normal;
   position: relative;
   cursor: zoom-in;
 }
 
 .markdown-preview .mermaid-figure {
   display: flex;
-  justify-content: center;
 }
 
 .markdown-preview .mermaid-block svg {
   height: auto;
 }
 
-/* ---- Diagram zoom screen: the scale and the position live in transform. Overflow is
-   hidden, and the wheel, pinch and drag move it (DiagramZoom.tsx) ---- */
-.mermaid-zoom {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
+/* ---- A diagram read on a sheet of its own (DiagramZoom.tsx): the scale and the position live
+   in transform. Overflow is hidden, and the wheel, pinch and drag move it ---- */
+.diagram-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
-  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-rule);
   cursor: grab;
   /* Take everything through pointer events, without losing it to browser scroll or pinch */
   touch-action: none;
@@ -253,13 +255,13 @@
   user-select: none;
 }
 
-.mermaid-zoom.is-dragging {
+.diagram-stage.is-dragging {
   cursor: grabbing;
 }
 
 /* The width comes from JS as the natural size; JS writes the scale and position straight
    into transform */
-.mermaid-zoom-canvas {
+.diagram-canvas {
   position: absolute;
   top: 0;
   left: 0;
@@ -267,143 +269,13 @@
   will-change: transform;
 }
 
-.mermaid-zoom-canvas svg {
+.diagram-canvas svg {
   display: block;
   width: 100%;
   max-width: none;
   height: auto;
-  /* The whole screen takes the drag. Do not let shapes or labels eat the hit test */
+  /* The whole stage takes the drag. Do not let shapes or labels eat the hit test */
   pointer-events: none;
-}
-
-.mermaid-zoom-close {
-  position: absolute;
-  top: calc(var(--safe-top) + var(--size-2));
-  right: var(--size-2);
-  background: var(--app-input-bg);
-  border: 1px solid var(--app-border);
-  color: var(--app-text-muted);
-}
-
-/* Bottom right: the zoom buttons and the number. A device without a wheel can work it here */
-.mermaid-zoom-controls {
-  position: absolute;
-  right: var(--size-3);
-  bottom: calc(var(--safe-bottom) + var(--size-3));
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  padding: var(--size-1);
-  background: var(--app-input-bg);
-  border-radius: var(--radius-2);
-  box-shadow: var(--shadow-pop);
-  color: var(--app-text-muted);
-  cursor: default;
-}
-
-.mermaid-zoom-percent {
-  min-width: 44px;
-  text-align: center;
-  font-size: var(--font-size-0);
-  font-variant-numeric: tabular-nums;
-}
-
-/* Bottom left: a guide to the controls. Faint, because touching them makes them obvious.
-   It does not apply to a touch device */
-.mermaid-zoom-hint {
-  position: absolute;
-  left: var(--size-3);
-  bottom: calc(var(--safe-bottom) + var(--size-3));
-  margin: 0;
-  font-size: var(--font-size-0);
-  color: var(--app-text-muted);
-  pointer-events: none;
-}
-
-@media (hover: none) {
-  .mermaid-zoom-hint {
-    display: none;
-  }
-}
-
-/* ---- Hover tools: controls that appear at the top right of a diagram or a code block
-   only while the pointer is on it. They are absolutely positioned, so they do not change
-   the page height: if a diagram or code differs in height between reading and the editor,
-   the body below it shifts (#168). ---- */
-
-.markdown-preview .preview-tools {
-  position: absolute;
-  top: var(--size-2);
-  right: var(--size-2);
-  display: flex;
-  align-items: center;
-  gap: var(--size-1);
-  padding: 2px var(--size-1);
-  background: var(--app-input-bg);
-  border-radius: var(--radius-2);
-  box-shadow: var(--shadow-pop);
-  /* It sits inside pre, so it inherits mono and white-space: pre. A tool is not body text */
-  font-family: var(--font-sans);
-  line-height: 1;
-  white-space: nowrap;
-  cursor: default;
-  opacity: 0;
-  /* Left transparent, the invisible tools swallow clicks meant for the diagram or the code */
-  pointer-events: none;
-  transition: opacity 150ms var(--app-ease);
-}
-
-.markdown-preview pre:hover .preview-tools,
-.markdown-preview .mermaid-block:hover .preview-tools,
-.markdown-preview .preview-tools:focus-within {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* A touch device has no hover (and where it does, it sticks after the tap). Leave the tools
-   showing, faint */
-@media (hover: none) {
-  .markdown-preview .preview-tools {
-    opacity: 0.75;
-    pointer-events: auto;
-  }
-}
-
-.markdown-preview .preview-tools-lang {
-  padding-inline: var(--size-1);
-  font-family: var(--font-mono);
-  font-size: var(--font-size-0);
-  color: var(--app-text-faint);
-}
-
-.markdown-preview .preview-tool {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--size-1);
-  border: none;
-  border-radius: var(--radius-1);
-  background: none;
-  color: var(--app-text-muted);
-  font-size: var(--font-size-0);
-  font-weight: var(--font-weight-6);
-  cursor: pointer;
-}
-
-.markdown-preview .preview-tool:hover {
-  color: var(--app-text);
-  background: var(--app-surface-2);
-}
-
-.markdown-preview .preview-tool svg {
-  width: 14px;
-  height: 14px;
-  fill: currentColor;
-}
-
-/* The check shown right after a copy. The smallest change that confirms the press */
-.markdown-preview .preview-tool.is-copied {
-  color: var(--app-ok);
 }
 
 /* Shiki dual theme: the colors switch through CSS variables according to data-theme.
@@ -426,28 +298,13 @@
   color: var(--shiki-dark);
 }
 
-/* ---- Links between notes. Drawn with the title; clicking one opens that note ---- */
-
-.markdown-preview .note-link {
-  color: var(--app-accent);
-  background: var(--app-accent-soft);
-  border-radius: 4px;
-  padding: 1px 4px;
-  cursor: pointer;
-  text-decoration: none;
-}
-
-/* ---- Gutter marks shown while the history is open ----
+/* ---- Marks shown while a version is compared ----
    The difference is not drawn in a separate pane. A "+"/"-" and a 2px line stand to the
    left of each body block, with 10% of the color laid under it
    (`lib/line-marks-markdown.ts`). The color of the text itself does not change: what is
    read is the draft body, and the marks only point at what changed. A deleted line is a
    line that exists only in the selected version, inserted faintly struck through at its
    place in the draft */
-.markdown-preview--marked {
-  padding-left: 28px;
-}
-
 .markdown-preview .diff-mark {
   border-left: 2px solid var(--app-ok);
   margin-left: -2px;
@@ -466,19 +323,18 @@
   text-decoration: line-through;
 }
 
-/* The sign goes at the head of the block, absolutely positioned into the one column made
-   by the 28px left padding of the body. Its containing block is .markdown-preview--marked,
-   so the signs line up in the same column whatever the nesting depth of a list or a quote.
-   The vertical position is not set: where it was placed (the first line of the block)
-   becomes its static position */
+/* The sign hangs in the page's own margin, so the words stay where they were read before a
+   version was chosen. Its containing block is .markdown-preview--marked, so the signs line up
+   in one column whatever the nesting depth of a list or a quote. The vertical position is not
+   set: where it was placed (the first line of the block) becomes its static position */
 .markdown-preview--marked {
   position: relative;
 }
 
 .markdown-preview .diff-sign {
   position: absolute;
-  left: 0;
-  width: 20px;
+  left: -20px;
+  width: 18px;
   text-align: center;
   font-weight: 600;
   color: var(--app-ok);
@@ -501,7 +357,7 @@
 /* A task item is its own containing block, because of its checkbox mark. Align it to the
    column using the depth of one level */
 .markdown-preview li[data-item-type="task"] > .diff-sign {
-  left: calc(-28px - var(--size-5) - var(--size-2) + 2px);
+  left: calc(-20px - var(--size-5) - var(--size-2) + 2px);
 }
 
 /* A code block and a diagram put the sign inside themselves. Outside, overflow clips it */

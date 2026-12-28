@@ -14,7 +14,6 @@
     "tauri": "tauri"
   },
   "dependencies": {
-    "@kobalte/core": "^2.0.0",
     "@milkdown/kit": "^7.20.0",
     "@milkdown/plugin-highlight": "^7.20.0",
     "@phosphor-icons/core": "^2.1.1",

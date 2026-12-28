@@ -6,10 +6,8 @@ A minimal note-taking app: Rust core + Tauri 2 + SolidJS. Three surfaces —
 grows and keeps explicitly committed versions; same `Workspace` view with
 `kind="codex"`) — plus Android home-screen widgets and R2 sync.
 
-Everything a record can live in is one of those three. **Browse** (`絞る`,
-⌘F, `/browse`) is not a fourth: it is one screen that looks _across_ the three
-by kind / tag / period, and every row it lists sends you back to the surface
-the record lives on. Settings and Templates are screens in the same sense.
+Everything a record can live in is one of those three. Settings and Templates are
+screens, not places, and what looks _across_ the three is the search (`探す`, ⌘K).
 
 Where a file goes and which way imports point: `docs/architecture.md`.
 
@@ -38,135 +36,94 @@ ready to record the moment it opens (widgets exist for exactly this).
 
 ## UI Architecture (current)
 
-- **One way to each thing**: a place is changed in one spot, a record is made from one
-  control, search has one field per screen. Before adding an entry point, find the one that
-  already does the job
-- **Wide window (≥768px)**: one page, parted by one line. No bar, no box round a pane. On Note /
-  Codex / Templates / Browse / Settings the line stands at the same place (`--list-w`). On Note / Codex the
-  **list** (`components/NoteList.tsx`: titles under their months) is on its left, and the grip on it
-  (`components/SheetGrip.tsx`) or ⌘\ tucks the list under the page and brings it back
-  (`shell.listTucked`, remembered). At the foot of that column one word
-  (`components/FootLine.tsx`) says where you are, and a list's + stands at its other end
-- **Boards** (`components/KeyPanel.tsx`, `lib/key-rows.ts`, `styles/key-panel.css`): what a wide
-  window can do from here, in words, each row with its key. The word at the foot, pressed, opens
-  the places (Scrawl · Note · Codex | 絞る · 探す | 新規 Note | how the save and the sync stand).
-  ⌘ (Ctrl) held for 300ms (`lib/hints.ts`) lays that board and the page's own over its top right
-  corner (書く · マップ · この Note のこと · 履歴 | 版を刻む · 編集前に戻す | the list), and they go
-  when it is let go. A new action gets a row there, not a button on the page
-- **Phone (<768px)**: what is on the screen is what was written; a tool is not there until it is
-  called. No header and no shelf, and at the foot one word (`components/FootLine.tsx`,
-  `styles/foot.css`) saying where you are. A press on it lists everywhere else
-  (`lib/foot-places.ts`: Scrawl · Note · Codex · 絞る · 日付へ · テンプレート · 設定, from the bottom
-  up) over the search field; on a level (a note, a Settings page) it reads ‹ and goes one back
-  instead; held, it is the ring. Scrawl's input field stands after it. At the lower right a list
-  has a + and a note has `…` and the pencil, drawn as marks with no box. A hairline runs beside a
-  day's and a month's heading and over the foot. No page says its name a
-  second time. Before drawing anything more on either width, find the press that could say it
-  instead: the app keeps everything it knows, it only does not show it unasked
-- **Newest first from the top, everywhere**: Scrawl, the Note / Codex and Templates lists,
-  Browse's records and the search field's results all read the same way, the newest at the
-  top; ↓ is the older one. Only what is pressed sits at the foot: Scrawl's band, Browse's chips,
-  the search field and its chips. Building a list from the foot (newest nearest the thumb) was
-  tried and dropped: the order turned over between Scrawl and the other surfaces
-- **The ring** (`components/Ring.tsx`, `lib/ring.ts`): pressing a + (or holding the word at the foot) opens a
-  fan of labelled pills out of it — Scrawl に 1 行 · Note を作る · Codex を作る · テンプレートから (the
-  first reads ここに書く on Scrawl itself, where the field is right there). Slide onto one and let
-  go, or let go first and tap. It is the one way to make a record from anywhere
+Two rules decide what a screen looks like, on both widths:
+
+- **What is open is the page and one word at the foot.** Everything the app keeps is a press away
+  and nothing of it is drawn unasked. A new action gets a row on the sheet that is about its
+  subject, never a mark on the page. Bold means "this one" and nothing else; there is no box, no
+  shadow and no icon beside a row
+- **Every word starts at the left edge** (`--gutter`, `styles/polish.test.ts`). What belongs to a
+  word (its key, its date, what it is set to) follows it, a step quieter, and is never pushed to
+  the other edge
+
+What follows from them:
+
+- **One look per meaning** (`components/one-look.test.ts` names every exception): whatever is
+  called up is the one sheet (`FootSheet`) with rows (`PickRows`), words side by side to choose
+  from (`Choices`), plain sentences (`.sheet-line`) and fields (`SheetField`) on it. What goes on
+  from there is a word beside 閉じる (`words`). There is no popover, dialog, menu, palette or
+  select, and nothing closes itself: AppLayout holds the one open sheet (`shell.openSheet(name)`)
+  and its one Escape
+- **One way to each thing**: before adding an entry point, find the one that already does the job
+- **The foot** (`components/FootLine.tsx`, `styles/foot.css`): one word saying where you are, then
+  what this screen is for — Scrawl's field; 作る on a phone's list; 書く and … on an open note,
+  which a wide window shows only while the pointer or the keyboard is on the row (`.foot-near`).
+  Pressed, it calls the places (`lib/foot-places.ts`: Codex · Note · Scrawl, the last nearest the
+  thumb), with 探す · 作る · 設定 beside 閉じる. On a phone's level (a note, Settings) it reads ‹
+  and goes one back instead. Held, it lists what can be made
+- **Wide window (≥768px)**: the note alone, `--page-w` (640px) wide in the middle. There is no
+  list beside it: on Note, Codex and Templates the places have the list
+  (`components/NoteList.tsx`) over them, and ⌘\ calls the same sheet. The sheet stands at the
+  lower left, `--list-w` wide
+- **Phone (<768px)**: the list is the page and a note opens over it (`workspace--detail`)
+- **Newest first from the top, everywhere**. Building a list from the foot (newest nearest the
+  thumb) was tried and dropped: the order turned over between Scrawl and the other surfaces
+- **Making something** (`lib/make-rows.ts`, `components/SheetPress.tsx`): Scrawl に 1 行 · Note を
+  作る · Codex を作る · テンプレートから作る, the same rows wherever they are asked for. Slide onto
+  one and let go, or let go first and tap; 作る carried onto a note writes at its end, 書く carried
+  into the body opens there
+- **Search** (`components/SearchField.tsx`, `lib/search-condition.ts`, ⌘K or ⌘F, `/ 探す`, typing on
+  Scrawl): the one way to look across the three surfaces. Kind, period and tag are words over the
+  field; tags are AND (ADR 0015). A date typed as numbers (`8/3`, `0803`, `lib/typed-day.ts`)
+  brings that day's records too, which is what a calendar would be for. The only thing a result
+  does is open, and there are no counts, no preview and no commands in it
+- **Keys**: one table in `lib/shortcuts.ts`. ⌘ (Ctrl) held for 300ms (`lib/hints.ts`), or `?`,
+  calls the places with every key printed after its name, and over them what the open page can be
+  asked (`lib/key-rows.ts`)
 - **Gestures** (`lib/gesture.ts` decides, `lib/palm-gestures.ts` acts): a stroke to the right
   goes one level back (nothing at the top of a surface), a stroke to the left opens a row's
-  actions, up on the bar raises the note's sheet. Android's back peels the same layers
+  actions, up on the foot raises the note's sheet. Android's back peels the same layers
   (`lib/system-back.ts`). Every stroke has a visible control that does the same
-- **Status** (`lib/state-words.ts`, `components/StatusDetails.tsx`): no state is drawn while all
-  is well, on either width. A failed save or sync, or a key the bucket refuses, puts a red mark on
-  the word at the foot, its reason (`faultWords`) as the first row of a phone's places and the last
-  of a wide window's board; a phone's failed save is a line over the text too. Being offline or
-  never set up is not a failure. That row, or 自動同期 in a phone's Settings, opens the details
-  (`SyncPopover` + `StatusDetails`): the save
-  time, and for the open note the version, 比較中, every view state that is **on**
-  (pressing one docks the note panel on its switch), 版を刻む and 編集前に戻す
-  when they would do something, then the sync, and at the foot Scrawl · 検索 · Settings · キー.
-  Workspace hands the note's part over through the shell (`noteState`), like the save state; the
-  page's board reads the same. Only a failure interrupts, with a toast (`syncAlertText`)
-- **Shortcuts**: one table in `lib/shortcuts.ts` feeds the key handling, the
-  palette's command rows and the boards; `?` opens the palette as the list. Keys that only exist
-  inside the note panel are spelled on the row there
-- **Scrawl** (`views/Scrawl.tsx`): single-column day-grouped journal, time rail,
-  newest first (today at the top, as a feed reads). A phone draws the day and the words alone
-  (`quiet`): the time, the place and the device are said when a record is pressed, over its
-  actions, and 選択 is one of them. The input field is at the foot on both widths. Just over it,
-  a band: the week's line, the tag chips, the calendar — on a phone only the chips, and only
-  while a line is typed. A thumb on the right edge (a phone shows it only while the list moves)
-  (`components/ScrawlScrubber.tsx`) scrubs through the days; records are read-only, and the one thing a record
-  leads to is a Note made from it (asked first); select-mode bulk delete. Notes
-  and Codexes sit among the entries (`lib/scrawl-days.ts`) as a filled dot and a
-  bold title, unless the chip under their origin entry already leads to them. The
-  band's tag chips do not filter in place — they open the search field
-  with that tag, or, while a line is being typed, join the line. The input line's `/` menu (探す · Note を作る · 日付へ) is the
-  line's way to search; it answers to row names only, so `/tmp` stays a record
-- **Note** (`views/Workspace.tsx`): the list beside the page + detail pane; mobile shows one
-  pane at a time (`workspace--detail`); a note opens in the
-  **viewer** (`MarkdownPreview`, the title as a heading, the body, then the records
-  pointing here). The day, the tags and the version are in the note's panel, and nothing over the
-  text says them. The strip of buttons over a wide window's page (`NoteStrip`) keeps its row and is
-  seen only with the pointer or the keyboard on it, or while the panel is open. Enter, e, a
-  double click or the pencil
-  open the **writing screen** (the Milkdown editor under a title field that _is_
-  the body's leading `# heading`); Esc or the check come back. The writing
-  screen has no way into the note panel. The URL carries it
-  (`edit=1`), and what was just made opens there (`writeRoute`). A note chosen
-  from the list opens in the viewer. Frontmatter `view: mindmap` lays the map
-  alongside; `preview` stays in the file and now means nothing more than the
-  default. Everything per-note lives in the **note panel**
-  (`components/NotePanel.tsx`, `styles/note-panel.css`): 320px at the right
-  edge — the view switches, the tags (`components/TagEditor.tsx`: chips,
-  suggestions counted in core by `count_tags`, a body `#tag` has no ×), 詳細 (created
-  time editable, updated, surroundings),
-  revert / Codex にする / delete (the last two are a held press, `HoldButton.tsx`). The `…`
-  in the viewer's strip and ⌘. are the only ways in, and the body gives up 320px
-  while it is open. Open is the app's state (`shell.notePanelPinned`), not the
-  note's. Esc peels one layer: tag input → history; the settings tab
-  stays. On a phone it is a sheet that rises from the foot (the `…` beside the
-  pencil, or a push up on the foot's line)
-- **Codex** (`views/Workspace.tsx` with `kind="codex"`, route `/codex`): the
-  same view over `data/codex/`. The page does not say which of the two it is: the note
-  panel gets a second tab, **履歴** (`components/HistoryPanel.tsx` is its body,
-  topped by "9 か月で 4 回刻んだ"). The tab and ⌘⇧H open it; the panel always
-  opens on the first tab. The history tab _is_ compare mode
-  (`historyOpen`). 版を刻む is in the panel and the status details (commits **at once**,
-  no message — the toast summarises and offers undo, which deletes the file
-  just written).
-  Opening the history never replaces the body: it stays read and each
-  changed block gets a `+`/`−` and a 10% tint in the gutter
-  (`lib/diff-marks.ts` → `lib/line-marks-markdown.ts`; deleted lines are struck
-  through where they used to be). On a phone the history is the panel
-  screen's second tab and a compare bar sits under the body. Versions are
-  never committed automatically. A Note gets "Codex にする" in the same panel;
-  there is no way back
-- **Browse** (`views/Browse.tsx`, `lib/browse.ts`, ⌘F): kind / tag / period
-  chips with counts (240px) → the matching records, newest first → the one
-  selected, in full. **It has no text search** — typing to find something is
-  the search field's job. It reads every record once through core `browse_all` and counts the
-  facets in TS, because a facet's count is taken over the _other_ axes
-  (#279). A phone drops the preview column
-- **Search field** (`components/SearchField.tsx`, `lib/search-condition.ts`, ⌘K,
-  `/ 探す`, typing on Scrawl and Browse): hidden until called, floats over the route
-  inside `app-main` so an open note stays mounted, Esc gives the keys back. It
-  opens on the chips and the newest 20 records (`browse_all`), and any condition
-  lists on its own through core `search_records`, whose kind and period run before
-  the 100 cap. Tags are AND here, OR in Browse (ADR 0015). The only
-  thing a result does is open. Commands answer a bare word, above the records,
-  and the empty field lists the places (Scrawl · Note · Codex · 絞る · 設定);
-  Enter stays on the first record. A phone's empty field is every place and nothing else: the
-  chips and the records come with the first letter
-- **Command palette** (`?`): the key list, with in-memory commands + debounced
-  `search_all`
-- **Popovers close themselves** (`components/Popover.tsx`). There is no central
-  outside-click handler in `AppLayout`
-- **Motion**: transform and opacity, 120–350ms, one easing (`--app-ease`), and
-  two keyframes — `mm-rise` (menus, palette, pages, the restore button) and
-  `mm-pop` (a version just committed). `styles/motion.test.ts` reads every
-  stylesheet and names whatever drifts out, including the one animation kept
-  as an exception
+- **Status** (`lib/state-words.ts`, `components/SyncDetails.tsx`): no state is drawn while all is
+  well. A failed save or sync, or a key the bucket refuses, puts a red mark on the word at the
+  foot, its reason (`faultWords`) at the top of the places, and a toast (`syncAlertText`); a
+  phone's failed save is a line over the text too. Being offline or never set up is not a failure.
+  That row, or 同期 in Settings, opens the details
+- **Scrawl** (`views/Scrawl.tsx`): one column grouped by day, the day and the words alone. The
+  time, the place, the device and the actions (`components/ScrawlEntry.tsx`) come under a record
+  when it is pressed, one at a time (from the keyboard by a button that draws only its ring); 選択 among them starts the bulk delete. Records are
+  read-only. The one thing a record becomes is a Note (asked first), and a `[[ID]]` in it reads as
+  the title and raises the note it points to (`components/LinkPeek.tsx`), as in a note. Notes and
+  Codexes sit among the lines (`lib/scrawl-days.ts`) as their title and which of the two they are,
+  unless a pressed record already leads to them. A thumb on the right edge
+  (`components/ScrawlScrubber.tsx`) goes through the days, and is seen only while the list moves.
+  A `/` or a `#tag` being typed lists its rows over the field (`components/FieldRows.tsx`); the
+  `/` answers to row names only, so `/tmp` stays a record
+- **Note** (`views/Workspace.tsx`): opens in the **viewer** (`MarkdownPreview`): the title as a
+  heading and the body, and nothing else. Enter, e, a double click or 書く open the **writing
+  screen** (the Milkdown editor under a title field that _is_ the body's leading `# heading` and
+  wraps where it does, `components/TitleField.tsx`); Esc
+  or 完了 come back. The URL carries it (`edit=1`), and what was just made opens there
+  (`writeRoute`). Everything per-note is on the **note's sheet** (`components/NoteSheet.tsx`,
+  `lib/note-rows.ts`; … or ⌘., or a push up on the foot): the tags (`components/TagEditor.tsx`;
+  counted in core by `count_tags`, a body `#tag` has no ×), 詳細 (created time editable, updated,
+  surroundings), ここを指す記録, マップ, 紙だけ, 編集前に戻す, Codex にする and 削除 (the last two
+  are a held press, `HoldButton.tsx`). A row is there only while pressing it would do something.
+  Frontmatter `view: mindmap` lays the map alongside; `preview` stays in the file and means
+  nothing more than the default
+- **Codex** (the same view with `kind="codex"`, route `/codex`): its sheet also has 版を刻む
+  (commits **at once**, no message; the toast says what changed and offers undo, which deletes the
+  file just written) and 履歴 (⌘⇧H), a sheet of the versions. A version pressed there is
+  compared: the body stays, read-only, each changed block with a `+`/`−` and a 10% tint in the
+  gutter (`lib/diff-marks.ts` → `lib/line-marks-markdown.ts`), and the foot says 版 N と比較中 ·
+  戻す · やめる. Versions are never committed automatically, and there is no way back to a Note
+- **Templates** (`views/Templates.tsx`): the same page as a Note's, reached from Settings and from
+  テンプレートを管理 under テンプレートから作る
+- **Settings** (`views/Settings.tsx`, `views/settings/`): one word to a line and what it is set to
+  after it; each raises its sheet
+- **Motion**: transform and opacity, 120–350ms, one easing (`--app-ease`), and one keyframe,
+  `mm-rise`. `styles/motion.test.ts` reads every stylesheet and names whatever drifts out,
+  including the exceptions kept
 - **Language**: Japanese and English only, from one table (`lib/i18n.ts`).
   Every user-visible string goes through `t()`; the choice lives in Settings
 - There is **no Tasks mode**. Do not add one or reference it.
@@ -186,12 +143,11 @@ ready to record the moment it opens (widgets exist for exactly this).
 - Every **body write goes through core `update_note` with the revision the
   writer read**; a mismatch is refused (`Stale`), never resolved by overwriting
 - Every new Tauri command gets a handler in `frontend/dev/ipc-mock.js`
-- **Kobalte (`@kobalte/core`) is imported only from a lazy route chunk**
-  (`Workspace`, `Settings`). Its first component drags in ~27 KB gzip of shared
-  base; one import from `AppLayout` or any eager module puts that in the
-  startup bundle and roughly doubles it. Eager code uses the browser's own
-  (`<dialog>`) or its own few lines (`Popover.tsx`). Measure the gzipped
-  `assets/index-*.js` after `pnpm build` before adding anything there
+- **No component library.** What is called up is one sheet and its rows
+  (`FootSheet`, `PickRows`, `SheetField`), so a menu, a dialog or a select has nothing
+  left to do; Kobalte's first component alone cost ~27 KB gzip. Measure the
+  gzipped `assets/index-*.js` after `pnpm build` (37 KB on 2026-12-28) before
+  adding anything to what the app loads at startup
 - **The frontend is Solid 2**: a signal reads as its old value until the flush,
   and `onCleanup` must not write one. The rules that differ from Solid 1 are in
   the `ui-design` skill

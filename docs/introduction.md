@@ -93,10 +93,9 @@ never see the on-disk compression.
 ```mermaid
 flowchart TD
     App["App.tsx (Router)"]
-    Layout["AppLayout<br/>word at the foot, boards, search field, ring, palette, save and sync state"]
+    Layout["AppLayout<br/>word at the foot, the one sheet, search, save and sync state"]
     Scrawl["Scrawl (eager — launch view)"]
     Workspace["Workspace (lazy)<br/>serves /notes and /codex"]
-    Browse["Browse (lazy)"]
     Settings["Settings / Templates (lazy)"]
     Editor["MilkdownEditor + MarkdownToolbar (lazy)<br/>Milkdown / ProseMirror / Shiki"]
     Preview["MarkdownPreview<br/>markdown-it + Shiki + Mermaid"]
@@ -104,7 +103,6 @@ flowchart TD
     App --> Layout
     Layout --> Scrawl
     Layout --> Workspace
-    Layout --> Browse
     Layout --> Settings
     Workspace --> Preview
     Workspace -. "the writing screen<br/>(edit=1)" .-> Editor
@@ -113,9 +111,10 @@ flowchart TD
 One view serves both Markdown surfaces: `/codex` is `Workspace` with
 `kind="codex"`, reading a different directory. A note opens in the
 **viewer** (`MarkdownPreview`), and the editor mounts only on the **writing
-screen**, which Enter, `e`, a double click or the pencil opens and Esc leaves;
-the URL carries which one is showing (`edit=1`). A Codex whose history is
-open stays in the viewer, with diff marks in the gutter.
+screen**, which Enter, `e`, a double click or 書く (Write) at the foot opens
+and Esc leaves;
+the URL carries which one is showing (`edit=1`). A Codex being compared with
+one of its versions stays in the viewer, with diff marks in the margin.
 
 Scrawl is the launch view, so everything the editor drags in
 (Milkdown, ProseMirror, Shiki) is split out of the startup bundle and
@@ -168,7 +167,6 @@ the entry is already on disk.
 | [`core/src/domain/note/conflicts.rs`](../core/src/domain/note/conflicts.rs) | Legacy conflict copies, and an ID that ended up in both `notes/` and `codex/`, set aside under `conflicts/`                                                                      |
 | [`core/src/domain/codex/`](../core/src/domain/codex)                        | Codex versions: the rules in `version.rs` (version IDs, their order, the list row's mark, the `before restore` marker), then commit and its undo, compare, restore and promotion |
 | [`core/src/domain/search/field.rs`](../core/src/domain/search/field.rs)     | Substring search across Scrawl, notes and codex, for the search field                                                                                                            |
-| [`core/src/domain/browse.rs`](../core/src/domain/browse.rs)                 | Every record newest first, for Browse and the search field's first rows                                                                                                          |
 | [`core/src/domain/backlinks.rs`](../core/src/domain/backlinks.rs)           | The records that link a note by `[[ID]]`                                                                                                                                         |
 | [`core/src/domain/tags/`](../core/src/domain/tags)                          | The `#tag` rules (`tag.rs`, the pair of `frontend/src/lib/tags.ts`) and the count of records per tag (`usage.rs`)                                                                |
 | [`core/src/domain/sync/`](../core/src/domain/sync)                          | One sync over the change log (`log.rs`), catching up, merging, the connection and its key, local scan + hashing, conflict naming and the settings; see [sync.md](sync.md)        |

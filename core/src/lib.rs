@@ -13,7 +13,6 @@ pub use utils::error::{CoreError, SyncError, describe};
 pub use utils::frontmatter;
 
 pub use domain::backlinks::find_backlinks;
-pub use domain::browse::{browse_all, recent_records};
 pub use domain::codex::{
     BEFORE_RESTORE, DRAFT, Version, VersionStatus, commit_note_version, delete_note_version,
     diff_note_versions, list_note_versions, note_version_status, promote_note_to_codex,
@@ -43,7 +42,7 @@ pub use domain::scrawl::{
     entries_between, list_scrawl_dates, migrate_scrawl_dir, read_scrawl, read_scrawl_days,
     save_scrawl_entry,
 };
-pub use domain::search::{HitKind, SearchFilter, SearchHit, search_all, search_records};
+pub use domain::search::{HitKind, SearchFilter, SearchHit, search_records};
 pub use domain::tags::{TagUsage, count_tags};
 pub use domain::templates::{
     CreatedNote, TemplateDetail, TemplateSummary, TemplateToday, VarLocale,

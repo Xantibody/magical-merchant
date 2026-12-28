@@ -150,14 +150,8 @@ function token(name: string): string {
   return color;
 }
 
-/** What a ring can sit on: the page, a panel, a field, a chosen row. */
-const GROUNDS = [
-  "--app-surface",
-  "--app-surface-2",
-  "--app-sidebar",
-  "--app-input-bg",
-  "--app-accent-soft",
-];
+/** What a ring can sit on: the page, a code block, what is chosen. */
+const GROUNDS = ["--app-surface", "--app-surface-2", "--app-accent-soft"];
 
 const THEMES = ["light", "dark"];
 
@@ -184,11 +178,7 @@ function mount(html: string): HTMLElement {
 describe("the focus ring on screen", () => {
   beforeAll(async () => {
     await import("../index.css");
-    await import("./settings.css");
     await import("./workspace.css");
-    await import("./history.css");
-    await import("./browse.css");
-    await import("./note-panel.css");
   });
 
   afterEach(() => {
@@ -208,7 +198,7 @@ describe("the focus ring on screen", () => {
 
   it.each(THEMES)("rings a button in --app-focus, 2px out, in the %s theme", async (theme) => {
     document.documentElement.dataset.theme = theme;
-    const style = await tabTo(mount(`<button class="icon-button" data-target>x</button>`));
+    const style = await tabTo(mount(`<button class="foot-word" data-target>x</button>`));
 
     expect(style.outlineStyle).toBe("solid");
     expect(style.outlineWidth).toBe("2px");
@@ -216,30 +206,23 @@ describe("the focus ring on screen", () => {
     expect(style.outlineOffset).toBe("2px");
   });
 
-  it.each(["settings-input", "first-run-input"])(
-    "draws the same ring on the edge of a %s",
-    async (field) => {
-      const style = await tabTo(mount(`<input class="${field}" data-target>`));
+  // A field has no edge to ring: the caret in it is where the focus is
+  it.each(["sheet-field", "capture-input", "note-title-input"])(
+    "leaves a %s to its caret",
+    async (name) => {
+      const style = await tabTo(mount(`<input type="text" class="${name}" data-target>`));
 
-      expect(style.outlineStyle).toBe("solid");
-      expect(style.outlineWidth).toBe("2px");
-      expect(style.outlineColor).toBe(token("--app-focus"));
-      expect(style.outlineOffset).toBe("-2px");
-      expect(style.boxShadow).toBe("none");
+      expect([style.outlineStyle, style.boxShadow, style.caretColor]).toStrictEqual([
+        "none",
+        "none",
+        token("--app-text"),
+      ]);
     },
   );
 
   // A ring 2px out would spill onto the next row's fill, or be cut off by the column
-  it.each([
-    ["the note list", `<button class="list-row" data-target>a</button>`],
-    ["the history", `<button class="history-row" data-target>a</button>`],
-    ["the search results", `<button class="palette-row" data-target>a</button>`],
-    ["Browse's list", `<button class="browse-row" data-target>a</button>`],
-    ["Browse's facets", `<button class="browse-chip" data-target>a</button>`],
-    ["the settings menu", `<button class="settings-nav-row" data-target>a</button>`],
-    ["the note panel", `<button class="note-panel-row" data-target>a</button>`],
-  ])("draws the ring inside a row of %s", async (_place, html) => {
-    const style = await tabTo(mount(html));
+  it("draws the ring inside a row of the note list", async () => {
+    const style = await tabTo(mount(`<button class="list-row" data-target>a</button>`));
 
     expect(style.outlineColor).toBe(token("--app-focus"));
     expect(style.outlineOffset).toBe("-2px");
@@ -247,7 +230,7 @@ describe("the focus ring on screen", () => {
 
   // The ring answers the keyboard. A click already shows where it landed
   it("draws no ring where a click put the focus", async () => {
-    const button = mount(`<button class="icon-button" data-target>x</button>`);
+    const button = mount(`<button class="foot-word" data-target>x</button>`);
 
     await userEvent.click(button);
 

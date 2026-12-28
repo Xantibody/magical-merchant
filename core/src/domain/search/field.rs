@@ -89,13 +89,13 @@ pub(crate) const SNIPPET_CONTEXT: usize = 40;
 pub(crate) const MAX_HITS: usize = 100;
 
 /// Scan every Scrawl day and collect the entries that match needle (already lowercased)
-/// and carry every tag in `scope`. With an empty needle the text filters nothing out.
+/// and carry every tag in `scope`, newest day first, up to [`MAX_HITS`]. With an empty needle
+/// the text filters nothing out.
 pub(crate) fn scrawl_hits(
     base_dir: &Path,
     needle: &str,
     scope: &[String],
     filter: &SearchFilter,
-    limit: Option<usize>,
 ) -> Result<Vec<SearchHit>, CoreError> {
     let mut hits = Vec::new();
     if !filter.takes(HitKind::Scrawl) {
@@ -149,8 +149,7 @@ pub(crate) fn scrawl_hits(
                 match_len: excerpt.match_len,
             });
             // Dates are descending; later entries cannot displace these hits.
-            // Browsing needs every match to count its filter choices.
-            if limit.is_some_and(|limit| hits.len() >= limit) {
+            if hits.len() >= MAX_HITS {
                 return Ok(hits);
             }
         }
@@ -158,27 +157,18 @@ pub(crate) fn scrawl_hits(
     Ok(hits)
 }
 
-/// Search across Scrawl and Notes by case-insensitive substring match.
-/// Returns newest first.
+/// Search across Scrawl and Notes by case-insensitive substring match, narrowed by tag, kind
+/// and period. Returns newest first.
 ///
 /// Notes are read in full, as in `find_backlinks`. There is no index.
 ///
 /// `tags` is the scope. Only records carrying every given tag are candidates (a leading `#`
 /// and ASCII case are ignored). With an empty query but tags present, every record with
 /// those tags is returned: the state of having narrowed by a tag on screen becomes the
-/// entry to search as it is. With both empty, nothing is returned.
-pub fn search_all(
-    base_dir: &Path,
-    query: &str,
-    tags: &[String],
-) -> Result<Vec<SearchHit>, CoreError> {
-    search_records(base_dir, query, tags, &SearchFilter::default())
-}
-
-/// [`search_all`] narrowed further by kind and period, for the search field.
+/// entry to search as it is.
 ///
 /// Any one of the conditions is enough to list records, so a kind alone returns that kind,
-/// newest first. The cap applies after the filter.
+/// newest first, and with none of them nothing is returned. The cap applies after the filter.
 pub fn search_records(
     base_dir: &Path,
     query: &str,
@@ -195,7 +185,7 @@ pub fn search_records(
         return Ok(Vec::new());
     }
 
-    let mut hits = scrawl_hits(base_dir, &needle, &scope, filter, Some(MAX_HITS))?;
+    let mut hits = scrawl_hits(base_dir, &needle, &scope, filter)?;
 
     let mut tag_haystack = String::new();
     // The full text, not the list's preview (first 100 characters). The longer a note, the
@@ -266,6 +256,15 @@ mod tests {
 
     fn context() -> Context {
         Context::default()
+    }
+
+    /// The search with no kind and no period.
+    fn search_all(
+        base_dir: &Path,
+        query: &str,
+        tags: &[String],
+    ) -> Result<Vec<SearchHit>, CoreError> {
+        search_records(base_dir, query, tags, &SearchFilter::default())
     }
 
     /// A plain note for search to hit. Provenance is not searched, so none is declared.

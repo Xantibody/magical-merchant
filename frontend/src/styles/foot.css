@@ -1,18 +1,78 @@
-/* The foot of the screen: the one word that says where you are (FootLine.tsx), and what a surface
-   sets beside it. No box and no shadow: the tone says these are not the writing */
+/* The row at the foot of every screen, on either width: the word that says where you are
+   (FootLine.tsx) and, after it, the few words or the one field this screen is for. Everything
+   starts at the left edge and nothing is set at the right. No box, no mark and no shadow: the tone
+   says these are not the writing, and one line parts them from it.
+
+   A sheet raised from it (foot-sheet.css) ends on the same row, so "close" lands on the word that
+   called it */
+.foot-row {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-end;
+  gap: 20px;
+  min-height: 58px;
+  padding: 7px var(--gutter);
+  font-size: 15px;
+}
+
+/* It stands under the page rather than over it: the page ends where the line is */
+.foot-line {
+  flex: none;
+  /* Over an on-screen keyboard that leaves the page its height (lib/keyboard-inset.ts) */
+  margin-bottom: var(--keyboard-lift, 0px);
+  border-top: 1px solid var(--app-rule);
+  background: var(--app-surface);
+}
+
+/* The page alone keeps the row's height, so the text does not move, and drops its line */
+.foot-line--paper {
+  border-color: transparent;
+}
+
 .foot-word {
   display: flex;
   flex: none;
   align-items: center;
   gap: 8px;
+  min-width: 32px;
+  height: 44px;
   padding: 0;
   border: none;
   background: none;
   color: var(--app-text-muted);
   font: inherit;
-  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
+}
+
+/* Beside its name a word is quieter than the one it stands after */
+.foot-word--first {
+  font-weight: 600;
+}
+
+.foot-word:hover:not(:disabled) {
+  color: var(--app-text);
+}
+
+.foot-word:disabled {
+  cursor: default;
+}
+
+/* One of the words, but nothing happens to it when it is pressed */
+.foot-word--said {
+  pointer-events: none;
+}
+
+/* Said on the row, not pressed */
+.foot-said {
+  flex: 1;
+  min-width: 0;
+  align-self: center;
+  overflow: hidden;
+  color: var(--app-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .foot-fault {
@@ -22,216 +82,199 @@
   background: var(--app-danger);
 }
 
-/* ---------------- a wide window's ---------------- */
+/* What the surface on screen sets after the word: its field, or its own words */
+.foot-slot {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 20px;
+  min-width: 0;
+}
 
-/* The word stands under the titles of the list, on their left edge and in their tone, and a
-   list's + at the other end of the same row (workspace.css). No line over it: the list is one
-   column down to its foot, and the only line is the one beside it */
-@media (min-width: 768px) {
-  .foot-line {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    z-index: 25;
-    display: flex;
-    align-items: center;
-    height: var(--foot-h);
-    padding: 0 12px 0 28px;
-    /* What scrolls under it is out of sight there */
-    background: var(--app-surface);
+.foot-slot:empty {
+  display: none;
+}
+
+/* On a wide window the word that says where you are is all that is seen. What the open note can be
+   asked shows once the pointer or the keyboard comes to the row; a screen with neither to come
+   near with keeps it in sight */
+@media (min-width: 768px) and (hover: hover) {
+  .foot-near {
+    opacity: 0;
+    transition: opacity 180ms var(--app-ease);
   }
 
-  /* With a column over it, the row is the column's whole width, less the line */
-  :is(.browse, .settings) ~ .foot-line {
-    box-sizing: border-box;
-    width: calc(var(--list-w) - 1px);
-  }
-
-  .foot-word {
-    height: 36px;
-    font-size: 14px;
-  }
-
-  .foot-word:hover {
-    color: var(--app-text);
-  }
-
-  .foot-slot {
-    display: none;
-  }
-
-  /* The details stand where the board that led to them did */
-  .popover-anchor--sync {
-    top: auto;
-    bottom: 10px;
-    left: 10px;
+  .foot-line:hover .foot-near,
+  .foot-line:focus-within .foot-near {
+    opacity: 1;
   }
 }
 
-/* ---------------- a phone's ---------------- */
+/* A sheet is as wide as the list, and the rest of a longer row would show past its edge */
+@media (min-width: 768px) {
+  body:has(.foot-sheet-layer) .foot-line .foot-near {
+    opacity: 0;
+  }
+}
 
-/* Everything here is 48px high, so the word, the field and a page's buttons lie on one row, at the
-   same height on every screen. A line parts it from the page */
+/* A control that takes the finger for its own slide: the page must not scroll under it, or the
+   browser would take the stroke and cancel the press */
+.sheet-trigger {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The narrowest word is narrower than a finger. The rest is a box that paints nothing */
 @media (max-width: 767px) {
-  .foot-line {
-    position: absolute;
-    left: 0;
-    right: 0;
-    /* Over an on-screen keyboard that leaves the page its height (lib/keyboard-inset.ts) */
-    bottom: var(--keyboard-lift, 0px);
-    z-index: 25;
-    display: flex;
-    align-items: flex-end;
-    gap: 16px;
-    padding: 5px 20px 18px;
-    border-top: 1px solid var(--app-rule);
-    /* It hides the rows scrolled under it, so it takes their presses too: a row nobody sees
-       must not open */
-    background: var(--app-surface);
-  }
-
   .foot-word {
-    /* The shortest word is narrower than a finger */
-    min-width: 44px;
-    height: 48px;
-    font-size: 16px;
+    position: relative;
   }
 
-  .foot-slot {
-    display: flex;
-    flex: 1;
-    min-width: 0;
+  .foot-word::before {
+    content: "";
+    position: absolute;
+    inset: 0 min(0px, (100% - 44px) / 2);
   }
+}
 
-  /* ---------------- Scrawl's field ---------------- */
+/* ---------------- the field new lines are written in ---------------- */
 
-  .scrawl-dock {
-    display: flex;
-    flex: 1;
-    min-width: 0;
-  }
+/* The same row on Scrawl, on the line called over another page and in the window over another
+   app: the word, then the field. The question in it says that it is one; focused, the caret does */
+.capture-line {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 20px;
+  min-width: 0;
+}
 
-  /* The question in it says that it is a field. Focused, the caret does */
-  .scrawl-dock .capture-bar {
-    flex: 1;
-    min-width: 0;
-    min-height: 48px;
-    gap: 0;
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: none;
-  }
+.capture-bar {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 20px;
+  min-width: 0;
+}
 
-  /* 16px keeps a phone's browser from zooming into the field */
-  .scrawl-dock .capture-input {
-    font-size: 16px;
-  }
+.capture-input,
+.search-input {
+  flex: 1;
+  box-sizing: border-box;
+  /* normalize gives a textarea two lines of height, and field-sizing a width of its placeholder */
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 0;
+  border: none;
+  outline: none;
+  resize: none;
+  background: none;
+  color: var(--app-text);
+  font: inherit;
+  /* A phone's browser zooms into any field smaller than this */
+  font-size: 16px;
+  line-height: 24px;
+  /* Grows with the text and scrolls past five lines (MAX_ROWS in CaptureBar.tsx). normalize
+     already gives every textarea field-sizing; it is spelled out here because CaptureBar
+     stops measuring the field wherever the browser has it */
+  field-sizing: content;
+  max-height: calc(5lh + 20px);
+}
 
-  /* The caret is the focus mark of a field with no edge to draw a ring on */
-  .scrawl-dock .capture-input:focus-visible {
-    outline: none;
-  }
+/* The browser's own frame and its clear button, which would be a mark at the right edge */
+.search-input {
+  appearance: none;
+}
 
-  .scrawl-dock .capture-send {
-    width: 44px;
-    height: 48px;
-    margin-right: -10px;
-    border-radius: 0;
-    background: none;
-    color: var(--app-text);
-  }
+.search-input::-webkit-search-cancel-button {
+  display: none;
+}
 
-  /* There is nothing to send yet */
-  .scrawl-dock .capture-send:disabled {
-    visibility: hidden;
-  }
+/* The question stays one line even where the field is narrow: wrapped, it would make the resting
+   field two lines tall */
+.capture-input::placeholder,
+.search-input::placeholder {
+  color: var(--app-text-faint);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-  /* The keyboard is under the line, so the completion opens above it */
-  .scrawl-dock .capture-bar .tag-suggest {
-    bottom: calc(100% + 13px);
-  }
+/* With a line to send, "record" stands where the place's name was. Both are as wide, so the first
+   letter typed does not move the field */
+.foot-row:has(.capture-input) :is(.foot-place, .capture-send) {
+  min-width: 64px;
+}
 
-  /* ---------------- the places, and the search ---------------- */
+.foot-row:has(.capture-send) .foot-place {
+  display: none;
+}
 
-  /* The same line, asked. The word is where it was and now closes; the places rise from it, the
-     ones gone to most nearest the thumb */
-  .search-head {
-    padding: 5px 20px 18px;
-    border-top: 1px solid var(--app-rule);
-  }
+/* ---------------- the window over another app ---------------- */
 
-  .search-input-row {
-    min-height: 48px;
-    gap: 16px;
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: none;
-  }
+/* The same line and nothing else, on a page that is otherwise seen through. It floats over
+   someone else's window, so here alone it has a ground and an edge of its own */
+html.capture-page,
+html.capture-page body {
+  background: transparent;
+}
 
-  .search-input {
-    padding: 0;
-  }
+html.capture-page #root {
+  padding: 10px 14px;
+}
 
-  /* The axes of the search, told as the places are: the one in force is the bright word */
-  .search-chips {
-    gap: 0 24px;
-  }
+:is(html.capture-page, .capture-stand-in-window) .capture-line {
+  position: relative;
+  box-sizing: border-box;
+  padding: 7px var(--gutter);
+  border-radius: 14px;
+  background: var(--app-surface);
+  box-shadow: var(--shadow-pop);
+}
 
-  .search-chip-group {
-    gap: 0 20px;
-  }
+:is(html.capture-page, .capture-stand-in-window) .capture-line:has(.capture-send) .foot-place {
+  display: none;
+}
 
-  .search-chip {
-    min-width: 44px;
-    min-height: 44px;
-    padding: 0;
-    font-size: 14px;
-    text-align: start;
-  }
+/* The harness's stand-in for it: the page dims as another app would sit under the window,
+   and a label says what this stands in for */
+.capture-stand-in {
+  position: fixed;
+  inset: 0;
+  z-index: 160;
+}
 
-  .search-chip[aria-pressed="true"] {
-    background: none;
-    font-weight: 700;
-  }
+.capture-stand-in-scrim {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: none;
+  background: var(--app-scrim);
+  cursor: default;
+}
 
-  .search-column {
-    padding-inline: 20px;
-  }
+.capture-stand-in-label {
+  position: absolute;
+  top: calc(var(--safe-top) + 18px);
+  left: 0;
+  right: 0;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--app-toast-bg);
+  color: var(--app-toast-text);
+  font-size: 12px;
+}
 
-  .search .palette-row {
-    min-height: 48px;
-    padding: 8px 0;
-    border-radius: 0;
-    font-size: 16px;
-  }
-
-  .search .palette-row--place {
-    font-size: 17px;
-  }
-
-  .search .palette-row[aria-current="page"] {
-    font-weight: 700;
-  }
-
-  /* Under a word being typed, something to do is told from what was found by its tone */
-  .search .palette-row--action:not(.palette-row--place) {
-    color: var(--app-text-muted);
-  }
-
-  .search .palette-row--fault {
-    color: var(--app-danger);
-  }
-
-  /* ---------------- the popovers called from here ---------------- */
-
-  /* What called them was a row that has gone, so they stand over the word that led to it */
-  .popover-anchor--sync,
-  .popover-anchor--calendar {
-    top: auto;
-    right: auto;
-    bottom: 88px;
-    left: 12px;
-  }
+.capture-stand-in-window {
+  position: absolute;
+  top: 26%;
+  left: 0;
+  right: 0;
+  width: min(640px, calc(100% - 32px));
+  margin: 0 auto;
+  animation: mm-rise 180ms var(--app-ease);
 }

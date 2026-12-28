@@ -48,7 +48,7 @@ describe("createHints", () => {
     });
   });
 
-  // Someone who typed ⌘N wants to make a note, not to read the boards
+  // Someone who typed ⌘N wants to make a note, not to read the keys
   it("gives up as soon as the held modifier turns into a shortcut", () => {
     withHints(true, (hints) => {
       hints.keyDown(press("Meta"));
@@ -73,7 +73,7 @@ describe("createHints", () => {
   });
 
   // In some environments holding the modifier delivers keydown over and over. Restarting
-  // the count each time means the boards never appear however long it is held
+  // the count each time means the keys never appear however long it is held
   it("does not restart the wait on a repeated keydown", () => {
     withHints(true, (hints) => {
       hints.keyDown(press("Meta"));
@@ -87,7 +87,7 @@ describe("createHints", () => {
     });
   });
 
-  // A row pressed on a board does its work and takes the board down with ⌘ still held. The
+  // A shortcut pressed while the keys show takes them down with ⌘ still held. The
   // keydowns still arriving are the same hold, not a new question
   it("does not come back for the rest of a hold it was taken down in", () => {
     withHints(true, (hints) => {

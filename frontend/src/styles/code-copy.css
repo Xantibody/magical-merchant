@@ -1,0 +1,42 @@
+/* The word that copies a code block, one and the same in the viewer and in the editor
+   (code-block-view-plugin.ts). It is there while the pointer is on the block and takes no height,
+   so the page is as long read as written (#168). A screen with no pointer has it on the block
+   that is being written in: a press on code in the viewer leads there */
+.code-copy {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--radius-2);
+  /* The block's own ground: the end of a long line passes under it */
+  background: var(--app-surface-2);
+  color: var(--app-text-muted);
+  /* It sits inside pre, and it is not code */
+  font-family: var(--font-sans);
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0;
+  /* Left transparent, it would swallow clicks meant for the code */
+  pointer-events: none;
+  transition: opacity 150ms var(--app-ease);
+}
+
+.code-copy:hover {
+  color: var(--app-text);
+}
+
+pre:hover > .code-copy,
+.code-copy:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .code-block-view.is-active .code-copy {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

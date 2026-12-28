@@ -2,7 +2,6 @@
 //! and the widget. Only operation files call `services`; rule files take plain values.
 
 pub mod backlinks;
-pub mod browse;
 pub mod codex;
 pub mod data;
 pub mod device;

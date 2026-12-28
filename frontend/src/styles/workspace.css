@@ -6,23 +6,20 @@
   position: relative;
 }
 
-/* The controls around a note are not text to take away. The viewer's select-all is the
+/* The titles around a note are not text to take away. The viewer's select-all is the
    page's own (⌘A, Android's "Select all"), and with these left out it highlights and
    copies only the note: its title and its body.
    AIDEV-NOTE: the viewer's ⌘A is not answered with a script-made range from the title to
    the body. In Chromium such a range is cut short at the first of these it crosses, so only
    the title came out; the page's own select-all skips them instead */
-.list-pane,
-.note-strip,
-.backlinks {
+.list-pane {
   user-select: none;
 }
 
 /* ---------------- list pane ---------------- */
 
-/* The titles under the months they were made in, and nothing else. A wide window stands it beside
-   the page (palm.css has the line between them), unless the grip on that line has tucked it away.
-   Seeing the list is how you know where you are */
+/* The titles under the months they were made in, and nothing else. A phone's page of its own; on a
+   wide window it is called over the note (foot-sheet.css) and goes once one is chosen */
 .list-pane {
   background: var(--app-surface);
   flex-shrink: 0;
@@ -32,45 +29,16 @@
   min-height: 0;
 }
 
-/* The row the word at the foot stands on (foot.css), with the list's + at its other end */
-.list-pane-foot {
-  /* Over the word's own row, which lies across it */
-  z-index: 26;
-  display: flex;
-  flex: none;
-  align-items: center;
-  align-self: flex-end;
-  height: var(--foot-h);
-  padding-right: 18px;
-}
-
-/* A mark and no words: it is the only thing in the list that is not a title */
-.new-note {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  padding: 0;
-  border: none;
-  border-radius: var(--radius-2);
-  background: none;
-  color: var(--app-text-muted);
-  cursor: pointer;
-}
-
-.new-note:hover {
-  color: var(--app-text);
-}
-
 .list-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  padding-bottom: 24px;
 }
 
 /* A month is a name over its titles, no louder than they are */
 .list-group-label {
-  padding: 16px 28px 0;
+  padding: 16px var(--gutter) 0;
   font-size: 12px;
   line-height: 24px;
   color: var(--app-text-muted);
@@ -80,6 +48,11 @@
   padding-top: 34px;
 }
 
+/* The templates stand under no month, so the first name is where a list's first month is */
+.list-scroll > .list-row:first-child {
+  margin-top: 28px;
+}
+
 /* A row is one title, from edge to edge of the column: no box shows where a row ends */
 .list-row {
   display: flex;
@@ -87,7 +60,7 @@
   gap: 8px;
   width: 100%;
   min-height: 34px;
-  padding: 0 28px;
+  padding: 0 var(--gutter);
   text-align: start;
   background: none;
   border: none;
@@ -112,6 +85,13 @@
   white-space: nowrap;
 }
 
+/* What belongs to the name follows it, a step quieter: an edit not saved yet */
+.list-row-aside {
+  margin-left: 10px;
+  color: var(--app-text-muted);
+  font-weight: 400;
+}
+
 /* Beside its page, the open one is told by its words, which are as bright as the page they
    belong to. The others wait a step back */
 @media (min-width: 768px) {
@@ -132,20 +112,13 @@
 .notes-empty {
   display: flex;
   flex-direction: column;
-  align-items: center;
   gap: 4px;
-  padding: 48px 20px;
-  text-align: center;
-}
-
-.notes-empty .icon {
-  color: var(--app-text-faint);
+  padding: 34px var(--gutter) 0;
 }
 
 .notes-empty-title {
-  margin: 8px 0 0;
+  margin: 0;
   font-size: 15px;
-  font-weight: 600;
   color: var(--app-text-muted);
 }
 
@@ -164,15 +137,9 @@
   min-width: 0;
   min-height: 0;
   position: relative;
-  /* What stands to the right of the body column: the open panel and the map. The head
-     row lines up with the body column in what remains after these widths */
-  --panel-w: 0px;
+  /* What stands to the right of the body column: the map. The head row lines up with the
+     body column in what remains after its width */
   --map-w: 0px;
-}
-
-/* Open, the panel takes its width from the body */
-.detail-pane--panel {
-  --panel-w: 320px;
 }
 
 .detail-pane--map {
@@ -186,35 +153,22 @@
    Cutting the width with max-width and using margin auto would drift off the body
    column's left edge */
 .detail-head {
-  --col-room: calc(100% - var(--panel-w) - var(--map-w) - 696px);
-  --col-free: calc(100% - var(--map-w) - 696px);
-  --col-left: max(0px, min(var(--col-free) / 2, var(--col-room)));
+  --col-left: max(0px, (100% - var(--map-w) - 2 * var(--gutter) - var(--page-w)) / 2);
   position: relative;
   flex: 0 0 auto;
-  width: calc(100% - var(--panel-w));
-  padding: 28px var(--head-right, max(28px, calc(var(--col-room) + 28px - var(--col-left)))) 0
-    calc(28px + var(--col-left));
-  /* Same 220ms as the panel, tightening to the width the panel opens up. Width and
-     padding are what move because a transform cannot re-wrap the title and the
-     record inside */
-  transition:
-    width 220ms var(--app-ease),
-    padding 220ms var(--app-ease);
+  padding: 90px var(--head-right, calc(var(--gutter) + var(--col-left))) 0
+    calc(var(--gutter) + var(--col-left));
+  /* The padding is what moves as the map comes, because a transform cannot re-wrap the title */
+  transition: padding 220ms var(--app-ease);
 }
 
 .detail-pane--map .detail-head {
   --head-right: 28px;
 }
 
+/* The field and the same words under it, one box: the words give it its height */
 .detail-title-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-
-/* The back-to-list button only means something in the one-pane mobile layout */
-.detail-back {
-  display: none;
+  display: grid;
 }
 
 /* A phone's failed save, the one state its note says over the words */
@@ -224,105 +178,55 @@
   color: var(--app-danger);
 }
 
-.detail-save-status {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 4px;
-}
-
-.detail-action-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: var(--app-input-bg);
-  color: var(--app-text-muted);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-/* The one visible way into the panel. The sidebar glyph is mirrored so its pane sits on
-   the right, where the panel opens. Pressed in while docked */
-.note-panel-toggle {
-  flex-shrink: 0;
-  margin: -2px -6px 0 0;
-  padding: 6px;
-  color: var(--app-text-muted);
-}
-
-/* The strip over the page (ADR 0003). The viewer: map · write · tidy. The writing
-   screen: done · tidy. It narrows with the docked panel like the head row does */
-.note-strip {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  box-sizing: border-box;
-  flex: 0 0 auto;
-  width: calc(100% - var(--panel-w));
-  height: 52px;
-  padding: 0 16px;
-  transition: width 220ms var(--app-ease);
-}
-
-.note-strip-fill {
-  flex: 1;
-}
-
-.note-strip .icon-button {
-  padding: 6px;
-  color: var(--app-text-muted);
-}
-
-.note-strip .icon-button:hover,
-.note-strip .icon-button[aria-pressed="true"] {
-  background: var(--app-surface-2);
-  color: var(--app-text);
-}
-
-.note-strip .icon-button:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
 /* The viewer's title: the same heading the field writes, read rather than typed */
-.note-title-view {
-  margin: 10px 0 0;
+.note-title-view,
+.note-title-input,
+.detail-title-row::after {
+  margin: 0;
   color: var(--app-text);
   font-size: 30px;
   font-weight: 700;
   line-height: 1.35;
   letter-spacing: -0.01em;
+}
+
+/* normalize balances a heading's lines, which a field does not: they would break elsewhere */
+.note-title-view {
+  overflow-wrap: anywhere;
+  text-wrap: wrap;
+}
+
+/* The title is the H1 at the head of the body. No frame, so it reads as large words
+   continuing into the body. It sits outside the scrolling body, so even in a long note what
+   the note is about never disappears; past four lines it scrolls, and the body keeps its room */
+.note-title-input,
+.detail-title-row::after {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  max-height: calc(4lh + 2 * var(--title-pad, 0px));
+  padding: var(--title-pad, 0px) 0;
+  border: none;
+  font-family: inherit;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.note-panel-toggle:hover {
-  background: var(--app-surface-2);
-  color: var(--app-text);
-}
-
-.note-panel-toggle[aria-expanded="true"] {
-  background: var(--app-accent-soft);
-  color: var(--app-text);
-}
-
-/* The title is the H1 at the head of the body. No frame, so it reads as one large
-   line continuing into the body. It sits outside the scrolling body, so even in a
-   long note what the note is about never disappears */
 .note-title-input {
-  flex: 1;
-  min-width: 0;
-  padding: 0;
-  border: none;
+  height: 100%;
+  field-sizing: fixed;
+  resize: none;
   background: none;
-  color: var(--app-text);
-  font-family: inherit;
-  font-size: 21px;
-  font-weight: 600;
-  line-height: 1.4;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+/* The space after it stands for the line of an empty title */
+.detail-title-row::after {
+  content: attr(data-title) " ";
+  visibility: hidden;
+  overflow: hidden;
 }
 
 .note-title-input::placeholder {
@@ -334,45 +238,25 @@
   outline: none;
 }
 
-/* The body and the map sit side by side. With the map closed only the body stretches.
-   The history panel's share is left free by width: the panel stands the full height of the pane */
+/* The body and the map sit side by side. With the map closed only the body stretches */
 .detail-panes {
   flex: 1;
   display: flex;
   min-height: 0;
   min-width: 0;
-  width: calc(100% - var(--panel-w));
-  transition: width 220ms var(--app-ease);
 }
 
-/* The 640px column rests centred while nothing is docked. A docked panel's 320px comes
-   out of the margin to the right of the column first; the column moves left only once
-   that margin is gone, and then only as far as keeps it 28px short of the panel.
-   --col-room is the slack beside the column now, --col-free the slack it had undocked.
-   Percentages here are of .detail-panes, whose width is the pane's less the panel, so
-   the undocked slack adds it back.
-   AIDEV-NOTE: not re-centred in the remaining width. Centring moves the text under
-   the reader's eye by half the panel (160px) every time the panel docks or the history
-   opens, which is the jump this replaced */
+/* The column rests in the middle of what the map leaves it. What is called up lies over it,
+   so nothing else ever moves the text under the reader's eye */
 .detail-body {
-  --col-room: calc(100% - var(--map-w) - 696px);
-  --col-free: calc(var(--col-room) + var(--panel-w));
-  --col-left: max(0px, min(var(--col-free) / 2, var(--col-room)));
+  --col-left: max(0px, (100% - var(--map-w) - 2 * var(--gutter) - var(--page-w)) / 2);
   flex: 1;
   min-width: 0;
   overflow-y: auto;
-  padding: 20px max(28px, calc(var(--col-room) + 28px - var(--col-left))) 40px
-    calc(28px + var(--col-left));
+  padding: 32px calc(var(--gutter) + var(--col-left)) 40px;
   font-size: 15px;
   line-height: 1.8;
-  /* Moves with the panes' width, over the panel's 220ms */
   transition: padding 220ms var(--app-ease);
-}
-
-/* In the viewer the page starts further down than where you write: the title and its date
-   line are a block of their own */
-.detail-head:has(.note-title-view) + .detail-panes .detail-body {
-  padding-top: 32px;
 }
 
 /* Sits to the right without pushing the body aside. Fold it and the body returns to its original width */
@@ -399,11 +283,9 @@
     --map-w: 0px;
   }
 
-  /* Nothing stands beside the body any more, so the head is centred over the map again,
-     docked or not: there is no body column to hold still */
+  /* Nothing stands beside the body any more, so the head keeps the column on its right too */
   .detail-pane--map .detail-head {
     --head-right: initial;
-    --col-left: max(0px, var(--col-room) / 2);
   }
 }
 
@@ -418,25 +300,8 @@
 }
 
 .detail-body > * {
-  max-width: 640px;
+  max-width: var(--page-w);
   margin-inline: auto;
-}
-
-.detail-empty {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--app-text-muted);
-  font-size: var(--font-size-0);
-}
-
-/* Under 1100px the list (300) and the docked panel (320) leave the body too little. While the
-   panel is docked the list steps aside; closing the panel brings it straight back */
-@media (min-width: 768px) and (max-width: 1099px) {
-  .workspace:has(.detail-pane--panel) .list-pane {
-    display: none;
-  }
 }
 
 /* ---------------- mobile: one pane at a time ---------------- */
@@ -448,29 +313,16 @@
 
   .list-pane {
     width: 100%;
-    /* Unless it fills the remaining height, the capture bar floats in mid-air */
     flex: 1;
   }
 
-  /* A phone's + is on the line at the foot (.compose-fab) */
-  .list-pane-foot {
-    display: none;
-  }
-
-  /* So the last row can scroll clear of the line at the foot */
-  .list-scroll {
-    padding-bottom: 96px;
-  }
-
-  /* Capture works while looking at the list too. Keep only the capture bar and fold the detail */
+  /* The list alone: the detail folds */
   .detail-pane {
     flex: 0 0 auto;
   }
 
-  .note-strip,
   .detail-head,
-  .detail-panes,
-  .detail-empty {
+  .detail-panes {
     display: none;
   }
 
@@ -495,16 +347,19 @@
     display: flex;
   }
 
-  /* A height a finger can press. The text also goes up to about the body's size */
+  /* A height a finger can press, at the body's size. The page's own ground on its face, so what
+     stands behind a row does not show through it */
   .list-row {
-    padding: 12px;
-    min-height: 44px;
-    margin: 0 8px;
-    width: calc(100% - 16px);
+    height: 47px;
+    background: var(--app-surface);
   }
 
   .list-row-title {
-    font-size: 15px;
+    font-size: 16px;
+  }
+
+  .list-scroll > .list-row:first-child {
+    margin-top: 22px;
   }
 
   /* A month, as quiet as Scrawl's days. It scrolls away with its titles: stuck to the top it
@@ -553,7 +408,8 @@
 
   /* Read and written at one size, so the title does not shrink under the pencil */
   .note-title-view,
-  .note-title-input {
+  .note-title-input,
+  .detail-title-row::after {
     margin: 0;
     font-size: 28px;
     font-weight: 700;
@@ -561,8 +417,8 @@
     letter-spacing: 0;
   }
 
-  .note-title-input {
-    min-height: 44px;
+  .detail-title-row {
+    --title-pad: 3.1px;
   }
 }
 
@@ -589,136 +445,18 @@
   --markmap-code-color: var(--app-text);
 }
 
-/* ---- backlinks (records that point at this note) ---- */
-
-/* Folded at the end of the body. Not a different enough topic to deserve a rule line */
-.backlinks {
-  margin-top: 56px;
-}
-
-.backlinks-summary {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 400;
-  color: var(--app-text-muted);
-}
-
-.backlinks-list {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-top: 4px;
-}
-
-.backlink-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border: none;
-  border-radius: var(--radius-2);
-  background: none;
-  color: var(--app-text-muted);
-  font-family: inherit;
-  font-size: 13px;
-  text-align: start;
-  cursor: pointer;
-}
-
-.backlink-row:hover {
-  background: var(--app-surface-2);
-  color: var(--app-text);
-}
-
-.kind-dot--filled + .backlink-title {
-  font-weight: 600;
-}
-
-.backlink-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.backlink-date {
-  margin-left: auto;
-  flex-shrink: 0;
-  font-size: 12px;
-  color: var(--app-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
 /* ---------------- the palm's parts of a note ---------------- */
 
-/* What the strip offers is on the board ⌘ calls (KeyPanel.tsx), so over a page being read it is
-   an empty row until the pointer or the keyboard comes to it. It stays while the note panel is
-   open, whose way back is its last button, and on a screen with no pointer to come near with */
-@media (min-width: 768px) and (hover: hover) {
-  .note-strip {
-    opacity: 0;
-    transition:
-      width 220ms var(--app-ease),
-      opacity 200ms var(--app-ease);
-  }
-
-  .note-strip:hover,
-  .note-strip:focus-within,
-  .note-strip:has(.note-panel-toggle[aria-expanded="true"]) {
-    opacity: 1;
-  }
-}
-
-/* A phone's reading hand (63): the sheet's button and the pencil, low on the right on the line
-   that says where you are (foot.css), in the same tone */
-.palm-actions {
-  display: none;
-}
-
 @media (max-width: 767px) {
-  /* Reading, the foot holds the way back, the sheet and the pencil, so a phone's strip has
-     nothing left to carry: the map and the panel are in the sheet, writing is the pencil.
-     Writing, "done" is in the writing bar (markdown-toolbar.css) */
-  .workspace--detail .note-strip {
-    display: none;
-  }
-
   /* Read on a phone, the head is the top of the scrolling page (Workspace's headInBody) */
   .detail-body > .detail-head {
     padding: 0 0 20px;
   }
-
-  .palm-actions {
-    position: absolute;
-    right: 8px;
-    bottom: 18px;
-    z-index: 26;
-    display: flex;
-    align-items: center;
-  }
-
-  .palm-actions .compose-fab {
-    position: static;
-  }
-
-  .palm-action-more {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 48px;
-    height: 48px;
-    padding: 0;
-    border: none;
-    border-radius: 8px;
-    background: none;
-    color: var(--app-text-muted);
-    cursor: pointer;
-  }
 }
 
 @media (max-width: 767px) {
-  /* The note's last lines scroll clear of the line at the foot */
   .workspace--detail .detail-body {
-    padding-bottom: 96px;
+    padding-bottom: 24px;
   }
 
   /* The page to be read under the one being written, while writing slides away (61) */
@@ -736,91 +474,34 @@
     padding-bottom: 20px;
   }
 
-  /* The title alone, from edge to edge of the text: no box shows where a row ends */
-  .list-swipe .list-row {
-    margin: 0;
-    width: 100%;
-    height: 47px;
-    padding: 0 20px;
-    border-radius: 0;
-  }
-
-  .list-swipe .list-row-title {
-    font-size: 16px;
-  }
-
   .list-swipe .swipe-actions {
     align-items: center;
   }
 }
 
-/* ---------------- a linked note lifted over this one (88) ---------------- */
+/* ---------------- a linked note raised over this one (88) ---------------- */
 
-/* A wide window lays the linked note where the note panel lies, the full height of the page's
-   right edge, and the body yields that room (`detail-pane--panel`): nothing being read is under
-   it. Over the panel when that is open too, since the note just lifted is what was asked for */
-.link-peek-card {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 55;
-  display: flex;
-  flex-direction: column;
+/* The column its text will have when it is opened, on the sheet every called-up thing is on */
+.note-peek {
   box-sizing: border-box;
-  width: 320px;
-  border-left: 1px solid var(--app-rule);
-  background: var(--app-surface);
-  overflow: hidden;
-  animation: mm-rise 180ms var(--app-ease);
+  width: 100%;
+  max-width: var(--page-w);
+  max-height: 60dvh;
+  margin: 0 auto;
+  padding: 14px 0 24px;
 }
 
-.link-peek-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 12px 8px 20px;
-}
-
-.link-peek-title {
-  flex: 1;
-  min-width: 0;
-  font-size: 16px;
+.note-peek-title {
+  margin: 0 0 14px;
+  font-size: 20px;
   font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 30px;
 }
 
-.link-peek-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.link-peek-body {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0 20px 20px;
-  font-size: 14px;
-  line-height: 1.75;
-}
-
-.link-peek-missing {
+.note-peek-tags {
+  max-width: none;
+  margin: -14px 0 14px;
   color: var(--app-text-muted);
-}
-
-.link-peek-sheet .link-peek-body {
-  font-size: 15px;
-}
-
-/* A phone's list is a page like Scrawl's: the page's own ground, so it runs into the veil above
-   it without an edge (58). The rows take that ground on their face, so nothing behind shows */
-@media (max-width: 767px) {
-  .list-pane,
-  .list-group-label,
-  .list-swipe .list-row {
-    background: var(--app-surface);
-  }
+  font-size: 14px;
+  line-height: 30px;
 }

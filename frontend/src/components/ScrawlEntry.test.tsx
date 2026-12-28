@@ -1,4 +1,5 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render, cleanup, waitFor, fireEvent, screen } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
@@ -12,7 +13,9 @@ function at(latitude: number, longitude: number): DeviceContext {
   return { os: "macos", arch: "aarch64", location: { latitude, longitude } };
 }
 
-/** One record written at `context`, drawn the way Scrawl draws it. */
+const NO_TITLES = new Map<string, string>();
+
+/** One record written at `context`, pressed. */
 function renderEntry(context: DeviceContext): HTMLElement {
   const [item] = toScrawlItems("2026-11-08", [`- [09:00:00] walk ${JSON.stringify(context)}`]);
   const { container } = render(() => (
@@ -21,12 +24,15 @@ function renderEntry(context: DeviceContext): HTMLElement {
       notes={[]}
       selecting={false}
       selected={false}
-      open={false}
+      open
       onOpenChange={vi.fn<(open: boolean) => void>()}
       onToggle={vi.fn<() => void>()}
+      onSelect={vi.fn<() => void>()}
       onPromote={vi.fn<() => void>()}
       onCopy={vi.fn<() => void>()}
       onDelete={vi.fn<() => Promise<void>>().mockResolvedValue()}
+      noteTitles={NO_TITLES}
+      onOpenLink={vi.fn<() => void>()}
       onOpenNote={vi.fn<() => void>()}
       onUnlinkNote={vi.fn<() => void>()}
     />
@@ -45,82 +51,50 @@ function answerPlaces(name: string): void {
   });
 }
 
-const metaParts = (container: HTMLElement): Element[] => [
-  ...container.querySelectorAll(".entry-meta-part"),
-];
+/** What was kept with the record, said over its actions. */
+const keptWith = (container: HTMLElement): string | null | undefined =>
+  container.querySelector(".entry-kept")?.textContent;
 
-describe("ScrawlEntry › meta row", () => {
+describe("ScrawlEntry › the place it was written at", () => {
   afterEach(() => {
     cleanup();
     clearMocks();
   });
 
-  // Every place lookup swaps the whole table of names, and a page of entries written with a
-  // location would each redraw their row and its icons for a name that is someone else's
-  it("leaves its row alone when another record's place resolves", async () => {
-    const container = renderEntry(at(12.3456, 65.4321));
-    const before = metaParts(container);
-    answerPlaces("elsewhere");
-
-    await places.load([at(-1.2345, -4.5678)]);
-
-    const after = metaParts(container);
-    expect(after).toHaveLength(before.length);
-    for (const [index, part] of after.entries()) {
-      expect(part).toBe(before[index]);
-    }
-  });
-
-  it("names its own place once it resolves", async () => {
+  it("says the coordinate until its own place resolves, and no other record's name", async () => {
     const container = renderEntry(at(23.4567, 76.5432));
-    answerPlaces("Harbour");
+    answerPlaces("Elsewhere");
+    await places.load([at(-1.2345, -4.5678)]);
+    expect(keptWith(container)).toBe("09:00 · 23.4567, 76.5432 · macos");
 
+    answerPlaces("Harbour");
     await places.load([at(23.4567, 76.5432)]);
 
-    await waitFor(() =>
-      expect(container.querySelector(".entry-meta")?.textContent).toContain("Harbour"),
-    );
+    await waitFor(() => expect(keptWith(container)).toBe("09:00 · Harbour · macos"));
   });
 });
 
-/** A record written on a phone with everything recorded, drawn openable. */
-function renderOpenable(onDelete = vi.fn<() => Promise<void>>().mockResolvedValue()): HTMLElement {
-  const context: DeviceContext = {
-    os: "android",
-    arch: "aarch64",
-    os_version: "15",
-    network_type: "Mobile",
-    battery: 49,
-    s: "widget",
-  };
-  const [item] = toScrawlItems("2026-11-08", [`- [09:00:00] walk ${JSON.stringify(context)}`]);
-  const [open, setOpen] = createSignal(false);
-  const { container } = render(() => (
-    <ScrawlEntry
-      item={item}
-      notes={[]}
-      selecting={false}
-      selected={false}
-      open={open()}
-      onOpenChange={setOpen}
-      onToggle={vi.fn<() => void>()}
-      onPromote={vi.fn<() => void>()}
-      onCopy={vi.fn<() => void>()}
-      onDelete={onDelete}
-      onOpenNote={vi.fn<() => void>()}
-      onUnlinkNote={vi.fn<() => void>()}
-    />
-  ));
-  return container;
+const PLAN = "20260813_083000.md";
+
+interface Openable {
+  text?: string;
+  onDelete?: () => Promise<void>;
+  onTakeBack?: () => void;
 }
 
-/** The same record as a phone draws it, with a Note grown from it, beside what the tap says. */
-function renderQuiet(taking?: () => void): {
+interface Opened {
   container: HTMLElement;
   onSelect: ReturnType<typeof vi.fn<() => void>>;
-} {
+  onOpenNote: ReturnType<typeof vi.fn<(note: NoteItem) => void>>;
+  onOpenLink: ReturnType<typeof vi.fn<(filename: string) => void>>;
+  onUnlinkNote: ReturnType<typeof vi.fn<(note: NoteItem) => void>>;
+}
+
+/** A record written on a phone, with a Note grown from it, that a tap opens. */
+function renderOpenable(given: Openable = {}): Opened {
   const context: DeviceContext = { os: "android", arch: "aarch64", battery: 49, s: "widget" };
-  const [item] = toScrawlItems("2026-11-08", [`- [09:00:00] walk ${JSON.stringify(context)}`]);
+  const line = `- [09:00:00] ${given.text ?? "walk"} ${JSON.stringify(context)}`;
+  const [item] = toScrawlItems("2026-11-08", [line]);
   const note: NoteItem = {
     kind: "note",
     id: "20261108_100000.md",
@@ -135,9 +109,11 @@ function renderQuiet(taking?: () => void): {
   };
   const [open, setOpen] = createSignal(false);
   const onSelect = vi.fn<() => void>();
+  const onOpenNote = vi.fn<(note: NoteItem) => void>();
+  const onOpenLink = vi.fn<(filename: string) => void>();
+  const onUnlinkNote = vi.fn<(note: NoteItem) => void>();
   const { container } = render(() => (
     <ScrawlEntry
-      quiet
       item={item}
       notes={[note]}
       selecting={false}
@@ -148,16 +124,18 @@ function renderQuiet(taking?: () => void): {
       onSelect={onSelect}
       onPromote={vi.fn<() => void>()}
       onCopy={vi.fn<() => void>()}
-      onDelete={vi.fn<() => Promise<void>>().mockResolvedValue()}
-      onTakeBack={taking}
-      onOpenNote={vi.fn<() => void>()}
-      onUnlinkNote={vi.fn<() => void>()}
+      onDelete={given.onDelete ?? vi.fn<() => Promise<void>>().mockResolvedValue()}
+      onTakeBack={given.onTakeBack}
+      noteTitles={new Map([["20260813_083000", "Plan"]])}
+      onOpenLink={onOpenLink}
+      onOpenNote={onOpenNote}
+      onUnlinkNote={onUnlinkNote}
     />
   ));
-  return { container, onSelect };
+  return { container, onSelect, onOpenNote, onOpenLink, onUnlinkNote };
 }
 
-describe("ScrawlEntry › on a phone", () => {
+describe("ScrawlEntry › at rest and pressed", () => {
   afterEach(() => {
     cleanup();
     clearMocks();
@@ -165,27 +143,45 @@ describe("ScrawlEntry › on a phone", () => {
 
   // What is kept with a record is kept to be asked for: at rest the page is the words alone
   it("draws nothing but the words until the record is pressed", () => {
-    const { container } = renderQuiet();
+    const { container } = renderOpenable();
 
     expect(container.textContent).toBe("walk");
-    expect(container.querySelector(".entry-rail")).toBeNull();
-    expect(container.querySelector(".icon")).toBeNull();
   });
 
-  it("says all that was kept, and the Note it grew into, once pressed", () => {
-    const { container } = renderQuiet();
+  it("says all that was kept with it once pressed", () => {
+    const { container } = renderOpenable();
 
     fireEvent.click(screen.getByText("walk"));
 
-    expect(container.querySelector(".entry-kept")?.textContent).toBe(
-      "09:00 · ウィジェット · android · 49%",
-    );
-    expect(screen.queryByText("育った Note")).not.toBeNull();
+    expect(keptWith(container)).toBe("09:00 · ウィジェット · android · 49%");
   });
 
-  // No word for it stands on the day's heading here, so the pressed record is the way in
+  it("lists the Note it grew into, with the word that lets the two go", () => {
+    const { onOpenNote, onUnlinkNote } = renderOpenable();
+    fireEvent.click(screen.getByText("walk"));
+
+    fireEvent.click(screen.getByRole("button", { name: "育った Note Note" }));
+    expect(onOpenNote).toHaveBeenCalledTimes(1);
+
+    const unlink = screen.getByRole("button", { name: "「育った Note」との関係を解除" });
+    expect(unlink.textContent).toBe("外す");
+    fireEvent.click(unlink);
+    expect(onUnlinkNote).toHaveBeenCalledTimes(1);
+  });
+
+  it("folds on a second tap", () => {
+    renderOpenable();
+    fireEvent.click(screen.getByText("walk"));
+    expect(screen.queryByRole("toolbar")).not.toBeNull();
+
+    fireEvent.click(screen.getByText("walk"));
+
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  // No word for it stands on the page, so the pressed record is the way in
   it("starts choosing several from the pressed record", () => {
-    const { onSelect } = renderQuiet();
+    const { onSelect } = renderOpenable();
     fireEvent.click(screen.getByText("walk"));
 
     const actions = screen.getByRole("toolbar", { name: "この記録の操作" });
@@ -203,49 +199,84 @@ describe("ScrawlEntry › on a phone", () => {
 
   // It lasts five seconds and there is no other place to say it
   it("still offers to take back the line just sent", () => {
-    const { container } = renderQuiet(vi.fn<() => void>());
+    const { container } = renderOpenable({ onTakeBack: vi.fn<() => void>() });
 
     expect(container.textContent).toBe("walk取り消す");
   });
 });
 
-describe("ScrawlEntry › opened by a tap", () => {
+const opener = (): HTMLElement => screen.getByRole("button", { name: "この記録の操作" });
+
+// The words are read, not pressed, so they are no button of their own: without one beside them a
+// keyboard had no way to what a record leads to
+describe("ScrawlEntry › from the keyboard", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+  });
   afterEach(() => {
     cleanup();
     clearMocks();
   });
 
-  // S3: one line under the record, the phone's state left for when it is opened
-  it("shows one brief meta line until opened, then all of it", () => {
-    const container = renderOpenable();
-    expect(container.querySelector(".entry-meta")?.textContent).toBe("ウィジェット");
-
-    fireEvent.click(screen.getByText("walk"));
-
-    const full = String(container.querySelector(".entry-meta--full")?.textContent);
-    expect(full).toContain("android 15");
-    expect(full).toContain("49%");
-  });
-
-  it("offers copy, a Note and delete once opened, and folds on a second tap", () => {
+  it("opens and folds on Enter", async () => {
     renderOpenable();
 
-    fireEvent.click(screen.getByText("walk"));
-    const toolbar = screen.getByRole("toolbar", { name: "この記録の操作" });
-    expect([...toolbar.querySelectorAll("button")].map((b) => b.textContent)).toStrictEqual([
-      "コピー",
-      "Note にする",
-      "削除",
-    ]);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(opener());
+    expect(opener().getAttribute("aria-expanded")).toBe("false");
 
-    fireEvent.click(screen.getByText("walk"));
+    await userEvent.keyboard("{Enter}");
+    expect(opener().getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByRole("toolbar")).not.toBeNull();
+
+    await userEvent.keyboard("{Enter}");
     expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("says which record it opens", () => {
+    renderOpenable();
+
+    expect(opener().getAttribute("aria-describedby")).toBe(screen.getByText("walk").id);
+  });
+
+  // It lies over the words, where a press is still theirs: they are dragged over and copied
+  it("rings the whole record, and takes no press from its words", async () => {
+    renderOpenable();
+    const words = screen.getByText("walk");
+    const box = words.getBoundingClientRect();
+
+    await userEvent.tab();
+    const ring = opener().getBoundingClientRect();
+
+    expect(getComputedStyle(opener()).outlineStyle).toBe("solid");
+    expect(ring.left).toBeLessThan(box.left);
+    expect([ring.top, ring.bottom]).toStrictEqual([box.top, box.bottom]);
+    expect(document.elementFromPoint(box.left + 5, box.top + box.height / 2)).toBe(words);
+  });
+
+  it("raises the Note a link points at, and leaves the record as it was", async () => {
+    const { onOpenLink } = renderOpenable({ text: "see [[20260813_083000]]" });
+
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Plan" }));
+    await userEvent.keyboard("{Enter}");
+
+    expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(PLAN);
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+});
+
+describe("ScrawlEntry › its delete", () => {
+  afterEach(() => {
+    cleanup();
+    clearMocks();
   });
 
   // 96: no dialog over the journal, and no second bar asking; the press itself has to last
   it("deletes only once the press has been held", async () => {
     const onDelete = vi.fn<() => Promise<void>>().mockResolvedValue();
-    renderOpenable(onDelete);
+    renderOpenable({ onDelete });
     fireEvent.click(screen.getByText("walk"));
     const held = screen.getByRole("button", { name: /^削除 \(/u });
 
@@ -258,7 +289,7 @@ describe("ScrawlEntry › opened by a tap", () => {
 
   it("says how it works when let go too soon", async () => {
     const onDelete = vi.fn<() => Promise<void>>().mockResolvedValue();
-    renderOpenable(onDelete);
+    renderOpenable({ onDelete });
     fireEvent.click(screen.getByText("walk"));
     const held = screen.getByRole("button", { name: /^削除 \(/u });
 
@@ -271,16 +302,5 @@ describe("ScrawlEntry › opened by a tap", () => {
 
     expect(onDelete).not.toHaveBeenCalled();
     expect(held.textContent).toContain("押し続けて削除");
-  });
-
-  // The hover toolbar's trash opens the row onto the held delete; a click alone takes nothing
-  it("opens the row from the hover toolbar's trash instead of deleting", () => {
-    const onDelete = vi.fn<() => Promise<void>>().mockResolvedValue();
-    renderOpenable(onDelete);
-
-    fireEvent.click(screen.getByRole("button", { name: "削除" }));
-
-    expect(onDelete).not.toHaveBeenCalled();
-    expect(screen.queryByRole("toolbar", { name: "この記録の操作" })).not.toBeNull();
   });
 });

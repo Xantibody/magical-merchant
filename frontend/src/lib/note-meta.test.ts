@@ -1,9 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
   addTag,
-  contextRows,
   formatRecordedAt,
   resolveEditedTime,
+  surroundings,
   toDatetimeLocal,
 } from "./note-meta";
 
@@ -14,6 +14,11 @@ describe("addTag", () => {
 
   it("drops a tag that differs only in case", () => {
     expect(addTag(["rust"], "RUST")).toStrictEqual(["rust"]);
+  });
+
+  // A template's tag: `MM` is the month and `mm` the minute, so the two are not one tag
+  it("tells variables apart by their case", () => {
+    expect(addTag(["{{date:mm}}"], "{{date:MM}}")).toStrictEqual(["{{date:mm}}", "{{date:MM}}"]);
   });
 
   it("appends a trimmed tag without the leading hash", () => {
@@ -64,61 +69,45 @@ describe("resolveEditedTime", () => {
   });
 });
 
-describe("contextRows", () => {
-  it("lists only the fields that were recorded", () => {
-    const rows = contextRows({ os: "macos", os_version: "15.3", battery: 82 });
-    expect(rows).toStrictEqual([
-      { label: "OS", value: "macos 15.3" },
-      { label: "バッテリー", value: "82%" },
+describe("surroundings", () => {
+  it("says only what was recorded", () => {
+    expect(surroundings({ os: "macos", os_version: "15.3", battery: 82 })).toStrictEqual([
+      "macos 15.3",
+      "82%",
     ]);
   });
 
   it("marks a charging battery", () => {
-    expect(contextRows({ battery: 20, is_charging: true })).toStrictEqual([
-      { label: "バッテリー", value: "20% (充電中)" },
-    ]);
+    expect(surroundings({ battery: 20, is_charging: true })).toStrictEqual(["20% (充電中)"]);
   });
 
-  it("renders network, hostname and location", () => {
-    const rows = contextRows({
-      network_type: "WiFi",
-      hostname: "MacBook",
-      location: { latitude: 35.67621, longitude: 139.65031 },
-    });
-    expect(rows).toStrictEqual([
-      { label: "ネットワーク", value: "Wi-Fi" },
-      { label: "ホスト名", value: "MacBook" },
-      { label: "位置", value: "35.6762, 139.6503" },
-    ]);
+  it("says the network, the hostname and the location", () => {
+    expect(
+      surroundings({
+        network_type: "WiFi",
+        hostname: "MacBook",
+        location: { latitude: 35.67621, longitude: 139.65031 },
+      }),
+    ).toStrictEqual(["Wi-Fi", "MacBook", "35.6762, 139.6503"]);
   });
 
   it("returns nothing for a missing context", () => {
-    expect(contextRows()).toStrictEqual([]);
-    expect(contextRows({})).toStrictEqual([]);
+    expect(surroundings()).toStrictEqual([]);
+    expect(surroundings({})).toStrictEqual([]);
   });
 
   /** The writing tool is not inside the context, but to the reader it is part of the same record. */
   it("names the tool the note was written with, after the context", () => {
-    expect(contextRows({ os: "macos" }, "widget")).toStrictEqual([
-      { label: "OS", value: "macos" },
-      { label: "書いたツール", value: "ウィジェット" },
-    ]);
+    expect(surroundings({ os: "macos" }, "widget")).toStrictEqual(["macos", "ウィジェット"]);
   });
 
-  /** A note created before tools named themselves grows no row. */
-  it("leaves the row out when the note names no tool", () => {
-    expect(contextRows({ os: "macos" })).toStrictEqual([{ label: "OS", value: "macos" }]);
-  });
-
-  /** A note brought in from outside names itself on the same row. */
+  /** A note brought in from outside is named the same way. */
   it("names an imported note as imported", () => {
-    expect(contextRows(undefined, "import")).toStrictEqual([
-      { label: "書いたツール", value: "取り込み" },
-    ]);
+    expect(surroundings(undefined, "import")).toStrictEqual(["取り込み"]);
   });
 
   /** Even when the context cannot be read, the creating tool alone may be known. */
   it("shows the tool even when there is no context at all", () => {
-    expect(contextRows(undefined, "cli")).toStrictEqual([{ label: "書いたツール", value: "CLI" }]);
+    expect(surroundings(undefined, "cli")).toStrictEqual(["CLI"]);
   });
 });

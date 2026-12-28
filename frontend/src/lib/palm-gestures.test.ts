@@ -36,7 +36,6 @@ function fakes(options: { canGoBack?: boolean; wide?: boolean } = {}): Fakes {
     wide: {
       active: () => options.wide ?? false,
       out: () => outStep,
-      cover: () => null,
       page: () => page,
     },
   };
@@ -278,12 +277,15 @@ describe("palm-gestures › トラックパッドの横移動", () => {
     expect(f.outStep).not.toHaveBeenCalled();
   });
 
-  it("does nothing over [data-no-gesture]", () => {
+  // A sheet's veil is the page's to be pressed, not to be slid: there is no level over it
+  it.each([
+    ["[data-no-gesture]", "<div data-no-gesture></div>"],
+    ["what is called up over the page", `<div class="foot-sheet-layer"></div>`],
+  ])("does nothing over %s", (_name, html) => {
     const f = fakes({ wide: true });
     attach(f);
-    const own = document.createElement("div");
-    own.dataset.noGesture = "";
-    root.append(own);
+    root.insertAdjacentHTML("beforeend", html);
+    const own = root.lastElementChild as HTMLElement;
 
     for (let i = 0; i < 6; i++) {
       wheel(own, -30);

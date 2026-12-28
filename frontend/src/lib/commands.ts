@@ -267,23 +267,14 @@ interface CommandMap {
   /** `raw` is the line as the screen read it. The index alone drifts when an append lands after the read. */
   delete_scrawl_entry: { args: { date: string; index: number; raw: string }; result: void };
   /**
-   * `tags` is a scope. Only records carrying all of them come back; with an empty
-   * query and tags set, every record with those tags is returned.
+   * `tags` is a scope: only records carrying all of them come back. Any one of the
+   * conditions is enough to list records, and the newest 100 come back.
    */
-  search_all: { args: { query: string; tags: string[] }; result: SearchHit[] };
   search_records: {
     args: { query: string; tags: string[]; filter: SearchFilter };
     result: SearchHit[];
   };
-  /**
-   * Every record. It does not filter by string, so it has no arguments and the
-   * count is not capped: the counts on the chips are taken from here.
-   * `match_start` / `match_len` are always `null`.
-   */
-  browse_all: { args: void; result: SearchHit[] };
-  /** The head of `browse_all`: the newest `limit` records, without carrying the rest over. */
-  recent_records: { args: { limit: number }; result: SearchHit[] };
-  /** Every tag in use, most used first. Read over what `browse_all` reads, counted in core. */
+  /** Every tag in use, most used first, counted in core over every record. */
   count_tags: { args: void; result: TagUsage[] };
   /** Records that point at this note with `[[ID]]`. Derived by a scan every time the note is opened. */
   find_backlinks: { args: { filename: string }; result: SearchHit[] };

@@ -7,6 +7,7 @@ import {
   formatDayHeading,
   formatDayLine,
   formatMonthLine,
+  weekStart,
 } from "./day-labels";
 import { setLocale } from "./i18n";
 
@@ -22,6 +23,16 @@ describe("in english", () => {
       label: "Today",
       date: "Aug 4 Tuesday",
     });
+  });
+});
+
+describe("weekStart", () => {
+  // Sunday is getDay() 0, which is where a week that starts on Monday goes wrong
+  it.each([
+    ["a Monday", new Date(2026, 7, 10)],
+    ["the Sunday after it", new Date(2026, 7, 16)],
+  ])("counts from Monday on %s", (_day, today) => {
+    expect(weekStart(today)).toBe("2026-08-10");
   });
 });
 

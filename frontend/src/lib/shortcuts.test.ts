@@ -40,7 +40,7 @@ describe("shortcutLabel", () => {
     expect(shortcutLabel("noteNext")).toBe("⌘↓");
   });
 
-  // The two keys of a Codex, on the board ⌘ calls and spelled out in the note's panel
+  // The two keys of a Codex, on the sheet ⌘ calls and spelled out in the note's panel
   it("prints the keys the Codex answers to", () => {
     setUserAgent(MAC);
 
@@ -48,14 +48,14 @@ describe("shortcutLabel", () => {
     expect(shortcutLabel("noteHistory")).toBe("⌘⇧H");
   });
 
-  // The key that tucks the list beside a note. The board's row and the palette's are handed
-  // out from here
-  it("prints the key that tucks the list", () => {
+  // The key that calls the list up. The row on the keys' sheet and the palette's are handed out
+  // from here
+  it("prints the key that calls the list", () => {
     setUserAgent(MAC);
-    expect(shortcutLabel("sidebar")).toBe("⌘\\");
+    expect(shortcutLabel("list")).toBe("⌘\\");
 
     setUserAgent(WINDOWS);
-    expect(shortcutLabel("sidebar")).toBe("Ctrl+\\");
+    expect(shortcutLabel("list")).toBe("Ctrl+\\");
   });
 
   it("spells the modifier out everywhere else", () => {

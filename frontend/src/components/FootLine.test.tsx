@@ -3,26 +3,26 @@ import { render, screen, fireEvent, cleanup } from "@solidjs/testing-library";
 import { createSignal, flush, Show } from "solid-js";
 import FootLine from "./FootLine";
 import type { FootLineProps } from "./FootLine";
-import { ringChoices } from "../lib/ring";
-import type { RingChoice } from "../lib/ring";
+import { makeRows } from "../lib/make-rows";
+import type { PickRow } from "../lib/pick";
 
-/** A choice whose work is not under test. */
+/** Work that is not under test. */
 function none(): void {
   // What the app wires to it (AppLayout) is tested there
 }
 
-function choices(jot: () => void): RingChoice[] {
-  return ringChoices({ jot, note: none, codex: none, template: none });
+function rows(jot: () => void): PickRow[] {
+  return makeRows({ jot, note: none, codex: none, template: none });
 }
 
 function mount(change: Partial<FootLineProps> = {}): { onPress: () => void } {
   const onPress = vi.fn<() => void>();
-  render(() => <FootLine word="Note" out={false} choices={[]} onPress={onPress} {...change} />);
+  render(() => <FootLine word="Note" out={false} make={[]} onPress={onPress} {...change} />);
   return { onPress };
 }
 
 const word = (): HTMLElement => {
-  const found = document.querySelector<HTMLElement>(".foot-word");
+  const found = document.querySelector<HTMLElement>(".foot-place");
   if (!found) {
     throw new Error("the foot's word is not mounted");
   }
@@ -34,6 +34,23 @@ function pause(ms: number): Promise<void> {
   return new Promise((resolve) => {
     setTimeout(resolve, ms);
   });
+}
+
+/** A press on `el` that never moves. */
+async function press(el: HTMLElement, ms: number): Promise<void> {
+  const box = el.getBoundingClientRect();
+  const at = { clientX: box.left + 4, clientY: box.top + 4, pointerId: 3, button: 0 };
+  fireEvent.pointerDown(el, at);
+  await pause(ms);
+  fireEvent.pointerUp(el, at);
+  fireEvent.click(el);
+}
+
+/** A row of the sheet, pressed anew as a finger would. */
+function pick(name: string): void {
+  const row = screen.getByRole("button", { name });
+  fireEvent.pointerDown(row);
+  fireEvent.click(row);
 }
 
 describe("FootLine", () => {
@@ -70,35 +87,27 @@ describe("FootLine", () => {
   });
 
   // The cheapest thing a thumb can do anywhere still starts a record (68)
-  it("opens the ring when the word is held, and the press is not also a tap", async () => {
+  it("lists what can be made when the word is held, and the press is not also a tap", async () => {
     const jot = vi.fn<() => void>();
-    const { onPress } = mount({ choices: choices(jot) });
-    const box = word().getBoundingClientRect();
-    const at = { clientX: box.left + 4, clientY: box.top + 4, pointerId: 3, button: 0 };
+    const { onPress } = mount({ make: rows(jot) });
 
-    fireEvent.pointerDown(word(), at);
-    await pause(420);
-    fireEvent.pointerUp(word(), at);
-    fireEvent.click(word());
-    fireEvent.click(screen.getByRole("menuitem", { name: "Scrawl に 1 行" }));
+    await press(word(), 420);
+    pick("Scrawl に 1 行");
 
     expect(jot).toHaveBeenCalledTimes(1);
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  // A phone's word opens no board, so a screen reader is not told of one that is closed
-  it("says whether its board stands only where it has one", () => {
-    const [open, setOpen] = createSignal<boolean | undefined>();
-    render(() => <FootLine word="Note" out={false} choices={[]} onPress={none} open={open()} />);
-    expect(word().hasAttribute("aria-expanded")).toBe(false);
+  // A list has one more thing to do, and it is the next word rather than a mark at the far edge
+  it("says make beside a list's name, and a tap on it lists the same", async () => {
+    const jot = vi.fn<() => void>();
+    mount({ make: rows(jot), makeWord: { dropAt: null } });
 
-    setOpen(false);
-    flush();
-    expect(word().getAttribute("aria-expanded")).toBe("false");
+    await press(screen.getByRole("button", { name: "作る" }), 0);
+    pick("Scrawl に 1 行");
 
-    setOpen(true);
-    flush();
-    expect(word().getAttribute("aria-expanded")).toBe("true");
+    expect(jot).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   // Scrawl's field is carried into the slot; one left behind would take it to a line gone
@@ -110,7 +119,7 @@ describe("FootLine", () => {
         <FootLine
           word="Scrawl"
           out={false}
-          choices={[]}
+          make={[]}
           onPress={none}
           slot={(slot) => slots.push(slot)}
         />

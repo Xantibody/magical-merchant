@@ -9,6 +9,17 @@ export interface SnippetParts {
   after: string;
 }
 
+/**
+ * The marks that made a line a heading or a checklist item. Core cuts the excerpt from the stored
+ * text and joins its lines with a space, so they stand among the words. A plain `-` stays: there
+ * is no telling it from a dash that was written.
+ */
+const LINE_MARKS = /(?<=^|[\s…])(?:#{1,6}|[-*+] \[[ x]\]) /giu;
+
+function words(excerpt: string): string {
+  return excerpt.replaceAll(LINE_MARKS, "");
+}
+
 export function splitSnippet(
   snippet: string,
   start?: number | null,
@@ -22,9 +33,9 @@ export function splitSnippet(
     return null;
   }
   return {
-    before: chars.slice(0, start).join(""),
+    before: words(chars.slice(0, start).join("")),
     match: chars.slice(start, start + len).join(""),
-    after: chars.slice(start + len).join(""),
+    after: words(chars.slice(start + len).join("")),
   };
 }
 

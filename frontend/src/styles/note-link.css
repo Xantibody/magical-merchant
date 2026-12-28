@@ -1,0 +1,11 @@
+/* A link to a Note, drawn as its title: in a body read or written, and in a line of Scrawl.
+   Pressing one raises that Note */
+.note-link,
+.note-link-chip {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--app-accent-soft);
+  color: var(--app-accent);
+  text-decoration: none;
+  cursor: pointer;
+}

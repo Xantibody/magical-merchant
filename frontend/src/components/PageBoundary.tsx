@@ -14,7 +14,7 @@ export default function PageBoundary(props: { children?: JSX.Element }): JSX.Ele
         <div class="page-error" role="alert">
           <p class="page-error-title">{t().common.pageFailed}</p>
           <p class="page-error-reason">{errorText(error())}</p>
-          <button type="button" class="page-error-retry" onClick={reset}>
+          <button type="button" class="foot-word" onClick={reset}>
             {t().common.retry}
           </button>
         </div>

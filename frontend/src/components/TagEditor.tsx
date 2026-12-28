@@ -8,10 +8,10 @@ import { isNewTag, normalizeTag, sameTag, suggestTags } from "../lib/tags";
 import type { TagCount } from "../lib/tags";
 import "../styles/tag-editor.css";
 
-/** How many used tags the dropdown lists. More reads as a list to study, not a hint. */
+/** How many used tags are offered. More reads as a list to study, not a hint. */
 const MAX_SUGGESTIONS = 5;
 
-/** A press on a row or an × must not blur the input first, or the editing would end. */
+/** A press on a tag or an × must not blur the field first, or the editing would end. */
 function keepFocus(e: MouseEvent): void {
   e.preventDefault();
 }
@@ -30,15 +30,17 @@ interface TagEditorProps {
   onEditingChange: (editing: boolean) => void;
   /** The frontmatter's new tags. */
   onChange: (tags: string[]) => void;
-  /** A tag just left through its ×, and the place it stood in the frontmatter's list. */
-  onRemoved: (tag: string, at: number) => void;
-  /** The phone's panel screen: chips a finger can press. */
-  screen?: boolean;
+  /**
+   * A tag just left through its ×, and the place it stood in the frontmatter's list. A note is
+   * written at once and offers it back; a template is not until it is saved.
+   */
+  onRemoved?: (tag: string, at: number) => void;
 }
 
 /**
- * The note panel's tags: chips, then a button that puts an input after them. The dropdown
- * offers the tags already in use.
+ * An open note's tags: the words, and one more that adds to them. Pressing any of them brings the
+ * field, the × beside each tag that can go, and the tags already in use; until then they are only
+ * read.
  *
  * A tag written in the body as `#tag` shows too, but it has no ×: it lives in the body, and
  * the only honest way to remove it is there.
@@ -83,19 +85,19 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
   const remove = (tag: string): void => {
     const { own } = props;
     if (own) {
-      // A pressed × goes with its chip. Focus has to move first: it would otherwise fall to the
+      // A pressed × goes with its tag. Focus has to move first: it would otherwise fall to the
       // page, and the editing with it
       input?.focus();
       const at = own.findIndex((kept) => sameTag(kept, tag));
       props.onChange(own.filter((kept) => !sameTag(kept, tag)));
-      props.onRemoved(tag, at);
+      props.onRemoved?.(tag, at);
     }
   };
 
-  /** Moving between the input and the chips' × is still editing; anywhere else ends it. */
+  /** Moving among the field, the tags and their × is still editing; anywhere else ends it. */
   const onBlur = (e: FocusEvent): void => {
     const next = e.relatedTarget;
-    if (next !== input && !(next instanceof Element && next.matches(".tag-editor-remove"))) {
+    if (!(next instanceof Element && next.closest(".tag-editor"))) {
       stop();
     }
   };
@@ -122,31 +124,14 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
         pick(active());
       }
     } else if (e.key === "Escape") {
-      // The first Esc belongs to the input. The panel and the history wait for the next one
+      // The first Esc belongs to the field. The sheet waits for the next one
       e.preventDefault();
+      e.stopPropagation();
       stop();
     }
   };
 
-  const chip = (tag: string): JSX.Element => (
-    <span class="tag-editor-chip" title={isOwn(tag) ? undefined : t().tags.fromBody}>
-      #{tag}
-      <Show when={isOwn(tag)}>
-        <button
-          type="button"
-          class="tag-editor-remove"
-          aria-label={t().meta.removeTag(tag)}
-          onMouseDown={keepFocus}
-          onClick={() => remove(tag)}
-          onBlur={onBlur}
-        >
-          <Icon name="x" size={10} />
-        </button>
-      </Show>
-    </span>
-  );
-
-  // The input opens disabled until the frontmatter's tags are read, and a disabled input cannot
+  // The field opens disabled until the frontmatter's tags are read, and a disabled field cannot
   // take the caret. It is handed over the moment it can type
   createEffect(
     () => props.editing && props.own !== undefined,
@@ -157,87 +142,98 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
     },
   );
 
-  const field = (): JSX.Element => (
-    <span class="tag-editor-field">
-      <input
-        type="text"
-        class="tag-editor-input"
-        aria-label={t().meta.addTag}
-        placeholder={t().meta.addTag}
-        disabled={!props.own}
-        value={query()}
-        ref={(el) => {
-          input = el;
-        }}
-        onInput={(e) => {
-          setQuery(e.currentTarget.value);
-          setActive(0);
-        }}
-        onKeyDown={onKeyDown}
-        onBlur={onBlur}
-      />
-      <Show when={rows() > 0}>
-        <div
-          class="tag-suggest tag-suggest--below"
-          role="listbox"
-          aria-label={t().tags.suggestLabel}
-        >
-          <span class="tag-suggest-label">{t().tags.suggestLabel}</span>
-          <For each={suggestions()}>
-            {(suggestion, i) => (
-              <button
-                type="button"
-                role="option"
-                aria-selected={active() === i() ? "true" : "false"}
-                class={["tag-suggest-row", { "tag-suggest-row--active": active() === i() }]}
-                onMouseDown={keepFocus}
-                onClick={() => add(suggestion.tag)}
-              >
-                <span>#{suggestion.tag}</span>
-                <span class="tag-suggest-count">{suggestion.count}</span>
-              </button>
-            )}
-          </For>
-          <Show when={offerNew()}>
-            <button
-              type="button"
-              role="option"
-              aria-selected={active() === suggestions().length ? "true" : "false"}
-              class={[
-                "tag-suggest-row tag-suggest-row--new",
-                { "tag-suggest-row--active": active() === suggestions().length },
-              ]}
-              onMouseDown={keepFocus}
-              onClick={() => add(query())}
-            >
-              {t().tags.addNew(normalizeTag(query()))}
-            </button>
-          </Show>
-          <span class="tag-suggest-foot">{t().tags.footHint}</span>
-        </div>
-      </Show>
-    </span>
+  const word = (tag: string): JSX.Element => (
+    <Show
+      when={isOwn(tag)}
+      fallback={
+        <span class="sheet-word" title={t().tags.fromBody}>
+          #{tag}
+        </span>
+      }
+    >
+      <span class="sheet-own">
+        <button type="button" class="sheet-word" onMouseDown={keepFocus} onClick={start}>
+          #{tag}
+        </button>
+        <Show when={props.editing}>
+          <button
+            type="button"
+            class="sheet-own-remove"
+            aria-label={t().meta.removeTag(tag)}
+            onMouseDown={keepFocus}
+            onClick={() => remove(tag)}
+            onBlur={onBlur}
+          >
+            <Icon name="x" size={12} />
+          </button>
+        </Show>
+      </span>
+    </Show>
   );
 
   return (
-    <span
-      class={[
-        "tag-editor",
-        { "tag-editor--editing": props.editing, "tag-editor--screen": props.screen },
-      ]}
-    >
-      <For each={props.tags}>{chip}</For>
+    <div class="sheet-words tag-editor" role="group" aria-label={t().common.tags}>
+      <For each={props.tags}>{word}</For>
       <Show
         when={props.editing}
         fallback={
-          <button type="button" class="tag-editor-add" onClick={start}>
-            <Icon name="plus" size={12} />
+          <button type="button" class="sheet-word sheet-word--ask" onClick={start}>
             {t().tags.add}
           </button>
         }
       >
-        {field()}
+        <input
+          type="text"
+          class="tag-editor-input"
+          aria-label={t().tags.add}
+          placeholder={t().tags.add}
+          disabled={!props.own}
+          value={query()}
+          ref={(el) => {
+            input = el;
+          }}
+          onInput={(e) => {
+            setQuery(e.currentTarget.value);
+            setActive(0);
+          }}
+          onKeyDown={onKeyDown}
+          onBlur={onBlur}
+        />
+        <Show when={rows() > 0}>
+          <div
+            class="sheet-words tag-editor-offered"
+            role="listbox"
+            aria-label={t().tags.suggestLabel}
+          >
+            <For each={suggestions()}>
+              {(suggestion, i) => (
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={active() === i() ? "true" : "false"}
+                  class="sheet-word"
+                  onMouseDown={keepFocus}
+                  onClick={() => add(suggestion.tag)}
+                >
+                  #{suggestion.tag}
+                </button>
+              )}
+            </For>
+            <Show when={offerNew()}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={active() === suggestions().length ? "true" : "false"}
+                class="sheet-word"
+                onMouseDown={keepFocus}
+                onClick={() => add(query())}
+              >
+                {t().tags.addNew(normalizeTag(query()))}
+              </button>
+            </Show>
+          </div>
+        </Show>
       </Show>
-    </span>
+    </div>
   );
 }

@@ -10,18 +10,23 @@ description: UI component patterns, design tokens, layout and mobile conventions
 All colors go through the `--app-*` tokens in `styles/base.css` (built on
 Open Props, with a dark theme via `:root[data-theme="dark"]`):
 
-- Surfaces: `--app-surface`, `--app-surface-2`, `--app-sidebar`, `--app-input-bg`
+- Surfaces: `--app-surface` (the page, and every sheet over it), `--app-surface-2`
+  (code). Nothing else has a ground of its own
 - Text: `--app-text`, `--app-text-muted` (prose that accompanies, dates),
-  `--app-text-faint` (labels, icons). Two helper steps, no third
-- Lines: `--app-border` (controls), `--app-hairline` (rails, day separators),
-  `--app-text-hint` (marks only; never words, despite the name)
-- Accent: `--app-accent`, `--app-accent-soft` (chips, selected rows),
-  `--app-on-accent` (words and icons on a filled accent), `--app-focus` (the
-  keyboard focus ring, below)
-- Elevation: `--shadow-pop` is the only shadow, and a box wearing it has no border.
-  A toast has no shadow; a focus ring is not elevation
-- Status: `--app-ok`, `--app-danger` (words and marks; a button fills with
-  `--app-danger-fill` and writes `--app-on-danger`), `--app-undo`, toast pair
+  `--app-text-faint` (labels, keys). Two helper steps, no third
+- Lines, never words: `--app-rule` (between two things read apart: the page and
+  the sheet, the list and the page, one day and the next), `--app-hairline`
+  (inside one thing: a table's cells), `--app-border` (in the prose: a quote's
+  bar, a check box)
+- Accent: `--app-accent` (a mark: a bar, a filled check), `--app-accent-soft`
+  (a highlight), `--app-focus` (the keyboard focus ring, below). No fill carries
+  words: there is no filled button, and bold says which
+- Elevation: `--shadow-pop` is the only shadow, worn by what a hand moves (the
+  page under a finger, the scrubber's thumb) and by the one-line window. A sheet
+  is parted by a line, a toast by its dark ground
+- Status: `--app-ok`, `--app-danger` (words and marks), `--app-undo`, toast pair
+
+A token nothing reads fails `styles/tokens.test.ts`: take it out with its last use.
 
 Helper text is 13px, a stamp, count or key 12px, and nothing is smaller
 (`styles/polish.test.ts`).
@@ -37,23 +42,23 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
 ## Structural conventions
 
 - One CSS file per surface in `styles/` (scrawl.css, workspace.css,
-  popover.css, palette.css…); shared primitives live in base.css
-  (`.popover`, `.icon-button`, `.button-primary/secondary`)
-- Icons: Phosphor SVGs through `<Icon name size />`; register new names in
-  `components/Icon.tsx`
-- Popovers hang from `.popover-anchor--*` fixed anchors and **close
-  themselves**: wrap the panel in `components/Popover.tsx` and hand
-  `shell.togglePopover(name, e.currentTarget)` the button. AppLayout has no
-  central outside-click handler any more. Forget the
-  trigger element and the popover folds on its own button — the pointerdown
-  that opened it counts as "outside"
-- **Kobalte (`@kobalte/core`) only from a lazy route chunk** (`Workspace`,
-  `Settings`). Its first component costs ~27 KB gzip; importing one from
-  `AppLayout` or any eager module puts that in the startup bundle. What an eager
-  module needs is the browser's own (`<dialog>` in `PromoteDialog.tsx`) or a few
-  lines (`Popover.tsx`). An entrance animation on a Kobalte panel goes on
-  `[data-expanded]` — an ungated `animation` on the panel makes its presence
-  logic wait forever to unmount
+  settings.css…); what every sheet is made of is foot-sheet.css, and the row at
+  the foot foot.css
+- Words, not icons. The only icons are the notation on the writing bar, whose
+  words would not fit (`components/Icon.tsx`, Phosphor SVGs)
+- **Whatever is called up is one sheet** (`components/FootSheet.tsx`), and what
+  is on it is one of these: a row to press (`PickRows`, a `PickRow` each:
+  `aside` after its word, `on`, `here`, `tone`, `hold`), words side by side to
+  choose from (`Choices`), a plain sentence (`<p class="sheet-line">`), a field
+  (`SheetField`). What goes on from there is a word beside 閉じる (`words`).
+  Give it a name in `shell.tsx`'s `SheetName`, call it with
+  `shell.openSheet(name)`; the shell holds the one that is up, its Escape and
+  its veil, so a sheet never closes itself
+- A second look for something that has one fails `one-look.test.ts` by name: a
+  button in a class of its own, a `<dialog>`, a listbox, another icon. Add to
+  its lists only what no row can be
+- **No component library.** A select, a switch or a dialog has nothing left to
+  do. Kobalte's first component cost ~27 KB gzip and went with the last select
 - **This is Solid 2**, and what is known of Solid 1 is wrong in places:
   - A signal reads as its **old value until the flush** after the event. What is
     set and then decided on in the same breath goes in a plain variable
@@ -79,26 +84,24 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
 
 ## Layout rules
 
-1. Memo/editor area always occupies the full remaining space
-2. Minimal chrome — actions hidden until hover (PC) / revealed on touch
-3. Content columns cap at ~640–680px and center
-4. A wide window is one page parted by one line: the list on its left where
-   there is one (`--list-w`), the page on its right, and one word at the foot of
-   the list's column. No bar, no box round a pane, no second surface colour. What
-   can be done from here is a row on a board (`lib/key-rows.ts`,
-   `components/KeyPanel.tsx`) that the word or a held ⌘ calls: a new action gets a
-   row there, not a button on the page. A phone draws the same line under a day
-   and a month heading and over its foot
-5. One way to each thing. A place is changed in one spot, a record is made
-   from the ring, search has one field per screen: before adding a control,
-   find the one that already does the job
-6. A control keeps its place from one screen to the next. The word at the lower
-   left, a phone's marks at the lower right and a wide window's line stand at the
-   same spot on every
-   screen (`styles/layout.test.ts`); what a screen adds goes in the room
-   between them
-7. Bottom docks (`capture-dock`, now only Scrawl's select-mode bar) float; the
-   scroll area pads its bottom so content never hides under them
+1. **What is open is the page and one word at the foot.** No bar, no box round a
+   pane, no shadow, no second surface colour. Everything else is a row on the
+   sheet that is about its subject: the places, the note's own, the keys
+   (`lib/key-rows.ts`). A new action gets a row there, not a button on the page
+2. **Every word starts at the left edge** (`--gutter`), on both widths. What
+   belongs to a word (its key, its date, what it is set to) follows it a step
+   quieter; nothing is pushed to the right edge or put in the middle. A screen
+   whose words are not a column of text says why in `styles/polish.test.ts`
+3. **Bold is "this one"**: the place you are on, the choice that holds, the open
+   note in its list. Nothing else is bold but a title and the word at the foot
+4. The page is `--page-w` (640px) in the middle of a wide window and all of a
+   phone; a sheet is `--list-w` on a wide window, the whole width for a search
+   or a note raised over another
+5. One way to each thing. A place is changed in one spot, a record is made from
+   作る, and there is one search: before adding a control, find the one that
+   already does the job
+6. A control keeps its place from one screen to the next (`styles/layout.test.ts`):
+   閉じる stands where the word that called the sheet stood
 
 ## Mobile (max-width: 767px)
 
@@ -108,19 +111,17 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
   is on the record itself, in the note's sheet (`…`), or behind the word at the
   foot. What goes well is never announced; what failed is
 - No header: the page runs to the top edge, and everything pressed is at the
-  foot — one word at the lower left (`components/FootLine.tsx`), the page's
-  marks at the lower right, no box or shadow round either (`styles/foot.css`)
+  foot — one word at the lower left (`components/FootLine.tsx`), and the few
+  things the screen is for right after it (`styles/foot.css`)
 - One pane at a time; a level's way back is that same word, reading ‹ (a stroke
   to the right and Android's back do the same); hit targets ≥ 44px
-- A popover opens beside the control that opened it (`lib/popover-place.ts`),
-  not at a fixed place: the controls are at the foot, so it opens upward
 - A control drawn smaller than that keeps its look and takes the rest as a box
   that paints nothing: add it to the list in `layout.css`, and keep its
   neighbours far enough apart that the boxes meet (`styles/hit-area.test.ts`)
 - Safe areas come from `--safe-top` / `--safe-bottom` (set once in base.css —
   never use `env()` directly, tests can't fix it)
-- Keyboard: expect the visual viewport to shrink; bottom docks must stay
-  visible above the keyboard
+- Keyboard: expect the visual viewport to shrink; the foot and a sheet's own
+  field ride on it (`lift`, `lib/keyboard-inset.ts`)
 
 ## Priority checklist before merging
 

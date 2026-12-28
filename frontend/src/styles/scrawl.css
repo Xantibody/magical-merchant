@@ -1,4 +1,5 @@
-/* A single-column journal. It runs a day past the time rail as something to read */
+/* Scrawl: one column of days, the newest first, and the words that were written. A day and a
+   record look as they do wherever records are listed (records.css) */
 
 .scrawl {
   flex: 1;
@@ -9,204 +10,38 @@
   min-width: 0;
 }
 
+/* The right gutter is the scrubber tab's reach (28px, .scrubber-thumb::before), so a line's last
+   letters never lie under it */
 .scrawl-scroll {
-  /* The day heading sticks above this padding, at the top edge itself (.day-heading) */
-  --scroll-pad-top: 28px;
-
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
-  padding: var(--scroll-pad-top) 32px 48px;
-}
-
-/* The floating delete bar covers the bottom edge. No body text is left under it */
-.scrawl--selecting .scrawl-scroll {
-  padding-bottom: 140px;
+  padding: 28px 28px 24px var(--gutter);
 }
 
 .scrawl-column {
-  max-width: 680px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  max-width: var(--page-w);
+  margin: 0 auto;
+  gap: 22px;
 }
-
-/* ---------------- day group ---------------- */
 
 /* AIDEV-NOTE: no `contain` on .day-group. Paint clips the tag list under the line; layout alone measured no gain */
 
-/* The day in view stays readable while its records scroll under it (S5): each heading sticks
-   to the top of the scroll area until the next day's pushes it out. The ground hides the rows
-   passing beneath; heading size and spacing still show the break, a rule would say it twice */
-.day-heading {
-  position: sticky;
-  /* A sticky box stops at the scroller's padding; the negative of it takes the heading to the
-     top edge itself, so no sliver of rows shows above it */
-  top: calc(-1 * var(--scroll-pad-top));
-  z-index: 2;
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  padding-block: 8px;
-  margin-bottom: 2px;
-  background: var(--app-surface);
-}
-
-.day-heading-label {
+.scrawl-empty {
   margin: 0;
-  font-size: 18px;
-  font-weight: 700;
+  padding: 8px 0;
   color: var(--app-text-muted);
-  letter-spacing: -0.01em;
-}
-
-/* The topmost day is the one being written. Only its heading is taken larger */
-.day-group--current .day-heading-label {
-  font-size: 22px;
-  color: var(--app-text);
-}
-
-.day-heading-date {
-  font-size: 13px;
-  color: var(--app-text-muted);
-}
-
-.day-heading-count {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--app-text-muted);
-  font-variant-numeric: tabular-nums;
-}
-
-/* The way into select mode. It is set as a continuation of the count, and hover is what
-   answers that it can be pressed */
-.day-heading-select {
-  padding: 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font-family: inherit;
-  font-size: inherit;
-  cursor: pointer;
-}
-
-.day-heading-select:hover {
-  color: var(--app-text);
+  font-size: 16px;
+  line-height: 27px;
 }
 
 /* ---------------- entry ---------------- */
 
-.entry {
-  display: grid;
-  grid-template-columns: 56px 28px 1fr;
-  /* A row brought into view lands below the stuck day heading, not under it */
-  scroll-margin-top: 48px;
-}
-
-.entry-time {
-  font-size: 13px;
-  color: var(--app-text-muted);
-  text-align: right;
-  padding-top: 3px;
-  font-variant-numeric: tabular-nums;
-}
-
-.entry-rail {
-  position: relative;
-  display: block;
-}
-
-.entry-rail-line {
-  position: absolute;
-  left: 13px;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  background: var(--app-hairline);
-}
-
-.entry-rail-dot {
-  position: absolute;
-  left: 10px;
-  top: 6px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--app-surface);
-  border: 2px solid var(--app-text-hint);
-  box-sizing: border-box;
-}
-
-.entry--selected .entry-rail-dot {
-  background: var(--app-accent);
-  border-color: var(--app-accent);
-}
-
 /* The record just left rises into its place, so the eye finds where it landed */
 .entry--fresh {
   animation: mm-rise 180ms var(--app-ease);
-}
-
-/* The record just left. The only save signal on the page, and it lasts 1.5s */
-.entry--fresh .entry-rail-dot {
-  background: var(--app-ok);
-  border-color: var(--app-ok);
-  transition:
-    background-color 250ms var(--app-ease),
-    border-color 250ms var(--app-ease);
-}
-
-/* A Note or a Codex: the dot filled and the title in bold say it is more than a line */
-.entry--note .entry-rail-dot {
-  background: var(--app-text);
-  border-color: var(--app-text);
-}
-
-.entry-note {
-  max-width: 552px;
-  padding: 0;
-  border: none;
-  background: none;
-  color: var(--app-text);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.75;
-  text-align: left;
-  cursor: pointer;
-}
-
-.entry-note:hover {
-  text-decoration: underline;
-}
-
-/* A promoted entry fills its rail dot, marking that it grew */
-.entry--promoted .entry-rail-dot {
-  background: var(--app-accent);
-  border-color: var(--app-accent);
-}
-
-.entry-body {
-  position: relative;
-  padding-bottom: 16px;
-  min-width: 0;
-}
-
-.entry-text {
-  display: block;
-  width: 100%;
-  /* A width at which the body does not wrap under the toolbar that appears on hover.
-     The column is also stopped here so that a single line does not get too long */
-  max-width: 552px;
-  margin: 0;
-  font-size: 15px;
-  line-height: 1.75;
-  color: var(--app-text);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 
 /* `.long-press` turns selection off so a held finger promotes instead of selecting. A mouse
@@ -218,98 +53,24 @@
   }
 }
 
-/* One quiet line that never wraps: a second line of meta under every record was what made a
-   phone's page hold so few of them. What does not fit ends in an ellipsis; the whole of it
-   shows once the record is opened (.entry-meta--full) */
-.entry-meta {
-  margin-top: 2px;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--app-text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.entry-meta-part + .entry-meta-part {
-  margin-left: 10px;
-}
-
-.entry-meta .icon {
-  margin-right: 4px;
-  vertical-align: -2px;
-}
-
-.entry-meta--full {
-  white-space: normal;
-}
-
-.entry-meta--full .entry-meta-part {
-  display: inline-block;
-  margin-right: 10px;
-  white-space: nowrap;
-}
-
-.entry-meta--full .entry-meta-part + .entry-meta-part {
-  margin-left: 0;
-}
-
-/* An opened record: its whole meta, then what it leads to. Records stay read-only, so the row
-   is copy, a Note and delete, nothing that edits */
-.entry-open {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  animation: mm-rise 180ms var(--app-ease);
-}
-
-.entry-open-action {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
+/* The keyboard's way to what a record leads to. It paints its ring and nothing else, a step
+   outside the words, and a press goes through it to them */
+.entry-opener {
+  position: absolute;
+  inset: 0 -6px;
+  padding: 0;
+  border: none;
   background: none;
-  color: var(--app-text);
-  font-family: inherit;
-  font-size: 13px;
-  cursor: pointer;
+  pointer-events: none;
 }
 
-.entry-open-action:hover {
-  background: var(--app-surface-2);
+.entry-opener:focus-visible {
+  outline-offset: -2px;
 }
 
-.entry-open-action .icon {
-  color: var(--app-text-faint);
-}
-
-/* ---------------- a phone's record: the words alone ---------------- */
-
-/* Everything kept with a line (the time, the place, the way in, the phone) stays in the file
-   and out of the list. Its height is a finger's, so the row itself is what is pressed */
-.entry--quiet {
-  display: block;
-}
-
-.entry--quiet .entry-body {
-  padding-bottom: 0;
-}
-
-.entry--quiet .entry-text,
-.entry--quiet .entry-select,
-.entry--quiet .entry-note {
-  box-sizing: border-box;
-  width: 100%;
-  max-width: none;
-  min-height: 44px;
-  padding: 8px 0;
-  font-size: 16px;
-  line-height: 1.7;
+/* A row cuts what leaves it, for the stroke that slides it, and that would cut the ring */
+.swipe-row:has(> .entry :focus-visible) {
+  overflow: visible;
 }
 
 /* What the pressed record had kept, said once */
@@ -320,604 +81,68 @@
   color: var(--app-text-muted);
 }
 
-/* Words, not buttons: under one line of writing a row of outlines was the loudest thing */
-.entry--quiet .entry-open {
-  gap: 22px;
-  margin: 0 0 12px;
-}
-
-.entry--quiet .entry-open-action {
-  min-height: 44px;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  color: var(--app-text-muted);
+/* An opened record: what it leads to, in the words the foot uses. Records stay read-only, so the
+   row is copy, a Note and delete, nothing that edits */
+.entry-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-bottom: 8px;
   font-size: 14px;
-}
-
-.entry--quiet .entry-take-back {
-  min-height: 44px;
-  font-size: 13px;
-}
-
-.day-heading--quiet .day-heading-label,
-.day-group--current .day-heading--quiet .day-heading-label {
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 20px;
-  letter-spacing: 0;
-  color: var(--app-text-muted);
-}
-
-/* The day's name is as quiet as its records' own words, so a line after it is what parts it
-   from the day before. On the name's own row: it adds no height */
-.day-heading--quiet {
-  align-items: center;
-  gap: 14px;
-  /* The records keep 28px clear for the scrubber; the line ends on the page's own 20px gutter */
-  margin-right: -8px;
-}
-
-.day-heading--quiet::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--app-rule);
-}
-
-/* Hidden actions for one entry. They appear on hover only (a long press on touch) */
-.entry-actions {
-  position: absolute;
-  top: -2px;
-  right: 0;
-  display: flex;
-  gap: 2px;
-  border-radius: var(--radius-2);
-  /* Three icons reach over the end of a long first line; the ground keeps them legible */
-  background: var(--app-surface);
-  opacity: 0;
-  transition: opacity 120ms var(--app-ease);
-}
-
-.entry:hover .entry-actions,
-.entry-actions:focus-within {
-  opacity: 1;
-}
-
-/* Without hover nothing ever shows it, yet opacity alone leaves it pressable: a tap near an
-   entry's top right opened the promote dialog. The long press is the way in there */
-@media (hover: none) {
-  .entry-actions {
-    display: none;
-  }
-}
-
-.entry-action {
-  color: var(--app-text-faint);
-  padding: 5px;
-}
-
-.entry-action:hover {
-  background: var(--app-surface-2);
-  color: var(--app-text);
-}
-
-/* Notes grown from this entry. They stack one line at a time below, as a continuation of
-   the body */
-.entry-notes {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  margin-top: 6px;
-  /* Stopped at the same width as the body. It must not wrap under the toolbar that
-     appears on hover */
-  max-width: 552px;
-}
-
-/* A one-line link continuing the body. A border and a background would make an island of
-   controls in the middle of something being read */
-.origin-chip {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  max-width: 100%;
-  color: var(--app-text-muted);
-}
-
-.origin-chip:hover,
-.origin-chip:focus-within {
-  color: var(--app-text);
-}
-
-.origin-chip-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: 100%;
-  padding: 1px 0;
-  border: none;
-  background: none;
-  color: inherit;
-  font-family: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.origin-chip-open:hover {
-  text-decoration: underline;
-}
-
-.origin-chip-open .icon {
-  color: var(--app-text-faint);
-}
-
-.origin-chip-title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* Unlinking the relation. It appears in the arrow's place on hover only, in the manner of
-   a hidden action */
-.origin-chip-unlink {
-  position: absolute;
-  top: 50%;
-  right: 0;
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 2px;
-  border: none;
-  border-radius: 999px;
-  background: none;
-  color: var(--app-text-faint);
-  cursor: pointer;
-  transform: translateY(-50%);
-}
-
-.origin-chip-unlink:hover {
-  color: var(--app-danger);
-}
-
-/* The close control is not shown on touch: a long press on the chip is the way to unlink.
-   visibility keeps the arrow's width, so swapping the two does not move the chip width */
-@media (hover: hover) {
-  .origin-chip:hover .origin-chip-arrow,
-  .origin-chip:focus-within .origin-chip-arrow {
-    visibility: hidden;
-  }
-
-  .origin-chip:hover .origin-chip-unlink,
-  .origin-chip:focus-within .origin-chip-unlink {
-    display: inline-flex;
-  }
-}
-
-/* ---------------- selection mode ---------------- */
-
-.entry-select {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  width: 100%;
-  max-width: 552px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: none;
-  text-align: start;
-  font-family: inherit;
-  font-size: 15px;
-  line-height: 1.75;
-  color: var(--app-text);
-  cursor: pointer;
-  border-radius: var(--radius-2);
-}
-
-.entry-select .icon {
-  /* Aligned to the centre of the text on the first line */
-  margin-top: 5px;
-  flex-shrink: 0;
-  color: var(--app-text-faint);
-}
-
-.entry--selected .entry-select .icon {
-  color: var(--app-accent);
-}
-
-.entry-select-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-
-/* While selecting, the field steps aside and this bar stands where it was */
-.capture-dock .select-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 640px;
-  max-width: calc(100% - 48px);
-  padding: 10px 10px 10px 16px;
-  background: var(--app-surface);
-  border-radius: 14px;
-  box-shadow: var(--shadow-pop);
-  pointer-events: auto;
-}
-
-.select-bar-label {
-  margin-right: auto;
-  font-size: 13px;
-  color: var(--app-text);
-}
-
-.select-bar-plain {
-  padding: 8px 12px;
-  border: none;
-  border-radius: 10px;
-  background: none;
-  color: var(--app-text-muted);
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.select-bar-plain:hover {
-  background: var(--app-hairline);
-}
-
-/* ---------------- empty ---------------- */
-
-.scrawl-empty {
-  display: grid;
-  grid-template-columns: 56px 28px 1fr;
-  padding-top: 8px;
-}
-
-.scrawl-empty-rail {
-  grid-column: 2;
-  width: 2px;
-  min-height: 64px;
-  margin-left: 13px;
-  background: repeating-linear-gradient(to bottom, var(--app-border) 0 4px, transparent 4px 9px);
-}
-
-.scrawl-empty-title {
-  margin: 0;
-  font-size: 15px;
-  color: var(--app-text-muted);
-}
-
-.scrawl-empty-hint {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: var(--app-text-muted);
-}
-
-/* ---------------- select bar's dock ---------------- */
-
-.capture-dock {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 24px;
-  /* Over the days' headings, which stand over their own rows */
-  z-index: 20;
-  display: flex;
-  justify-content: center;
-  /* Outside the bar, the touch reaches the scroll */
-  pointer-events: none;
-}
-
-/* ---------------- composer ---------------- */
-
-/* The field new records are written in. It looks like a field at rest: a rounded box with a
-   short question in it and a send button, a pill while it holds one line and a card as it grows
-   (v0.7.0's shape, which a single rule had lost: D7) */
-.capture-bar {
-  /* Tag completion and the hint hang from this box */
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  gap: 8px;
-  box-sizing: border-box;
-  padding: 6px 6px 6px 16px;
-  border: 1px solid var(--app-border);
-  border-radius: 22px;
-  background: var(--app-input-bg);
-}
-
-/* The field's whole focus mark, in the ring's colour (base.css) */
-.capture-bar:focus-within {
-  border-color: var(--app-focus);
-}
-
-.capture-input {
-  flex: 1;
-  align-self: center;
-  /* normalize gives a textarea two lines of height, and field-sizing a width of its
-     placeholder that would push the send button out of a narrow dock */
-  min-height: 0;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  outline: none;
-  resize: none;
-  background: none;
-  color: var(--app-text);
-  font: inherit;
-  font-size: 15px;
-  line-height: 1.6;
-  /* Grows with the text and scrolls past five lines (MAX_ROWS in CaptureBar.tsx). normalize
-     already gives every textarea field-sizing; it is spelled out here because CaptureBar
-     stops measuring the field wherever the browser has it */
-  field-sizing: content;
-  max-height: 5lh;
-}
-
-/* The question stays one line even where the dock leaves the field narrow: wrapped, it would
-   make the resting field two lines tall */
-.capture-input::placeholder {
-  color: var(--app-text-faint);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Always there, on every pointer: a phone's keyboard can report Enter as an IME key, and a
-   field with no button would leave nothing else to record with */
-.capture-send {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--app-accent);
-  color: var(--app-on-accent);
-  cursor: pointer;
-}
-
-.capture-send:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-/* What else the field answers to (# tags, / menu, ⌘↵ Note). Not in the placeholder, which
-   stays a short question; shown under the field only while writing with keys at hand. It sits
-   in the gap below the card, so showing it moves nothing */
-.capture-hint {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 17px;
-  display: none;
-  font-size: 12px;
-  color: var(--app-text-faint);
-  white-space: nowrap;
-  pointer-events: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .capture-bar:focus-within .capture-hint {
-    display: block;
-  }
-}
-
-/* The wide window's field at the foot of the Scrawl sheet */
-.scrawl-composer .capture-bar {
-  padding: 8px 8px 8px 16px;
-  border-radius: 14px;
-}
-
-.scrawl-composer .capture-send {
-  width: 34px;
-  height: 34px;
-}
-
-/* Aligned to the field's own left edge; it opens above, as every completion does (tags.css) */
-.capture-bar .tag-suggest {
-  left: 0;
-}
-
-/* The calendar hangs beside the button that opened it (Scrawl.tsx writes the offsets from
-   lib/popover-place.ts). This is where it stands when no button did */
-.popover-anchor--calendar {
-  position: fixed;
-  top: calc(var(--safe-top) + 49px);
-  right: var(--size-3);
-  z-index: 120;
-}
-
-/* ---------------- mobile ---------------- */
-
-@media (max-width: 767px) {
-  /* The last record scrolls clear of the line at the foot (92px, layout.css).
-     The right gutter is the scrubber tab's reach (28px, .scrubber-thumb::before), so a line's
-     last letters never lie under the box that opens the calendar */
-  .scrawl-scroll {
-    --scroll-pad-top: 28px;
-
-    padding: var(--scroll-pad-top) 28px 96px 20px;
-  }
-
-  .scrawl-column {
-    gap: 18px;
-  }
-
-  .entry-notes {
-    max-width: none;
-  }
-
-  .capture-dock {
-    left: 12px;
-    right: 12px;
-    bottom: 12px;
-  }
-}
-
-/* ---------------- the band: week and tags ---------------- */
-
-/* One row over the field (S4): the band scrolls sideways, the calendar stays at its end */
-.scrawl-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-/* A scroller clips both ways, so the padding keeps the chips' and the digest's hit areas
-   (layout.css) inside it, and the margin hands the height back: the row is a chip high */
-.scrawl-band {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding-block: 7px;
-  margin-block: -7px;
-}
-
-.scrawl-band > * {
-  flex-shrink: 0;
-}
-
-/* The week, as the band's first words. Not a card: a once-a-week summary does not justify
-   another layer. A rule after it parts it from the tags */
-.digest-line {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-right: 10px;
-  border-right: 1px solid var(--app-hairline);
-  font-size: 13px;
-  color: var(--app-text-muted);
-  white-space: nowrap;
-}
-
-/* Shaped like the tag chips beside it: it is pressed the same way */
-.digest-year-ago {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 12px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
-  background: none;
-  color: inherit;
-  font-family: inherit;
-  font-size: inherit;
-  cursor: pointer;
-}
-
-.digest-year-ago:hover {
-  background: var(--app-surface-2);
-  color: var(--app-text);
-}
-
-/* A 32px box around a 12px mark, so the 44px a finger needs fits inside the band */
-.digest-close {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  padding: 0;
-  color: var(--app-text-faint);
-}
-
-@media (max-width: 767px) {
-  .digest-year-ago {
-    padding: 6px 13px;
-  }
-}
-
-/* ---------------- back to the newest ---------------- */
-
-/* Shown once the newest records are out of sight (awayFromNewest), low on the right of a wide
-   window, next to where new ones are written */
-.scrawl-newest {
-  position: absolute;
-  right: 24px;
-  bottom: 24px;
-  z-index: 20;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: var(--app-surface);
-  color: var(--app-text);
-  box-shadow: var(--shadow-pop);
-  cursor: pointer;
   animation: mm-rise 180ms var(--app-ease);
 }
 
-.scrawl-newest:hover {
-  background: var(--app-surface-2);
-}
-
-/* ---------------- the palm's parts of Scrawl ---------------- */
-
-/* The field's round button while nothing is typed: the search, not a send waiting for words.
-   The same circle, quieter, so the field still reads as a field with its button (S1) */
-.capture-send--search {
-  background: none;
-  color: var(--app-text-muted);
-}
-
-.capture-send--search:hover {
-  color: var(--app-text);
-}
-
-/* The line just sent says on itself how to take it back (36): the first part of its meta line,
-   for five seconds */
+/* The line just sent says on itself how to take it back (36), for a few seconds */
 .entry-take-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  margin-right: 10px;
+  display: block;
+  min-height: 44px;
   padding: 0;
   border: none;
   background: none;
   color: var(--app-undo);
   font: inherit;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 14px;
   cursor: pointer;
+}
+
+/* Choosing several: the chosen are as bright as they were, and the rest wait a step back */
+.entry-select {
+  color: var(--app-text-muted);
+}
+
+.entry-select[aria-pressed="true"] {
+  color: var(--app-text);
+  font-weight: 700;
+}
+
+/* A Note grown from the record, under it once it is pressed: its row, then the word that lets the
+   two go, right after it and not at the far end */
+.entry-grown {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+}
+
+.entry-grown > .record {
+  flex: 0 1 auto;
+  width: auto;
 }
 
 /* ---------------- the thumb at the right edge (22) ---------------- */
 
-/* The track: the full height of the list beside the rows, clear of the line at the foot. It
-   takes no tap but its thumb's */
+/* The track: the full height of the list beside the rows. It takes no tap but its thumb's */
 .scrubber {
   position: absolute;
-  top: 72px;
-  bottom: 96px;
+  top: 48px;
+  bottom: 48px;
   right: 0;
   z-index: 15;
   width: 0;
   pointer-events: none;
 }
 
-@media (min-width: 768px) {
-  .scrubber {
-    top: 24px;
-    bottom: 32px;
-  }
-}
-
-/* At rest a tab on the right edge: always there, in the
-   gutter the lines leave, so the days and the calendar (a tap) are one visible press away. A
-   finger on it, or the list moving, draws it out to a thumb a finger can hold */
+/* A tab on the right edge, in the room the lines leave. It is seen while the list moves, drawn
+   out to a thumb a finger can hold */
 .scrubber-thumb {
   position: absolute;
   right: 0;
@@ -940,7 +165,7 @@
 
 /* A tab on the screen's edge: a finger pressing it has its pad against the edge, so it lands
    within 28px of it, and that is all the box reaches in. Taller than it is drawn instead, never
-   wider: a 44px box lay 30px over the lines' last letters, whose taps opened the calendar */
+   wider: a 44px box lay 30px over the lines' last letters and took their taps */
 .scrubber-thumb::before {
   content: "";
   position: absolute;
@@ -959,20 +184,18 @@
   left: -4px;
 }
 
-/* A phone at rest shows no tab, and an unseen one must not take the tap meant for a line: it
-   comes out with the list's first movement. The days are also asked for by name, at the foot */
-@media (max-width: 767px) {
-  .scrubber-thumb {
-    transition: opacity 200ms var(--app-ease);
-  }
+/* At rest there is no tab, and an unseen one must not take the tap meant for a line: it comes out
+   with the list's first movement. A day is also asked for as a number, in the search */
+.scrubber-thumb {
+  transition: opacity 200ms var(--app-ease);
+}
 
-  .scrubber:not(.scrubber--awake) .scrubber-thumb {
-    opacity: 0;
-    visibility: hidden;
-    transition:
-      opacity 200ms var(--app-ease),
-      visibility 0s 200ms;
-  }
+.scrubber:not(.scrubber--awake) .scrubber-thumb {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 200ms var(--app-ease),
+    visibility 0s 200ms;
 }
 
 /* Only under the finger that holds it does it grow, where nothing else can be pressed anyway */
@@ -1001,7 +224,7 @@
 .scrubber-label {
   position: fixed;
   top: calc(var(--safe-top) + 14px);
-  left: 50%;
+  left: var(--gutter);
   z-index: 40;
   padding: 8px 18px;
   border-radius: 999px;
@@ -1010,7 +233,6 @@
   font-size: 15px;
   font-weight: 700;
   white-space: nowrap;
-  transform: translateX(-50%);
 }
 
 /* A wide window has room beside the thumb, and the pointer hides nothing there */
@@ -1033,9 +255,4 @@
   color: var(--app-text-muted);
   font-variant-numeric: tabular-nums;
   transform: translateY(-50%);
-}
-
-/* The pencil the folded field leaves (63): the list's compose button, in the same spot */
-.compose-fab--write {
-  animation: mm-rise 180ms var(--app-ease);
 }

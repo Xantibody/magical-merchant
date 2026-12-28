@@ -17,9 +17,8 @@
 
 /* normalize caps p / li / blockquote / headings at a "readable line length" of
    20 to 60ch. ch is the width of "0", so Japanese wraps at about half that many
-   characters and the right half of the column is left empty. The column width is
-   decided by each view (640px in .detail-body, 552px in Scrawl), so the cap on
-   the elements is removed */
+   characters and the right half of the column is left empty. The page decides how wide the
+   column is (--page-w), so the cap on the elements is removed */
 :where(h1, h2, h3, h4, h5, h6, p, li, dd, dt, blockquote, figcaption, td) {
   max-inline-size: none;
 }
@@ -28,7 +27,7 @@
   /* What the browser draws itself (the date picker, a bare button) follows the app's theme.
      normalize sets this from the OS, so an app in light on a dark OS got dark controls.
      data-theme always holds the resolved theme, so "system" still follows the OS through it.
-     The scrollbar thumb and the caret do not: normalize colours them from the OS directly */
+     The scrollbar thumb does not: normalize colours it from the OS directly */
   color-scheme: light;
   --app-surface: var(--gray-0);
   --app-surface-2: var(--gray-1);
@@ -36,31 +35,17 @@
   --app-text-muted: var(--gray-6);
   --app-text-faint: var(--gray-5);
   --app-border: var(--gray-3);
-  /* Fainter than a rule: the separators inside one thing, a menu's groups or Scrawl's time rail */
+  /* Fainter than a rule: the separators inside one thing, a table's cells */
   --app-hairline: var(--gray-1);
   /* The line between two things that are read apart: the list and the page, one day and the
      next, the page and what is pressed under it. It is the only thing that parts them, so it
      has to be seen where a hairline only has to be felt */
   --app-rule: var(--gray-3);
-  /* The backing of a field or a box a step off the page */
-  --app-sidebar: color-mix(in oklab, var(--gray-0) 45%, white);
-  /* Lines and marks only, never words: at 1.5:1 it cannot carry text. Prose that
-     accompanies is --app-text-muted, a label or an icon --app-text-faint (ADR 0013) */
-  --app-text-hint: var(--gray-4);
   --app-accent: var(--gray-8);
-  /* Backing for chips, the selected row and highlights. Only a trace of accent
-     is mixed in */
+  /* Backing for what is chosen and for highlights. Only a trace of accent is mixed in */
   --app-accent-soft: color-mix(in oklab, var(--app-accent) 9%, var(--gray-0));
-  /* Words and icons on a filled --app-accent (a primary button, today in the calendar).
-     The fill turns light in the dark theme, so this turns dark with it */
-  --app-on-accent: var(--gray-0);
-  --app-input-bg: white;
   --app-ok: var(--green-7);
   --app-danger: var(--red-7);
-  /* A danger button's fill. Even white stops at 3.8:1 on red-7, so the fill goes deeper than
-     the colour of danger words: white reads at 5.5:1 on red-9 */
-  --app-danger-fill: var(--red-9);
-  --app-on-danger: white;
   --app-undo: var(--blue-3);
   --app-toast-bg: var(--gray-9);
   --app-toast-text: var(--gray-0);
@@ -69,8 +54,8 @@
   /* There is exactly one easing. Surface switches, panels and the sliding line
      all move with the same habit */
   --app-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  /* The one shadow. Whatever floats wears this and no border; whatever only sits on the
-     page wears neither */
+  /* The one shadow, for what a hand moves and for the one-line window. What is called up is
+     parted from the page by --app-rule instead, and wears neither shadow nor border */
   --shadow-pop: 0 1px 2px rgb(20 20 25 / 6%), 0 12px 32px -8px rgb(20 20 25 / 18%);
   /* The keyboard focus ring. The accent's step, so it stays grey. 3:1 is the floor on every
      ground it can sit on (focus.test.ts); it reads 7:1 or more, --app-accent-soft included */
@@ -87,17 +72,10 @@
   --app-border: var(--gray-7);
   --app-hairline: var(--gray-8);
   --app-rule: color-mix(in oklab, var(--gray-7) 45%, var(--gray-8));
-  --app-sidebar: color-mix(in oklab, var(--gray-8) 35%, var(--gray-9));
-  --app-text-hint: var(--gray-7);
   --app-accent: var(--gray-4);
   --app-accent-soft: color-mix(in oklab, var(--app-accent) 16%, var(--gray-9));
-  --app-on-accent: var(--gray-9);
-  --app-input-bg: var(--gray-8);
   --app-ok: var(--green-4);
   --app-danger: var(--red-4);
-  /* The light fill stays: dark words read at 6.7:1 on red-4 */
-  --app-danger-fill: var(--red-4);
-  --app-on-danger: var(--gray-9);
   --app-undo: var(--blue-3);
   --app-toast-bg: var(--gray-7);
   --app-toast-text: var(--gray-0);
@@ -117,14 +95,24 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-/* A wide window's measures that more than one sheet has to agree on: the column at the left of
-   every screen that has one, and the row along its foot (foot.css) */
+/* The measures more than one sheet has to agree on: the edge every word starts from, on the page
+   and on what rises over it, and a wide window's columns for a list and for a page. A page is as
+   wide on every screen, or its words would start a step to the side of where they just did */
 :root {
+  --gutter: 20px;
   --list-w: 300px;
-  --foot-h: 52px;
+  --page-w: 640px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --gutter: 28px;
+  }
 }
 
 html {
+  /* A field is told by its caret alone, and normalize draws that in its indigo link colour */
+  caret-color: var(--app-text);
   padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
 }
@@ -158,15 +146,6 @@ body {
   transition: none;
 }
 
-/* The base shared by popovers, the palette and toasts */
-.popover {
-  position: absolute;
-  z-index: 120;
-  background: var(--app-surface);
-  border-radius: 8px;
-  box-shadow: var(--shadow-pop);
-}
-
 /* How something floating enters. Only transform and opacity move */
 @keyframes mm-rise {
   from {
@@ -175,28 +154,12 @@ body {
   }
 }
 
-/* Exactly one added thing pops: the row of the version just committed to the
-   history */
-@keyframes mm-pop {
-  from {
-    transform: scale(0.4);
-  }
-
-  60% {
-    transform: scale(1.25);
-  }
-
-  to {
-    transform: scale(1);
-  }
-}
-
 /* For someone who does not want motion, everything goes to 0.
    When this lived in each surface's CSS, nobody could notice if one surface was
    forgotten on the day it was added: motion still ran on the side that forgot,
    so the only broken screen was that of the person who turned motion off. It is
    dropped here all at once */
-/* AIDEV-NOTE: animation is not set to none. Kobalte waits for the end via animationName, so it is finished immediately with 0s instead */
+/* AIDEV-NOTE: 0s, not animation: none. Whatever waits for an animation to end is still told so */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -221,192 +184,4 @@ body {
      feedback */
   /* AIDEV-NOTE: manipulation, not none. With none, Scrawl cannot scroll once a finger rests on .entry-text */
   touch-action: manipulation;
-}
-
-.icon-button {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--size-1);
-  background: none;
-  border: none;
-  border-radius: var(--radius-2);
-  color: var(--app-text);
-  cursor: pointer;
-}
-
-.icon-button:hover,
-.icon-button[aria-expanded="true"] {
-  background: var(--app-surface-2);
-}
-
-/* A record's kind in a row. The ring is a line, so it takes the line colour */
-.kind-dot {
-  flex-shrink: 0;
-  box-sizing: border-box;
-  width: 8px;
-  height: 8px;
-  border: 2px solid var(--app-text-hint);
-  border-radius: 50%;
-}
-
-.kind-dot--filled {
-  border-color: var(--app-text);
-  background: var(--app-text);
-}
-
-/* The key spelled out at the right edge of a row or a field. Distinct from the
-   boards shown by holding the modifier (key-panel.css); this one is always visible */
-.key-badge {
-  margin-left: auto;
-  font-size: 12px;
-  border: 1px solid var(--app-border);
-  border-radius: var(--radius-1);
-  padding: 1px 5px;
-  color: var(--app-text-faint);
-}
-
-/* ---------------- Shared buttons ---------------- */
-
-.button-primary,
-.button-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 9px 18px;
-  border-radius: 9px;
-  font-size: 13px;
-  font-weight: 600;
-  font-family: inherit;
-  cursor: pointer;
-}
-
-.button-primary {
-  background: var(--app-accent);
-  color: var(--app-on-accent);
-  border: 1px solid var(--app-accent);
-}
-
-.button-primary:hover:not(:disabled) {
-  background: var(--app-text);
-  border-color: var(--app-text);
-}
-
-.button-secondary {
-  background: var(--app-input-bg);
-  color: var(--app-text-muted);
-  border: 1px solid var(--app-border);
-}
-
-.button-secondary:hover {
-  background: var(--app-surface-2);
-}
-
-.button-primary:disabled {
-  opacity: 0.4;
-  cursor: default;
-}
-
-/* ---------------- Switch ---------------- */
-
-/* Used in the shape
-   `<label><span>label text</span><input type="checkbox"><span class="switch"></label>`.
-   Hiding the input is the caller's job (sync-popover-toggle /
-   settings-toggle); this is only the appearance */
-.switch {
-  width: 34px;
-  height: 20px;
-  border-radius: 10px;
-  background: var(--app-border);
-  position: relative;
-  display: inline-block;
-  flex-shrink: 0;
-  transition: background 150ms var(--app-ease);
-}
-
-.switch::after {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: white;
-  transition: transform 150ms var(--app-ease);
-}
-
-input:checked ~ .switch {
-  background: var(--app-accent);
-}
-
-/* transform is what moves. Moving `left` would redo layout on every frame while
-   the knob travels: even 14px inside 34px shows up in Settings, where several
-   switches sit on one screen */
-input:checked ~ .switch::after {
-  transform: translateX(14px);
-}
-
-/* ---------------- First run ---------------- */
-
-.first-run-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 200;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: var(--size-4);
-  background: rgb(20 20 25 / 28%);
-}
-
-.first-run {
-  width: 480px;
-  max-width: 100%;
-  padding: 28px 32px;
-  border-radius: 14px;
-  background: var(--app-surface);
-  box-shadow: var(--shadow-pop);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.first-run .icon {
-  color: var(--app-text-faint);
-}
-
-.first-run-title {
-  margin: 0;
-  font-size: 17px;
-  font-weight: 700;
-}
-
-.first-run-body {
-  margin: 0;
-  font-size: 13.5px;
-  line-height: 1.7;
-  color: var(--app-text-muted);
-}
-
-.first-run-input {
-  padding: 10px 14px;
-  border: 1px solid var(--app-border);
-  border-radius: 9px;
-  background: var(--app-input-bg);
-  color: var(--app-text);
-  font-family: inherit;
-  font-size: 14px;
-}
-
-.first-run-error {
-  margin: 0;
-  font-size: 13px;
-  color: var(--app-danger);
-}
-
-.first-run-actions {
-  display: flex;
-  gap: var(--size-2);
-  margin-top: 4px;
 }

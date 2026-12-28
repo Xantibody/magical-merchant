@@ -10,7 +10,7 @@ function launch(): { run: ReturnType<typeof createWidgetLaunch>; deps: WidgetLau
   const deps: WidgetLaunchDeps = {
     navigate: vi.fn<(path: string) => void>(),
     newNote: vi.fn<() => void>(),
-    closePalette: vi.fn<() => void>(),
+    closeSheet: vi.fn<() => void>(),
     refreshData: vi.fn<() => void>(),
     showToast: vi.fn<(text: string) => void>(),
   };

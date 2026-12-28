@@ -1,4 +1,4 @@
-import type { Command } from "@milkdown/kit/prose/state";
+import type { Command, EditorState } from "@milkdown/kit/prose/state";
 import { TextSelection } from "@milkdown/kit/prose/state";
 import { closeHistory } from "@milkdown/kit/prose/history";
 import { deleteRow, goToNextCell, isInTable, selectedRect } from "@milkdown/kit/prose/tables";
@@ -41,3 +41,36 @@ export const nextTableCell: Command = (state, dispatch) => {
   dispatch?.(tr.scrollIntoView());
   return true;
 };
+
+/**
+ * Align the columns the selection is in, from any of their cells. Markdown keeps an alignment per
+ * column, on its heading: Milkdown's own command sets the cell the caret is in, and its plugin puts
+ * that back to what the heading says.
+ */
+export const alignColumn =
+  (alignment: string): Command =>
+  (state, dispatch) => {
+    if (!isInTable(state)) {
+      return false;
+    }
+    const { map, table, tableStart, left, right } = selectedRect(state);
+    const tr = closeHistory(state.tr);
+    for (const offset of map.cellsInRect({ left, right, top: 0, bottom: 1 })) {
+      const heading = table.nodeAt(offset);
+      if (heading) {
+        tr.setNodeMarkup(tableStart + offset, null, { ...heading.attrs, alignment });
+      }
+    }
+    dispatch?.(tr);
+    return true;
+  };
+
+/** How the column the caret is in is aligned. */
+export function alignmentAt(state: EditorState): string | undefined {
+  if (!isInTable(state)) {
+    return undefined;
+  }
+  const { map, table, left } = selectedRect(state);
+  // A column nobody aligned has none, and reads from the left
+  return table.nodeAt(map.map[left])?.attrs.alignment ?? "left";
+}

@@ -3,6 +3,35 @@ import type { Accessor } from "solid-js";
 import { errorText } from "./commands";
 import type { SearchHit } from "./commands";
 
+/**
+ * The name of a record found. A Note is its filename (the immutable ID); a line of Scrawl has no
+ * file of its own, so it is its day and its place in it.
+ */
+export function hitId(hit: SearchHit): string {
+  return hit.kind === "scrawl" ? `${hit.date}#${hit.index ?? 0}` : (hit.filename ?? hit.date);
+}
+
+/**
+ * Each record once, the newest first. Core hands a day's lines over in the order they were
+ * written, and does not say when: within a day the Notes come first, then the lines from the last.
+ */
+export function newestFirst(hits: readonly SearchHit[]): SearchHit[] {
+  const seen = new Set<string>();
+  const once = hits.filter((hit) => {
+    const id = hitId(hit);
+    const known = seen.has(id);
+    seen.add(id);
+    return !known;
+  });
+  return once.toSorted(
+    (a, b) =>
+      b.date.localeCompare(a.date) ||
+      Number(a.kind === "scrawl") - Number(b.kind === "scrawl") ||
+      (b.index ?? 0) - (a.index ?? 0) ||
+      (b.filename ?? "").localeCompare(a.filename ?? ""),
+  );
+}
+
 interface Answer {
   found: SearchHit[];
   failed: string | undefined;

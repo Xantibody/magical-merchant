@@ -6,24 +6,37 @@ import { editorViewCtx, parserCtx, serializerCtx } from "@milkdown/kit/core";
 import type { Editor } from "@milkdown/kit/core";
 import { undo } from "@milkdown/kit/prose/history";
 import { TextSelection } from "@milkdown/kit/prose/state";
+import { createSignal, Show } from "solid-js";
+import MarkdownToolbar from "./MarkdownToolbar";
 import MilkdownEditor from "./MilkdownEditor";
+import TableSheet from "./TableSheet";
 
 const TABLE = "| H1 | H2 |\n| --- | --- |\n| a | b |";
 async function mount(source: string) {
   let editor: Editor | undefined;
   const changes: string[] = [];
+  // As the writing screen puts them together: the body, its bar, and what the bar calls up
+  const [writing, setWriting] = createSignal<Editor>();
+  const [asking, setAsking] = createSignal(false);
   const { container } = render(() => (
-    <MilkdownEditor
-      defaultValue={source}
-      onChange={(text) => changes.push(text)}
-      onEditorReady={(value) => {
-        editor = value;
-      }}
-      glyphs={() =>
-        new Map([["star", "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"]])
-      }
-      noteLinks={() => [{ id: "20260920_120000", title: "Linked note" }]}
-    />
+    <>
+      <MilkdownEditor
+        defaultValue={source}
+        onChange={(text) => changes.push(text)}
+        onEditorReady={(value) => {
+          editor = value;
+          setWriting(value);
+        }}
+        glyphs={() =>
+          new Map([["star", "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"]])
+        }
+        noteLinks={() => [{ id: "20260920_120000", title: "Linked note" }]}
+      />
+      <MarkdownToolbar editor={writing()} onDone={() => {}} onTable={() => setAsking(true)} />
+      <Show when={asking() && writing()}>
+        {(created) => <TableSheet editor={created()} onClose={() => setAsking(false)} />}
+      </Show>
+    </>
   ));
   await expect.poll(() => editor, { timeout: 10_000 }).toBeDefined();
   const created = editor;
@@ -62,29 +75,30 @@ async function tableAction(label: string) {
 describe("Note table editing and inline decorations", () => {
   afterEach(cleanup);
 
-  it("keeps table controls beside the selected row and marks its row and column only while open", async () => {
+  it("marks the row and the column the sheet would act on, only while it is up", async () => {
     const h = await mount(`${TABLE}\n| c | d |\n| e | f |\n\nAfter the table`);
     h.select("d");
-    const button = screen.getByRole("button", { name: "表", exact: true });
-    const cell = screen.getByRole("cell", { name: "d", exact: true });
-    await expect
-      .poll(() => {
-        const a = button.getBoundingClientRect();
-        const b = cell.getBoundingClientRect();
-        return Math.abs(a.top + a.height / 2 - (b.top + b.height / 2));
-      })
-      .toBeLessThan(2);
     const before = h.view.state.doc;
     const { selection } = h.view.state;
-    await userEvent.click(button);
-    await expect.poll(() => h.container.querySelectorAll(".table-menu-target").length).toBe(5);
+    await userEvent.click(screen.getByRole("button", { name: "表", exact: true }));
+    await expect.poll(() => h.container.querySelectorAll(".table-target").length).toBe(5);
     expect(h.view.state.selection.eq(selection)).toBe(true);
     expect(h.view.state.doc.eq(before)).toBe(true);
     await userEvent.keyboard("{Escape}");
-    expect(h.container.querySelectorAll(".table-menu-target")).toHaveLength(0);
-    // Outside the table the controls go: inserting one is the writing bar's
+    await expect.poll(() => h.container.querySelectorAll(".table-target").length).toBe(0);
+    // Outside the table the bar puts one in instead
     h.select("After the table");
     await expect.poll(() => screen.queryByRole("button", { name: "表", exact: true })).toBeNull();
+    expect(screen.getByRole("button", { name: "表を挿入", exact: true })).toBeEnabled();
+  });
+
+  // A room kept beside it for a button moved the table off the text's edge, and only while writing
+  it("starts a table at the edge the text starts from", async () => {
+    const h = await mount(`Before the table\n\n${TABLE}`);
+    const text = h.container.querySelector(".ProseMirror > p") as HTMLElement;
+    const table = screen.getByRole("table");
+
+    expect(table.getBoundingClientRect().left).toBeCloseTo(text.getBoundingClientRect().left, 0);
   });
 
   it.each([
@@ -100,65 +114,28 @@ describe("Note table editing and inline decorations", () => {
     ).toStrictEqual(expected);
   });
 
-  it("tracks a scrolling row and fits the menu in a phone viewport with the keyboard open", async () => {
+  // A phone with its keyboard up leaves about this much of the window
+  it("fits what a table can be asked into what the keyboard leaves", async () => {
     await page.viewport(390, 320);
     try {
-      const h = await mount(`${TABLE}\n| c | d |\n| e | f |\n\nAfter the table`);
-      h.container.style.cssText = "height: 240px; overflow: auto; margin-top: 40px";
-      const cell = screen.getByRole("cell", { name: "d", exact: true });
-      await userEvent.click(cell);
-      const button = screen.getByRole("button", { name: "表", exact: true });
-      await expect
-        .poll(() =>
-          Math.abs(
-            button.getBoundingClientRect().top +
-              22 -
-              (cell.getBoundingClientRect().top + cell.getBoundingClientRect().height / 2),
-          ),
-        )
-        .toBeLessThan(2);
-      h.container.scrollTop = 30;
-      await expect
-        .poll(() =>
-          Math.abs(
-            button.getBoundingClientRect().top +
-              22 -
-              (cell.getBoundingClientRect().top + cell.getBoundingClientRect().height / 2),
-          ),
-        )
-        .toBeLessThan(2);
-      expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-      expect(button.getBoundingClientRect().right).toBeLessThanOrEqual(
-        screen.getByRole("table").getBoundingClientRect().left + 1,
-      );
-      await userEvent.click(button);
-      const menu = screen.getByRole("dialog", { name: "表" });
-      await expect.poll(() => menu.getBoundingClientRect().bottom).toBeLessThanOrEqual(320);
-      expect(menu.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
-      expect(menu.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
-      expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(390);
-      await userEvent.click(screen.getByRole("button", { name: "下に行を追加", exact: true }));
-      expect(h.roundtrip().child(0).childCount).toBe(5);
+      const h = await mount(`${TABLE}\n| c | d |\n| e | f |`);
+      h.select("d");
+      await userEvent.click(screen.getByRole("button", { name: "表", exact: true }));
+      const sheet = screen.getByRole("dialog", { name: "表" });
+      await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeLessThanOrEqual(320);
+      expect(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+      expect(sheet.getBoundingClientRect().right).toBeLessThanOrEqual(390);
+      // The page gives up as much, so the row asked about is over the sheet, not behind it
+      expect(document.body.style.getPropertyValue("--foot-taken")).toBe(`${sheet.offsetHeight}px`);
+      await userEvent.click(screen.getByRole("button", { name: "表を削除", exact: true }));
+      expect(h.container.querySelectorAll("table")).toHaveLength(0);
+      expect(document.body.style.getPropertyValue("--foot-taken")).toBe("");
+      // The history still brings it back
+      undo(h.view.state, h.view.dispatch);
+      expect(h.roundtrip().child(0).child(1).child(0).textContent).toBe("a");
     } finally {
       await page.viewport(1280, 720);
     }
-  });
-
-  it("keeps the menu within a phone viewport and makes its last action reachable", async () => {
-    await page.viewport(390, 720);
-    const h = await mount(TABLE);
-    h.select("a");
-    await userEvent.click(screen.getByRole("button", { name: "表", exact: true }));
-    const menu = screen.getByRole("dialog", { name: "表" });
-    const rect = menu.getBoundingClientRect();
-    expect(rect.left).toBeGreaterThanOrEqual(0);
-    expect(rect.right).toBeLessThanOrEqual(390);
-    await userEvent.click(screen.getByRole("button", { name: "表を削除", exact: true }));
-    expect(h.container.querySelectorAll("table")).toHaveLength(0);
-    // The table and its controls are gone; the history still brings it back
-    undo(h.view.state, h.view.dispatch);
-    expect(h.roundtrip().child(0).child(1).child(0).textContent).toBe("a");
-    await page.viewport(1280, 720);
   });
 
   // WKWebView delivers the Enter that confirms a conversion as a plain keydown with keyCode 229
@@ -267,14 +244,6 @@ describe("Note table editing and inline decorations", () => {
     expect(h.view.state.doc.child(0).childCount).toBe(3);
   });
 
-  // No lone button at the page's top: a table is inserted from the writing bar
-  // (MarkdownToolbar.test.tsx), and its controls stand only beside a row of one
-  it("shows no table control outside a table", async () => {
-    const h = await mount("plain");
-    h.select("plain");
-    expect(screen.queryByRole("button", { name: "表", exact: true })).toBeNull();
-  });
-
   it("adds and deletes rows and columns while keeping Markdown valid", async () => {
     const h = await mount(TABLE);
     h.select("a");
@@ -304,16 +273,32 @@ describe("Note table editing and inline decorations", () => {
     expect(h.view.state.doc.child(0).child(0).child(0).attrs.alignment).toBe("center");
   });
 
-  it("closes the table menu with Escape while the editor keeps focus", async () => {
+  // The heading keeps a column's alignment, so asked from any other cell it changed nothing
+  it("aligns the whole column from any of its cells, and says how it stands", async () => {
+    const h = await mount(TABLE);
+    h.select("b");
+    await tableAction("右揃え");
+    const table = h.roundtrip().child(0);
+    expect([0, 1].map((row) => table.child(row).child(1).attrs.alignment)).toStrictEqual([
+      "right",
+      "right",
+    ]);
+    expect(table.child(1).child(0).attrs.alignment).not.toBe("right");
+
+    await userEvent.click(screen.getByRole("button", { name: "表", exact: true }));
+    expect(screen.getByRole("button", { name: "右揃え" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "左揃え" })).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("puts the sheet away with Escape, and the body keeps the caret where it was", async () => {
     const h = await mount(TABLE);
     h.select("a");
+    const { selection } = h.view.state;
     await userEvent.click(screen.getByRole("button", { name: "表", exact: true }));
     await userEvent.keyboard("{Escape}");
-    expect(screen.getByRole("button", { name: "表", exact: true })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+    expect(screen.queryByRole("dialog", { name: "表" })).toBeNull();
     expect(h.view.hasFocus()).toBe(true);
+    expect(h.view.state.selection.eq(selection)).toBe(true);
   });
 
   it.each(["intro\n\n```text\n[[20260920_120000]]\n```", "intro `[[20260920_120000]]` tail"])(
@@ -327,13 +312,45 @@ describe("Note table editing and inline decorations", () => {
           TextSelection.create(h.view.state.doc, h.view.state.selection.from + 2),
         ),
       );
-      expect(
-        [...document.querySelectorAll<HTMLElement>(".note-link-suggest")].every(
-          (el) => el.style.display === "none",
-        ),
-      ).toBe(true);
+      expect(screen.queryByRole("listbox", { name: "記録へのリンク" })).toBeNull();
     },
   );
+
+  it("lists what a `[[` could be at its line, and writes the one chosen", async () => {
+    const h = await mount("first");
+    h.select("first", true);
+    await userEvent.keyboard(" [[[[");
+    const rows = await screen.findByRole("listbox", { name: "記録へのリンク" });
+    expect(screen.getByRole("option", { name: "Linked note" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    const text = h.container.querySelector(".ProseMirror > p") as HTMLElement;
+    expect(rows.getBoundingClientRect().left).toBeCloseTo(text.getBoundingClientRect().left, 0);
+
+    await userEvent.keyboard("{Enter}");
+
+    expect(h.markdown()).toBe("first [[20260920_120000]]\n");
+    expect(screen.queryByRole("listbox", { name: "記録へのリンク" })).toBeNull();
+  });
+
+  it("gives Escape to the rows first, and the page never hears of it", async () => {
+    const heard: string[] = [];
+    const hear = (event: KeyboardEvent): void => {
+      heard.push(event.key);
+    };
+    globalThis.addEventListener("keydown", hear);
+    const h = await mount("first");
+    h.select("first", true);
+    await userEvent.keyboard(" [[[[");
+    await screen.findByRole("listbox", { name: "記録へのリンク" });
+
+    await userEvent.keyboard("{Escape}");
+
+    globalThis.removeEventListener("keydown", hear);
+    expect(screen.queryByRole("listbox", { name: "記録へのリンク" })).toBeNull();
+    expect(heard).not.toContain("Escape");
+  });
 
   // A note link is not Markdown, so the serializer would escape it as text: `\\[\\[20260920\\_120000]]`
   // reads back the same, but the backlink search looks for the raw `[[ID`
