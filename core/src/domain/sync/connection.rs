@@ -169,8 +169,10 @@ mod tests {
 
     #[test]
     fn a_printed_connection_does_not_give_the_secret_away() {
-        let printed = format!("{:?}", connection());
-
-        assert!(!printed.contains("se/cr+et=="), "{printed}");
+        assert_eq!(
+            format!("{:?}", connection()),
+            "Connection { bucket_url: \"https://r2.example.com/notes\", region: \"auto\", \
+             key_id: \"key-id\", .. }"
+        );
     }
 }

@@ -126,39 +126,37 @@ mod tests {
     }
 
     #[test]
-    fn newest_first_leaves_an_empty_list_empty() {
-        let mut none: Vec<&str> = Vec::new();
+    fn a_note_filename_reads_back_as_it_was_written() {
+        for name in ["20260101_120000.md", "my-note.md"] {
+            let parsed = NoteFilename::parse(name).unwrap();
 
-        newest_first(&mut none, |name| *name);
-
-        assert!(none.is_empty());
+            assert_eq!(parsed.as_str(), name);
+            assert_eq!(parsed.to_string(), name);
+        }
     }
 
+    /// Whatever passes here is joined to a directory and opened, so each way out of it is
+    /// tried on its own: `a..md`, `note.md/` and `a\b.md` are each stopped by one condition.
     #[test]
-    fn test_note_filename_parse_valid() {
-        assert!(NoteFilename::parse("20260101_120000.md").is_ok());
-        assert!(NoteFilename::parse("my-note.md").is_ok());
-    }
+    fn a_name_that_could_lead_elsewhere_is_no_note_filename() {
+        for name in [
+            "",
+            "../etc/passwd",
+            "../evil.md",
+            "/tmp/evil.md",
+            "a..md",
+            "note.md/",
+            "a\\b.md",
+            "foo\0bar.md",
+            "evil.txt",
+            "no-extension",
+        ] {
+            let refused = NoteFilename::parse(name);
 
-    #[test]
-    fn test_note_filename_parse_invalid() {
-        assert!(NoteFilename::parse("").is_err());
-        assert!(NoteFilename::parse("../etc/passwd").is_err());
-        assert!(NoteFilename::parse("/tmp/evil.md").is_err());
-        assert!(NoteFilename::parse("evil.txt").is_err());
-        assert!(NoteFilename::parse("no-extension").is_err());
-        assert!(NoteFilename::parse("foo\0bar.md").is_err());
-    }
-
-    #[test]
-    fn test_note_filename_parse_returns_path_traversal_error() {
-        let err = NoteFilename::parse("../evil.md").unwrap_err();
-        assert!(matches!(err, CoreError::PathTraversal(_)));
-    }
-
-    #[test]
-    fn test_note_filename_as_str_roundtrip() {
-        let f = NoteFilename::parse("note.md").unwrap();
-        assert_eq!(f.as_str(), "note.md");
+            assert!(
+                matches!(&refused, Err(CoreError::PathTraversal(said)) if said == name),
+                "{name:?}: {refused:?}"
+            );
+        }
     }
 }

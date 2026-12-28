@@ -205,6 +205,9 @@ mod tests {
         let filename = json["filename"].as_str().unwrap();
         assert_eq!(json, serde_json::json!({ "filename": filename }));
         assert_eq!(read(&app, filename).body, "# Daily");
+        let made = NoteFilename::parse(filename).unwrap();
+        let details = magical_merchant_core::read_note_meta(app.base(), &made).unwrap();
+        assert_eq!(details.source.as_deref(), Some("app"));
     }
 
     #[test]

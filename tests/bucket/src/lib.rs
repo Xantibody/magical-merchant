@@ -68,6 +68,8 @@ impl TestBucket {
         let url = format!("http://{}/{NAME}", listener.local_addr().unwrap());
         tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
+                // AIDEV-NOTE: without it Linux holds the body back until the client acknowledges the headers, 40 ms on every answer
+                let _ = stream.set_nodelay(true);
                 let service = service.clone();
                 tokio::spawn(async move {
                     let _ = Builder::new(TokioExecutor::new())

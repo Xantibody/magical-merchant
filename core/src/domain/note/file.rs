@@ -189,147 +189,44 @@ mod tests {
         NoteFrontmatter::new(sample_datetime())
     }
 
+    /// Every key by name, so that a new one does not compile until it is in here.
     #[test]
-    fn test_note_frontmatter_roundtrip() {
+    fn a_full_record_reads_back_as_it_was_written() {
         let fm = NoteFrontmatter {
+            time: sample_datetime(),
             tags: vec!["memo".to_string()],
             context: Some(Context {
                 battery: Some(82),
                 is_charging: Some(false),
                 ..Context::default()
             }),
-            ..sample_fm()
-        };
-        let rendered = render(&fm, "# Hello\nWorld").unwrap();
-        let (parsed, body): (NoteFrontmatter, _) = parse(&rendered).unwrap();
-        assert_eq!(parsed, fm);
-        assert_eq!(body, "# Hello\nWorld");
-    }
-
-    #[test]
-    fn test_note_frontmatter_view_roundtrip() {
-        let fm = NoteFrontmatter {
             view: Some("mindmap".to_string()),
-            ..sample_fm()
-        };
-        let rendered = render(&fm, "body").unwrap();
-        let (parsed, _body): (NoteFrontmatter, _) = parse(&rendered).unwrap();
-        assert_eq!(parsed.view, Some("mindmap".to_string()));
-    }
-
-    /// The frontmatter of a note without a view does not change by a single byte.
-    /// Writing an extra key changes the content hash, and sync re-transfers every note.
-    #[test]
-    fn test_render_omits_absent_view() {
-        let rendered = render(&sample_fm(), "body").unwrap();
-        assert!(!rendered.contains("view"));
-    }
-
-    /// A note written by an app version that does not know the view key still reads as before.
-    #[test]
-    fn test_parse_defaults_view_to_none() {
-        let yaml = "---\ntime: 2026-03-20T14:30:45+09:00\ntags: []\n---\nbody";
-        let (fm, _body): (NoteFrontmatter, &str) = parse(yaml).unwrap();
-        assert_eq!(fm.view, None);
-    }
-
-    #[test]
-    fn test_note_frontmatter_updated_roundtrip() {
-        let fm = NoteFrontmatter {
-            updated: Some(sample_datetime()),
-            ..sample_fm()
-        };
-        let rendered = render(&fm, "body").unwrap();
-        let (parsed, _body): (NoteFrontmatter, _) = parse(&rendered).unwrap();
-        assert_eq!(parsed.updated, Some(sample_datetime()));
-    }
-
-    /// A note that was never edited has no updated time. Writing even an empty value
-    /// rewrites the frontmatter of every note and triggers a full sync.
-    #[test]
-    fn test_render_omits_absent_updated() {
-        let rendered = render(&sample_fm(), "body").unwrap();
-        assert!(!rendered.contains("updated"));
-    }
-
-    /// A note written by an app version that does not know the updated key still reads as before.
-    #[test]
-    fn test_parse_defaults_updated_to_none() {
-        let yaml = "---\ntime: 2026-03-20T14:30:45+09:00\ntags: []\n---\nbody";
-        let (fm, _body): (NoteFrontmatter, &str) = parse(yaml).unwrap();
-        assert_eq!(fm.updated, None);
-    }
-
-    #[test]
-    fn test_note_frontmatter_origin_roundtrip() {
-        let fm = NoteFrontmatter {
             origin: Some("2026-08-13T08:30:00".to_string()),
-            ..sample_fm()
-        };
-        let rendered = render(&fm, "body").unwrap();
-        let (parsed, _body): (NoteFrontmatter, _) = parse(&rendered).unwrap();
-        assert_eq!(parsed.origin, Some("2026-08-13T08:30:00".to_string()));
-    }
-
-    /// The frontmatter of a note without an origin does not change by a single byte.
-    /// The same promise as view: a key that was not written is not written.
-    #[test]
-    fn test_render_omits_absent_origin() {
-        let rendered = render(&sample_fm(), "body").unwrap();
-        assert!(!rendered.contains("origin"));
-    }
-
-    /// A note written by an app version that does not know the origin key still reads as before.
-    #[test]
-    fn test_parse_defaults_origin_to_none() {
-        let yaml = "---\ntime: 2026-03-20T14:30:45+09:00\ntags: []\n---\nbody";
-        let (fm, _body): (NoteFrontmatter, &str) = parse(yaml).unwrap();
-        assert_eq!(fm.origin, None);
-    }
-
-    #[test]
-    fn test_note_frontmatter_source_roundtrip() {
-        let fm = NoteFrontmatter {
+            updated: Some(sample_datetime()),
+            template: Some("daily".to_string()),
             source: Some(Source::Cli.as_str().to_string()),
-            ..sample_fm()
         };
-        let rendered = render(&fm, "body").unwrap();
-        let (parsed, _body): (NoteFrontmatter, _) = parse(&rendered).unwrap();
-        assert_eq!(parsed.source, Some("cli".to_string()));
+
+        let rendered = render(&fm, "# Hello\nWorld").unwrap();
+
+        assert_eq!(
+            parse::<NoteFrontmatter>(&rendered).unwrap(),
+            (fm, "# Hello\nWorld")
+        );
     }
 
-    /// The frontmatter of a note that names no source does not change by a single byte.
-    /// The same promise as view / origin: a key that was not written is not written. A
-    /// key added to an existing note moves the content hash, and every device syncs it
-    /// as "changed".
+    /// Byte for byte. A key written without a value would change the content hash, and
+    /// every device would sync every note again. The other way round, this is what an app
+    /// that knew none of the later keys has written.
     #[test]
-    fn test_render_omits_absent_source() {
-        let rendered = render(&sample_fm(), "body").unwrap();
-        assert!(!rendered.contains("source"));
-    }
+    fn a_record_holds_only_what_was_set() {
+        let written = "---\ntime: 2026-03-20T14:30:45+09:00\ntags: []\n---\nbody";
 
-    /// A note written by an app version that does not know the source key still reads as before.
-    #[test]
-    fn test_parse_defaults_source_to_none() {
-        let yaml = "---\ntime: 2026-03-20T14:30:45+09:00\ntags: []\n---\nbody";
-        let (fm, _body): (NoteFrontmatter, &str) = parse(yaml).unwrap();
-        assert_eq!(fm.source, None);
-    }
-
-    #[test]
-    fn test_note_frontmatter_no_context() {
-        let fm = sample_fm();
-        let rendered = render(&fm, "body").unwrap();
-        let (parsed, _body): (NoteFrontmatter, _) = parse(&rendered).unwrap();
-        assert_eq!(parsed, fm);
-    }
-
-    #[test]
-    fn test_render_contains_delimiters() {
-        let rendered = render(&sample_fm(), "body").unwrap();
-        assert!(rendered.starts_with("---\n"));
-        assert!(rendered.contains("\n---\n"));
-        assert!(rendered.ends_with("body"));
+        assert_eq!(render(&sample_fm(), "body").unwrap(), written);
+        assert_eq!(
+            parse::<NoteFrontmatter>(written).unwrap(),
+            (sample_fm(), "body")
+        );
     }
 
     /// A note that requires `time` cannot be read without a frontmatter.

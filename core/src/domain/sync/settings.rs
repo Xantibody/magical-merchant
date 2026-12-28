@@ -187,6 +187,25 @@ mod tests {
         assert!(!config.has_bucket());
     }
 
+    /// Settings written by hand can lack any of the three.
+    #[test]
+    fn a_config_that_lacks_a_part_has_no_bucket() {
+        let without = |part: fn(&mut SyncConfig) -> &mut String| {
+            let mut config = connected();
+            part(&mut config).clear();
+            config
+        };
+
+        assert!(connected().has_bucket());
+        for config in [
+            without(|c| &mut c.bucket_url),
+            without(|c| &mut c.region),
+            without(|c| &mut c.key_id),
+        ] {
+            assert!(!config.has_bucket(), "{config:?}");
+        }
+    }
+
     #[test]
     fn sync_config_load_missing_file() {
         let dir = tempfile::tempdir().unwrap();

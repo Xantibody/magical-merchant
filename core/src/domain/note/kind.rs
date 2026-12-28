@@ -125,16 +125,17 @@ mod tests {
         );
     }
 
-    /// List and search pass the kind as JSON. It matches `"note" | "codex"` on the TS side.
+    /// The app passes the kind as JSON and the MCP server spells it with `as_str`. It is
+    /// `"note" | "codex"` on the TS side.
     #[test]
-    fn serializes_lowercase() {
-        assert_eq!(
-            serde_json::to_string(&NoteKind::Codex).unwrap(),
-            "\"codex\""
-        );
-        assert_eq!(
-            serde_json::from_str::<NoteKind>("\"note\"").unwrap(),
-            NoteKind::Note
-        );
+    fn a_kind_has_one_spelling() {
+        for (kind, spelling) in [(NoteKind::Note, "note"), (NoteKind::Codex, "codex")] {
+            assert_eq!(kind.as_str(), spelling);
+            assert_eq!(serde_json::to_value(kind).unwrap(), spelling);
+            assert_eq!(
+                serde_json::from_value::<NoteKind>(spelling.into()).unwrap(),
+                kind
+            );
+        }
     }
 }

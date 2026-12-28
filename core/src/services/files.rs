@@ -392,12 +392,8 @@ static TMP_SEQ: AtomicU64 = AtomicU64::new(0);
 /// It does not go as far as fsync against power loss: an fsync on every save trades
 /// against battery on mobile. What is prevented here is corruption from process death.
 pub fn write_atomic<C: AsRef<[u8]>>(path: &Path, contents: C) -> Result<(), CoreError> {
-    let dir = match path.parent() {
-        Some(parent) if !parent.as_os_str().is_empty() => parent,
-        _ => Path::new("."),
-    };
     let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
-    let tmp = dir.join(format!("{TEMP_PREFIX}{}-{seq}", std::process::id()));
+    let tmp = path.with_file_name(format!("{TEMP_PREFIX}{}-{seq}", std::process::id()));
 
     fs::write(&tmp, contents)?;
     fs::rename(&tmp, path).inspect_err(|_| {
@@ -680,6 +676,21 @@ mod tests {
         assert!(rename_without_clobber(&tmp.path().join("nope.md"), &to).is_err());
 
         assert!(!to.exists());
+    }
+
+    /// Nothing is taken in a directory that is not there. Read as "taken", the failure would
+    /// come out a hundred names later as a wrong one.
+    #[test]
+    fn rename_without_clobber_says_why_it_could_not_move() {
+        let tmp = seed(&["a.md"]);
+
+        let failed = rename_without_clobber(&tmp.path().join("a.md"), &tmp.path().join("no/b.md"));
+
+        assert!(
+            matches!(&failed, Err(CoreError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound),
+            "{failed:?}"
+        );
+        assert!(tmp.path().join("a.md").exists());
     }
 
     #[test]

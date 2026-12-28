@@ -37,14 +37,6 @@ pub struct ScrawlDirMigration {
     pub left_behind: Vec<String>,
 }
 
-impl ScrawlDirMigration {
-    /// Whether nothing was moved. Already migrated, or a device that has never written.
-    #[must_use]
-    pub const fn is_noop(&self) -> bool {
-        self.moved == 0 && self.left_behind.is_empty()
-    }
-}
-
 /// Moves `data/timeline/` to `data/scrawl/` if it exists. Safe to call any number of times.
 ///
 /// If the target does not exist yet, the whole directory is `rename`d: one system call, and
@@ -164,7 +156,7 @@ mod tests {
         migrate_scrawl_dir(tmp.path()).unwrap();
         let again = migrate_scrawl_dir(tmp.path()).unwrap();
 
-        assert!(again.is_noop());
+        assert_eq!(again, ScrawlDirMigration::default());
         assert_eq!(read_scrawl_day(tmp.path(), "2026-03-20"), "- [09:00:00] 朝");
     }
 
@@ -174,7 +166,10 @@ mod tests {
         let tmp = TempDir::new().unwrap();
         scrawl_day(tmp.path(), "2026-03-20", "- [09:00:00] 朝");
 
-        assert!(migrate_scrawl_dir(tmp.path()).unwrap().is_noop());
+        assert_eq!(
+            migrate_scrawl_dir(tmp.path()).unwrap(),
+            ScrawlDirMigration::default()
+        );
         assert_eq!(read_scrawl_day(tmp.path(), "2026-03-20"), "- [09:00:00] 朝");
     }
 

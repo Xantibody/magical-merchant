@@ -323,6 +323,27 @@ mod tests {
         magical_merchant_core::save_template(tmp.path(), &filename, body, &[]).unwrap();
     }
 
+    /// Kotlin reads these keys by name.
+    #[test]
+    fn the_capture_bar_reads_todays_file() {
+        let tmp = tempfile::TempDir::new().unwrap();
+        for text in ["milk #shop", "bread #shop"] {
+            magical_merchant_core::save_scrawl_entry(
+                tmp.path(),
+                text,
+                &magical_merchant_core::DeviceContext::default(),
+                magical_merchant_core::Source::Widget,
+            )
+            .unwrap();
+        }
+
+        let json = serde_json::to_value(collect_capture(tmp.path())).unwrap();
+
+        assert_eq!(json["last"]["text"], "bread #shop");
+        assert_eq!(json["last"]["time"].as_str().unwrap().len(), "09:00".len());
+        assert_eq!(json["tags"], serde_json::json!(["#shop"]));
+    }
+
     /// A button can be placed for any template, so none is cut off here; the 4×2
     /// takes its four on the Kotlin side.
     #[test]

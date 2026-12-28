@@ -7,8 +7,7 @@
 //! - A rule file inside `domain` names no service.
 //!
 //! The check reads the source as text, so it is rough: only the production part of each
-//! file (before its first test module) and only code lines, not comments. What it buys is
-//! that every step of the move says it is done by taking its lines out of [`ALLOWED`].
+//! file (before its first test module) and only code lines, not comments.
 
 // Failing is the test's job (the same disclaimer as `core/src/lib.rs`).
 #![allow(clippy::unwrap_used, clippy::expect_used)]
@@ -47,11 +46,6 @@ const RULE_FILES: &[&str] = &[
     "src/domain/templates/today.rs",
     "src/domain/templates/variables.rs",
 ];
-
-/// Violations the tree may keep, each with the plan that removes it; a line that no longer
-/// matches anything fails the check. Empty since plan 33, and
-/// [`no_layer_exception_is_allowed`] keeps it so.
-const ALLOWED: &[(&str, Rule, u32)] = &[];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Rule {
@@ -95,7 +89,7 @@ fn the_core_tree_keeps_its_layer_rules() {
     let mut files = Vec::new();
     collect_rs_files(&root.join("src"), &mut files);
 
-    let mut violations = Vec::new();
+    let mut broken = Vec::new();
     for file in &files {
         let relative = file
             .strip_prefix(root)
@@ -103,42 +97,15 @@ fn the_core_tree_keeps_its_layer_rules() {
             .to_string_lossy()
             .replace('\\', "/");
         let source = fs::read_to_string(file).expect("readable source");
-        violations.extend(check_file(&relative, &source, is_entry_file(file)));
+        let found = check_file(&relative, &source, is_entry_file(file));
+        broken.extend(found.iter().map(ToString::to_string));
     }
 
-    let unexpected: Vec<String> = violations
-        .iter()
-        .filter(|v| !is_allowed(&v.path, v.rule))
-        .map(ToString::to_string)
-        .collect();
-    let stale: Vec<String> = ALLOWED
-        .iter()
-        .filter(|(path, rule, _)| {
-            !violations
-                .iter()
-                .any(|v| v.path == *path && v.rule == *rule)
-        })
-        .map(|(path, rule, plan)| format!("{path} {rule} (plan {plan})"))
-        .collect();
-
     assert!(
-        unexpected.is_empty() && stale.is_empty(),
-        "layer rules broken:\n  {}\nallowed but no longer broken (take them out of ALLOWED):\n  {}",
-        unexpected.join("\n  "),
-        stale.join("\n  "),
+        broken.is_empty(),
+        "layer rules broken:\n  {}",
+        broken.join("\n  ")
     );
-}
-
-/// The move (plans 24-33) emptied [`ALLOWED`]. A new exception has to change this test
-/// too, so it shows in review instead of slipping in as one more line.
-#[test]
-fn no_layer_exception_is_allowed() {
-    let allowed: Vec<String> = ALLOWED
-        .iter()
-        .map(|(path, rule, plan)| format!("{path} {rule} (plan {plan})"))
-        .collect();
-
-    assert_eq!(allowed, Vec::<String>::new());
 }
 
 /// `utils` holds the six modules that know nothing of this app. Anything else belongs
@@ -170,10 +137,6 @@ fn utils_holds_only_its_six_modules() {
             "text.rs"
         ]
     );
-}
-
-fn is_allowed(path: &str, rule: Rule) -> bool {
-    ALLOWED.iter().any(|(p, r, _)| *p == path && *r == rule)
 }
 
 fn collect_rs_files(dir: &Path, into: &mut Vec<PathBuf>) {

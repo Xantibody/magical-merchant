@@ -594,6 +594,8 @@ mod tests {
         }
         let before: Vec<String> = other.files("history").into_values().collect();
         assert_eq!(before, ["# Title\n\nfirst\n\nSECOND\n"]);
+        // The text that arrived replaced nothing that was only here
+        assert_eq!(one.files("history"), BTreeMap::new());
     }
 
     /// The device that finds out keeps its own text, and the text it did not take is at hand.
@@ -710,9 +712,21 @@ mod tests {
         other.write(NOTE, "# Title\n\nfirst\n\nSECOND\n");
         other.sync().await;
 
-        one.sync().await;
+        line.requests();
+        sync_over(&line, &one).await.unwrap();
         other.sync().await;
 
+        // Told that the number is taken, it reads on before it sends anything again
+        assert_eq!(
+            line.requests(),
+            [
+                "create log/0000000002",
+                "get log/0000000002",
+                "get log/0000000002",
+                "list log/ after log/0000000002",
+                "create log/0000000003",
+            ]
+        );
         for device in [&one, &other] {
             assert_eq!(
                 device.read(NOTE).as_deref(),
@@ -1017,6 +1031,23 @@ mod tests {
             };
             let path = server.objects().as_ref().join(name_of(LOG, number));
             fs::write(path, entry.render().unwrap()).unwrap();
+        }
+    }
+
+    /// A device in daily use is never that far behind, and asking costs it a request.
+    #[tokio::test]
+    async fn a_snapshot_is_asked_for_only_when_it_spares_reading() {
+        for (last, asked) in [(6, false), (7, true)] {
+            let server = TestBucket::start().await;
+            let (_, other) = Device::pair(&server).await;
+            others_write(&server, 2..=last);
+            let line = Line::new(&other, Fault::None);
+
+            run_over(&line, other.dir.path(), 5, |_| {}).await.unwrap();
+
+            let requests = line.requests();
+            let asks = |request: &String| request.starts_with("list snapshot/");
+            assert_eq!(requests.iter().any(asks), asked, "{requests:?}");
         }
     }
 
