@@ -151,6 +151,7 @@ const SEARCH = `
           <button class="sheet-word">今月</button>
         </div>
         <div class="sheet-words">
+          <button class="sheet-word">#ai</button>
           <button class="sheet-word">#fgc</button>
           <button class="sheet-word">#perf</button>
           <button class="sheet-word">#CognitiveBias</button>

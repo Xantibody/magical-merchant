@@ -197,7 +197,7 @@
 
 /* Words that stand side by side and run on to the next line: a note's tags, what a search is
    narrowed to. Each is as high as a row, and the chosen one is bold as a row is. A short one is
-   narrower than a finger, so each takes half the gap on either side */
+   narrower than a finger, so each takes half the gap on either side, and is never less than one */
 .sheet-words {
   display: flex;
   flex-wrap: wrap;
@@ -208,6 +208,7 @@
 .sheet-word {
   display: inline-flex;
   align-items: center;
+  min-width: 44px;
   min-height: 47px;
   margin-inline: -9px;
   padding: 0 9px;
