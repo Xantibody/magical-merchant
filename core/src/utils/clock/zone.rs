@@ -662,6 +662,23 @@ mod tests {
         );
     }
 
+    #[test]
+    fn an_instant_takes_the_offset_in_force_at_it() {
+        let new_york = TimeZone::posix("EST5EDT,M3.2.0,M11.1.0").unwrap();
+        let at = |month, day, hour, minute, second| {
+            offset_at(
+                &new_york,
+                WallClock::new(2026, month, day, hour, minute, second).unwrap(),
+            ) / 3600
+        };
+
+        // 02:00 EST and 02:00 EDT, the instants of the two changes, in UTC
+        assert_eq!(at(3, 8, 6, 59, 59), -5);
+        assert_eq!(at(3, 8, 7, 0, 0), -4);
+        assert_eq!(at(11, 1, 5, 59, 59), -4);
+        assert_eq!(at(11, 1, 6, 0, 0), -5);
+    }
+
     /// jiff reads offsets up to 25:59:59; a stamp holds less than a day, so a zone that
     /// puts more on an instant gives UTC's, and names no wall clock.
     #[test]
