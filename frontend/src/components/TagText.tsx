@@ -9,6 +9,8 @@ interface TagTextProps {
   text: string;
   /** What each `[[ID]]` is called. A link it does not name stays as it was written. */
   noteTitles?: ReadonlyMap<string, string>;
+  /** The words are read rather than pressed whole, so a link in them is a stop for Tab of its own. */
+  linksPressed?: boolean;
 }
 
 function Tagged(props: { text: string }): JSX.Element {
@@ -42,7 +44,12 @@ export default function TagText(props: TagTextProps): JSX.Element {
       {(part) => (
         <Show when={titleOf(part)} fallback={<Tagged text={part.text} />}>
           {(title) => (
-            <span class="note-link" data-file={noteLinkFile(part.id ?? "")}>
+            <span
+              class="note-link"
+              data-file={noteLinkFile(part.id ?? "")}
+              role={props.linksPressed ? "link" : undefined}
+              tabindex={props.linksPressed ? 0 : undefined}
+            >
               {part.alias ?? title()}
             </span>
           )}

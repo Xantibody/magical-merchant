@@ -53,6 +53,26 @@
   }
 }
 
+/* The keyboard's way to what a record leads to. It paints its ring and nothing else, a step
+   outside the words, and a press goes through it to them */
+.entry-opener {
+  position: absolute;
+  inset: 0 -6px;
+  padding: 0;
+  border: none;
+  background: none;
+  pointer-events: none;
+}
+
+.entry-opener:focus-visible {
+  outline-offset: -2px;
+}
+
+/* A row cuts what leaves it, for the stroke that slides it, and that would cut the ring */
+.swipe-row:has(> .entry :focus-visible) {
+  overflow: visible;
+}
+
 /* What the pressed record had kept, said once */
 .entry-kept {
   margin: 0;

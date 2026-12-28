@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, within, waitFor } from "@solidjs/testing-library";
 import { mockIPC, mockWindows, clearMocks } from "@tauri-apps/api/mocks";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { useLocation, useNavigate } from "@solidjs/router";
 import { Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
@@ -710,6 +710,22 @@ describe("Scrawl › 記録を開く", () => {
     const toolbars = screen.getAllByRole("toolbar", { name: "この記録の操作" });
     expect(toolbars).toHaveLength(1);
     expect(entryOf("ベガのラッシュ止まらん")?.contains(toolbars[0])).toBe(true);
+  });
+
+  // The actions go with the fold, and the focus would go with them, back to the top of the page
+  it("goes back to the record on Esc, from the keyboard", async () => {
+    await openScrawl();
+    const opener = entryOf("朝ラン 5km")?.querySelector<HTMLElement>(".entry-opener");
+    opener?.focus();
+    opener?.click();
+    within(await screen.findByRole("toolbar"))
+      .getByRole("button", { name: "コピー" })
+      .focus();
+
+    await userEvent.keyboard("{Escape}");
+
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    expect(document.activeElement).toBe(opener);
   });
 
   it("copies the record's text as written", async () => {

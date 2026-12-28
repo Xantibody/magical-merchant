@@ -39,6 +39,13 @@ function GrownNote(props: GrownNoteProps): JSX.Element {
   );
 }
 
+/** The file a link in the record points at, when the press was on one. */
+function linkAt(e: Event): string | undefined {
+  return e.target instanceof Element
+    ? e.target.closest<HTMLElement>(".note-link")?.dataset.file
+    : undefined;
+}
+
 interface ScrawlEntryProps {
   item: ScrawlItem;
   /** Notes grown from this entry. They are listed under the body once the record is pressed. */
@@ -88,13 +95,24 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
     if (globalThis.getSelection()?.isCollapsed === false) {
       return;
     }
-    const link = e.target instanceof Element ? e.target.closest<HTMLElement>(".note-link") : null;
-    if (link?.dataset.file) {
-      props.onOpenLink(link.dataset.file);
+    const link = linkAt(e);
+    if (link) {
+      props.onOpenLink(link);
       return;
     }
     props.onOpenChange(!props.open);
   };
+
+  /** Enter on a link the keyboard reached. The rest of the words take no focus. */
+  const enter = (e: KeyboardEvent): void => {
+    const link = e.key === "Enter" ? linkAt(e) : undefined;
+    if (link) {
+      e.preventDefault();
+      props.onOpenLink(link);
+    }
+  };
+
+  const wordsId = (): string => `words-${props.item.id}`;
 
   /** Whether a stroke has picked this row: only then is anything behind it (palm-gestures.ts). */
   const [armed, armRef] = createArmed();
@@ -155,18 +173,29 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
         <Show when={!props.selecting}>
           {/* A record is never rewritten. The body is only read; a tap opens what it leads to
               (copy, a Note, delete) and a held finger still promotes. Making the body a button
-              would make something to read look like something to press */}
-          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/click-events-have-key-events */}
+              would make something to read look like something to press, and hide the links in it
+              from a reader, so the button the keyboard opens it by lies over it, unseen */}
+          <button
+            type="button"
+            class="entry-opener"
+            aria-label={t().scrawl.actions}
+            aria-describedby={wordsId()}
+            aria-expanded={props.open ? "true" : "false"}
+            onClick={() => props.onOpenChange(!props.open)}
+          />
+          {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
           <p
+            id={wordsId()}
             class="record entry-text long-press"
             onClick={tap}
+            onKeyDown={enter}
             onPointerDown={(e) => press.onPointerDown(e)}
             onPointerUp={() => press.onPointerUp()}
             onPointerMove={(e) => press.onPointerMove(e)}
             onPointerCancel={() => press.onPointerCancel()}
             onContextMenu={(e) => press.onContextMenu(e)}
           >
-            <TagText text={props.item.text} noteTitles={props.noteTitles} />
+            <TagText text={props.item.text} noteTitles={props.noteTitles} linksPressed />
           </p>
           {/* The line just sent says how to take it back, on itself, for a few seconds */}
           <Show when={!props.open && props.onTakeBack}>

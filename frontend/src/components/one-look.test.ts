@@ -25,6 +25,8 @@ const PRESSED = {
     // The act a stroke to the left uncovers, and the press that has to be held
     "swipe-action",
     "hold-button",
+    // The keyboard's way into a record. It draws nothing but its ring, over words that are read
+    "entry-opener",
     // Takes back the words just sent, and undoes what a toast tells of
     "entry-take-back",
     "undo-toast-action",

@@ -1,4 +1,5 @@
-import { describe, it, expect, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { render, cleanup, waitFor, fireEvent, screen } from "@solidjs/testing-library";
 import { createSignal } from "solid-js";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
@@ -73,7 +74,10 @@ describe("ScrawlEntry › the place it was written at", () => {
   });
 });
 
+const PLAN = "20260813_083000.md";
+
 interface Openable {
+  text?: string;
   onDelete?: () => Promise<void>;
   onTakeBack?: () => void;
 }
@@ -82,13 +86,15 @@ interface Opened {
   container: HTMLElement;
   onSelect: ReturnType<typeof vi.fn<() => void>>;
   onOpenNote: ReturnType<typeof vi.fn<(note: NoteItem) => void>>;
+  onOpenLink: ReturnType<typeof vi.fn<(filename: string) => void>>;
   onUnlinkNote: ReturnType<typeof vi.fn<(note: NoteItem) => void>>;
 }
 
 /** A record written on a phone, with a Note grown from it, that a tap opens. */
 function renderOpenable(given: Openable = {}): Opened {
   const context: DeviceContext = { os: "android", arch: "aarch64", battery: 49, s: "widget" };
-  const [item] = toScrawlItems("2026-11-08", [`- [09:00:00] walk ${JSON.stringify(context)}`]);
+  const line = `- [09:00:00] ${given.text ?? "walk"} ${JSON.stringify(context)}`;
+  const [item] = toScrawlItems("2026-11-08", [line]);
   const note: NoteItem = {
     kind: "note",
     id: "20261108_100000.md",
@@ -104,6 +110,7 @@ function renderOpenable(given: Openable = {}): Opened {
   const [open, setOpen] = createSignal(false);
   const onSelect = vi.fn<() => void>();
   const onOpenNote = vi.fn<(note: NoteItem) => void>();
+  const onOpenLink = vi.fn<(filename: string) => void>();
   const onUnlinkNote = vi.fn<(note: NoteItem) => void>();
   const { container } = render(() => (
     <ScrawlEntry
@@ -119,13 +126,13 @@ function renderOpenable(given: Openable = {}): Opened {
       onCopy={vi.fn<() => void>()}
       onDelete={given.onDelete ?? vi.fn<() => Promise<void>>().mockResolvedValue()}
       onTakeBack={given.onTakeBack}
-      noteTitles={NO_TITLES}
-      onOpenLink={vi.fn<() => void>()}
+      noteTitles={new Map([["20260813_083000", "Plan"]])}
+      onOpenLink={onOpenLink}
       onOpenNote={onOpenNote}
       onUnlinkNote={onUnlinkNote}
     />
   ));
-  return { container, onSelect, onOpenNote, onUnlinkNote };
+  return { container, onSelect, onOpenNote, onOpenLink, onUnlinkNote };
 }
 
 describe("ScrawlEntry › at rest and pressed", () => {
@@ -195,6 +202,68 @@ describe("ScrawlEntry › at rest and pressed", () => {
     const { container } = renderOpenable({ onTakeBack: vi.fn<() => void>() });
 
     expect(container.textContent).toBe("walk取り消す");
+  });
+});
+
+const opener = (): HTMLElement => screen.getByRole("button", { name: "この記録の操作" });
+
+// The words are read, not pressed, so they are no button of their own: without one beside them a
+// keyboard had no way to what a record leads to
+describe("ScrawlEntry › from the keyboard", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+  });
+  afterEach(() => {
+    cleanup();
+    clearMocks();
+  });
+
+  it("opens and folds on Enter", async () => {
+    renderOpenable();
+
+    await userEvent.tab();
+    expect(document.activeElement).toBe(opener());
+    expect(opener().getAttribute("aria-expanded")).toBe("false");
+
+    await userEvent.keyboard("{Enter}");
+    expect(opener().getAttribute("aria-expanded")).toBe("true");
+    expect(screen.queryByRole("toolbar")).not.toBeNull();
+
+    await userEvent.keyboard("{Enter}");
+    expect(screen.queryByRole("toolbar")).toBeNull();
+  });
+
+  it("says which record it opens", () => {
+    renderOpenable();
+
+    expect(opener().getAttribute("aria-describedby")).toBe(screen.getByText("walk").id);
+  });
+
+  // It lies over the words, where a press is still theirs: they are dragged over and copied
+  it("rings the whole record, and takes no press from its words", async () => {
+    renderOpenable();
+    const words = screen.getByText("walk");
+    const box = words.getBoundingClientRect();
+
+    await userEvent.tab();
+    const ring = opener().getBoundingClientRect();
+
+    expect(getComputedStyle(opener()).outlineStyle).toBe("solid");
+    expect(ring.left).toBeLessThan(box.left);
+    expect([ring.top, ring.bottom]).toStrictEqual([box.top, box.bottom]);
+    expect(document.elementFromPoint(box.left + 5, box.top + box.height / 2)).toBe(words);
+  });
+
+  it("raises the Note a link points at, and leaves the record as it was", async () => {
+    const { onOpenLink } = renderOpenable({ text: "see [[20260813_083000]]" });
+
+    await userEvent.tab();
+    await userEvent.tab();
+    expect(document.activeElement).toBe(screen.getByRole("link", { name: "Plan" }));
+    await userEvent.keyboard("{Enter}");
+
+    expect(onOpenLink).toHaveBeenCalledExactlyOnceWith(PLAN);
+    expect(screen.queryByRole("toolbar")).toBeNull();
   });
 });
 

@@ -525,6 +525,11 @@ export default function Scrawl(): JSX.Element {
       }
       const onKey = (e: KeyboardEvent): void => {
         if (e.key === "Escape") {
+          // The focused action goes with the fold, so the focus steps back to its record first
+          document.activeElement
+            ?.closest(".entry")
+            ?.querySelector<HTMLElement>(".entry-opener")
+            ?.focus();
           setOpenId(null);
         }
       };
