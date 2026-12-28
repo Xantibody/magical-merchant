@@ -1261,6 +1261,27 @@ mod tests {
         assert!(out.entries[0].context.location.is_none());
     }
 
+    /// Not every system tells all five, and one of them is a device already.
+    #[test]
+    fn anything_known_of_the_device_is_shown() {
+        let known: [fn(&mut Context); 5] = [
+            |c| c.os = "linux".to_string(),
+            |c| c.arch = "x86_64".to_string(),
+            |c| c.os_version = Some("15".to_string()),
+            |c| c.hostname = Some("desk".to_string()),
+            |c| c.locale = Some("ja_JP".to_string()),
+        ];
+
+        for know in known {
+            let mut context = Context::default();
+            know(&mut context);
+
+            let shown = ContextInfo::from_context(&context, None);
+
+            assert!(shown.device.is_some(), "{context:?}");
+        }
+    }
+
     #[test]
     fn a_range_spans_days_oldest_first_and_skips_days_outside() {
         let tmp = TempDir::new().unwrap();
@@ -2942,7 +2963,16 @@ mod tests {
         assert_eq!(hit["snippet"], "## 費用 見積りは三社 ");
         assert_eq!(hit["heading"], "引っ越し > 費用");
         assert_eq!(hit["matched"], serde_json::json!(["見積り"]));
-        assert!(hit["score"].as_f64().unwrap() > 0.0);
+        let exact = search_by_score(
+            tmp.path(),
+            "見積り 相見積",
+            &[],
+            &SearchFilter::default(),
+            HitOrder::Score,
+            1,
+        );
+        let exact = exact.unwrap().hits[0].score;
+        assert_eq!(hit["score"], (exact * 100.0).round() / 100.0);
 
         let section = |heading: &str| {
             server.read_note_section(Parameters(SectionParam {
@@ -2993,6 +3023,8 @@ mod tests {
         assert_eq!((two_days.hits.len(), two_days.total), (4, 4));
         let cut = search("2026-02-01", "2026-02-03", Some(1)).unwrap().0;
         assert_eq!((cut.hits.len(), cut.total), (1, 6));
+        let one_day = search("2026-02-02", "2026-02-02", None).unwrap().0;
+        assert_eq!(one_day.total, 2);
         assert!(search("2026-02-03", "2026-02-01", None).is_err());
         assert!(search("yesterday", "2026-02-01", None).is_err());
     }

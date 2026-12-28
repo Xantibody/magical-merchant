@@ -233,22 +233,26 @@ async fn main() -> anyhow::Result<()> {
 fn run_scrawl(data_dir: &Path, command: ScrawlCommand) -> anyhow::Result<()> {
     match command {
         ScrawlCommand::Add { message } => {
-            let text = match message {
-                Some(text) => Some(text),
+            let add = |text: &str| scrawl::add(data_dir, text, Source::Cli);
+            let added = match message {
+                Some(text) => add(&text)?,
                 None if std::io::stdin().is_terminal() => {
                     let editor = editor::command_from_env();
-                    commands::write_in_editor(&commands::scratch_dir(), "entry", "", |path| {
-                        editor::open(&editor, path)
-                    })?
+                    commands::write_in_editor(
+                        &commands::scratch_dir(),
+                        "entry",
+                        "",
+                        |path| editor::open(&editor, path),
+                        add,
+                    )?
+                    .unwrap_or(false)
                 }
                 None => {
                     let mut text = String::new();
                     std::io::stdin().read_to_string(&mut text)?;
-                    Some(text)
+                    add(&text)?
                 }
             };
-            let added =
-                text.is_some_and(|t| scrawl::add(data_dir, &t, Source::Cli).is_ok_and(|a| a));
             if added {
                 eprintln!("added to today's scrawl");
             } else {
@@ -288,6 +292,15 @@ mod tests {
     }
 
     /// A bare launch does not become an MCP server waiting on stdin. Only `mcp` does that.
+    /// A list cut short by a full disk is not the list.
+    #[test]
+    fn only_a_closed_pipe_ends_quietly() {
+        use std::io::ErrorKind::{BrokenPipe, StorageFull};
+
+        assert!(quiet_on_closed_pipe(Err(BrokenPipe.into())).is_ok());
+        assert!(quiet_on_closed_pipe(Err(StorageFull.into())).is_err());
+    }
+
     #[test]
     fn running_without_a_subcommand_is_an_error_not_a_server() {
         use clap::CommandFactory as _;

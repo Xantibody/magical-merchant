@@ -72,15 +72,19 @@ pub(crate) async fn run(data_dir: &Path) -> anyhow::Result<()> {
     .map_err(anyhow::Error::msg)?;
 
     println!("{}", summary(&result));
-    // Do not end in success if even one file was missed. The import is checked by the
-    // exit code, so returning 0 with the counts off is no good
-    if !result.errors.is_empty() {
-        for issue in &result.errors {
-            eprintln!("{issue}");
-        }
-        anyhow::bail!("{} file(s) could not be synced", result.errors.len());
+    all_synced(&result)
+}
+
+/// Do not end in success if even one file was missed. The import is checked by the exit
+/// code, so returning 0 with the counts off is no good.
+fn all_synced(result: &SyncResult) -> anyhow::Result<()> {
+    if result.errors.is_empty() {
+        return Ok(());
     }
-    Ok(())
+    for issue in &result.errors {
+        eprintln!("{issue}");
+    }
+    anyhow::bail!("{} file(s) could not be synced", result.errors.len());
 }
 
 /// Turns an engine failure into words the CLI can use.
@@ -97,6 +101,7 @@ fn describe_failure(err: &SyncError) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use magical_merchant_core::domain::sync::SyncIssue;
 
     /// The import is verified by counting this line. If the zero entries vanish there
     /// is nothing to match it against
@@ -110,22 +115,70 @@ mod tests {
         assert_eq!(summary(&result), "↑529 ↓0 −0");
     }
 
+    /// Whichever count moved alone, the sync did something. A conflict is not mixed into
+    /// the transfer counts: that a copy was kept is said separately
     #[test]
-    fn the_summary_says_so_when_there_was_nothing_to_do() {
-        assert_eq!(summary(&SyncResult::default()), "already up to date");
+    fn the_summary_says_so_only_when_there_was_nothing_to_do() {
+        let nothing = SyncResult::default;
+        let rows = [
+            (nothing(), "already up to date"),
+            (
+                SyncResult {
+                    uploaded: 1,
+                    ..nothing()
+                },
+                "↑1 ↓0 −0",
+            ),
+            (
+                SyncResult {
+                    downloaded: 1,
+                    ..nothing()
+                },
+                "↑0 ↓1 −0",
+            ),
+            (
+                SyncResult {
+                    deleted_remote: 1,
+                    ..nothing()
+                },
+                "↑0 ↓0 −1",
+            ),
+            (
+                SyncResult {
+                    deleted_local: 1,
+                    ..nothing()
+                },
+                "↑0 ↓0 −1",
+            ),
+            (
+                SyncResult {
+                    conflicts: 2,
+                    ..nothing()
+                },
+                "↑0 ↓0 −0  (2 kept as conflict copies)",
+            ),
+        ];
+
+        for (result, said) in rows {
+            assert_eq!(summary(&result), said);
+        }
     }
 
-    /// Conflicts are not mixed into the transfer counts. That a copy was kept is said
-    /// separately
     #[test]
-    fn conflicts_are_reported_next_to_the_counts() {
-        let result = SyncResult {
+    fn a_sync_that_missed_a_file_is_no_success() {
+        let missed = SyncResult {
             uploaded: 1,
-            conflicts: 2,
+            errors: vec![SyncIssue::UnsafeKey {
+                key: "../a.md".to_string(),
+            }],
             ..SyncResult::default()
         };
 
-        assert_eq!(summary(&result), "↑1 ↓0 −0  (2 kept as conflict copies)");
+        assert!(all_synced(&SyncResult::default()).is_ok());
+        assert_eq!(
+            all_synced(&missed).unwrap_err().to_string(),
+            "1 file(s) could not be synced"
+        );
     }
 
     #[test]
