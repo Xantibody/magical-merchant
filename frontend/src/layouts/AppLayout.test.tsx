@@ -788,10 +788,20 @@ const releaseCommand = (): void => {
   document.body.dispatchEvent(new KeyboardEvent("keyup", { key: "Meta", bubbles: true }));
 };
 
+const MAC_UA =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
+
 // The one time the keys are drawn: on the same sheet the word raises, for as long as ⌘ is held
 describe("AppLayout › ⌘ を押しているあいだ", () => {
-  beforeEach(setupApp);
-  afterEach(teardownApp);
+  // The keys are printed as this machine names them, and CI is not a Mac
+  beforeEach(async () => {
+    await setupApp();
+    Object.defineProperty(navigator, "userAgent", { value: MAC_UA, configurable: true });
+  });
+  afterEach(() => {
+    teardownApp();
+    Reflect.deleteProperty(navigator, "userAgent");
+  });
 
   const holdCommand = (): void => press("Meta", { metaKey: true });
 
