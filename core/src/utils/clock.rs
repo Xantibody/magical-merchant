@@ -24,4 +24,3 @@ mod zone;
 pub use civil::{Day, Time, WallClock};
 pub use error::ClockError;
 pub use stamp::{Stamp, UtcStamp};
-pub use zone::Zone;

@@ -18,115 +18,11 @@ use std::sync::OnceLock;
 use std::time::SystemTime;
 
 use jiff::Timestamp;
-use jiff::civil;
-use jiff::tz::{AmbiguousOffset, Offset, TimeZone, TimeZoneDatabase};
+use jiff::tz::{TimeZone, TimeZoneDatabase};
 
 use super::civil::WallClock;
 use super::posix;
-use super::stamp::{Stamp, is_offset};
-
-/// Where a wall clock is read: the device's zone, or a fixed offset.
-///
-/// A caller that turns a wall clock into an instant takes one, so a test can name the
-/// zone instead of depending on the machine it runs on.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Zone(Kind);
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-enum Kind {
-    Local,
-    Fixed(i32),
-    /// Only tests name a zone by its rules; the app has the device's and fixed offsets.
-    #[cfg(test)]
-    Rules(TimeZone),
-}
-
-impl Zone {
-    /// The device's zone.
-    #[must_use]
-    pub const fn local() -> Self {
-        Self(Kind::Local)
-    }
-
-    /// `offset_seconds` east of UTC all year round. `None` for a day or more.
-    #[must_use]
-    pub const fn fixed(offset_seconds: i32) -> Option<Self> {
-        if is_offset(offset_seconds) {
-            Some(Self(Kind::Fixed(offset_seconds)))
-        } else {
-            None
-        }
-    }
-
-    /// A zone with rules of its own, as a test names one.
-    #[cfg(test)]
-    pub(super) const fn rules(zone: TimeZone) -> Self {
-        Self(Kind::Rules(zone))
-    }
-
-    /// The instant this wall clock names here, read as chrono's `earliest()` read it. A
-    /// wall clock a clock change skips over names none, save the gap's first second; one it
-    /// repeats names the later of the two instants.
-    #[must_use]
-    pub fn earliest(&self, wall: WallClock) -> Option<Stamp> {
-        let offset = match &self.0 {
-            Kind::Local => earliest_offset(&local_zone(), wall)?,
-            Kind::Fixed(offset) => *offset,
-            #[cfg(test)]
-            Kind::Rules(zone) => earliest_offset(zone, wall)?,
-        };
-        Stamp::from_local(wall, offset)
-    }
-}
-
-/// The offset in force at a wall clock, as chrono 0.4.45's `Local` read it, by the wall
-/// clock's whole second: none in a gap but for its first second, which takes the offset
-/// before the change; in a fold, the smaller offset, the one after the change.
-///
-/// AIDEV-NOTE: chrono's later-instant fold (its tz code lists the smaller offset first) is
-/// kept because repair wrote it into `time:`; the earlier instant, jiff's `Fold { before }`,
-/// was rejected as it moves a repaired note an hour from where chrono put it.
-///
-/// AIDEV-NOTE: chrono's POSIX-rule path (a `TZ` rule, a `TZif` past its last transition) read
-/// a southern-hemisphere gap's first second as none; jiff hides a transition's source, so it
-/// takes the offset before here, and no clock in that zone ever shows that second.
-///
-/// AIDEV-NOTE: a wall clock outside jiff's years (-9999 to 9999) names no instant in a
-/// zone with rules; only a fixed offset places one. chrono placed it by the zone's last
-/// rule, but no record carries such a year in its ID.
-fn earliest_offset(zone: &TimeZone, wall: WallClock) -> Option<i32> {
-    // a leap second is looked up as its second 59, any fraction as its whole second
-    let civil = civil::DateTime::new(
-        i16::try_from(wall.year()).ok()?,
-        i8::try_from(wall.month()).ok()?,
-        i8::try_from(wall.day()).ok()?,
-        i8::try_from(wall.hour()).ok()?,
-        i8::try_from(wall.minute()).ok()?,
-        i8::try_from(wall.second()).ok()?,
-        0,
-    )
-    .ok()?;
-    let offset = match zone.to_ambiguous_timestamp(civil).offset() {
-        AmbiguousOffset::Unambiguous { offset } | AmbiguousOffset::Fold { after: offset, .. } => {
-            offset
-        }
-        AmbiguousOffset::Gap { before, .. } if starts_gap(zone, civil, before) => before,
-        AmbiguousOffset::Gap { .. } => return None,
-    }
-    .seconds();
-    // chrono's `FixedOffset::east_opt` named nothing for a day or more
-    is_offset(offset).then_some(offset)
-}
-
-/// Whether `civil`, read at `before`, is the instant of the change itself: the second
-/// before it is still at `before`.
-fn starts_gap(zone: &TimeZone, civil: civil::DateTime, before: Offset) -> bool {
-    before
-        .to_timestamp(civil)
-        .ok()
-        .and_then(|at| Timestamp::from_second(at.as_second() - 1).ok())
-        .is_some_and(|second_before| zone.to_offset(second_before) == before)
-}
+use super::stamp::is_offset;
 
 /// The device's offset at an instant given as UTC's wall clock.
 pub(super) fn local_offset_at(utc: WallClock) -> i32 {
@@ -341,6 +237,8 @@ fn tz_file(path: &str, sources: &Sources<'_>) -> Option<TimeZone> {
 
 #[cfg(test)]
 mod tests {
+    use jiff::tz::Offset;
+
     use super::*;
 
     const TESTDATA: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/src/utils/clock/testdata");
@@ -589,79 +487,6 @@ mod tests {
         assert!(needs_lookup(&tz("UTC"), &file(1)));
     }
 
-    /// Frozen from chrono 0.4.45's `Local.from_local_datetime(..).earliest()` under the same
-    /// `TZ`. A wall clock a change skips names nothing, except the gap's first second, which
-    /// chrono read in the offset before it. One the change repeats names the smaller offset,
-    /// the one after the change: the later of the two instants, whatever `earliest` says.
-    #[test]
-    fn a_gap_and_a_fold_read_as_chrono_read_them() {
-        let new_york = Zone::rules(TimeZone::posix("EST5EDT,M3.2.0,M11.1.0").unwrap());
-        let at = |month, day, hour, minute, second| {
-            new_york
-                .earliest(WallClock::new(2026, month, day, hour, minute, second).unwrap())
-                .map(|stamp| stamp.rfc3339())
-        };
-
-        assert_eq!(
-            at(3, 8, 1, 59, 59).as_deref(),
-            Some("2026-03-08T01:59:59-05:00")
-        );
-        assert_eq!(
-            at(3, 8, 2, 0, 0).as_deref(),
-            Some("2026-03-08T02:00:00-05:00")
-        );
-        assert_eq!(at(3, 8, 2, 0, 1), None);
-        assert_eq!(at(3, 8, 2, 30, 0), None);
-        assert_eq!(at(3, 8, 2, 59, 59), None);
-        assert_eq!(
-            at(3, 8, 3, 0, 0).as_deref(),
-            Some("2026-03-08T03:00:00-04:00")
-        );
-        assert_eq!(
-            at(11, 1, 0, 59, 59).as_deref(),
-            Some("2026-11-01T00:59:59-04:00")
-        );
-        assert_eq!(
-            at(11, 1, 1, 0, 0).as_deref(),
-            Some("2026-11-01T01:00:00-05:00")
-        );
-        assert_eq!(
-            at(11, 1, 1, 30, 0).as_deref(),
-            Some("2026-11-01T01:30:00-05:00")
-        );
-        assert_eq!(
-            at(11, 1, 1, 59, 59).as_deref(),
-            Some("2026-11-01T01:59:59-05:00")
-        );
-        assert_eq!(
-            at(11, 1, 2, 0, 0).as_deref(),
-            Some("2026-11-01T02:00:00-05:00")
-        );
-        assert_eq!(
-            at(1, 15, 12, 0, 0).as_deref(),
-            Some("2026-01-15T12:00:00-05:00")
-        );
-    }
-
-    /// chrono looked a wall clock up by its whole second, so a fraction into the gap's first
-    /// second is still read before the change.
-    #[test]
-    fn a_fraction_does_not_move_a_wall_clock_into_the_gap() {
-        let new_york = Zone::rules(TimeZone::posix("EST5EDT,M3.2.0,M11.1.0").unwrap());
-        let wall = "2026-03-08T02:00:00.5-05:00"
-            .parse::<Stamp>()
-            .unwrap()
-            .wall();
-
-        assert_eq!(
-            new_york
-                .earliest(wall)
-                .map(|stamp| stamp.rfc3339())
-                .as_deref(),
-            Some("2026-03-08T02:00:00.500-05:00")
-        );
-    }
-
     #[test]
     fn an_instant_takes_the_offset_in_force_at_it() {
         let new_york = TimeZone::posix("EST5EDT,M3.2.0,M11.1.0").unwrap();
@@ -680,7 +505,7 @@ mod tests {
     }
 
     /// jiff reads offsets up to 25:59:59; a stamp holds less than a day, so a zone that
-    /// puts more on an instant gives UTC's, and names no wall clock.
+    /// puts more on an instant gives UTC's.
     #[test]
     fn an_offset_of_a_day_or_more_is_never_put_on_a_stamp() {
         let january = WallClock::new(2026, 1, 15, 0, 0, 0).unwrap();
@@ -688,21 +513,6 @@ mod tests {
             let zone = TimeZone::posix(rule).unwrap();
 
             assert_eq!(offset_at(&zone, january), 0, "{rule}");
-            assert_eq!(Zone::rules(zone).earliest(january), None, "{rule}");
         }
-    }
-
-    #[test]
-    fn a_leap_second_is_placed_by_its_second_59() {
-        let new_york = Zone::rules(TimeZone::posix("EST5EDT,M3.2.0,M11.1.0").unwrap());
-        let leap = "2026-12-31T23:59:60-05:00".parse::<Stamp>().unwrap().wall();
-
-        assert_eq!(
-            new_york
-                .earliest(leap)
-                .map(|stamp| stamp.rfc3339())
-                .as_deref(),
-            Some("2026-12-31T23:59:60-05:00")
-        );
     }
 }
