@@ -251,13 +251,14 @@ export default function Templates(): JSX.Element {
 
   /**
    * Write the edit in progress to the template's draft. The template file itself is not
-   * touched: every note made from it copies it, so it changes only on save.
+   * touched: every note made from it copies it, so it changes only on save. While a new one has
+   * no name to go under, its draft stays under the last it had.
    */
   const writeDraft = (): void => {
     clearTimeout(draftTimer);
     draftTimer = undefined;
-    const filename = targetFilename();
     const previous = draftName() === null ? undefined : newDraftFile;
+    const filename = targetFilename() ?? previous;
     if (draftName() !== null) {
       newDraftFile = filename;
     }
@@ -417,15 +418,16 @@ export default function Templates(): JSX.Element {
 
   /**
    * Leave the editor. The draft carries whatever was unsaved, so there is nothing to
-   * discard. The one exception is a new template with no name yet: there is no filename to
-   * keep its draft under, so it is dropped with a way back.
+   * discard. The one exception is a new template that never had a name: there is no filename
+   * to keep its draft under, so it is dropped with a way back.
    */
   const leaveEditor = (next: () => void): void => {
     flushDraft();
     varMenu.close();
     setNameAsked(false);
     opening += 1;
-    const unnamed = draftName() !== null && targetFilename() === undefined;
+    const unnamed =
+      draftName() !== null && targetFilename() === undefined && newDraftFile === undefined;
     const draft = current();
     if (unnamed && !isBlank(draft)) {
       const name = draftName();

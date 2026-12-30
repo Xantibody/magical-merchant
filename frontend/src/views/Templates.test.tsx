@@ -1130,6 +1130,27 @@ describe("Templates on a phone", () => {
     expect(document.activeElement).toBe(titleInput());
   });
 
+  // The words are not on the screen there, so nothing would say that they went with the name
+  it("keeps a draft whose name is cleared on the list under the name it had", async () => {
+    drafts.set("weekly.md", { body: "# 週次", tags: [] });
+    renderTemplates();
+    const asked = await waitFor(() => row("weekly"));
+    asked.dispatchEvent(new CustomEvent("palm:ask"));
+    const name = await screen.findByLabelText<HTMLInputElement>("名前");
+    await waitFor(() => expect(titleInput().value).toBe("週次"));
+
+    fireEvent.input(name, { target: { value: "" } });
+    capturedShell().closeSheet();
+
+    // Written again as the page has it, which ends the title's line
+    await waitFor(() => expect(drafts.get("weekly.md")?.body).toBe("# 週次\n"));
+    expect(names()).toStrictEqual(["daily", "weekly 未保存"]);
+    fireEvent.click(row("daily"));
+    await waitFor(() => expect(titleInput().value).toBe("Daily {{date}}"));
+    expect(discardedToast()).toBeNull();
+    expect(discardedDrafts).toHaveLength(0);
+  });
+
   // The stroke moves the template and shows the list through under it
   it("slides the template over the list", async () => {
     const { container } = await openDaily();
