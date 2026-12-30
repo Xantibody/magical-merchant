@@ -14,7 +14,7 @@ import {
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import CaptureBar from "../components/CaptureBar";
-import DayHeading from "../components/DayHeading";
+import RecordHeading from "../components/RecordHeading";
 import RecordRow from "../components/RecordRow";
 import ScrawlEntry from "../components/ScrawlEntry";
 import ScrawlScrubber from "../components/ScrawlScrubber";
@@ -24,7 +24,7 @@ import { useNavigate, useSearchParams } from "@solidjs/router";
 import { typedInvoke } from "../lib/commands";
 import { getClientContext } from "../lib/client-context";
 import { useShell } from "../lib/shell";
-import { toIsoDate } from "../lib/day-labels";
+import { formatDayLine, toIsoDate } from "../lib/day-labels";
 import { locale, t } from "../lib/i18n";
 import {
   keepUnchangedItems,
@@ -564,7 +564,7 @@ export default function Scrawl(): JSX.Element {
           <section class="day-group day-group--current" data-day={currentDay()}>
             {/* A day with nothing under it says nothing: today is named once it holds a line */}
             <Show when={currentRows().length > 0}>
-              <DayHeading date={currentDay()} today={today} />
+              <RecordHeading words={formatDayLine(currentDay(), today)} />
             </Show>
             {/* Not yet read is not empty: until then the page says nothing */}
             <Show when={read() && days().length === 0}>
@@ -576,7 +576,7 @@ export default function Scrawl(): JSX.Element {
           <For each={pastDates()}>
             {(date) => (
               <section class="day-group" data-day={date}>
-                <DayHeading date={date} today={today} />
+                <RecordHeading words={formatDayLine(date, today)} />
                 <For each={rowsOf(date)}>{renderRow}</For>
               </section>
             )}

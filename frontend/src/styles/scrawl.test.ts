@@ -35,7 +35,7 @@ function mountScrawl(entries: number, foot = FIELD): void {
               <div class="scrawl-scroll">
                 <div class="scrawl-column">
                   <section class="day-group">
-                    <header class="day-heading"><h2 class="day-heading-label">今日</h2></header>
+                    <header class="record-heading"><h2 class="record-heading-label">今日</h2></header>
                     ${rows}
                     <button class="record">育った Note <span class="record-kind">Note</span></button>
                   </section>
@@ -79,7 +79,7 @@ describe("Scrawl's page", () => {
   it.each(WIDTHS)("starts every word at one left edge on %s", async (_name, width, left) => {
     await page.viewport(width, 800);
     mountScrawl(3);
-    const starts = [...document.querySelectorAll(".day-heading-label, .record")].map(
+    const starts = [...document.querySelectorAll(".record-heading-label, .record")].map(
       (one) => one.getBoundingClientRect().left,
     );
     const kind = element(".record-kind").getBoundingClientRect();
@@ -107,9 +107,9 @@ describe("Scrawl's page", () => {
   it("runs a line from the day to the column's edge", async () => {
     await page.viewport(390, 800);
     mountScrawl(3);
-    const heading = element(".day-heading").getBoundingClientRect();
-    const label = element(".day-heading-label").getBoundingClientRect();
-    const line = getComputedStyle(element(".day-heading"), "::after");
+    const heading = element(".record-heading").getBoundingClientRect();
+    const label = element(".record-heading-label").getBoundingClientRect();
+    const line = getComputedStyle(element(".record-heading"), "::after");
 
     expect(line.height).toBe("1px");
     expect(label.right + 14 + Number.parseFloat(line.width)).toBeCloseTo(heading.right, 0);

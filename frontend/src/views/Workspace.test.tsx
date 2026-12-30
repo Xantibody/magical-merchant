@@ -2594,7 +2594,7 @@ describe("Workspace › ここを指す記録", () => {
 
     expect(
       [...sheet.querySelectorAll(".record-day")].map((day) => [
-        day.querySelector(".day-heading-label")?.textContent,
+        day.querySelector(".record-heading-label")?.textContent,
         day.querySelector(".record")?.textContent,
       ]),
     ).toStrictEqual([

@@ -182,7 +182,7 @@ function chooseFrom(text: string): void {
 }
 
 const dayHeadings = (): (string | null)[] =>
-  [...document.querySelectorAll(".day-heading")].map((heading) => heading.textContent);
+  [...document.querySelectorAll(".record-heading")].map((heading) => heading.textContent);
 
 async function setupScrawl(): Promise<void> {
   await page.viewport(1280, 800);

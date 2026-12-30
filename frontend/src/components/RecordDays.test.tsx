@@ -46,7 +46,7 @@ describe("RecordDays", () => {
 
     expect(
       [...document.querySelectorAll(".record-day")].map((day) =>
-        [...day.querySelectorAll(".day-heading-label, .record")].map((one) => one.textContent),
+        [...day.querySelectorAll(".record-heading-label, .record")].map((one) => one.textContent),
       ),
     ).toStrictEqual([
       ["9/3 木", "買い物メモ Note", "昼に書いた一行"],

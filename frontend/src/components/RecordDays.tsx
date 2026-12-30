@@ -1,10 +1,11 @@
 import { createMemo, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import DayHeading from "./DayHeading";
+import RecordHeading from "./RecordHeading";
 import GlyphText from "./GlyphText";
 import RecordRow from "./RecordRow";
 import TagText from "./TagText";
 import type { SearchHit } from "../lib/commands";
+import { formatDayLine } from "../lib/day-labels";
 import { t } from "../lib/i18n";
 import { hitId } from "../lib/search-hits";
 import { matchInLabel, splitSnippet } from "../lib/snippet-highlight";
@@ -100,7 +101,7 @@ export default function RecordDays(props: RecordDaysProps): JSX.Element {
     <For each={days()} keyed={(day) => day.date}>
       {(day) => (
         <section class="record-day">
-          <DayHeading date={day().date} today={today} />
+          <RecordHeading words={formatDayLine(day().date, today)} />
           <For each={day().hits} keyed={hitId}>
             {(hit) => (
               <Found

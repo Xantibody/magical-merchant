@@ -3,14 +3,14 @@
 
 /* As quiet as what is under it, so a line after it is what parts one day from the next. On the
    name's own row: it adds no height */
-.day-heading {
+.record-heading {
   display: flex;
   align-items: center;
   gap: 14px;
   height: 32px;
 }
 
-.day-heading-label {
+.record-heading-label {
   margin: 0;
   color: var(--app-text-muted);
   font-size: 13px;
@@ -19,7 +19,7 @@
   letter-spacing: 0;
 }
 
-.day-heading::after {
+.record-heading::after {
   content: "";
   flex: 1;
   height: 1px;
