@@ -12,8 +12,9 @@ interface PickRowsProps {
 }
 
 /**
- * The rows of a sheet: a word at the left edge each, and nothing at the right. What belongs to a
- * word (its key, "on") follows it, a step quieter.
+ * The rows of a sheet: a word at the left edge each. What belongs to a word (its key, its date)
+ * follows it, a step quieter; that a switch is on stands in the column at the right, where a list
+ * says which kind a record is.
  *
  * The rows are made anew whenever a word among them changes (a save landing), so each is followed
  * by its id: a press begun on one still ends on it.
@@ -36,14 +37,18 @@ export default function PickRows(props: PickRowsProps): JSX.Element {
               onClick={() => row().run()}
             >
               {row().label}
-              <Show when={row().aside ?? (row().on ? t().common.on : undefined)}>
-                {/* The space is for whoever hears the row: drawn, the gap is the row's own */}
+              {/* The space is for whoever hears the row: drawn, the gap is the row's own */}
+              <Show when={row().aside}>
                 {(aside) => (
                   <>
                     {" "}
                     <span class="pick-row-aside">{aside()}</span>
                   </>
                 )}
+              </Show>
+              <Show when={row().on}>
+                {" "}
+                <span class="row-side">{t().common.on}</span>
               </Show>
             </button>
           }

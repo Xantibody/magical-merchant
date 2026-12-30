@@ -10,7 +10,7 @@ export interface PickRow {
   aside?: string;
   /** The place you are on. */
   here?: boolean;
-  /** A switch: said after the label only while it is on. */
+  /** A switch: said in the column at the right only while it is on. */
   on?: boolean;
   /** Something that failed, or that cannot be taken back. */
   tone?: "danger";

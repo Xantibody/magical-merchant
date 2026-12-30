@@ -2,6 +2,8 @@ import { For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import HoldButton from "./HoldButton";
 import ListPane from "./ListPane";
+import RecordHeading from "./RecordHeading";
+import RecordRow from "./RecordRow";
 import { closeSwipedRows, createArmed } from "../lib/palm-gestures";
 import type { NoteKind } from "../lib/commands";
 import { t } from "../lib/i18n";
@@ -59,7 +61,7 @@ export default function NoteList(props: NoteListProps): JSX.Element {
 
   /** Where a carried "make" lands (7): on a row, that note opens to write on a new line at its end. */
   const rowTarget = (x: number, y: number): DropTarget | null => {
-    const row = document.elementFromPoint(x, y)?.closest<HTMLElement>(".list-row[data-id]");
+    const row = document.elementFromPoint(x, y)?.closest<HTMLElement>(".record[data-id]");
     const item = row ? props.items.find((one) => one.id === row.dataset.id) : undefined;
     if (!row || !item) {
       return null;
@@ -90,13 +92,13 @@ export default function NoteList(props: NoteListProps): JSX.Element {
               Followed by what they are, the rows stand: the focus on one, a stroke that opened it */}
         <For each={props.groups} keyed={(group) => group.label}>
           {(group) => (
-            <>
-              <div class="list-group-label">{group().label}</div>
+            <section class="list-group">
+              <RecordHeading words={group().label} />
               <For each={group().items} keyed={(item) => item.id}>
                 {(item) => {
                   const [armed, armRef] = createArmed();
                   return (
-                    <div class="swipe-row list-swipe" data-swipe ref={armRef}>
+                    <div class="swipe-row" data-swipe ref={armRef}>
                       {/* Behind the row (25): write it now, then the two that cannot be
                             taken back, each a held press (96). Mounted only for the row a stroke
                             has picked. Hidden from the keys and the reader: the same actions
@@ -130,24 +132,18 @@ export default function NoteList(props: NoteListProps): JSX.Element {
                           />
                         </div>
                       </Show>
-                      <button
-                        type="button"
-                        class={[
-                          "list-row swipe-face",
-                          {
-                            "list-row--selected": props.selectedId === item().id,
-                          },
-                        ]}
-                        data-id={item().id}
-                        onClick={() => props.onSelect(item() as NoteItem)}
+                      <RecordRow
+                        id={item().id}
+                        here={props.called && props.selectedId === item().id}
+                        onOpen={() => props.onSelect(item() as NoteItem)}
                       >
-                        <span class="list-row-title">{itemTitle(item())}</span>
-                      </button>
+                        {itemTitle(item())}
+                      </RecordRow>
                     </div>
                   );
                 }}
               </For>
-            </>
+            </section>
           )}
         </For>
       </Show>

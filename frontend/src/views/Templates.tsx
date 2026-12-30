@@ -16,6 +16,7 @@ import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import FieldRows from "../components/FieldRows";
 import ListPane from "../components/ListPane";
+import RecordRow from "../components/RecordRow";
 import TagEditor from "../components/TagEditor";
 import TemplateSheet from "../components/TemplateSheet";
 import TemplateToday from "../components/TemplateToday";
@@ -684,21 +685,19 @@ export default function Templates(): JSX.Element {
       >
         <For each={rows()} keyed={(row) => row.filename}>
           {(row) => (
-            <button
-              type="button"
-              class={["list-row", { "list-row--selected": isOpen(row()) }]}
-              data-id={row().filename}
-              onClick={() => pick(row())}
+            <RecordRow
+              id={row().filename}
+              here={wide() && isOpen(row())}
+              // The open row follows the typing; the others what core last reported
+              side={
+                (isOpen(row()) ? dirty() || !row().saved : row().draft)
+                  ? t().templates.unsaved
+                  : undefined
+              }
+              onOpen={() => pick(row())}
             >
-              <span class="list-row-title">
-                {row().name}
-                {/* The open row follows the typing; the others what core last reported */}
-                <Show when={isOpen(row()) ? dirty() || !row().saved : row().draft}>
-                  {" "}
-                  <span class="list-row-aside">{t().templates.unsaved}</span>
-                </Show>
-              </span>
-            </button>
+              {row().name}
+            </RecordRow>
           )}
         </For>
       </Show>

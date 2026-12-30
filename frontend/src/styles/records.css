@@ -1,8 +1,8 @@
-/* A record and the day over it, wherever records are listed: the days of Scrawl, what a
-   search found */
+/* A record and what it stands under, wherever records are listed: the days of Scrawl, the months
+   of Notes, what a search found */
 
-/* As quiet as what is under it, so a line after it is what parts one day from the next. On the
-   name's own row: it adds no height */
+/* As quiet as what is under it, so a line after it is what parts one from the next. On the name's
+   own row: it adds no height */
 .record-heading {
   display: flex;
   align-items: center;
@@ -50,8 +50,22 @@
   overflow-wrap: anywhere;
 }
 
+/* What it is stands beside its words, in a column of its own */
 button.record {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
   cursor: pointer;
+}
+
+.record-words {
+  flex: 1;
+  min-width: 0;
+}
+
+/* The one that is open. Bold is "this one", on a sheet as in a list */
+.record[aria-current="page"] {
+  font-weight: 700;
 }
 
 /* The word it was found by. Bold is what is chosen, so a line under it says it */
@@ -72,9 +86,15 @@ button.record {
   line-height: 24px;
 }
 
-/* Which surface it opens on, said after its words. A line of Scrawl says nothing */
-.record-kind {
-  margin-left: 8px;
+/* What is said of a row, always at one place: which kind it is in a list of several, "on" beside a
+   switch on a sheet. As wide as the longest of the kinds, and it starts at its own left edge as
+   every word does */
+.row-side {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 48px;
+  margin-left: auto;
   color: var(--app-text-muted);
   font-size: 14px;
+  font-weight: 400;
 }

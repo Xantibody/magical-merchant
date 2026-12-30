@@ -25,13 +25,11 @@ function element(selector: string): HTMLElement {
 const LIST = `
   <div class="list-pane">
     <div class="list-scroll">
-      <div class="list-group-label">8月</div>
-      <div class="swipe-row list-swipe">
-        <button class="list-row swipe-face list-row--selected"><span class="list-row-title">開いた Note</span></button>
-      </div>
-      <div class="swipe-row list-swipe">
-        <button class="list-row swipe-face" id="other"><span class="list-row-title">ほかの Note の、列の幅にはとても収まらないくらいに長い長い題</span></button>
-      </div>
+      <section class="list-group">
+        <header class="record-heading"><h2 class="record-heading-label">8月</h2></header>
+        <button class="record" aria-current="page"><span class="record-words">開いた Note</span></button>
+        <button class="record" id="other"><span class="record-words">ほかの Note の、列の幅にはとても収まらないくらいに長い長い題</span></button>
+      </section>
     </div>
   </div>`;
 
@@ -341,22 +339,22 @@ describe("the shell on a wide window", () => {
     mountSheet(PLACES, LIST, NOTE_PAGE);
 
     expect(element("#close").getBoundingClientRect().left).toBeCloseTo(
-      element("#other .list-row-title").getBoundingClientRect().left,
+      element("#other .record-words").getBoundingClientRect().left,
       0,
     );
   });
 
-  // Where you are is brighter, not boxed: a ground under one row would be a second mark
-  it("tells the open note from the others by its words alone", () => {
+  // Bold is "this one", as on the places. A ground or a tone of its own would be a second mark
+  it("tells the open note from the others by its weight alone", () => {
     mountSheet(PLACES, LIST, NOTE_PAGE);
-    const open = getComputedStyle(element(".list-row--selected .list-row-title"));
-    const other = getComputedStyle(element("#other .list-row-title"));
+    const look = (selector: string): string[] => {
+      const { backgroundColor, color, fontSize, fontWeight } = getComputedStyle(element(selector));
+      return [backgroundColor, color, fontSize, fontWeight];
+    };
+    const [ground, words, size] = look("#other");
 
-    expect([open.color, open.fontWeight]).toStrictEqual([token("--app-text"), "600"]);
-    expect([other.color, other.fontWeight]).toStrictEqual([token("--app-text-muted"), "400"]);
-    expect(getComputedStyle(element(".list-row--selected")).backgroundColor).toBe(
-      getComputedStyle(element("#other")).backgroundColor,
-    );
+    expect(look("#other")).toStrictEqual([ground, token("--app-text"), "16px", "400"]);
+    expect(look('.record[aria-current="page"]')).toStrictEqual([ground, words, size, "700"]);
   });
 
   // The page is not pushed aside for the list: the line being read stays under the eye

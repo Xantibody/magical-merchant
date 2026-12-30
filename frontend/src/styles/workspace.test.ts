@@ -560,10 +560,10 @@ function mountPhone(detail: string): void {
     <div class="app"><main class="app-main">
       <div class="workspace ${detail}">
         <div class="list-pane"><div class="list-scroll">
-          <div class="list-group-label">8月</div>
-          <div class="swipe-row list-swipe">
-            <button class="list-row swipe-face list-row--selected"><span class="list-row-title">題</span></button>
-          </div>
+          <section class="list-group">
+            <header class="record-heading"><h2 class="record-heading-label">8月</h2></header>
+            <button class="record"><span class="record-words">題</span></button>
+          </section>
         </div></div>
         <div class="detail-pane"><div class="detail-panes"><div class="detail-body">
           <div class="detail-head"><h1 class="note-title-view">題</h1></div>
@@ -584,36 +584,25 @@ describe("a phone's Note: titles under months, then a title over its words", () 
     document.body.innerHTML = "";
   });
 
-  it("lines the months and the titles up on one edge, the title at the body's size", async () => {
+  // Going from Scrawl to Note, the first name and the first row stay where they were
+  it("lines the months and the titles up as Scrawl does its days and lines", async () => {
     await page.viewport(390, 844);
     mountPhone("");
-    const row = element(".list-row");
-    const month = getComputedStyle(element(".list-group-label"));
+    const words = element(".record-words").getBoundingClientRect();
+    const month = element(".record-heading-label").getBoundingClientRect();
 
-    expect(getComputedStyle(element(".list-row-title")).fontSize).toBe("16px");
-    expect(round(row.getBoundingClientRect().height)).toBe(47);
-    expect(round(element(".list-row-title").getBoundingClientRect().left)).toBe(20);
-    expect(month.paddingLeft).toBe("20px");
-    expect(month.fontWeight).toBe("400");
+    expect([month.left, words.left]).toStrictEqual([20, 20]);
+    expect(element(".record-heading").getBoundingClientRect().top).toBe(28);
+    expect(getComputedStyle(element(".record")).fontSize).toBe("16px");
+    expect(element(".record").getBoundingClientRect().height).toBe(43);
   });
 
-  it("runs a line from the month to the page's edge, as from Scrawl's days", async () => {
+  it("keeps a title to one line, however long it is", async () => {
     await page.viewport(390, 844);
     mountPhone("");
-    const line = getComputedStyle(element(".list-group-label"), "::after");
+    element(".record-words").textContent = "とても長い題".repeat(12);
 
-    expect(line.height).toBe("1px");
-    expect(Number.parseFloat(line.width)).toBeGreaterThan(250);
-  });
-
-  // The note that was open is not a state of the list: a phone shows one of the two
-  it("lights no row", async () => {
-    await page.viewport(390, 844);
-    mountPhone("");
-
-    expect(getComputedStyle(element(".list-row")).backgroundColor).toBe(
-      getComputedStyle(element(".list-pane")).backgroundColor,
-    );
+    expect(element(".record").getBoundingClientRect().height).toBe(43);
   });
 
   it("keeps the title and the words in place when the pencil is pressed", async () => {

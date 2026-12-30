@@ -69,7 +69,7 @@
 }
 
 /* A row cuts what leaves it, for the stroke that slides it, and that would cut the ring */
-.swipe-row:has(> .entry :focus-visible) {
+.swipe-row:has(:focus-visible) {
   overflow: visible;
 }
 

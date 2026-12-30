@@ -114,8 +114,8 @@ const NOTE_LIST = shell(
   <div class="workspace">
     <div class="list-pane">
       <div class="list-scroll">
-        <div class="list-group-label">9月</div>
-        <button class="list-row"><span class="list-row-title">短いメモ</span></button>
+        <header class="record-heading"><h2 class="record-heading-label">9月</h2></header>
+        <button class="record"><span class="record-words">短いメモ</span></button>
       </div>
     </div>
   </div>`,
@@ -181,7 +181,7 @@ describe("the small controls on a phone", () => {
   it.each([
     ["the word that sends, where the place was", SCRAWL, ".capture-send"],
     ["the word at the foot, and what makes one", NOTE_LIST, ".foot-word"],
-    ["the rows of the note list", NOTE_LIST, ".list-row"],
+    ["the rows of the note list", NOTE_LIST, ".record"],
     ["the way back and what can be done with a note", NOTE, ".foot-word"],
     ["a tag's × and the tags in use", NOTE_SHEET, ".sheet-own-remove, .tag-editor-offered *"],
     ["the rows of an open note's sheet", NOTE_SHEET, ".pick-row"],

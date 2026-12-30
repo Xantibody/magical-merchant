@@ -29,91 +29,48 @@
   min-height: 0;
 }
 
+/* The same column as Scrawl's days, so nothing moves from one list to the next. What is in it looks
+   as it does there (records.css) */
 .list-scroll {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding-bottom: 24px;
+  padding: 28px var(--gutter) 24px;
 }
 
-/* A month is a name over its titles, no louder than they are */
-.list-group-label {
-  padding: 16px var(--gutter) 0;
-  font-size: 12px;
-  line-height: 24px;
-  color: var(--app-text-muted);
+.list-group + .list-group {
+  margin-top: 22px;
 }
 
-.list-group-label:first-child {
-  padding-top: 34px;
-}
-
-/* The templates stand under no month, so the first name is where a list's first month is */
-.list-scroll > .list-row:first-child {
-  margin-top: 28px;
-}
-
-/* A row is one title, from edge to edge of the column: no box shows where a row ends */
-.list-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 34px;
-  padding: 0 var(--gutter);
-  text-align: start;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-/* While stepping with the arrow keys, the current row is visible. The ring (base.css) is
-   drawn inward because a background painted the full row width would let the line spill
-   over onto the neighbouring row */
-.list-row:focus-visible {
-  outline-offset: -2px;
-}
-
-.list-row-title {
-  flex: 1;
-  min-width: 0;
-  font-size: 13.5px;
-  color: var(--app-text);
+/* A list is gone down by its titles, one line each. The whole of one is on its page */
+.list-scroll .record-words {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* What belongs to the name follows it, a step quieter: an edit not saved yet */
-.list-row-aside {
-  margin-left: 10px;
-  color: var(--app-text-muted);
-  font-weight: 400;
+/* While stepping with the arrow keys the rows stand flush, so the ring (base.css) is drawn inside
+   the row, a step outside its words */
+.list-scroll .record {
+  width: calc(100% + 12px);
+  margin-inline: -6px;
+  padding-inline: 6px;
 }
 
-/* Beside its page, the open one is told by its words, which are as bright as the page they
-   belong to. The others wait a step back */
-@media (min-width: 768px) {
-  .list-row-title {
-    color: var(--app-text-muted);
-  }
-
-  .list-row:hover .list-row-title,
-  .list-row--selected .list-row-title {
-    color: var(--app-text);
-  }
-
-  .list-row--selected .list-row-title {
-    font-weight: 600;
-  }
+.list-scroll .record:focus-visible {
+  outline-offset: -2px;
 }
 
 .notes-empty {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 34px var(--gutter) 0;
+  padding-top: 8px;
+}
+
+/* Said on the page itself, with no list to stand in */
+.detail-pane > .notes-empty {
+  padding: 36px var(--gutter) 0;
 }
 
 .notes-empty-title {
@@ -347,42 +304,6 @@
     display: flex;
   }
 
-  /* A height a finger can press, at the body's size. The page's own ground on its face, so what
-     stands behind a row does not show through it */
-  .list-row {
-    height: 47px;
-    background: var(--app-surface);
-  }
-
-  .list-row-title {
-    font-size: 16px;
-  }
-
-  .list-scroll > .list-row:first-child {
-    margin-top: 22px;
-  }
-
-  /* A month, as quiet as Scrawl's days. It scrolls away with its titles: stuck to the top it
-     would be the one thing standing still over them */
-  .list-group-label {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 22px 20px 6px;
-    font-size: 13px;
-    line-height: 20px;
-  }
-
-  .list-group-label::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--app-rule);
-  }
-
-  .list-group-label:first-child {
-    padding-top: 36px;
-  }
 
   /* The title's field is 44px high for the finger where the heading is 38, so 3px less stands
      over it and under it: the letters do not move when the pencil is pressed */
@@ -474,9 +395,6 @@
     padding-bottom: 20px;
   }
 
-  .list-swipe .swipe-actions {
-    align-items: center;
-  }
 }
 
 /* ---------------- a linked note raised over this one (88) ---------------- */

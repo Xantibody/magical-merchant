@@ -40,6 +40,7 @@ import { noteTitlesOf } from "../lib/note-link";
 import { places } from "../lib/places";
 import { sameEntries } from "../lib/same-entries";
 import { noteRoute, writeRoute } from "../lib/note-route";
+import { kindWord } from "../lib/routes";
 import { scrawlDays } from "../lib/scrawl-days";
 import type { ScrawlRow } from "../lib/scrawl-days";
 import { countTags, parseTags } from "../lib/tags";
@@ -495,7 +496,7 @@ export default function Scrawl(): JSX.Element {
         }}
       />
     ) : (
-      <RecordRow kind={row.note.kind} onOpen={() => openNote(row.note)}>
+      <RecordRow side={kindWord(row.note.kind)} onOpen={() => openNote(row.note)}>
         {row.note.title}
       </RecordRow>
     );

@@ -16,7 +16,7 @@ const NOTE_OVER_LIST = `
         <div class="workspace workspace--detail workspace--peek">
           <div class="list-pane">
             <div class="list-scroll">
-              <button class="list-row"><span class="list-row-title">短いメモ</span></button>
+              <button class="record"><span class="record-words">短いメモ</span></button>
             </div>
           </div>
           <div class="detail-pane palm-lifted" style="animation: none; transform: translateX(130px)">
@@ -33,7 +33,7 @@ const TEMPLATE_LEFT = `
       <main class="app-main">
         <div class="workspace templates">
           <div class="list-pane">
-            <div class="list-scroll"><button class="list-row">meeting</button></div>
+            <div class="list-scroll"><button class="record">meeting</button></div>
           </div>
           <div class="detail-pane">
             <div class="detail-head"><div class="detail-title-row">会議</div></div>

@@ -907,7 +907,7 @@ describe("Workspace › ノートに効くキー", () => {
     renderWorkspace();
     await rowOf(TITLE_B);
 
-    const titles = [...document.querySelectorAll(".list-row-title")].map((el) => el.textContent);
+    const titles = [...document.querySelectorAll(".list-scroll .record-words")].map((el) => el.textContent);
 
     expect(titles).toStrictEqual([TITLE_A, TITLE_B]);
   });
@@ -1269,12 +1269,12 @@ describe("Workspace › 編集中に選択が差し替わる", () => {
     disk.set(FILE_B, BODY_B);
     await openNoteA();
 
+    const readsBefore = countOf("read_note");
     blockReads();
     // A deep link is what moves the selection under a writing hand: the list opens the viewer
     navigateTo?.(`/?file=${FILE_B}&edit=1`);
     // The selection has moved, but the body is still A's
-    const rowB = await rowOf(TITLE_B);
-    await waitFor(() => expect(rowB.classList.contains("list-row--selected")).toBe(true));
+    await waitFor(() => expect(countOf("read_note")).toBe(readsBefore + 1));
     typeInEditor?.(`${TEXT_A}\n\n届く前に打った行`);
     fireEvent.input(titleInput(), { target: { value: "届く前に打った題" } });
     releaseReads();
@@ -2868,7 +2868,7 @@ describe("Workspace › 呼んだ一覧", () => {
     shell?.setListSlot(place);
     await waitFor(() => expect(place.querySelector(".list-pane")).not.toBeNull());
 
-    expect(document.activeElement).toBe(place.querySelector(".list-row--selected"));
+    expect(document.activeElement).toBe(place.querySelector(`[aria-current="page"]`));
     place.remove();
   });
 

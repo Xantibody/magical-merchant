@@ -37,7 +37,7 @@ function mountScrawl(entries: number, foot = FIELD): void {
                   <section class="day-group">
                     <header class="record-heading"><h2 class="record-heading-label">今日</h2></header>
                     ${rows}
-                    <button class="record">育った Note <span class="record-kind">Note</span></button>
+                    <button class="record"><span class="record-words">育った Note</span> <span class="row-side">Note</span></button>
                   </section>
                 </div>
               </div>
@@ -75,17 +75,18 @@ describe("Scrawl's page", () => {
   });
 
   // The day, a line of Scrawl and a Note among them begin at one edge; which kind the Note is
-  // follows its words and is not set at the far end
+  // stands in the column at the other
   it.each(WIDTHS)("starts every word at one left edge on %s", async (_name, width, left) => {
     await page.viewport(width, 800);
     mountScrawl(3);
     const starts = [...document.querySelectorAll(".record-heading-label, .record")].map(
       (one) => one.getBoundingClientRect().left,
     );
-    const kind = element(".record-kind").getBoundingClientRect();
+    const kind = element(".row-side").getBoundingClientRect();
+    const column = element(".day-group").getBoundingClientRect();
 
     expect(new Set(starts)).toStrictEqual(new Set([left]));
-    expect(kind.right).toBeLessThan(left + 200);
+    expect([kind.left, kind.right]).toStrictEqual([column.right - 48, column.right]);
   });
 
   // The page ends where the row at the foot begins, so no record is ever under it

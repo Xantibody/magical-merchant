@@ -141,7 +141,7 @@ function bodyInput(): HTMLTextAreaElement {
 
 /** The row of the list that holds this name. The same name can stand on the sheet too. */
 function row(name: string): HTMLElement {
-  const found = [...document.querySelectorAll<HTMLElement>(".list-row")].find((one) =>
+  const found = [...document.querySelectorAll<HTMLElement>(".list-scroll .record")].find((one) =>
     one.textContent?.startsWith(name),
   );
   if (!found) {
@@ -151,7 +151,7 @@ function row(name: string): HTMLElement {
 }
 
 const names = (): (string | null)[] =>
-  [...document.querySelectorAll(".list-row")].map((one) => one.textContent);
+  [...document.querySelectorAll(".list-scroll .record")].map((one) => one.textContent);
 
 /** Advance until the list has arrived and the first entry is open. */
 async function openDaily() {

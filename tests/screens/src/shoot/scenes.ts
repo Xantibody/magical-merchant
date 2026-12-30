@@ -87,9 +87,9 @@ async function openDaily(browser: WebdriverIO.Browser): Promise<void> {
   if (!listed) {
     await places(browser);
   }
-  await browser.$(".list-pane .list-row", { strict: false }).waitForExist({ timeout: 10_000 });
+  await browser.$(".list-pane .record", { strict: false }).waitForExist({ timeout: 10_000 });
   // webdriverio's own map on $$ answers a promise; a plain array maps as usual
-  const rows = [...(await browser.$$(".list-pane .list-row"))];
+  const rows = [...(await browser.$$(".list-pane .record"))];
   const titles = await Promise.all(rows.map((one) => one.getText()));
   const daily = rows[titles.findIndex((title) => title.includes("daily"))];
   if (daily === undefined) {
@@ -133,7 +133,7 @@ export const scenes: Scene[] = [
     widths: ["wide"],
     url: note,
     act: places,
-    ready: ".foot-sheet .list-row",
+    ready: ".foot-sheet .record",
   },
   { name: "make", widths: both, url: "/notes", act: make, ready: row("jot") },
   {
@@ -184,7 +184,7 @@ export const scenes: Scene[] = [
     act: (browser) => browser.keys(["?"]),
     ready: ".foot-sheet .pick-row-aside",
   },
-  { name: "notes-list", widths: ["phone"], url: "/notes", ready: ".list-pane .list-row" },
+  { name: "notes-list", widths: ["phone"], url: "/notes", ready: ".list-pane .record" },
   { name: "note-viewer", widths: both, url: note, ready: ".note-title-view" },
   {
     name: "note-code-mermaid",
@@ -213,7 +213,7 @@ export const scenes: Scene[] = [
     act: (browser) => press(browser, "Shift", "I"),
     ready: ".foot-sheet .sheet-details",
   },
-  { name: "codex-list", widths: ["phone"], url: "/codex", ready: ".list-pane .list-row" },
+  { name: "codex-list", widths: ["phone"], url: "/codex", ready: ".list-pane .record" },
   { name: "codex-viewer", widths: both, url: codex, ready: ".note-title-view" },
   {
     name: "codex-versions",
@@ -239,7 +239,7 @@ export const scenes: Scene[] = [
   setting("glyphs", "glyphs"),
   setting("outside", "outside"),
   setting("connection", "sync"),
-  { name: "templates", widths: ["phone"], url: "/templates", ready: ".templates .list-row" },
+  { name: "templates", widths: ["phone"], url: "/templates", ready: ".templates .record" },
   {
     name: "template-editor",
     widths: both,

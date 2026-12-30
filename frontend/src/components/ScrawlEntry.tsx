@@ -8,6 +8,7 @@ import type { NoteItem, ScrawlItem } from "../lib/items";
 import { createLongPress } from "../lib/long-press";
 import { openedMeta } from "../lib/scrawl-meta";
 import { places } from "../lib/places";
+import { kindWord } from "../lib/routes";
 import { t } from "../lib/i18n";
 
 interface GrownNoteProps {
@@ -24,7 +25,7 @@ interface GrownNoteProps {
 function GrownNote(props: GrownNoteProps): JSX.Element {
   return (
     <div class="entry-grown">
-      <RecordRow kind={props.note.kind} onOpen={() => props.onOpen(props.note)}>
+      <RecordRow side={kindWord(props.note.kind)} onOpen={() => props.onOpen(props.note)}>
         {props.note.title}
       </RecordRow>
       <button
@@ -166,7 +167,9 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
             aria-pressed={props.selected ? "true" : "false"}
             onClick={() => props.onToggle()}
           >
-            <TagText text={props.item.text} noteTitles={props.noteTitles} />
+            <span class="record-words">
+              <TagText text={props.item.text} noteTitles={props.noteTitles} />
+            </span>
           </button>
         </Show>
 

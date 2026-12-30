@@ -18,8 +18,8 @@ const sources = Object.entries(
 const PRESSED = {
   // Words: a row of a sheet, one on the row at the foot, one of a few on a line
   words: ["foot-word", "pick-row", "sheet-word"],
-  // What was written: a line of a list, a record under its day
-  records: ["list-row", "record"],
+  // What was written, wherever it is listed
+  records: ["record"],
   // The one place each is needed
   single: [
     // The act a stroke to the left uncovers, and the press that has to be held

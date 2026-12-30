@@ -246,7 +246,7 @@ describe("Scrawl › 読み込み", () => {
     listNotes = () => Promise.reject(new Error("unreadable"));
     await openScrawl();
 
-    expect(document.querySelector(".record-kind")).toBeNull();
+    expect(document.querySelector(".row-side")).toBeNull();
   });
 
   it("comes back as it was left, before anything is read again", async () => {

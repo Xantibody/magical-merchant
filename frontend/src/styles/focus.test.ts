@@ -222,7 +222,9 @@ describe("the focus ring on screen", () => {
 
   // A ring 2px out would spill onto the next row's fill, or be cut off by the column
   it("draws the ring inside a row of the note list", async () => {
-    const style = await tabTo(mount(`<button class="list-row" data-target>a</button>`));
+    const style = await tabTo(
+      mount(`<div class="list-scroll"><button class="record" data-target>a</button></div>`),
+    );
 
     expect(style.outlineColor).toBe(token("--app-focus"));
     expect(style.outlineOffset).toBe("-2px");

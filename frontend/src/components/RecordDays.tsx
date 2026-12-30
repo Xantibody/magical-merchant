@@ -7,6 +7,7 @@ import TagText from "./TagText";
 import type { SearchHit } from "../lib/commands";
 import { formatDayLine } from "../lib/day-labels";
 import { t } from "../lib/i18n";
+import { kindWord } from "../lib/routes";
 import { hitId } from "../lib/search-hits";
 import { matchInLabel, splitSnippet } from "../lib/snippet-highlight";
 import type { SnippetParts } from "../lib/snippet-highlight";
@@ -71,7 +72,7 @@ function Found(props: {
   );
   return (
     <RecordRow
-      kind={props.hit.kind}
+      side={kindWord(props.hit.kind)}
       onOpen={props.onOpen}
       below={
         <Show when={inBody()}>

@@ -22,7 +22,7 @@ interface ListPaneProps {
 
 /**
  * What a list of the app's own files stands in, the Notes, the Codexes and the templates alike: a
- * page of its own on a phone, called up over the page on a wide window. Its rows are `.list-row`.
+ * page of its own on a phone, called up over the page on a wide window. Its rows are `RecordRow`s.
  */
 export default function ListPane(props: ListPaneProps): JSX.Element {
   let listScrollRef: HTMLDivElement | undefined;
@@ -34,7 +34,7 @@ export default function ListPane(props: ListPaneProps): JSX.Element {
       return;
     }
     const had = document.activeElement;
-    const row = listScrollRef?.querySelector<HTMLElement>(".list-row--selected");
+    const row = listScrollRef?.querySelector<HTMLElement>('[aria-current="page"]');
     row?.scrollIntoView({ block: "center" });
     row?.focus({ preventScroll: true });
     return () => {
