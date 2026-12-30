@@ -58,7 +58,7 @@ function renderField(find: SearchHit[] | Find, tags = TAGS, tag?: string) {
   const onOpen = vi.fn<(hit: SearchHit) => void>();
   const onClose = vi.fn<() => void>();
   const { unmount } = render(() => (
-    <SearchField tag={tag} noteTitles={new Map()} onOpen={onOpen} onClose={onClose} />
+    <SearchField tag={tag} notes={[]} onOpen={onOpen} onClose={onClose} />
   ));
   const input = screen.getByRole<HTMLInputElement>("searchbox");
   return { searches, onOpen, onClose, unmount, input };

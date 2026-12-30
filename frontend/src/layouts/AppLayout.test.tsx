@@ -510,6 +510,43 @@ describe("AppLayout › 足元の 1 行", () => {
     expect(screen.queryByRole("button", { name: "#design" })).toBeNull();
   });
 
+  // Opened from Settings, no screen has read the notes yet, and a link in what was found would be
+  // left as its bare ID
+  it("names the Notes a found record links to, whatever screen it was opened from", async () => {
+    const list = vi.fn<() => object[]>(() => [
+      {
+        kind: "note",
+        path: "",
+        filename: "20260813_083000.md",
+        time: "2026-08-13T08:30:00+09:00",
+        tags: [],
+        preview: "# 短いメモ",
+      },
+    ]);
+    HANDLERS.list_notes = list;
+    HANDLERS.search_records = () => [
+      {
+        kind: "scrawl",
+        title: "続きは [[20260813_083000]] に",
+        snippet: "続きは [[20260813_083000]] に",
+        date: "2026-08-14",
+        filename: null,
+        index: 0,
+        tags: [],
+        match_start: null,
+        match_len: null,
+      },
+    ];
+    await renderApp("/settings");
+    expect(list).not.toHaveBeenCalled();
+
+    theShell().findTag("design");
+
+    await screen.findByRole("button", { name: "続きは 短いメモ に" });
+    HANDLERS.list_notes = () => [];
+    HANDLERS.search_records = () => [];
+  });
+
   it.each(WIDTHS)("goes away for the page alone on %s", async (_, width) => {
     await page.viewport(width, 844);
     await renderApp("/notes");

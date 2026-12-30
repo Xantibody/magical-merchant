@@ -11,7 +11,10 @@ import type { SearchHit } from "../lib/commands";
 import { createDebouncedAccessor } from "../lib/debounce";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
+import { toNoteItems } from "../lib/items";
+import type { NoteItem } from "../lib/items";
 import { createWide } from "../lib/media";
+import { noteTitlesOf } from "../lib/note-link";
 import { HIT_ROUTES, MODE_LABELS } from "../lib/routes";
 import {
   dayArgs,
@@ -31,8 +34,11 @@ import { readUsedTags } from "../lib/used-tags";
 interface SearchFieldProps {
   /** The tag that was pressed to get here (`shell.findTag`). It is on from the start. */
   tag?: string;
-  /** What a `[[ID]]` in a record found is called. */
-  noteTitles: ReadonlyMap<string, string>;
+  /**
+   * The notes as a screen read them last, for what a `[[ID]]` in a record found is called. Opened
+   * from a screen that reads none, the search reads them itself.
+   */
+  notes?: NoteItem[];
   /** The one thing a record found does. */
   onOpen: (hit: SearchHit) => void;
   onClose: () => void;
@@ -42,6 +48,8 @@ interface SearchFieldProps {
 
 /** A search reads every file, so it waits for the fingers to stop. */
 const SEARCH_DEBOUNCE_MS = 200;
+
+const NO_TITLES: ReadonlyMap<string, string> = new Map();
 
 /** As many of the most used tags as fit on a phone's line or two. */
 const TAGS_OFFERED = 6;
@@ -117,6 +125,19 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
       }
     },
     { loadingValue: [] },
+  );
+
+  const noteTitles = createMemo<ReadonlyMap<string, string>>(
+    async () => {
+      const { notes } = props;
+      try {
+        return noteTitlesOf(notes ?? toNoteItems(await typedInvoke("list_notes")));
+      } catch {
+        // A link stays as it was written, and the record is found all the same
+        return NO_TITLES;
+      }
+    },
+    { loadingValue: NO_TITLES },
   );
 
   let inputRef: HTMLInputElement | undefined;
@@ -266,7 +287,7 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
             <div class="sheet-found-column">
               <RecordDays
                 hits={hits.found()}
-                noteTitles={props.noteTitles}
+                noteTitles={noteTitles()}
                 word={searchWord(word())}
                 onOpen={open}
               />
