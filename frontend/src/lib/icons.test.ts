@@ -9,13 +9,13 @@ import { describe, it, expect } from "vitest";
  * reading the sources as text and looking for the quoted name is enough.
  */
 
-const table = import.meta.glob("./Icon.tsx", {
+const table = import.meta.glob("./icons.ts", {
   query: "?raw",
   import: "default",
   eager: true,
 }) as Record<string, string>;
 
-const sources = import.meta.glob(["../**/*.{ts,tsx}", "!../**/*.test.{ts,tsx}", "!./Icon.tsx"], {
+const sources = import.meta.glob(["../**/*.{ts,tsx}", "!../**/*.test.{ts,tsx}", "!./icons.ts"], {
   query: "?raw",
   import: "default",
   eager: true,

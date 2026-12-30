@@ -18,7 +18,7 @@ import { startNoteLink } from "../lib/note-link-plugin";
 import { t } from "../lib/i18n";
 import { createKeyboardTop, keyboardTopStyle } from "../lib/keyboard";
 import Icon from "./Icon";
-import type { IconName } from "./Icon";
+import type { IconName } from "../lib/icons";
 import "../styles/markdown-toolbar.css";
 
 interface MarkdownToolbarProps {

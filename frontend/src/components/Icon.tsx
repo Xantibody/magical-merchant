@@ -1,46 +1,18 @@
 import { createDeferred, omit } from "solid-js";
 import type { JSX } from "@solidjs/web";
-
-const ICONS = {
-  table: () => import("@phosphor-icons/core/assets/regular/table.svg?raw"),
-  "caret-down": () => import("@phosphor-icons/core/assets/regular/caret-down.svg?raw"),
-  "arrow-line-down": () => import("@phosphor-icons/core/assets/regular/arrow-line-down.svg?raw"),
-  "list-bullets": () => import("@phosphor-icons/core/assets/regular/list-bullets.svg?raw"),
-  "list-numbers": () => import("@phosphor-icons/core/assets/regular/list-numbers.svg?raw"),
-  "list-checks": () => import("@phosphor-icons/core/assets/regular/list-checks.svg?raw"),
-  "text-indent": () => import("@phosphor-icons/core/assets/regular/text-indent.svg?raw"),
-  "text-outdent": () => import("@phosphor-icons/core/assets/regular/text-outdent.svg?raw"),
-  "code-block": () => import("@phosphor-icons/core/assets/regular/code-block.svg?raw"),
-  x: () => import("@phosphor-icons/core/assets/regular/x.svg?raw"),
-  // AIDEV-NOTE: a fill weight, when one is needed, is registered as one entry with -fill on the
-  // name (from assets/fill/). There is no weight argument
-} as const;
-
-export type IconName = keyof typeof ICONS;
+import { iconSvg, loadIcon } from "../lib/icons";
+import type { IconName } from "../lib/icons";
 
 interface IconProps extends JSX.HTMLAttributes<HTMLSpanElement> {
   name: IconName;
   size?: number;
 }
 
-const cache = new Map<IconName, string>();
-
-async function loadIcon(name: IconName): Promise<string> {
-  try {
-    const mod = await ICONS[name]();
-    cache.set(name, mod.default);
-    return mod.default;
-  } catch {
-    // A missing picture leaves its box empty; it does not take the screen down with it
-    return "";
-  }
-}
-
 export default function Icon(props: IconProps): JSX.Element {
   const rest = omit(props, "name", "size");
   const size = (): string => `${props.size ?? 24}px`;
   // Deferred, so that a control changing its icon changes at once and the picture follows
-  const svg = createDeferred(() => cache.get(props.name) ?? loadIcon(props.name), {
+  const svg = createDeferred(() => iconSvg(props.name) ?? loadIcon(props.name), {
     loadingValue: "",
   });
 
