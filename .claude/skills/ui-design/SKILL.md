@@ -44,16 +44,26 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
 - One CSS file per surface in `styles/` (scrawl.css, workspace.css,
   settings.css…); what every sheet is made of is foot-sheet.css, and the row at
   the foot foot.css
-- Words, not icons. The only icons are the notation on the writing bar, whose
-  words would not fit (`components/Icon.tsx`, Phosphor SVGs)
+- **A mark only for what everybody knows as one** (×, a glass, ＋, a gear, a
+  pencil, a copy, a check, a bin, ‹, …): `MARKS` in `lib/icons.ts`, Phosphor
+  regular. A mark stands on the row at the foot with others of its kind
+  (`FootMark`, 22px), never in a column and never beside its own word; its name is
+  its `aria-label`. Anything a picture cannot say is a word. The other icons
+  (`ICONS`) are the notation on the writing bar and the small ones in a line: × and
+  ＋ on a note's tags
 - **Whatever is called up is one sheet** (`components/FootSheet.tsx`), and what
   is on it is one of these: a row to press (`PickRows`, a `PickRow` each:
   `aside` after its word, `on`, `here`, `tone`, `hold`), words side by side to
   choose from (`Choices`), a plain sentence (`<p class="sheet-line">`), a field
-  (`SheetField`). What goes on from there is a word beside 閉じる (`words`).
-  Give it a name in `shell.tsx`'s `SheetName`, call it with
-  `shell.openSheet(name)`; the shell holds the one that is up, its Escape and
-  its veil, so a sheet never closes itself
+  (`SheetField`). What goes on from there stands after the × (`words`). Give it a
+  name in `shell.tsx`'s `SheetName`, call it with `shell.openSheet(name)`; the
+  shell holds the one that is up, its Escape and its veil, so a sheet never closes
+  itself
+- **What can be done with one thing is on that thing's sheet**
+  (`components/ThingSheet.tsx`: title, `facts`, `rows`). A new action is one
+  `PickRow` there: say what it does to the thing (`does`: "keeps", "turns" into
+  another, "changes") and the line between the parts follows; give it an `icon`
+  only when it is in `MARKS`, and it moves to the foot by itself
 - A second look for something that has one fails `one-look.test.ts` by name: a
   button in a class of its own, a `<dialog>`, a listbox, another icon. Add to
   its lists only what no row can be
@@ -90,30 +100,33 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
    (`lib/key-rows.ts`). A new action gets a row there, not a button on the page
 2. **Every word starts at the left edge** (`--gutter`), on both widths. What
    belongs to a word (its key, its date, what it is set to) follows it a step
-   quieter; nothing is pushed to the right edge or put in the middle. A screen
-   whose words are not a column of text says why in `styles/polish.test.ts`
+   quieter; nothing is put in the middle. The one column at the right is
+   `.row-side`, 48px wide and read from its own left: which of Note and Codex a
+   row is where they are mixed, and that a switch is on. A screen whose words are
+   not a column of text says why in `styles/polish.test.ts`
 3. **Bold is "this one"**: the place you are on, the choice that holds, the open
    note in its list. Nothing else is bold but a title and the word at the foot
 4. The page is `--page-w` (640px) in the middle of a wide window and all of a
    phone; a sheet is `--list-w` on a wide window, the whole width for a search
    or a note raised over another
 5. One way to each thing. A place is changed in one spot, a record is made from
-   作る, and there is one search: before adding a control, find the one that
-   already does the job
+   ＋, and there is one search: before adding a control, find the one that
+   already does the job. A row opens what it names, and a tag pressed looks for
+   what else carries it (`lib/tag-press.ts`), wherever either is
 6. A control keeps its place from one screen to the next (`styles/layout.test.ts`):
-   閉じる stands where the word that called the sheet stood
+   the × stands where the word that called the sheet stood
 
 ## Mobile (max-width: 767px)
 
 - **What is on the screen is what was written.** The bright text is the
   writer's own; a tool, a date, a count or a state is not drawn until it is
-  called. Keep the information and take it off the page: the press that says it
-  is on the record itself, in the note's sheet (`…`), or behind the word at the
-  foot. What goes well is never announced; what failed is
+  called. Keep the information and take it off the page: it is on the thing's own
+  sheet, or behind the word at the foot. What goes well is never announced; what
+  failed is
 - No header: the page runs to the top edge, and everything pressed is at the
   foot — one word at the lower left (`components/FootLine.tsx`), and the few
   things the screen is for right after it (`styles/foot.css`)
-- One pane at a time; a level's way back is that same word, reading ‹ (a stroke
+- One pane at a time; a level's way back is a ‹ where that word stood (a stroke
   to the right and Android's back do the same); hit targets ≥ 44px
 - A control drawn smaller than that keeps its look and takes the rest as a box
   that paints nothing: add it to the list in `layout.css`, and keep its

@@ -40,27 +40,43 @@ Two rules decide what a screen looks like, on both widths:
 
 - **What is open is the page and one word at the foot.** Everything the app keeps is a press away
   and nothing of it is drawn unasked. A new action gets a row on the sheet that is about its
-  subject, never a mark on the page. Bold means "this one" and nothing else; there is no box, no
-  shadow and no icon beside a row
+  subject, never a mark on the page. Bold means "this one" and nothing else; there is no box and
+  no shadow
 - **Every word starts at the left edge** (`--gutter`, `styles/polish.test.ts`). What belongs to a
-  word (its key, its date, what it is set to) follows it, a step quieter, and is never pushed to
-  the other edge
+  word (its key, its date, what it is set to) follows it, a step quieter. Two short words that say
+  the same thing of every row stand in one column at the right (`.row-side`, 48px): which of Note
+  and Codex a row is, where they are mixed, and that a switch is on
 
 What follows from them:
 
+- **A thing, then what can be done with it.** A row (`components/RecordRow.tsx`, one for every
+  list) opens what it names. What can be done with a record, a Note, a Codex, a template or a
+  glyph is on that thing's own sheet (`components/ThingSheet.tsx`) and nowhere else: called by … on
+  its page, by a stroke to the left on its row, and by a press on a record, which has no page. The
+  sheet says what the thing is and what is known of it (when, its tags), then what
+  can be done, a line between what leaves it alone, what makes another of it and what changes it
+  (`PickRow.does`, `byEffect` in `lib/pick.ts`)
+- **Words go down, marks go along the foot.** What everybody knows as a picture is one
+  (`PickRow.icon`, `components/FootMark.tsx`, names in `lib/icons.ts`): × closes, then search, ＋,
+  settings, write, copy, select, the bin, ‹ and …. Marks stand side by side on the row at the foot,
+  never in a column and never beside a word; whatever a picture cannot say (履歴, 紙だけ, Codex に
+  する) is a word in a row
 - **One look per meaning** (`components/one-look.test.ts` names every exception): whatever is
   called up is the one sheet (`FootSheet`) with rows (`PickRows`), words side by side to choose
   from (`Choices`), plain sentences (`.sheet-line`) and fields (`SheetField`) on it. What goes on
-  from there is a word beside 閉じる (`words`). There is no popover, dialog, menu, palette or
-  select, and nothing closes itself: AppLayout holds the one open sheet (`shell.openSheet(name)`)
-  and its one Escape
+  from there stands after the × (`words`). There is no popover, dialog, menu, palette or select,
+  and nothing closes itself: AppLayout holds the one open sheet (`shell.openSheet(name)`) and its
+  one Escape
 - **One way to each thing**: before adding an entry point, find the one that already does the job
 - **The foot** (`components/FootLine.tsx`, `styles/foot.css`): one word saying where you are, then
-  what this screen is for — Scrawl's field; 作る on a phone's list; 書く and … on an open note,
+  what this screen is for — Scrawl's field; ＋ on a phone's list; the pencil and … on an open note,
   which a wide window shows only while the pointer or the keyboard is on the row (`.foot-near`).
   Pressed, it calls the places (`lib/foot-places.ts`: Codex · Note · Scrawl, the last nearest the
-  thumb), with 探す · 作る · 設定 beside 閉じる. On a phone's level (a note, Settings) it reads ‹
-  and goes one back instead. Held, it lists what can be made
+  thumb), with ＋ · search · settings after the ×. On a phone's level (a note, Settings) a ‹ stands
+  there and goes one back instead. Held, it lists what can be made
+- **A tag pressed looks for what else carries it**, wherever it is read (`lib/tag-press.ts`,
+  `shell.findTag`): a record, a body, a linked note, a sheet. In a row that is pressed whole it is
+  only a word
 - **Wide window (≥768px)**: the note alone, `--page-w` (640px) wide in the middle. There is no
   list beside it: on Note, Codex and Templates the places have the list
   (`components/NoteList.tsx`) over them, and ⌘\ calls the same sheet. The sheet stands at the
@@ -70,45 +86,48 @@ What follows from them:
   thumb) was tried and dropped: the order turned over between Scrawl and the other surfaces
 - **Making something** (`lib/make-rows.ts`, `components/SheetPress.tsx`): Scrawl に 1 行 · Note を
   作る · Codex を作る · テンプレートから作る, the same rows wherever they are asked for. Slide onto
-  one and let go, or let go first and tap; 作る carried onto a note writes at its end, 書く carried
-  into the body opens there
+  one and let go, or let go first and tap; ＋ carried onto a note writes at its end, the pencil
+  carried into the body opens there
 - **Search** (`components/SearchField.tsx`, `lib/search-condition.ts`, ⌘K or ⌘F, `/ 探す`, typing on
-  Scrawl): the one way to look across the three surfaces. Kind, period and tag are words over the
-  field; tags are AND (ADR 0015). A date typed as numbers (`8/3`, `0803`, `lib/typed-day.ts`)
-  brings that day's records too, which is what a calendar would be for. The only thing a result
-  does is open, and there are no counts, no preview and no commands in it
+  Scrawl, a tag pressed): the one way to look across the three surfaces. Kind, period and tag are
+  words over the field; tags are AND (ADR 0015). A date typed as numbers (`8/3`, `0803`,
+  `lib/typed-day.ts`) brings that day's records too, which is what a calendar would be for. The
+  only thing a result does is open, and there are no counts, no preview and no commands in it
 - **Keys**: one table in `lib/shortcuts.ts`. ⌘ (Ctrl) held for 300ms (`lib/hints.ts`), or `?`,
   calls the places with every key printed after its name, and over them what the open page can be
   asked (`lib/key-rows.ts`)
 - **Gestures** (`lib/gesture.ts` decides, `lib/palm-gestures.ts` acts): a stroke to the right
-  goes one level back (nothing at the top of a surface), a stroke to the left opens a row's
-  actions, up on the foot raises the note's sheet. Android's back peels the same layers
+  goes one level back (nothing at the top of a surface), a stroke to the left on a row calls its
+  sheet, up on the foot raises the note's sheet. Android's back peels the same layers
   (`lib/system-back.ts`). Every stroke has a visible control that does the same
 - **Status** (`lib/state-words.ts`, `components/SyncDetails.tsx`): no state is drawn while all is
   well. A failed save or sync, or a key the bucket refuses, puts a red mark on the word at the
   foot, its reason (`faultWords`) at the top of the places, and a toast (`syncAlertText`); a
   phone's failed save is a line over the text too. Being offline or never set up is not a failure.
   That row, or 同期 in Settings, opens the details
-- **Scrawl** (`views/Scrawl.tsx`): one column grouped by day, the day and the words alone. The
-  time, the place, the device and the actions (`components/ScrawlEntry.tsx`) come under a record
-  when it is pressed, one at a time (from the keyboard by a button that draws only its ring); 選択 among them starts the bulk delete. Records are
-  read-only. The one thing a record becomes is a Note (asked first), and a `[[ID]]` in it reads as
-  the title and raises the note it points to (`components/LinkPeek.tsx`), as in a note. Notes and
-  Codexes sit among the lines (`lib/scrawl-days.ts`) as their title and which of the two they are,
-  unless a pressed record already leads to them. A thumb on the right edge
+- **Scrawl** (`views/Scrawl.tsx`): one column grouped by day, the day and the words alone
+  (`components/ScrawlEntry.tsx`). A press on a record calls its sheet (`components/ScrawlSheet.tsx`;
+  from the keyboard by a button that draws only its ring): the time, the place, the device, the
+  Notes grown from it, and what can be done, 選択 among them for the bulk delete. Records are
+  read-only. The one thing a record becomes is a Note, at once, and the record stays as it was; a
+  `[[ID]]` in it reads as the title and raises the note it points to (`components/LinkPeek.tsx`),
+  as in a note.
+  Notes and Codexes sit among the lines (`lib/scrawl-days.ts`) as their title and which of the two
+  they are, unless a record's sheet already leads to them. A thumb on the right edge
   (`components/ScrawlScrubber.tsx`) goes through the days, and is seen only while the list moves.
   A `/` or a `#tag` being typed lists its rows over the field (`components/FieldRows.tsx`); the
   `/` answers to row names only, so `/tmp` stays a record
 - **Note** (`views/Workspace.tsx`): opens in the **viewer** (`MarkdownPreview`): the title as a
-  heading and the body, and nothing else. Enter, e, a double click or 書く open the **writing
+  heading and the body, and nothing else. Enter, e, a double click or the pencil open the **writing
   screen** (the Milkdown editor under a title field that _is_ the body's leading `# heading` and
   wraps where it does, `components/TitleField.tsx`); Esc
   or 完了 come back. The URL carries it (`edit=1`), and what was just made opens there
   (`writeRoute`). Everything per-note is on the **note's sheet** (`components/NoteSheet.tsx`,
-  `lib/note-rows.ts`; … or ⌘., or a push up on the foot): the tags (`components/TagEditor.tsx`;
-  counted in core by `count_tags`, a body `#tag` has no ×), 詳細 (created time editable, updated,
-  surroundings), ここを指す記録, マップ, 紙だけ, 編集前に戻す, Codex にする and 削除 (the last two
-  are a held press, `HoldButton.tsx`). A row is there only while pressing it would do something.
+  `lib/note-rows.ts`; … or ⌘., or a push up on the foot): the tags and a ＋ that changes them
+  (`components/TagEditor.tsx`; counted in core by `count_tags`, a body `#tag` has no ×), 詳細
+  (created time editable, updated, surroundings), ここを指す記録, マップ, 紙だけ, Codex にする,
+  編集前に戻す, and at the foot the pencil and the bin (Codex にする and the bin are a held press,
+  `HoldButton.tsx`). A row is there only while pressing it would do something.
   Frontmatter `view: mindmap` lays the map alongside; `preview` stays in the file and means
   nothing more than the default
 - **Codex** (the same view with `kind="codex"`, route `/codex`): its sheet also has 版を刻む
@@ -146,7 +165,7 @@ What follows from them:
 - **No component library.** What is called up is one sheet and its rows
   (`FootSheet`, `PickRows`, `SheetField`), so a menu, a dialog or a select has nothing
   left to do; Kobalte's first component alone cost ~27 KB gzip. Measure the
-  gzipped `assets/index-*.js` after `pnpm build` (37 KB on 2026-12-28) before
+  gzipped `assets/index-*.js` after `pnpm build` (37 KB on 2026-12-30) before
   adding anything to what the app loads at startup
 - **The frontend is Solid 2**: a signal reads as its old value until the flush,
   and `onCleanup` must not write one. The rules that differ from Solid 1 are in
