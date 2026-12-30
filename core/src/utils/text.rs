@@ -1,5 +1,7 @@
 //! Lowercasing used for search matching, and the excerpt cut around a match.
 
+use std::ops::Range;
+
 /// Returns the same result as `str::to_lowercase`. Fast on mostly Japanese text.
 ///
 /// The standard `to_lowercase` looks up every non-ASCII character one by one in
@@ -80,40 +82,59 @@ pub(crate) fn snippet(text: &str, lowered: &str, needle: &str, context: usize) -
         })
     };
     let (at, len) = found.unwrap_or((0, needle_len));
-    let end = at + len + context;
-    let start = at.saturating_sub(context);
+    // How far the match lies from the start of the window, in characters
+    let mut lead = at.min(context);
+    let from = byte_at(text, at - lead);
+    let to = from + byte_at(&text[from..], lead + len + context);
+    let mut window = from..to;
+    if let Some(link) = link_across(text, from) {
+        lead += text[link.start..from].chars().count();
+        window.start = link.start;
+    }
+    if let Some(link) = link_across(text, to) {
+        window.end = link.end;
+    }
 
     let mut out = String::new();
-    if start > 0 {
+    if window.start > 0 {
         out.push('…');
+        // The leading ellipsis is one character too. Left out of the position, the
+        // highlight is off by one character
+        lead += 1;
     }
-    // The leading ellipsis is one character too. Left out of the position, the highlight
-    // is off by one character
-    let match_start = found.map(|(at, _)| at - start + usize::from(start > 0));
-    let match_len = found.map(|(_, len)| len);
-    // Walk once instead of building three Vec<char>.
-    let mut chars = text.chars().skip(start);
-    for _ in start..end {
-        match chars.next() {
-            Some('\n') => out.push(' '),
-            Some(c) => out.push(c),
-            None => {
-                return Excerpt {
-                    text: out,
-                    match_start,
-                    match_len,
-                };
-            }
-        }
-    }
-    if chars.next().is_some() {
+    let elided = window.end < text.len();
+    out.extend(
+        text[window]
+            .chars()
+            .map(|c| if c == '\n' { ' ' } else { c }),
+    );
+    if elided {
         out.push('…');
     }
     Excerpt {
         text: out,
-        match_start,
-        match_len,
+        match_start: found.map(|_| lead),
+        match_len: found.map(|(_, len)| len),
     }
+}
+
+/// The byte the `n`th character of `text` begins at, or its end when it has no more.
+fn byte_at(text: &str, n: usize) -> usize {
+    text.char_indices().nth(n).map_or(text.len(), |(at, _)| at)
+}
+
+/// The wiki link (`[[target]]`, `[[target|words]]`) that byte `at` cuts in two. Half of one
+/// is only its own source, which nobody can read, so an excerpt takes it whole or not at all.
+fn link_across(text: &str, at: usize) -> Option<Range<usize>> {
+    let from = text[..at].rfind('\n').map_or(0, |end| end + 1);
+    let to = text[at..].find('\n').map_or(text.len(), |len| at + len);
+    text[from..to].match_indices("[[").find_map(|(open, _)| {
+        let start = from + open;
+        let inside = &text[start + 2..to];
+        let close = inside.find(['[', ']'])?;
+        let end = start + 2 + close + 2;
+        (inside[close..].starts_with("]]") && start < at && at < end).then_some(start..end)
+    })
 }
 
 /// Where a match found at character `at` of the lowercased text, `len` characters long,
@@ -192,6 +213,52 @@ mod tests {
             cut("一行目\nneedle\n三行目", "needle", 10).0,
             "一行目 needle 三行目"
         );
+    }
+
+    /// Half a link is only its own source (`…0810_090000|heavy]]`), so one the window's edge
+    /// falls in comes whole. The match is still counted from where the excerpt begins.
+    #[test]
+    fn a_link_at_the_edge_of_the_window_comes_whole() {
+        assert_eq!(
+            cut("見よ [[20260810_090000|重い方]] リトライ", "リトライ", 4),
+            (
+                "…[[20260810_090000|重い方]] リトライ".to_string(),
+                Some(25),
+                Some(4)
+            )
+        );
+        assert_eq!(
+            cut("リトライ [[20260810_090000]] を見よ", "リトライ", 4).0,
+            "リトライ [[20260810_090000]]…"
+        );
+        assert_eq!(
+            cut("リトライ [[20260810_090000]]", "リトライ", 22).0,
+            "リトライ [[20260810_090000]]"
+        );
+    }
+
+    /// Found in the words written for it, the link is as much a part of the excerpt.
+    #[test]
+    fn a_link_the_match_is_in_comes_whole() {
+        assert_eq!(
+            cut("前 [[20260810_090000|重い方のノート]] 後", "重い方", 1),
+            (
+                "…[[20260810_090000|重い方のノート]]…".to_string(),
+                Some(19),
+                Some(3)
+            )
+        );
+    }
+
+    /// Brackets that hold no link, or none that ends on its line, are only text.
+    #[test]
+    fn brackets_that_are_no_link_are_cut_through() {
+        assert_eq!(
+            cut("[[前前\n前前リトライ後後]]", "リトライ", 1).0,
+            "…前リトライ後…"
+        );
+        assert_eq!(cut("[[前[前]前リトライ", "リトライ", 1).0, "…前リトライ");
+        assert_eq!(cut("[[a]]前前リトライ", "リトライ", 1).0, "…前リトライ");
     }
 
     /// Japanese is three bytes a character; a byte position would land far past the match.
