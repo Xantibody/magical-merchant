@@ -493,6 +493,23 @@ describe("AppLayout › 足元の 1 行", () => {
     await screen.findByRole("dialog", { name: t().header.sync });
   });
 
+  // A tag pressed on a page asks for what else carries it. Asked for by its key, the search has
+  // forgotten it
+  it("searches by the tag that was pressed, and only until the search is opened anew", async () => {
+    await renderApp("/notes");
+
+    theShell().findTag("design");
+    const chosen = await screen.findByRole("button", { name: "#design" });
+    expect(chosen.getAttribute("aria-pressed")).toBe("true");
+
+    theShell().closeSheet();
+    flush();
+    press("k", { metaKey: true });
+    flush();
+    expect(screen.getByRole("searchbox")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "#design" })).toBeNull();
+  });
+
   it.each(WIDTHS)("goes away for the page alone on %s", async (_, width) => {
     await page.viewport(width, 844);
     await renderApp("/notes");

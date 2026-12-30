@@ -10,6 +10,7 @@ import type { PickRow } from "../lib/pick";
 import { places } from "../lib/places";
 import { kindWord } from "../lib/routes";
 import { openedMeta } from "../lib/scrawl-meta";
+import { tagAt } from "../lib/tag-press";
 
 interface ScrawlSheetProps {
   item: ScrawlItem;
@@ -25,6 +26,8 @@ interface ScrawlSheetProps {
   onDelete: () => void;
   onOpenNote: (note: NoteItem) => void;
   onUnlinkNote: (note: NoteItem) => void;
+  /** A tag among its words was pressed. */
+  onFindTag: (tag: string) => void;
   onClose: () => void;
 }
 
@@ -65,7 +68,19 @@ export default function ScrawlSheet(props: ScrawlSheetProps): JSX.Element {
   return (
     <ThingSheet
       label={t().scrawl.panel}
-      title={<TagText text={props.item.text} noteTitles={props.noteTitles} />}
+      title={
+        <span
+          role="presentation"
+          onClick={(e) => {
+            const tag = tagAt(e);
+            if (tag) {
+              props.onFindTag(tag);
+            }
+          }}
+        >
+          <TagText text={props.item.text} noteTitles={props.noteTitles} />
+        </span>
+      }
       facts={
         <p class="sheet-line">{openedMeta(props.item.time, props.item.context, places.nameOf)}</p>
       }

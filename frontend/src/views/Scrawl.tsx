@@ -482,6 +482,7 @@ export default function Scrawl(): JSX.Element {
             : undefined
         }
         onOpenLink={openLink}
+        onFindTag={shell.findTag}
       />
     ) : (
       <RecordRow side={kindWord(row.note.kind)} onOpen={() => openNote(row.note)}>
@@ -651,6 +652,7 @@ export default function Scrawl(): JSX.Element {
             onUnlinkNote={(note) => {
               void unlinkNote(note);
             }}
+            onFindTag={shell.findTag}
             onClose={shell.closeSheet}
           />
         )}

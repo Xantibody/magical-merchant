@@ -62,6 +62,7 @@ import { isTypingTarget, matchesShortcut } from "../lib/shortcuts";
 import { versionAside } from "../lib/versions";
 import { readBackup, writeBackup } from "../lib/edit-backup";
 import { claimsSelectAll, selectContents } from "../lib/select-all";
+import { tagAt } from "../lib/tag-press";
 import { gapAt, placeCaret, placeCaretAfter, startsWriting, tapSpot } from "../lib/tap-to-write";
 import { settleOpenedLine } from "../lib/opened-line";
 import type { OpenedLine } from "../lib/opened-line";
@@ -707,6 +708,11 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       shell.openSheet("link");
       return;
     }
+    const tag = writing() ? undefined : tagAt(e);
+    if (tag) {
+      shell.findTag(tag);
+      return;
+    }
     // One tap on the page writes, at the spot it landed (R3). What answers a tap itself (links,
     // checkboxes, code copy, diagrams) keeps it; a drag that selected text stays a selection.
     // A phone's head scrolls inside the page, but its title and lines are not the text
@@ -1312,6 +1318,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
           void restoreTag(filename, tag, at);
         });
       }}
+      onFind={shell.findTag}
     />
   );
 

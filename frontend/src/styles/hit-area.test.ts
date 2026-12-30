@@ -52,17 +52,22 @@ function missedTaps(control: Element): string[] {
     );
 }
 
-const ICON = `<span class="icon" style="display: inline-flex; width: 18px; height: 18px"></span>`;
+const icon = (px: number): string =>
+  `<span class="icon" style="display: inline-flex; width: ${px}px; height: ${px}px"></span>`;
+const mark = (more = ""): string => `<button class="foot-mark ${more}">${icon(22)}</button>`;
+const SPLIT = `<span class="foot-split"></span>`;
 
-/** The app's frame around one screen, as AppLayout draws it on a phone. */
-function shell(screen: string, word: string, slot = ""): string {
+/** The app's frame around one screen, as AppLayout draws it on a phone. With no word, a ‹. */
+function shell(screen: string, word: string | null, slot = ""): string {
   return `
     <div class="app">
       <div class="app-column">
         <main class="app-main">
           ${screen}
           <div class="foot-line foot-row">
-            <button class="foot-word foot-word--first foot-place">${word}</button>
+            <button class="foot-place ${word ? "foot-word foot-word--first" : "foot-mark"}">
+              ${word ?? icon(22)}
+            </button>
             <div class="foot-slot">${slot}</div>
           </div>
         </main>
@@ -80,34 +85,45 @@ const SCRAWL = shell(
   </div>`,
 );
 
-/** An open note's sheet, its tags being edited: a tag, its ×, and the ones in use. */
-const NOTE_SHEET = `
+/** An open note's sheet, `tags` under its title. */
+const noteSheet = (tags: string): string => `
   <div class="foot-sheet-layer">
     <div class="foot-sheet">
       <div class="foot-sheet-body">
-        <div class="sheet-words tag-editor">
-          <span class="sheet-own">
-            <button class="sheet-word">#daily</button>
-            <button class="sheet-own-remove">${ICON}</button>
-          </span>
-          <span class="sheet-own">
-            <button class="sheet-word">#2026-08</button>
-            <button class="sheet-own-remove">${ICON}</button>
-          </span>
-          <input class="tag-editor-input" />
-          <div class="sheet-words tag-editor-offered">
-            <button class="sheet-word">#design</button>
-            <button class="sheet-word">#perf</button>
-          </div>
+        <div class="sheet-head">
+          <h2 class="sheet-title">短いメモ</h2>
+          <div class="sheet-words tag-editor">${tags}</div>
         </div>
-        <button class="pick-row">マップ</button>
-        <button class="hold-button long-press pick-row hold-button--danger">
-          <span class="hold-button-label">削除</span>
+        <div class="sheet-part"><button class="pick-row">マップ</button></div>
+      </div>
+      <div class="foot-row">
+        ${mark("foot-mark--out")}${SPLIT}${mark()}
+        <button class="hold-button long-press foot-mark hold-button--danger">
+          <span class="hold-button-label">${icon(22)}</span>
         </button>
       </div>
-      <div class="foot-row"><button class="foot-word foot-word--first">閉じる</button></div>
     </div>
   </div>`;
+
+const NOTE_SHEET = noteSheet(`
+  <span class="sheet-own"><button class="sheet-word">#daily</button></span>
+  <button class="sheet-word sheet-word--ask">${icon(20)}</button>`);
+
+/** Its tags being changed: a tag, its ×, and the ones in use. */
+const TAGS_CHANGED = noteSheet(`
+  <span class="sheet-own">
+    <button class="sheet-word">#daily</button>
+    <button class="sheet-own-remove">${icon(14)}</button>
+  </span>
+  <span class="sheet-own">
+    <button class="sheet-word">#2026-08</button>
+    <button class="sheet-own-remove">${icon(14)}</button>
+  </span>
+  <label class="tag-editor-field"><span>#</span><input class="tag-editor-input" /></label>
+  <div class="sheet-words tag-editor-offered">
+    <button class="sheet-word">#design</button>
+    <button class="sheet-word">#perf</button>
+  </div>`);
 
 const NOTE_LIST = shell(
   `
@@ -120,7 +136,7 @@ const NOTE_LIST = shell(
     </div>
   </div>`,
   "Note",
-  `<button class="foot-word">作る</button>`,
+  SPLIT + mark(),
 );
 
 /** A note being read: what can be done with it after the way back. */
@@ -129,8 +145,8 @@ const NOTE = shell(
   <div class="workspace workspace--detail">
     <div class="detail-pane"></div>
   </div>`,
-  "‹ Note",
-  `<button class="foot-word">書く</button><button class="foot-word" aria-label="この Note">…</button>`,
+  null,
+  SPLIT + mark() + mark(),
 );
 
 /** The search before anything is asked: the narrowest words stand side by side. */
@@ -160,8 +176,8 @@ const SEARCH = `
         </div>
       </div>
       <div class="foot-row">
-        <button class="foot-word foot-word--first">閉じる</button>
-        <input type="search" class="search-input" placeholder="探す" />
+        ${mark("foot-mark--out")}${SPLIT}
+        <label class="search-field">${icon(22)}<input type="search" class="search-input" /></label>
       </div>
     </div>
   </div>`;
@@ -180,12 +196,13 @@ describe("the small controls on a phone", () => {
 
   it.each([
     ["the word that sends, where the place was", SCRAWL, ".capture-send"],
-    ["the word at the foot, and what makes one", NOTE_LIST, ".foot-word"],
+    ["the word at the foot, and what makes one", NOTE_LIST, ".foot-word, .foot-mark"],
     ["the rows of the note list", NOTE_LIST, ".record"],
-    ["the way back and what can be done with a note", NOTE, ".foot-word"],
-    ["a tag's × and the tags in use", NOTE_SHEET, ".sheet-own-remove, .tag-editor-offered *"],
-    ["the rows of an open note's sheet", NOTE_SHEET, ".pick-row"],
-    ["what a search is narrowed by, and its field", SEARCH, ".sheet-word, .foot-word, input"],
+    ["the way back and what can be done with a note", NOTE, ".foot-mark"],
+    ["a tag, and what adds one", NOTE_SHEET, ".sheet-word"],
+    ["a tag's × and the tags in use", TAGS_CHANGED, ".sheet-own-remove, .tag-editor-offered *"],
+    ["the rows of an open note's sheet, and its marks", NOTE_SHEET, ".pick-row, .foot-mark"],
+    ["what a search is narrowed by, and its field", SEARCH, ".sheet-word, .foot-mark, input"],
   ])("takes a tap anywhere within 44px of %s", async (_place, html, selector) => {
     document.body.innerHTML = html;
     // A page still rising is a layer of its own, under the foot's line until it lands

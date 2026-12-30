@@ -45,7 +45,7 @@ const failingFor =
   };
 
 /** The search, over a core that finds `find(asked)` whatever is asked. */
-function renderField(find: SearchHit[] | Find, tags = TAGS) {
+function renderField(find: SearchHit[] | Find, tags = TAGS, tag?: string) {
   const searches: Search[] = [];
   mockIPC((cmd, args) => {
     if (cmd === "count_tags") {
@@ -58,7 +58,7 @@ function renderField(find: SearchHit[] | Find, tags = TAGS) {
   const onOpen = vi.fn<(hit: SearchHit) => void>();
   const onClose = vi.fn<() => void>();
   const { unmount } = render(() => (
-    <SearchField noteTitles={new Map()} onOpen={onOpen} onClose={onClose} />
+    <SearchField tag={tag} noteTitles={new Map()} onOpen={onOpen} onClose={onClose} />
   ));
   const input = screen.getByRole<HTMLInputElement>("searchbox");
   return { searches, onOpen, onClose, unmount, input };
@@ -129,6 +129,26 @@ describe("SearchField", () => {
     await screen.findByRole("button", { name: "#t5" });
 
     expect(screen.queryByRole("button", { name: "#t6" })).toBeNull();
+  });
+
+  // A tag pressed on a record or a note asks for what else carries it. It is the first one in
+  // sight whether or not it is among the most used, and a press on it lets it go
+  it("opened by a tag, lists what carries it", async () => {
+    const { searches } = renderField([hit("買い物")], TAGS, "Perf");
+
+    await waitFor(() => expect(records()).toStrictEqual(["買い物 Note"]));
+
+    expect(searches.map(({ query, tags }) => ({ query, tags }))).toStrictEqual([
+      { query: "", tags: ["Perf"] },
+    ]);
+    await waitFor(() =>
+      expect(choices()).toStrictEqual([KINDS, PERIODS, ["[#Perf]", "#design", "#sync"]]),
+    );
+
+    press("#Perf");
+
+    await waitFor(() => expect(records()).toStrictEqual([]));
+    expect(choices()).toStrictEqual([KINDS, PERIODS, ["#Perf", "#design", "#sync"]]);
   });
 
   // What was typed says what is wanted. The choices come back with an empty field
@@ -332,6 +352,12 @@ describe("SearchField", () => {
       const { input } = renderField([]);
 
       press("Note");
+
+      expect(document.activeElement).not.toBe(input);
+    });
+
+    it("leaves the keyboard down when a tag has asked already", () => {
+      const { input } = renderField([hit("買い物")], TAGS, "perf");
 
       expect(document.activeElement).not.toBe(input);
     });

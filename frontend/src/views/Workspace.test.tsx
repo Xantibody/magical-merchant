@@ -573,7 +573,7 @@ async function compareWith(n: number): Promise<void> {
 async function startTagEditing(): Promise<HTMLInputElement> {
   const sheet = await raiseSheet();
   fireEvent.click(await within(sheet).findByRole("button", { name: "タグを足す" }));
-  const input = await screen.findByLabelText<HTMLInputElement>("タグを足す");
+  const input = await screen.findByRole<HTMLInputElement>("textbox", { name: "タグを足す" });
   // Until the frontmatter is read, an edit could not know the tags it would write back
   await waitFor(() => expect(input.disabled).toBe(false));
   return input;
@@ -2320,7 +2320,7 @@ describe("Workspace › タグ", () => {
         within(noteSheet() as HTMLElement).getByRole("button", { name: "#idea" }),
       ).toBeDefined(),
     );
-    expect(document.activeElement).toBe(screen.getByLabelText("タグを足す"));
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "タグを足す" }));
   });
 
   // The Enter that ends IME conversion belongs to the IME (#102)
@@ -2377,7 +2377,9 @@ describe("Workspace › タグ", () => {
     await waitFor(() => expect(countOf("update_note_meta")).toBe(1));
     expect(calls.find((c) => c.cmd === "update_note_meta")?.args.tags).toStrictEqual(["work"]);
     // The pressed × is gone with its chip. The caret goes back to the field, not to the page
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText("タグを足す")));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "タグを足す" })),
+    );
   });
 
   // The toast outlives the selection, so the undo has to find its own note again
@@ -2408,7 +2410,7 @@ describe("Workspace › タグ", () => {
 
     fireEvent.keyDown(input, { key: "Escape" });
 
-    await waitFor(() => expect(screen.queryByLabelText("タグを足す")).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "タグを足す" })).toBeNull());
     expect(noteSheet()).not.toBeNull();
   });
 
@@ -2423,17 +2425,33 @@ describe("Workspace › タグ", () => {
     expect(screen.queryByPlaceholderText("タイトル")).toBeNull();
   });
 
-  // Read, a tag is only its word. The × comes with the field, when the tags are being changed
-  it("says the tags as words, and offers a tag's × once one is pressed", async () => {
-    meta.set(FILE_A, { tags: ["work"] });
+  // A press on a tag means one thing wherever it is read: what else carries it. Changing them is
+  // the +'s, and the × beside each comes with it
+  it("looks for the tag that is pressed on the sheet, and changes them by the + alone", async () => {
+    meta.set(FILE_A, { tags: ["work"], bodyTags: ["idea"] });
     await viewNoteA();
     const sheet = await raiseSheet();
     const tag = await within(sheet).findByRole("button", { name: "#work" });
+    expect(within(sheet).getByRole("button", { name: "#idea" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "タグ work を外す" })).toBeNull();
 
-    fireEvent.click(tag);
-
+    fireEvent.click(within(sheet).getByRole("button", { name: "タグを足す" }));
     await expect(screen.findByRole("button", { name: "タグ work を外す" })).resolves.toBeDefined();
+
+    fireEvent.click(tag);
+    await waitFor(() => expect(shell?.sheet()).toBe("search"));
+    expect(shell?.searchTag()).toBe("work");
+  });
+
+  it("looks for a tag pressed in the body, instead of writing there", async () => {
+    disk.set(FILE_A, `${BODY_A} #idea`);
+    await viewNoteA();
+
+    fireEvent.click(await screen.findByText("#idea"));
+
+    await waitFor(() => expect(shell?.sheet()).toBe("search"));
+    expect(shell?.searchTag()).toBe("idea");
+    expect(screen.queryByTestId("editor-body")).toBeNull();
   });
 });
 
@@ -2544,6 +2562,17 @@ describe("Workspace › リンク先の覗き見", () => {
 
     await waitFor(() => expect(viewerTitle()).toBe(TITLE_B));
     expect(peekShown()).toBeNull();
+  });
+
+  it("looks for a tag pressed in the linked note", async () => {
+    const link = await viewLinkingNote();
+    disk.set(FILE_B, `${BODY_B}\n\n#shop`);
+    fireEvent.click(link);
+
+    fireEvent.click(await screen.findByText("#shop"));
+
+    await waitFor(() => expect(shell?.sheet()).toBe("search"));
+    expect(shell?.searchTag()).toBe("shop");
   });
 
   // A link knows only the ID. A target that lives on the other surface is opened there

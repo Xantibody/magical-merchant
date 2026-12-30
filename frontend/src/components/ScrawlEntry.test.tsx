@@ -18,6 +18,7 @@ interface Drawn {
   container: HTMLElement;
   onOpen: ReturnType<typeof vi.fn<() => void>>;
   onOpenLink: ReturnType<typeof vi.fn<(filename: string) => void>>;
+  onFindTag: ReturnType<typeof vi.fn<(tag: string) => void>>;
 }
 
 /** A record written on a phone, as Scrawl lists it. */
@@ -27,6 +28,7 @@ function renderEntry(given: Given = {}): Drawn {
   const [item] = toScrawlItems("2026-11-08", [line]);
   const onOpen = vi.fn<() => void>();
   const onOpenLink = vi.fn<(filename: string) => void>();
+  const onFindTag = vi.fn<(tag: string) => void>();
   const { container } = render(() => (
     <ScrawlEntry
       item={item}
@@ -38,9 +40,10 @@ function renderEntry(given: Given = {}): Drawn {
       onToggle={vi.fn<() => void>()}
       onTakeBack={given.onTakeBack}
       onOpenLink={onOpenLink}
+      onFindTag={onFindTag}
     />
   ));
-  return { container, onOpen, onOpenLink };
+  return { container, onOpen, onOpenLink, onFindTag };
 }
 
 describe("ScrawlEntry", () => {
@@ -69,6 +72,16 @@ describe("ScrawlEntry", () => {
     fireEvent.click(screen.getByText("walk"));
 
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  // A tag is the one word in a record that says where to go on from here
+  it("looks for the tag a tap lands on, and leaves the record alone", () => {
+    const { onOpen, onFindTag } = renderEntry({ text: "walk #Morning-run home" });
+
+    fireEvent.click(screen.getByText("#Morning-run"));
+
+    expect(onFindTag.mock.calls).toStrictEqual([["Morning-run"]]);
+    expect(onOpen).not.toHaveBeenCalled();
   });
 
   // It lasts five seconds and there is no other place to say it

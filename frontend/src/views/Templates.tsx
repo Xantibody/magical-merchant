@@ -922,6 +922,7 @@ export default function Templates(): JSX.Element {
                   setTags(next);
                   edited();
                 }}
+                onFind={shell.findTag}
               />
             )}
             rows={sheetRows()}

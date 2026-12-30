@@ -1,4 +1,4 @@
-import { createMemo, createSignal, onSettled, Show } from "solid-js";
+import { createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Choices from "./Choices";
 import type { Choice } from "./Choices";
@@ -25,9 +25,12 @@ import {
 import type { SearchCondition, SearchKind, SearchPeriod } from "../lib/search-condition";
 import { createSearchHits, newestFirst } from "../lib/search-hits";
 import { typesCharacter } from "../lib/shortcuts";
+import { sameTag } from "../lib/tags";
 import { readUsedTags } from "../lib/used-tags";
 
 interface SearchFieldProps {
+  /** The tag that was pressed to get here (`shell.findTag`). It is on from the start. */
+  tag?: string;
   /** What a `[[ID]]` in a record found is called. */
   noteTitles: ReadonlyMap<string, string>;
   /** The one thing a record found does. */
@@ -85,7 +88,8 @@ async function findRecords(condition: SearchCondition): Promise<SearchHit[]> {
 export default function SearchField(props: SearchFieldProps): JSX.Element {
   const wide = createWide();
   const [text, setText] = createSignal("");
-  const [tags, setTags] = createSignal<string[]>([]);
+  const from = untrack(() => props.tag);
+  const [tags, setTags] = createSignal<string[]>(from ? [from] : []);
   const [kind, setKind] = createSignal<SearchKind>("all");
   const [period, setPeriod] = createSignal<SearchPeriod>("any");
   const word = createDebouncedAccessor(text, SEARCH_DEBOUNCE_MS);
@@ -120,9 +124,12 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
   const opener = document.activeElement;
   let opening = false;
 
-  // Focus moves inside the keydown that opened it, so that key's character lands in the input
+  // Focus moves inside the keydown that opened it, so that key's character lands in the input. A
+  // tag has asked already: a phone's keyboard would only cover what it found
   onSettled(() => {
-    inputRef?.focus();
+    if (!from || wide()) {
+      inputRef?.focus();
+    }
     return () => {
       // After opening a record, the keys belong to that record
       if (!opening && opener instanceof HTMLElement) {
@@ -167,8 +174,12 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
       }),
     ),
   );
+  /** The one pressed to get here comes first, whether or not it is among the most used. */
+  const offered = createMemo(() =>
+    from ? [from, ...usedTags().filter((tag) => !sameTag(tag, from))] : usedTags(),
+  );
   const tagWords = createMemo(() =>
-    usedTags().map(
+    offered().map(
       (tag): Choice => ({
         id: `#${tag}`,
         label: `#${tag}`,

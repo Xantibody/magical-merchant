@@ -4,6 +4,7 @@ import TagText from "./TagText";
 import type { ScrawlItem } from "../lib/items";
 import { createLongPress } from "../lib/long-press";
 import { onRowStroke } from "../lib/palm-gestures";
+import { tagAt } from "../lib/tag-press";
 import { t } from "../lib/i18n";
 
 /** The file a link in the record points at, when the press was on one. */
@@ -29,6 +30,8 @@ interface ScrawlEntryProps {
   onTakeBack?: () => void;
   /** A link in the record was pressed: the file it points at. */
   onOpenLink: (filename: string) => void;
+  /** A tag in it was pressed. */
+  onFindTag: (tag: string) => void;
 }
 
 /**
@@ -40,8 +43,9 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
   const press = createLongPress(() => props.onOpen());
 
   /**
-   * A tap asks about the record, and on a link it is the link's. A long press has its own click to
-   * swallow, and a mouse drag that selected some of the text is a copy in progress, not a tap.
+   * A tap asks about the record, and on a link or a tag it is theirs. A long press has its own
+   * click to swallow, and a mouse drag that selected some of the text is a copy in progress, not a
+   * tap.
    */
   const tap = (e: MouseEvent): void => {
     if (!press.shouldClick()) {
@@ -53,6 +57,11 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
     const link = linkAt(e);
     if (link) {
       props.onOpenLink(link);
+      return;
+    }
+    const tag = tagAt(e);
+    if (tag) {
+      props.onFindTag(tag);
       return;
     }
     props.onOpen();

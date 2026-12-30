@@ -102,6 +102,10 @@ export interface Shell {
   sheet: Accessor<SheetName | null>;
   openSheet: (name: SheetName) => void;
   closeSheet: () => void;
+  /** A tag was pressed, wherever it is read: the search opens on what carries it. */
+  findTag: (tag: string) => void;
+  /** The tag the search was opened by. Undefined when it was asked for in any other way. */
+  searchTag: Accessor<string | undefined>;
   /**
    * One level out. A screen with a level of its own under the route (a note opened from the
    * list, a template) hands its "back" here, so the word at a phone's foot, the stroke to
@@ -181,6 +185,7 @@ export function useShell(): Shell {
 export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const leaveHandlers = createLeaveHandlers();
   const [sheet, setSheet] = createSignal<SheetName | null>(null);
+  const [searchTag, setSearchTag] = createSignal<string | undefined>();
   const [headerBack, setHeaderBack] = createSignal<(() => void) | null>(null);
   const [placesSlot, setPlacesSlot] = createSignal<HTMLElement | undefined>();
   const [dropAt, setDropAt] = createSignal<DropAt | null>(null);
@@ -206,8 +211,16 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
 
   const shell: Shell = {
     sheet,
-    openSheet: setSheet,
+    openSheet: (name) => {
+      setSearchTag(undefined);
+      setSheet(name);
+    },
     closeSheet: () => setSheet(null),
+    findTag: (tag) => {
+      setSearchTag(tag);
+      setSheet("search");
+    },
+    searchTag,
     headerBack,
     // A function is a valid signal value only when wrapped: the setter would call it otherwise
     setHeaderBack: (back) => setHeaderBack(() => back),

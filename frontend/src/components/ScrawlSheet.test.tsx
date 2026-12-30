@@ -35,13 +35,18 @@ function called() {
     onDelete: vi.fn<() => void>(),
     onOpenNote: vi.fn<(note: NoteItem) => void>(),
     onUnlinkNote: vi.fn<(note: NoteItem) => void>(),
+    onFindTag: vi.fn<(tag: string) => void>(),
     onClose: vi.fn<() => void>(),
   };
 }
 
 /** The sheet of a record written at `context`, with the Notes grown from it. */
-function mount(context: DeviceContext = PHONE, notes: NoteItem[] = []): ReturnType<typeof called> {
-  const [item] = toScrawlItems("2026-11-08", [`- [09:00:00] walk ${JSON.stringify(context)}`]);
+function mount(
+  context: DeviceContext = PHONE,
+  notes: NoteItem[] = [],
+  text = "walk",
+): ReturnType<typeof called> {
+  const [item] = toScrawlItems("2026-11-08", [`- [09:00:00] ${text} ${JSON.stringify(context)}`]);
   const did = called();
   render(() => <ScrawlSheet item={item} notes={notes} noteTitles={new Map()} {...did} />);
   return did;
@@ -128,6 +133,15 @@ describe("ScrawlSheet", () => {
 
     expect(did.onClose).toHaveBeenCalledTimes(1);
     expect(did[does]).toHaveBeenCalledTimes(1);
+  });
+
+  it("looks for a tag among its words", () => {
+    const { onFindTag } = mount(PHONE, [], "walk #home");
+
+    fireEvent.click(screen.getByText("#home"));
+    fireEvent.click(screen.getByText(/walk/u));
+
+    expect(onFindTag.mock.calls).toStrictEqual([["home"]]);
   });
 
   // 96: no dialog over the journal, and no second bar asking; the press itself has to last

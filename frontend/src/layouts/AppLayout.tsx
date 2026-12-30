@@ -697,6 +697,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         </Match>
         <Match when={shell.sheet() === "search"}>
           <SearchField
+            tag={shell.searchTag()}
             // As the screens read them last: the search itself never reads the list
             noteTitles={noteTitlesOf(shell.kept.notes ?? [])}
             lift={keyboard()}

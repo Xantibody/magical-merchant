@@ -88,8 +88,12 @@
   padding: 0;
 }
 
+/* Drawn 40px high like the lines around it. The 2px a finger wants on either side are the title's
+   and the line's, which nothing presses */
 .sheet-head > .sheet-words {
-  --word-h: 40px;
+  --word-h: 44px;
+
+  margin-block: -2px;
 }
 
 /* What can be done with it, a line over each part: what leaves it alone, what makes another of it,

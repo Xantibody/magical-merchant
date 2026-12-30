@@ -415,9 +415,8 @@
 }
 
 .note-peek-tags {
+  --word-h: 44px;
+
   max-width: none;
-  margin: -14px 0 14px;
-  color: var(--app-text-muted);
-  font-size: 14px;
-  line-height: 30px;
+  margin: -16px 0 12px;
 }

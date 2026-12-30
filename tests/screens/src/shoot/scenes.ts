@@ -178,6 +178,13 @@ export const scenes: Scene[] = [
     ready: ".sheet-found .record",
   },
   {
+    name: "search-tag",
+    widths: both,
+    url: "/",
+    act: (browser) => click(browser, ".entry-text .tag-inline", { strict: false }),
+    ready: ".sheet-found .record",
+  },
+  {
     name: "keys",
     widths: ["wide"],
     url: note,
@@ -205,6 +212,16 @@ export const scenes: Scene[] = [
     url: "/notes?file=20260806_120000.md",
     act: (browser) => press(browser, "."),
     ready: row("map"),
+  },
+  {
+    name: "note-tags",
+    widths: both,
+    url: note,
+    act: async (browser) => {
+      await press(browser, ".");
+      await click(browser, ".tag-editor .sheet-word--ask");
+    },
+    ready: ".tag-editor-offered",
   },
   {
     name: "note-details",
