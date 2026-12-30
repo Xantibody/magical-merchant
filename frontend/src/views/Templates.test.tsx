@@ -1113,6 +1113,23 @@ describe("Templates on a phone", () => {
     expect(screen.getByRole("button", { name: "作る" })).toBeDefined();
   });
 
+  // The list has the sheet too, and nothing of the page under it: the title cannot take the caret
+  // until the page is up
+  it("goes on to the page once a draft asked about on the list has its name", async () => {
+    drafts.set("weekly.md", { body: "# 週次", tags: [] });
+    const { container } = renderTemplates();
+    const asked = await waitFor(() => row("weekly"));
+    asked.dispatchEvent(new CustomEvent("palm:ask"));
+    const name = await screen.findByLabelText<HTMLInputElement>("名前");
+    await waitFor(() => expect(titleInput().value).toBe("週次"));
+
+    fireEvent.keyDown(name, { key: "Enter" });
+
+    await waitFor(() => expect(sheet()).toBeNull());
+    expect(container.querySelector(".workspace--detail")).not.toBeNull();
+    expect(document.activeElement).toBe(titleInput());
+  });
+
   // The stroke moves the template and shows the list through under it
   it("slides the template over the list", async () => {
     const { container } = await openDaily();

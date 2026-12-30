@@ -653,10 +653,15 @@ export default function Templates(): JSX.Element {
     },
   );
 
-  /** On to the words, with the caret in them. The page may not be up yet: the list has a sheet too. */
-  const write = (): void => {
+  /** Raises the page a field is about to take the caret on: the list has the sheet too. */
+  const showPage = (): void => {
     setDetailOpen(true);
     flush();
+  };
+
+  /** On to the words, with the caret in them. */
+  const write = (): void => {
+    showPage();
     bodyRef?.focus();
   };
 
@@ -903,6 +908,7 @@ export default function Templates(): JSX.Element {
             onNamed={() => {
               if (!nameTaken()) {
                 shell.closeSheet();
+                showPage();
                 titleRef?.focus();
               }
             }}
