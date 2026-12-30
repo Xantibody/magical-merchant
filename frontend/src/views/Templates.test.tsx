@@ -194,7 +194,7 @@ const sheet = (): HTMLElement | null => screen.queryByRole("dialog", { name: "�
 /** The open template's name, turned into a field. */
 async function openName(): Promise<HTMLInputElement> {
   await openSheet();
-  fireEvent.click(screen.getByRole("button", { name: /^名前/u }));
+  fireEvent.click(screen.getByRole("button", { name: "名前を変える" }));
   return screen.findByLabelText<HTMLInputElement>("名前");
 }
 
@@ -625,7 +625,9 @@ describe("Templates › 名前", () => {
 
     await waitFor(() => expect(renamed).toStrictEqual([{ from: "daily.md", to: "diary.md" }]));
     await waitFor(() => expect(screen.getByText("名前を「diary」に変更しました")).toBeDefined());
-    await waitFor(() => expect(screen.getByRole("button", { name: "名前 diary" })).toBeDefined());
+    await waitFor(() =>
+      expect(within(sheet() as HTMLElement).getByRole("heading").textContent).toBe("diary"),
+    );
   });
 
   // The page behind keeps what was being written: a rename is not a change of template
@@ -635,7 +637,7 @@ describe("Templates › 名前", () => {
     const input = await openName();
 
     fireEvent.input(input, { target: { value: "diary" } });
-    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
+    fireEvent.click(screen.getByRole("button", { name: "名前を変える" }));
 
     await waitFor(() => expect(renamed).toHaveLength(1));
     await waitFor(() => expect(drafts.get("diary.md")?.body).toBe("# Daily {{date}}\n\n書きかけ"));
@@ -658,7 +660,7 @@ describe("Templates › 名前", () => {
     const input = await openName();
 
     fireEvent.input(input, { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: "名前を変更" }));
+    fireEvent.click(screen.getByRole("button", { name: "名前を変える" }));
 
     await waitFor(() => expect(screen.getByText("名前を入れてください")).toBeDefined());
     expect(renamed).toHaveLength(0);
@@ -685,7 +687,7 @@ describe("Templates › 名前", () => {
     fireEvent.keyDown(input, { key: "Escape" });
 
     await waitFor(() => expect(screen.queryByLabelText("名前")).toBeNull());
-    expect(screen.getByRole("button", { name: "名前 daily" })).toBeDefined();
+    expect(within(sheet() as HTMLElement).getByRole("heading").textContent).toBe("daily");
   });
 });
 

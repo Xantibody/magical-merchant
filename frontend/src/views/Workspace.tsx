@@ -18,6 +18,7 @@ import type { JSX } from "@solidjs/web";
 import { Portal } from "@solidjs/web";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { Editor } from "@milkdown/kit/core";
+import FootMark, { FootSplit } from "../components/FootMark";
 import FootSheet from "../components/FootSheet";
 import LinkPeek from "../components/LinkPeek";
 import MarkdownPreview from "../components/MarkdownPreview";
@@ -440,10 +441,19 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   });
 
   /**
+   * What a row of the note's sheet does is seen on its page. The sheet also comes up over a
+   * phone's list, by a stroke on the note's row, and then the page has to come up with it.
+   */
+  const showPage = (): void => {
+    setDetailOpen(true);
+  };
+
+  /**
    * Remembers the view mode. `view` is a single key, so read-only and the map are never both
    * up: whichever was pressed later stays.
    */
   const setView = async (item: NoteItem, next: NoteView): Promise<void> => {
+    showPage();
     const previous = noteView();
     // Switch without waiting for the write. The write can fail on a note with broken frontmatter,
     // and in that case only the display is put back
@@ -463,6 +473,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   /** Viewer → writing. Replaces the entry, so back leaves the note rather than the mode. */
   const startWriting = (): void => {
     if (selected() && !comparing()) {
+      showPage();
       shell.closeSheet();
       setSearchParams({ edit: "1" }, { replace: true });
     }
@@ -737,6 +748,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       shell.showToast(t().notes.revertFailed);
       return;
     }
+    showPage();
     // Drop the pending save. The body now on screen is about to become the backup, so there is no
     // point going to disk to write the same thing again
     session.cancelPending();
@@ -818,6 +830,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    */
   const compareVersion = async (id: string): Promise<void> => {
     shell.closeSheet();
+    showPage();
     await session.settleWrites();
     compareWith(id);
   };
@@ -829,6 +842,17 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     setTagEditing(false);
     setDetailsOpen(details);
     shell.openSheet("note");
+  };
+
+  /**
+   * A stroke to the left on a row (25): the note is taken up as a press on it would, but a phone
+   * stays on its list, with the sheet over it.
+   */
+  const askRow = async (item: NoteItem): Promise<void> => {
+    openInViewer();
+    await session.settleEdit();
+    setSelectedId(item.id);
+    openNoteSheet();
   };
 
   /** ⌘., the … at the foot and a push up on it. Nothing interrupts the writing hand. */
@@ -1019,7 +1043,10 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       toggleMap: () => {
         void toggleMap(item);
       },
-      toggleExamples: () => setExamplesShown(!examplesShown()),
+      toggleExamples: () => {
+        showPage();
+        setExamplesShown(!examplesShown());
+      },
       toggleSheet: toggleNoteSheet,
       toggleHistory,
     };
@@ -1291,10 +1318,14 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const noteSheet = (item: () => NoteItem, note: () => NoteState): JSX.Element => (
     <NoteSheet
       kind={kind()}
+      title={noteTitle() || t().notes.untitled}
       rows={noteRows({
         note: note(),
         backlinks: backlinks()?.length ? () => shell.openSheet("backlinks") : undefined,
-        paper: () => shell.setPaper(true),
+        paper: () => {
+          showPage();
+          shell.setPaper(true);
+        },
         promote: () => {
           void promoteToCodex(item());
         },
@@ -1368,17 +1399,11 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       items={visibleItems()}
       selectedId={selected()?.id}
       called={twoPane()}
+      asked={shell.sheet() === "note"}
       onSelect={select}
       onStep={stepTo}
-      onWriteRow={(row) => {
-        select(row);
-        setSearchParams({ edit: "1" }, { replace: true });
-      }}
-      onPromoteRow={(row) => {
-        void promoteToCodex(row);
-      }}
-      onDeleteRow={(row) => {
-        void remove(row);
+      onAsk={(row) => {
+        void askRow(row);
       }}
       onAppendRow={(row) => {
         void appendTo(row);
@@ -1580,9 +1605,11 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                         when={compared()}
                         fallback={
                           <>
-                            <button
-                              type="button"
-                              class="foot-word foot-near sheet-trigger"
+                            <FootSplit class="foot-near" />
+                            <FootMark
+                              icon="pencil-simple"
+                              label={t().viewer.write}
+                              class="foot-near sheet-trigger"
                               data-no-gesture
                               {...write.handlers}
                               onClick={() => {
@@ -1590,23 +1617,20 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                                   startWriting();
                                 }
                               }}
-                            >
-                              {t().viewer.write}
-                            </button>
-                            <button
-                              type="button"
-                              class="foot-word foot-near"
-                              aria-label={sheetLabel()}
+                            />
+                            <FootMark
+                              icon="dots-three"
+                              label={sheetLabel()}
+                              class="foot-near"
                               aria-expanded={shell.sheet() === "note" ? "true" : "false"}
                               onClick={toggleNoteSheet}
-                            >
-                              …
-                            </button>
+                            />
                           </>
                         }
                       >
                         {(row) => (
                           <>
+                            <FootSplit />
                             <button
                               type="button"
                               class="foot-word"

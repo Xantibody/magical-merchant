@@ -1,0 +1,78 @@
+import { For, Show } from "solid-js";
+import type { JSX } from "@solidjs/web";
+import FootMark, { FootSplit } from "./FootMark";
+import HoldButton from "./HoldButton";
+import { byEffect } from "../lib/pick";
+import type { PickRow } from "../lib/pick";
+
+/** A word on the row at the foot, or a mark where a picture says it (`PickRow.icon`). */
+function Action(props: { row: PickRow }): JSX.Element {
+  const word = (): JSX.Element => (
+    <button
+      type="button"
+      class="foot-word"
+      disabled={props.row.disabled}
+      onClick={() => props.row.run()}
+    >
+      {props.row.label}
+      <Show when={props.row.aside}>
+        {(aside) => (
+          <>
+            {" "}
+            <span class="pick-row-aside">{aside()}</span>
+          </>
+        )}
+      </Show>
+    </button>
+  );
+  return (
+    <Show when={props.row.icon} fallback={word()}>
+      {(icon) => (
+        <Show
+          when={props.row.hold}
+          fallback={
+            <FootMark
+              icon={icon()}
+              label={props.row.label}
+              aside={props.row.aside}
+              disabled={props.row.disabled}
+              onClick={() => props.row.run()}
+            />
+          }
+        >
+          {(hint) => (
+            <HoldButton
+              class="foot-mark"
+              icon={icon()}
+              label={props.row.label}
+              aside={props.row.aside}
+              hint={hint()}
+              danger={props.row.tone === "danger"}
+              disabled={props.row.disabled}
+              onConfirm={() => props.row.run()}
+            />
+          )}
+        </Show>
+      )}
+    </Show>
+  );
+}
+
+/**
+ * What the row at the foot does, after what stands first on it. A short line comes before each
+ * part (`byEffect`), so a bin never stands among what cannot hurt.
+ */
+export default function FootActions(props: { rows: PickRow[] }): JSX.Element {
+  return (
+    <For each={byEffect(props.rows)} keyed={(part) => part[0]?.does ?? "keeps"}>
+      {(part) => (
+        <>
+          <FootSplit />
+          <For each={part()} keyed={(row) => row.id}>
+            {(row) => <Action row={row()} />}
+          </For>
+        </>
+      )}
+    </For>
+  );
+}

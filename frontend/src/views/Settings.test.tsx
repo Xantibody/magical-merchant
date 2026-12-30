@@ -346,6 +346,15 @@ describe("Settings › the language and the theme", () => {
   });
 });
 
+/** Presses the one glyph, then the bin on its own sheet for as long as that takes. */
+async function holdDelete(): Promise<void> {
+  fireEvent.click(screen.getByRole("button", { name: ":236p:" }));
+  const own = await screen.findByRole("dialog", { name: ":236p:" });
+  const bin = within(own).getByRole("button", { name: /^削除 \(/u });
+  fireEvent(bin, new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
+  await vi.advanceTimersByTimeAsync(950);
+}
+
 describe("Settings › glyphs", () => {
   beforeEach(setup);
   afterEach(teardown);
@@ -447,12 +456,24 @@ describe("Settings › glyphs", () => {
     expect(saved).toHaveLength(0);
   });
 
+  // The sheet every thing has, and the way out of it is the list it was pressed in
+  it("asks about the one pressed on its own sheet, and goes back to the list", async () => {
+    await openGlyphs();
+
+    fireEvent.click(screen.getByRole("button", { name: ":236p:" }));
+    const own = await screen.findByRole("dialog", { name: ":236p:" });
+    expect(own.querySelector(".pick-row")).toBeNull();
+    fireEvent.click(within(own).getByRole("button", { name: "閉じる" }));
+
+    await expect(screen.findByRole("dialog", { name: "特殊文字" })).resolves.toBeDefined();
+  });
+
   // A deletion can be undone at once. Five seconds is a tombstone; it really goes after that
   it("deletes after the undo window", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await openGlyphs();
 
-    fireEvent.click(screen.getByRole("button", { name: ":236p: を削除" }));
+    await holdDelete();
 
     await waitFor(() => expect(screen.queryByText(":236p:")).toBeNull());
     expect(deleted).toHaveLength(0);
@@ -464,7 +485,7 @@ describe("Settings › glyphs", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     await openGlyphs();
 
-    fireEvent.click(screen.getByRole("button", { name: ":236p: を削除" }));
+    await holdDelete();
     await waitFor(() => expect(screen.queryByText(":236p:")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "元に戻す" }));
 

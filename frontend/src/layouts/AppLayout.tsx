@@ -557,21 +557,29 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       }),
     ),
   );
-  /** Beside "close" on the places: what is asked for from anywhere and is not a place. */
+  /** After the × on the places: what is asked for from anywhere and is not a place. */
   const placeWords = createMemo(() => {
     const key = (name: ShortcutName): string | undefined =>
       keysShown() ? shortcutLabel(name) : undefined;
     return thenClose([
-      { id: "search", label: t().palm.search, aside: key("search"), run: openSearch },
       {
         id: "make",
         label: t().make.word,
+        icon: "plus",
         aside: key("newNote"),
         run: () => shell.openSheet("make"),
       },
       {
+        id: "search",
+        label: t().palm.search,
+        icon: "magnifying-glass",
+        aside: key("search"),
+        run: openSearch,
+      },
+      {
         id: "settings",
         label: t().header.settings,
+        icon: "gear-six",
         aside: key("settings"),
         run: go(ROUTES.SETTINGS),
       },
@@ -586,7 +594,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       }),
     ),
   );
-  /** A list says "make" beside its name: on a phone, and never over an open note. */
+  /** A list has a ＋ beside its name: on a phone, and never over an open note. */
   const listing = (): boolean =>
     !wide() && !canGoBack() && (isActive(ROUTES.NOTES) || isActive(ROUTES.CODEX));
 
@@ -617,7 +625,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
                 slot={shell.setPlacesSlot}
                 lift={keyboard()}
                 make={make()}
-                makeWord={listing() ? { dropAt: shell.dropAt() } : undefined}
+                makeMark={listing() ? { dropAt: shell.dropAt() } : undefined}
               />
             </Show>
             {/* The page alone (85). The way back is the same two fingers, or this one word where

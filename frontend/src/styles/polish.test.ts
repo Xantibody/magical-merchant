@@ -108,9 +108,10 @@ describe("where words start", () => {
   it("is the left edge", () => {
     expect(caught(startsElsewhere)).toStrictEqual([
       "./foot-sheet.css .foot-sheet-layer",
+      "./foot-sheet.css .sheet-grown > .sheet-own-remove",
       "./markdown-preview.css .markdown-preview .diff-sign",
       "./markdown-toolbar.css .markdown-toolbar-tool",
-      "./palm.css .swipe-action, .swipe-actions .hold-button",
+
       "./records.css .row-side",
       "./scrawl.css .scrubber-thumb",
     ]);

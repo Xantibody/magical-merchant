@@ -29,14 +29,11 @@ describe("TemplatePicker", () => {
     clearMocks();
   });
 
-  // Pressing here makes a note right now. What the reader wants to know is what tag it
-  // gets if created today, and `{{date:YYYY-MM}}` left as it is says nothing.
-  it("lists every template by name, and says the tag it gives today after it", async () => {
-    const now = new Date();
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  // The names alone. The tags one gives are read off the note it makes
+  it("lists every template by name", async () => {
     renderPicker();
 
-    await screen.findByRole("button", { name: `daily #${month}` });
+    await screen.findByRole("button", { name: "daily" });
 
     expect(screen.queryByRole("button", { name: "meeting" })).not.toBeNull();
   });

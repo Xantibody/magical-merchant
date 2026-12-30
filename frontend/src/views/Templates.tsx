@@ -15,6 +15,7 @@ import {
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import FieldRows from "../components/FieldRows";
+import FootMark, { FootSplit } from "../components/FootMark";
 import ListPane from "../components/ListPane";
 import RecordRow from "../components/RecordRow";
 import TagEditor from "../components/TagEditor";
@@ -454,9 +455,9 @@ export default function Templates(): JSX.Element {
     });
   };
 
-  const select = (row: Row): void => {
+  /** Takes up a row to be asked about or edited. Whether its page shows is the caller's. */
+  const take = (row: Row): void => {
     leaveEditor(() => {
-      setDetailOpen(true);
       if (row.saved) {
         setDraftName(null);
         setOpenFile(row.filename);
@@ -475,6 +476,19 @@ export default function Templates(): JSX.Element {
         }
       })();
     });
+  };
+
+  const select = (row: Row): void => {
+    take(row);
+    setDetailOpen(true);
+  };
+
+  /** A stroke to the left on a row (25): a phone stays on its list, with the sheet over it. */
+  const ask = (row: Row): void => {
+    if (!isOpen(row)) {
+      take(row);
+    }
+    openSheet();
   };
 
   /** A press on a row. On a wide window the list it was called on goes once one is chosen. */
@@ -639,16 +653,42 @@ export default function Templates(): JSX.Element {
     },
   );
 
+  /** On to the words, with the caret in them. The page may not be up yet: the list has a sheet too. */
+  const write = (): void => {
+    setDetailOpen(true);
+    flush();
+    bodyRef?.focus();
+  };
+
   /** What an open template can be asked. A row is there only while it would do something. */
   const sheetRows = (): PickRow[] => {
     const open = openRow();
     const asked: (PickRow | false | undefined)[] = [
-      { id: "today", label: t().templates.today, run: () => shell.openSheet("today") },
+      {
+        id: "today",
+        label: t().templates.today,
+        does: "keeps",
+        run: () => shell.openSheet("today"),
+      },
       openFile() !== null &&
-        dirty() && { id: "discard", label: t().templates.discardDraft, run: discardDraft },
+        dirty() && {
+          id: "discard",
+          label: t().templates.discardDraft,
+          does: "changes",
+          run: discardDraft,
+        },
+      {
+        id: "write",
+        label: t().viewer.write,
+        icon: "pencil-simple",
+        does: "changes",
+        run: write,
+      },
       open && {
         id: "delete",
         label: t().common.delete,
+        icon: "trash",
+        does: "changes",
         tone: "danger",
         hold: t().palm.holdDelete,
         run: () => remove(open),
@@ -687,7 +727,7 @@ export default function Templates(): JSX.Element {
           {(row) => (
             <RecordRow
               id={row().filename}
-              here={wide() && isOpen(row())}
+              here={(wide() || shell.sheet() === "note") && isOpen(row())}
               // The open row follows the typing; the others what core last reported
               side={
                 (isOpen(row()) ? dirty() || !row().saved : row().draft)
@@ -695,6 +735,7 @@ export default function Templates(): JSX.Element {
                   : undefined
               }
               onOpen={() => pick(row())}
+              onAsk={() => ask(row())}
             >
               {row().name}
             </RecordRow>
@@ -704,10 +745,13 @@ export default function Templates(): JSX.Element {
     </ListPane>
   );
 
-  const newWord = (near: boolean): JSX.Element => (
-    <button type="button" class={["foot-word", { "foot-near": near }]} onClick={startNew}>
-      {t().make.word}
-    </button>
+  const newMark = (near: boolean): JSX.Element => (
+    <FootMark
+      icon="plus"
+      label={t().make.word}
+      class={near ? "foot-near" : undefined}
+      onClick={startNew}
+    />
   );
 
   return (
@@ -800,13 +844,22 @@ export default function Templates(): JSX.Element {
         </Show>
       </div>
 
-      {/* The words this screen is for, after the one that says where you are. "Save" is there
-          while there is something to save, and that is all that says so. A wide window keeps the
-          others for when the pointer comes to the row */}
+      {/* What this screen is for, after the word that says where you are. "Save" is there while
+          there is something to save, and that is all that says so. A wide window keeps the others
+          for when the pointer comes to the row */}
       <Show when={shell.placesSlot()}>
         {(slot) => (
           <Portal mount={slot()}>
-            <Show when={editing() && (wide() || detailOpen())} fallback={newWord(false)}>
+            <Show
+              when={editing() && (wide() || detailOpen())}
+              fallback={
+                <>
+                  <FootSplit />
+                  {newMark(false)}
+                </>
+              }
+            >
+              <FootSplit class={unsaved() ? undefined : "foot-near"} />
               <Show when={unsaved()}>
                 <button type="button" class="foot-word" onMouseDown={keepCaret} onClick={pressSave}>
                   {t().common.save}
@@ -821,16 +874,14 @@ export default function Templates(): JSX.Element {
               >
                 {t().templates.vars}
               </button>
-              <button
-                type="button"
-                class="foot-word foot-near"
-                aria-label={t().templates.panel}
+              <FootMark
+                icon="dots-three"
+                label={t().templates.panel}
+                class="foot-near"
                 aria-expanded={shell.sheet() === "note" ? "true" : "false"}
                 onClick={openSheet}
-              >
-                …
-              </button>
-              <Show when={wide()}>{newWord(true)}</Show>
+              />
+              <Show when={wide()}>{newMark(true)}</Show>
               <Show when={varMenu.opened()}>
                 <FieldRows label={t().templates.vars} rows={varMenu.rows()} at={varMenu.index()} />
               </Show>
@@ -858,6 +909,7 @@ export default function Templates(): JSX.Element {
             nameFault={nameFault()}
             onRename={rename}
             made={(notes() ?? []).filter((note) => note.template === savedName()).length}
+            unsaved={unsaved()}
             onSave={pressSave}
             tags={() => (
               <TagEditor

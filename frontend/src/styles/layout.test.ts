@@ -138,7 +138,7 @@ describe("the row at the foot", () => {
 
       expect(words).toHaveLength(3);
       expect(words[0].left).toBe(left);
-      expect(words.slice(1).map((word, at) => word.left - words[at].right)).toStrictEqual([20, 20]);
+      expect(words.slice(1).map((word, at) => word.left - words[at].right)).toStrictEqual([22, 22]);
       expect(new Set(words.map((word) => word.top)).size).toBe(1);
     },
   );

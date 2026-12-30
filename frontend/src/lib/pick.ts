@@ -1,3 +1,5 @@
+import type { IconName } from "./icons";
+
 /**
  * One row to choose from (`components/PickRows.tsx`): a place, something to make, a template, what
  * an open note can be asked. Whatever is listed is listed with the same row, so what can be
@@ -6,6 +8,13 @@
 export interface PickRow {
   id: string;
   label: string;
+  /**
+   * The picture that says it, where one is known everywhere (a pencil, a bin). It then stands at
+   * the foot of its sheet, side by side with the others; a word stands in a row of its own.
+   */
+  icon?: IconName;
+  /** What it does to the thing its sheet is about. Rows about no one thing leave it out. */
+  does?: Effect;
   /** Said right after the label, a step quieter: its key, a tag. */
   aside?: string;
   /** The place you are on. */
@@ -20,7 +29,31 @@ export interface PickRow {
    */
   hold?: string;
   disabled?: boolean;
+  /** What it does is done on the sheet it is on, which therefore stays (`ThingSheet`). */
+  stays?: boolean;
   run: () => void;
+}
+
+/** What a press does to a thing, in the order the parts are drawn (`byEffect`). */
+const EFFECTS = [
+  /** Leaves it as it is: a copy, another way to look at it. */
+  "keeps",
+  /** Makes another thing of it. */
+  "turns",
+  /** Is done to the thing itself. */
+  "changes",
+] as const;
+
+type Effect = (typeof EFFECTS)[number];
+
+/**
+ * The rows in the parts they are drawn in, a line between each. What cannot hurt comes first and
+ * what the thing would not come back from last, whatever order the rows were given in.
+ */
+export function byEffect(rows: readonly PickRow[]): PickRow[][] {
+  return EFFECTS.map((effect) => rows.filter((row) => (row.does ?? "keeps") === effect)).filter(
+    (part) => part.length > 0,
+  );
 }
 
 /** The same row, doing `run` instead: a sheet folds itself before the row does its work. */

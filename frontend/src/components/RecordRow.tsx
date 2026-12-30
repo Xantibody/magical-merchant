@@ -1,8 +1,11 @@
 import { Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { onRowStroke } from "../lib/palm-gestures";
 
 interface RecordRowProps {
   onOpen: () => void;
+  /** Calls up what can be done with it, by a stroke to the left. Absent where a list only opens. */
+  onAsk?: () => void;
   /** Its own words: a Note's title, a line of Scrawl. */
   children: JSX.Element;
   /** More of it on a line below, a step quieter. */
@@ -29,6 +32,8 @@ export default function RecordRow(props: RecordRowProps): JSX.Element {
       type="button"
       class="record"
       data-id={props.id}
+      data-swipe={props.onAsk ? "" : undefined}
+      ref={onRowStroke(() => props.onAsk?.())}
       aria-current={props.here ? "page" : undefined}
       onClick={() => props.onOpen()}
     >

@@ -41,10 +41,12 @@
   animation: mm-rise 180ms var(--app-ease);
 }
 
-/* More words than a narrow phone is wide go on a line over the first, so close stays put */
+/* The same line the row at the foot has under a page, at the same height. More words than a narrow
+   phone is wide go on a line over the first, so the × stays put */
 .foot-sheet > .foot-row {
   flex-wrap: wrap-reverse;
   row-gap: 0;
+  border-top: 1px solid var(--app-rule);
 }
 
 .foot-sheet-body {
@@ -52,11 +54,53 @@
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 10px var(--gutter) 0;
+  padding: 6px var(--gutter);
 }
 
 .foot-sheet-body:empty {
   display: none;
+}
+
+/* What a sheet is about (ThingSheet.tsx): its own words, and what is known of it under them */
+.sheet-head {
+  padding: 8px 0;
+}
+
+/* As it stands in the list it was pressed in, and bold as "this one" is. A long record is told by
+   how it begins */
+.sheet-title {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 27px;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  /* The reset balances a heading's lines, and in the list the same words run to the edge */
+  text-wrap: wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.sheet-head > .sheet-line {
+  padding: 0;
+}
+
+.sheet-head > .sheet-words {
+  --word-h: 40px;
+}
+
+/* What can be done with it, a line over each part: what leaves it alone, what makes another of it,
+   what changes it */
+.sheet-part {
+  padding: 6px 0;
+  border-top: 1px solid var(--app-rule);
+}
+
+.sheet-part:last-child {
+  padding-bottom: 0;
 }
 
 /* A wide window's sheet is as wide as the list it stands under, and wider only for its keys. The
@@ -209,7 +253,7 @@
   display: inline-flex;
   align-items: center;
   min-width: 44px;
-  min-height: 47px;
+  min-height: var(--word-h, 47px);
   margin-inline: -9px;
   padding: 0 9px;
   border: none;
@@ -236,8 +280,24 @@ button.sheet-word {
   gap: 2px;
 }
 
-.sheet-own .sheet-word {
-  gap: 8px;
+/* A Note grown from the record: its row as anywhere, and the × that lets the two go, clear of
+   both the title and the column that says what it is */
+.sheet-grown {
+  position: relative;
+}
+
+.sheet-grown .record-words {
+  padding-right: 34px;
+}
+
+.sheet-grown > .sheet-own-remove {
+  --word-h: 43px;
+
+  position: absolute;
+  top: 0;
+  right: 62px;
+  justify-content: center;
+  margin: 0;
 }
 
 /* A small mark in a finger's box. The box takes the gap before the next word as well */
@@ -245,7 +305,7 @@ button.sheet-word {
   display: inline-flex;
   align-items: center;
   width: 44px;
-  height: 47px;
+  height: var(--word-h, 47px);
   margin-right: -9px;
   padding: 0 4px;
   border: none;

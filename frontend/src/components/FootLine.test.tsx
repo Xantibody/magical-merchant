@@ -67,11 +67,19 @@ describe("FootLine", () => {
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
+  // Where it goes is said to a reader. What is drawn is a ‹ alone, in the place the word had
   it("points back while it is the way out of a level", () => {
     mount({ out: true });
 
-    expect(word().textContent).toBe("‹ Note");
+    expect(word().textContent).toBe("");
+    expect(word().querySelector(".icon")).not.toBeNull();
     expect(screen.queryByRole("button", { name: "戻る · Note" })).toBe(word());
+  });
+
+  it("keeps the red mark beside the ‹", () => {
+    mount({ out: true, fault: "同期できていません" });
+
+    expect(word().querySelector(".foot-fault")).not.toBeNull();
   });
 
   // Saved and synced is how it should be, so it is not said; a failure is the one mark here
@@ -98,10 +106,10 @@ describe("FootLine", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  // A list has one more thing to do, and it is the next word rather than a mark at the far edge
-  it("says make beside a list's name, and a tap on it lists the same", async () => {
+  // A list has one more thing to do, and it stands beside its name rather than at the far edge
+  it("has a ＋ beside a list's name, and a tap on it lists the same", async () => {
     const jot = vi.fn<() => void>();
-    mount({ make: rows(jot), makeWord: { dropAt: null } });
+    mount({ make: rows(jot), makeMark: { dropAt: null } });
 
     await press(screen.getByRole("button", { name: "作る" }), 0);
     pick("Scrawl に 1 行");

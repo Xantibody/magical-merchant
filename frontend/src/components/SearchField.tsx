@@ -2,7 +2,9 @@ import { createMemo, createSignal, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Choices from "./Choices";
 import type { Choice } from "./Choices";
+import FootMark, { FootSplit, MARK_PX } from "./FootMark";
 import FootSheet from "./FootSheet";
+import Icon from "./Icon";
 import RecordDays from "./RecordDays";
 import { typedInvoke } from "../lib/commands";
 import type { SearchHit } from "../lib/commands";
@@ -219,25 +221,32 @@ export default function SearchField(props: SearchFieldProps): JSX.Element {
 
   return (
     <FootSheet
-      label={t().search.placeholder}
+      label={t().search.label}
       full
       lift={props.lift}
       onClose={() => props.onClose()}
       foot={
         <>
-          <button type="button" class="foot-word foot-word--first" onClick={() => props.onClose()}>
-            {t().common.close}
-          </button>
-          <input
-            ref={inputRef}
-            type="search"
-            class="search-input"
-            placeholder={t().search.placeholder}
-            aria-label={t().search.placeholder}
-            value={text()}
-            onInput={(e) => setText(e.currentTarget.value)}
-            onKeyDown={onKeyDown}
+          <FootMark
+            icon="x"
+            class="foot-mark--out"
+            label={t().common.close}
+            onClick={() => props.onClose()}
           />
+          <FootSplit />
+          {/* The glass says what the field is for, so it asks nothing in words */}
+          <label class="search-field">
+            <Icon name="magnifying-glass" size={MARK_PX} aria-hidden="true" />
+            <input
+              ref={inputRef}
+              type="search"
+              class="search-input"
+              aria-label={t().search.label}
+              value={text()}
+              onInput={(e) => setText(e.currentTarget.value)}
+              onKeyDown={onKeyDown}
+            />
+          </label>
         </>
       }
       over={

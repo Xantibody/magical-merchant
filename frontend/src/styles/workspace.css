@@ -304,7 +304,6 @@
     display: flex;
   }
 
-
   /* The title's field is 44px high for the finger where the heading is 38, so 3px less stands
      over it and under it: the letters do not move when the pencil is pressed */
   .detail-head {
@@ -394,7 +393,6 @@
   .detail-peek .note-title-view {
     padding-bottom: 20px;
   }
-
 }
 
 /* ---------------- a linked note raised over this one (88) ---------------- */

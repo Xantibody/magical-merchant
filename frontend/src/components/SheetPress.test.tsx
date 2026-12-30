@@ -102,10 +102,12 @@ describe("createSheetPress", () => {
     for (const rising of document.getAnimations()) {
       rising.finish();
     }
-    const close = screen.getByRole("button", { name: "閉じる" }).getBoundingClientRect();
+    const close = screen.getByRole("button", { name: "閉じる" });
+    const strokes = close.querySelector("path") as SVGPathElement;
 
-    expect(close.left).toBeCloseTo(from.left, 0);
-    expect(close.top).toBeCloseTo(from.top, 0);
+    // The strokes stand where the word's first letter did. The box they are pressed by is wider
+    expect(Math.abs(strokes.getBoundingClientRect().left - from.left)).toBeLessThan(2);
+    expect(close.getBoundingClientRect().top).toBeCloseTo(from.top, 0);
   });
 
   it("folds on Esc, and for the system's back", () => {

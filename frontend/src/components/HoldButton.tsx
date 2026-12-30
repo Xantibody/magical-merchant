@@ -1,11 +1,18 @@
-import { createSignal, onCleanup } from "solid-js";
+import { createSignal, onCleanup, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import { MARK_PX } from "./FootMark";
+import Icon from "./Icon";
+import type { IconName } from "../lib/icons";
 
 /** How long the press has to last. Long enough not to happen by a brush, short enough not to wait. */
 const HOLD_MS = 800;
 
 interface HoldButtonProps {
   label: string;
+  /** Drawn instead of the label, which then only names it. What a short press is told stays words. */
+  icon?: IconName;
+  /** Said after the picture: how many it would act on. */
+  aside?: string;
   /** What the button asks for while it has not been held: "hold to delete". */
   hint: string;
   onConfirm: () => void;
@@ -13,8 +20,6 @@ interface HoldButtonProps {
   disabled?: boolean;
   /** Drawn in the danger colours (delete). Otherwise the accent fills it. */
   danger?: boolean;
-  /** -1 where the same action has another way in for the keys (a row's hidden actions). */
-  tabindex?: number;
 }
 
 /**
@@ -85,10 +90,14 @@ export default function HoldButton(props: HoldButtonProps): JSX.Element {
 
   /**
    * The words on it: its name, and how it works once a press too short has been let go. While
-   * held it keeps its name; the fill is what speaks then, and a longer line would not fit the
-   * narrow buttons behind a row.
+   * held it keeps its name; the fill is what speaks then.
    */
-  const words = (): string => (told() ? props.hint : props.label);
+  const words = (): string => {
+    if (told()) {
+      return props.hint;
+    }
+    return props.icon ? (props.aside ?? "") : props.label;
+  };
 
   return (
     <button
@@ -98,7 +107,6 @@ export default function HoldButton(props: HoldButtonProps): JSX.Element {
         { "hold-button--danger": props.danger === true, "hold-button--told": told() },
       ]}
       disabled={props.disabled}
-      tabindex={props.tabindex}
       aria-label={`${props.label} (${props.hint})`}
       title={props.hint}
       onPointerDown={(e) => {
@@ -126,6 +134,9 @@ export default function HoldButton(props: HoldButtonProps): JSX.Element {
       onBlur={release}
     >
       <span class="hold-button-label">
+        <Show when={props.icon}>
+          {(icon) => <Icon name={icon()} size={MARK_PX} aria-hidden="true" />}
+        </Show>
         {words()}
         <span
           class="hold-button-fill"

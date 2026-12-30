@@ -333,6 +333,8 @@ describe("AppLayout › キーの振り分け", () => {
 
 /** The word at the foot that says where you are, or null where the foot belongs to something else. */
 const footWord = (): HTMLElement | null => document.querySelector<HTMLElement>(".foot-place");
+/** The ＋ at the foot of a list. */
+const plus = (): HTMLElement | null => screen.queryByRole("button", { name: "作る" });
 
 const nothing = (): void => {
   // Stands in for a call whose effect is not under test
@@ -349,7 +351,9 @@ function pressWord(): void {
 /** The words a sheet lists and the words at its foot, as they are read. */
 function wordsOn(sheet: HTMLElement): { rows: string[]; foot: string[] } {
   const texts = (selector: string): string[] =>
-    [...sheet.querySelectorAll(selector)].map((one) => one.textContent ?? "");
+    [...sheet.querySelectorAll(selector)].map(
+      (one) => one.getAttribute("aria-label") ?? one.textContent ?? "",
+    );
   return { rows: texts(".pick-row"), foot: texts(".foot-row button") };
 }
 
@@ -404,8 +408,8 @@ describe("AppLayout › 足元の 1 行", () => {
   });
 
   // The complaint this sheet answers: Codex stood in one row with Settings, as if both were
-  // places to write. The places are the rows; what is asked for from anywhere is at the foot
-  it.each(WIDTHS)("lists the three places, and the rest beside close, on %s", async (_, width) => {
+  // places to write. The places are the rows; what is asked for from anywhere is a mark at the foot
+  it.each(WIDTHS)("lists the three places, and the rest beside the ×, on %s", async (_, width) => {
     await page.viewport(width, 844);
     await renderApp("/notes");
 
@@ -413,12 +417,12 @@ describe("AppLayout › 足元の 1 行", () => {
 
     expect(wordsOn(sheet)).toStrictEqual({
       rows: ["Codex", "Note", "Scrawl"],
-      foot: ["閉じる", "探す", "作る", "設定"],
+      foot: ["閉じる", "作る", "探す", "設定"],
     });
     expect(within(sheet).getByRole("button", { name: "Note" }).getAttribute("aria-current")).toBe(
       "page",
     );
-    expect(sheet.querySelector(".icon")).toBeNull();
+    expect(sheet.querySelector(".foot-sheet-body .icon")).toBeNull();
   });
 
   it("goes to the place chosen, and the sheet goes with it", async () => {
@@ -506,12 +510,14 @@ describe("AppLayout › スマホの足元", () => {
   });
   afterEach(teardownApp);
 
-  it("says make beside the name of a list, and on no other screen", async () => {
+  it("has a ＋ beside the name of a list, and on no other screen", async () => {
     await renderApp("/notes");
-    expect(document.querySelector(".foot-line")?.textContent).toBe("Note作る");
+    expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
+    expect(plus()?.querySelector(".icon")).not.toBeNull();
 
     navigateTo?.("/");
     await waitFor(() => expect(document.querySelector(".foot-line")?.textContent).toBe("Scrawl"));
+    expect(plus()).toBeNull();
   });
 
   it("is the way out on a level", async () => {
@@ -519,7 +525,9 @@ describe("AppLayout › スマホの足元", () => {
     await renderApp("/notes");
 
     theShell().setHeaderBack(headerBack);
-    await waitFor(() => expect(footWord()?.textContent).toBe("‹ Note"));
+    await waitFor(() => expect(footWord()?.getAttribute("aria-label")).toBe("戻る · Note"));
+    // A ‹ is drawn, and nothing beside it
+    expect(footWord()?.textContent).toBe("");
     fireEvent.click(screen.getByRole("button", { name: `${t().common.back} · Note` }));
 
     expect(headerBack).toHaveBeenCalledTimes(1);
@@ -547,7 +555,7 @@ describe("AppLayout › スマホの足元", () => {
 
     theShell().setHeaderBack(nothing);
 
-    await waitFor(() => expect(footWord()?.textContent).toBe("‹ テンプレート"));
+    await waitFor(() => expect(footWord()?.getAttribute("aria-label")).toBe("戻る · テンプレート"));
   });
 });
 
@@ -823,7 +831,7 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
         "Note ⌘2",
         "Scrawl ⌘1",
       ],
-      foot: ["閉じる", "探す ⌘K", "作る ⌘N", "設定 ⌘,"],
+      foot: ["閉じる", "作る ⌘N", "探す ⌘K", "設定 ⌘,"],
     });
 
     releaseCommand();

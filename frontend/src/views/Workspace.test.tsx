@@ -498,7 +498,9 @@ async function startEditingBody(): Promise<void> {
 
 /** What the foot says after the word of the place: what can be done with the note being read. */
 const footWords = (): (string | null)[] =>
-  [...document.querySelectorAll(".foot-slot button")].map((word) => word.textContent);
+  [...document.querySelectorAll(".foot-slot button")].map(
+    (word) => word.getAttribute("aria-label") ?? word.textContent,
+  );
 const footButton = (name: string): HTMLElement =>
   within(document.querySelector(".foot-slot") as HTMLElement).getByRole("button", { name });
 
@@ -907,7 +909,9 @@ describe("Workspace › ノートに効くキー", () => {
     renderWorkspace();
     await rowOf(TITLE_B);
 
-    const titles = [...document.querySelectorAll(".list-scroll .record-words")].map((el) => el.textContent);
+    const titles = [...document.querySelectorAll(".list-scroll .record-words")].map(
+      (el) => el.textContent,
+    );
 
     expect(titles).toStrictEqual([TITLE_A, TITLE_B]);
   });
@@ -2091,7 +2095,7 @@ describe("Workspace › Codex の版", () => {
 
     // Esc leaves it, and the viewer's body comes back
     fireEvent.keyDown(globalThis, { key: "Escape" });
-    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "…"]));
+    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
     expect(document.querySelector(".diff-mark")).toBeNull();
     expect(screen.queryByText("最初の一行")).toBeNull();
   });
@@ -2131,7 +2135,7 @@ describe("Workspace › Codex の版", () => {
     await screen.findByText("次の一行");
     fireEvent.click(footButton("やめる"));
 
-    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "…"]));
+    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
   });
 
   // Another device may have committed since the list was read
@@ -2189,7 +2193,7 @@ describe("Workspace › Codex の版", () => {
     // Comparing, the same key is the way out
     await compareWith(1);
     fireEvent.keyDown(globalThis, { key: "H", metaKey: true, shiftKey: true });
-    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "…"]));
+    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
   });
 
   it("restores a version with the revision it read and swaps the body in", async () => {
@@ -2207,7 +2211,7 @@ describe("Workspace › Codex の版", () => {
     // Writes with the revision read at the time. If it was rewritten elsewhere, core refuses
     expect(args?.revision).toBe(revisionOf(BODY_C));
     // The restored body is on screen, and nothing is compared any more
-    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "…"]));
+    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
     await screen.findByText("最初の一行");
     // The pre-restore draft becomes the newest version, and the restored body differs from it
     await waitFor(() => expect(shell?.noteState()?.commitDelta).toMatch(/^−?\+?\d+ B$/u));
@@ -2270,7 +2274,7 @@ describe("Workspace › Codex の版", () => {
     await waitFor(() => expect(footWords()).toStrictEqual(["版 1 と比較中", "戻す", "やめる"]));
 
     shell?.headerBack()?.();
-    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "…"]));
+    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
     expect(document.querySelector(".workspace--detail")).not.toBeNull();
   });
 });
@@ -3007,7 +3011,7 @@ describe("Workspace › スマホの読む手", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  it("says write and … at the foot while a phone reads a note, and nothing over a list", async () => {
+  it("has a pencil and a … at the foot while a phone reads a note, and nothing over a list", async () => {
     await page.viewport(390, 844);
     renderWorkspace();
     const row = await rowOf(TITLE_A);
@@ -3016,7 +3020,7 @@ describe("Workspace › スマホの読む手", () => {
     fireEvent.click(row);
     await screen.findByText(TEXT_A);
 
-    expect(footWords()).toStrictEqual(["書く", "…"]);
+    expect(footWords()).toStrictEqual(["書く", "この Note"]);
   });
 
   it("calls the sheet up from the …", async () => {
@@ -3042,11 +3046,11 @@ describe("Workspace › スマホの読む手", () => {
     await waitFor(() => expect(footWords()).toHaveLength(2));
   });
 
-  // The same words on a wide window, faint until the pointer comes near (layout.test.ts)
-  it("says the same at a wide window's foot", async () => {
+  // The same marks on a wide window, unseen until the pointer comes near (layout.test.ts)
+  it("has the same at a wide window's foot", async () => {
     await viewNoteA();
 
-    expect(footWords()).toStrictEqual(["書く", "…"]);
+    expect(footWords()).toStrictEqual(["書く", "この Note"]);
   });
 });
 

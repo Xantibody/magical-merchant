@@ -170,10 +170,12 @@ async function openScrawl(): Promise<void> {
   await screen.findByText("ベガのラッシュ止まらん");
 }
 
-/** Presses the record that reads `text`, which opens what can be done with it. */
+const sheet = (): HTMLElement | null => screen.queryByRole("dialog", { name: "この記録" });
+
+/** Presses the record that reads `text`, which calls up what can be done with it. */
 function press(text: string): HTMLElement {
   fireEvent.click(screen.getByText(text));
-  return screen.getByRole("toolbar", { name: "この記録の操作" });
+  return screen.getByRole("dialog", { name: "この記録" });
 }
 
 /** Starts choosing several, the record that reads `text` first. */
@@ -508,6 +510,12 @@ describe("Scrawl › rows across a reread", () => {
 const promoteButtonOf = (text: string): HTMLElement =>
   within(press(text)).getByRole("button", { name: "Note にする" });
 
+/** The marks and words on the row where several are chosen, as they are heard. */
+const choosingRow = (): (string | null)[] =>
+  [
+    ...screen.getByRole("toolbar", { name: "まとめて削除" }).querySelectorAll("button, .foot-said"),
+  ].map((one) => one.getAttribute("aria-label") ?? one.textContent);
+
 describe("Scrawl › Note にする", () => {
   beforeEach(setupScrawl);
   afterEach(() => {
@@ -515,9 +523,8 @@ describe("Scrawl › Note にする", () => {
     teardownScrawl();
   });
 
-  // A stray press (or a long press meant as a scroll) must not leave a file behind and carry
-  // you off the journal, so the promotion asks first, like Note -> Codex
-  it("asks before making a Note from a record", async () => {
+  // The record's sheet is the question already: a stray press on a line only calls that up
+  it("makes the Note from the record's sheet, and opens it", async () => {
     let body: unknown;
     HANDLERS.create_draft = (args) => {
       ({ body } = args);
@@ -525,11 +532,10 @@ describe("Scrawl › Note にする", () => {
     };
     await openScrawl();
 
-    fireEvent.click(promoteButtonOf("朝ラン 5km"));
-    const dialog = await screen.findByRole("dialog");
+    const promote = promoteButtonOf("朝ラン 5km");
     expect(body).toBeUndefined();
 
-    fireEvent.click(within(dialog).getByRole("button", { name: "Note にする" }));
+    fireEvent.click(promote);
 
     await waitFor(() => expect(location.pathname).toBe("/notes"));
     expect(body).toBe("朝ラン 5km #運動");
@@ -542,27 +548,8 @@ describe("Scrawl › Note にする", () => {
     await openScrawl();
 
     fireEvent.click(promoteButtonOf("朝ラン 5km"));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Note にする" }));
 
     await waitFor(() => expect(shell.toast()?.message).toBe("Note を作れませんでした"));
-    expect(location.pathname).toBe("/");
-  });
-
-  it("makes nothing and stays on the journal when declined", async () => {
-    let made = false;
-    HANDLERS.create_draft = () => {
-      made = true;
-      return "/data/notes/20260903_091200.md";
-    };
-    await openScrawl();
-
-    fireEvent.click(promoteButtonOf("朝ラン 5km"));
-    const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "閉じる" }));
-
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(made).toBe(false);
     expect(location.pathname).toBe("/");
   });
 });
@@ -606,18 +593,18 @@ describe("Scrawl › a link to a Note in a record", () => {
 
     fireEvent.click(link);
 
-    const sheet = await screen.findByRole("dialog", { name: "Weekly review" });
-    await within(sheet).findByText("Read on");
-    expect(screen.queryByRole("toolbar", { name: "この記録の操作" })).toBeNull();
+    const peek = await screen.findByRole("dialog", { name: "Weekly review" });
+    await within(peek).findByText("Read on");
+    expect(sheet()).toBeNull();
 
-    fireEvent.click(within(sheet).getByRole("button", { name: "開く" }));
+    fireEvent.click(within(peek).getByRole("button", { name: "開く" }));
 
     await waitFor(() => expect(location.pathname).toBe("/notes"));
     expect(location.search).toBe("?file=20260101_090000.md");
   });
 });
 
-/** A Note promoted from this morning's run. It is listed under that record once pressed. */
+/** A Note promoted from this morning's run. It is listed on that record's sheet. */
 const PROMOTED = {
   kind: "note",
   path: "/data/notes/20260903_091200.md",
@@ -648,7 +635,9 @@ describe("Scrawl › Note との関係の解除", () => {
     await waitFor(() => expect(shell.toast()?.message).toBe("Note との関係を解除できませんでした"));
     // Nothing offers an undo of an unlink that did not happen
     expect(shell.toast()?.undo).toBeUndefined();
-    expect(screen.getByRole("button", { name: "Weekly review Note" })).toBeDefined();
+    expect(
+      within(sheet() as HTMLElement).getByRole("button", { name: "Weekly review Note" }),
+    ).toBeDefined();
   });
 
   // The undo is a write of its own. When it is refused the Note stays away, and only words say why
@@ -701,39 +690,52 @@ describe("Scrawl › 記録を開く", () => {
     teardownScrawl();
   });
 
-  it("opens one record at a time", async () => {
+  // The row stays as it was; it is bold for as long as its sheet is up
+  it("calls up the record's sheet, and marks the record it is about", async () => {
     await openScrawl();
 
-    fireEvent.click(screen.getByText("朝ラン 5km"));
-    fireEvent.click(screen.getByText("ベガのラッシュ止まらん"));
+    const title = within(press("朝ラン 5km")).getByRole("heading");
 
-    const toolbars = screen.getAllByRole("toolbar", { name: "この記録の操作" });
-    expect(toolbars).toHaveLength(1);
-    expect(entryOf("ベガのラッシュ止まらん")?.contains(toolbars[0])).toBe(true);
+    expect(title.textContent).toBe("朝ラン 5km #運動");
+    expect(
+      [...document.querySelectorAll(".entry--open")].map((one) => one.textContent),
+    ).toStrictEqual(["朝ラン 5km #運動"]);
   });
 
-  // The actions go with the fold, and the focus would go with them, back to the top of the page
-  it("goes back to the record on Esc, from the keyboard", async () => {
+  // The sheet is drawn far from the record: the keys go to it, and come back when it is done
+  it("takes the keys onto the sheet, and gives them back to the record", async () => {
     await openScrawl();
     const opener = entryOf("朝ラン 5km")?.querySelector<HTMLElement>(".entry-opener");
+    await userEvent.tab();
     opener?.focus();
-    opener?.click();
-    within(await screen.findByRole("toolbar"))
-      .getByRole("button", { name: "コピー" })
-      .focus();
 
-    await userEvent.keyboard("{Escape}");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => expect(sheet()?.contains(document.activeElement)).toBe(true));
 
-    expect(screen.queryByRole("toolbar")).toBeNull();
+    shell.closeSheet();
+    await waitFor(() => expect(sheet()).toBeNull());
     expect(document.activeElement).toBe(opener);
+  });
+
+  // The record it is about is held as it was read. Its place in the day may be its neighbour's by now
+  it("keeps to the record that was pressed when the day is read again under it", async () => {
+    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    await openScrawl();
+    const copy = within(press("ベガのラッシュ止まらん")).getByRole("button", { name: "コピー" });
+    days[TODAY] = ["- [08:15:00] 朝ラン 5km #運動", "- [09:00:00] 割り込んだ記録"];
+    shell.refreshData();
+    await screen.findByText("割り込んだ記録");
+
+    fireEvent.click(copy);
+
+    await waitFor(() => expect(write).toHaveBeenCalledWith("ベガのラッシュ止まらん #SF6"));
   });
 
   it("copies the record's text as written", async () => {
     const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     await openScrawl();
-    fireEvent.click(screen.getByText("朝ラン 5km"));
 
-    fireEvent.click(within(screen.getByRole("toolbar")).getByRole("button", { name: "コピー" }));
+    fireEvent.click(within(press("朝ラン 5km")).getByRole("button", { name: "コピー" }));
 
     await waitFor(() => expect(shell.toast()?.message).toBe("コピーしました"));
     expect(write).toHaveBeenCalledWith("朝ラン 5km #運動");
@@ -742,10 +744,8 @@ describe("Scrawl › 記録を開く", () => {
   // The select bar's path: one line at a time, against the line the screen read
   it("deletes the one record once its delete has been held", async () => {
     await openScrawl();
-    fireEvent.click(screen.getByText("朝ラン 5km"));
-    const toolbar = screen.getByRole("toolbar");
 
-    await holdDown(within(toolbar).getByRole("button", { name: /^削除 \(/u }));
+    await holdDown(within(press("朝ラン 5km")).getByRole("button", { name: /^削除 \(/u }));
 
     await waitFor(() => expect(shell.toast()?.message).toBe("1件のエントリを削除しました"));
     expect(days[TODAY]).toStrictEqual(["- [21:34:00] ベガのラッシュ止まらん #SF6"]);
@@ -798,10 +798,11 @@ describe("Scrawl › 選択の入り口", () => {
     chooseFrom("ベガのラッシュ止まらん");
 
     expect(screen.getByRole("button", { name: /ベガ/u }).getAttribute("aria-pressed")).toBe("true");
-    const bar = screen.getByRole("toolbar", { name: "まとめて削除" });
-    expect(bar.textContent).toBe("閉じる削除 (1件)");
+    expect(choosingRow()).toStrictEqual(["閉じる", "削除 (1件) (押し続けて削除)"]);
+    // Drawn as a bin, and how many it would take
+    expect(screen.getByRole("toolbar", { name: "まとめて削除" }).textContent).toBe("1件");
     // Once in, the foot takes over. The same role is not shown in two places
-    expect(screen.queryByRole("button", { name: "選択" })).toBeNull();
+    expect(sheet()).toBeNull();
   });
 
   it("says what to do while nothing is chosen", async () => {
@@ -810,9 +811,7 @@ describe("Scrawl › 選択の入り口", () => {
 
     fireEvent.click(screen.getByRole("button", { name: /ベガ/u }));
 
-    expect(screen.getByRole("toolbar", { name: "まとめて削除" }).textContent).toBe(
-      "閉じる消すエントリを選んでください",
-    );
+    expect(choosingRow()).toStrictEqual(["閉じる", "消すエントリを選んでください"]);
   });
 });
 

@@ -12,9 +12,10 @@ export default function Icon(props: IconProps): JSX.Element {
   const rest = omit(props, "name", "size");
   const size = (): string => `${props.size ?? 24}px`;
   // Deferred, so that a control changing its icon changes at once and the picture follows
-  const svg = createDeferred(() => iconSvg(props.name) ?? loadIcon(props.name), {
+  const fetched = createDeferred(() => iconSvg(props.name) ?? loadIcon(props.name), {
     loadingValue: "",
   });
+  const svg = (): string => iconSvg(props.name) ?? fetched();
 
   return (
     <span

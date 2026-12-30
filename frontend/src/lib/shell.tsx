@@ -80,7 +80,7 @@ type SheetName =
   | "link"
   | "table"
   | "today"
-  | "promote"
+  | "entry"
   | "language"
   | "theme"
   | "glyphs"

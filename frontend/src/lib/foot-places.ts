@@ -1,7 +1,7 @@
 /**
  * What a press on the word at the foot lists (`components/FootLine.tsx`): the three surfaces, by
  * name alone, the first of them lowest, where the thumb is. Settings, the search and what can be
- * made are not places; they are the words beside "close" on the same sheet.
+ * made are not places; they are the marks after the × on the same sheet.
  */
 
 import type { PickRow } from "./pick";

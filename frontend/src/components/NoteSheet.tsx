@@ -1,15 +1,14 @@
-import { createMemo, createSignal, Show } from "solid-js";
+import { createSignal, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import FootSheet from "./FootSheet";
-import PickRows from "./PickRows";
+import ThingSheet from "./ThingSheet";
 import type { NoteKind, NoteMeta } from "../lib/commands";
 import { t } from "../lib/i18n";
 import { formatRecordedAt, surroundings, toDatetimeLocal } from "../lib/note-meta";
-import { runAs } from "../lib/pick";
 import type { PickRow } from "../lib/pick";
 
 interface NoteSheetProps {
   kind: NoteKind;
+  title: string;
   /** What the note can be asked (`lib/note-rows.ts`). */
   rows: PickRow[];
   /** A function, so the editor is built once where it is placed. */
@@ -70,27 +69,20 @@ function CreatedRow(props: { time: string; onEdit: (value: string) => void }): J
 }
 
 /**
- * What an open note is besides its words, and what can be done with it: the tags, when and where
- * it was written, and the rows. It is called up by the … at the foot, ⌘. or a push up on that row,
- * and nothing of it is on the page otherwise.
+ * What a note is besides its words, and what can be done with it: the tags, when and where it was
+ * written, and the rows. It is called up by the … at the foot, ⌘. or a push up on that row, and
+ * from a list by a stroke to the left on the note's row. Nothing of it is on the page otherwise.
  */
 export default function NoteSheet(props: NoteSheetProps): JSX.Element {
-  // The sheet goes first: what a row does is seen on the page
-  const rows = createMemo(() =>
-    props.rows.map((row) =>
-      runAs(row, () => {
-        props.onClose();
-        row.run();
-      }),
-    ),
-  );
   return (
-    <FootSheet
+    <ThingSheet
       label={props.kind === "codex" ? t().codex.panel : t().notes.panel}
+      title={props.title}
+      facts={props.tags()}
+      rows={props.rows}
       lift={props.lift}
       onClose={() => props.onClose()}
     >
-      {props.tags()}
       <button
         type="button"
         class="pick-row"
@@ -118,7 +110,6 @@ export default function NoteSheet(props: NoteSheetProps): JSX.Element {
           </div>
         )}
       </Show>
-      <PickRows rows={rows()} />
-    </FootSheet>
+    </ThingSheet>
   );
 }

@@ -65,10 +65,10 @@ async function places(browser: WebdriverIO.Browser): Promise<void> {
   await browser.$(row("/codex")).waitForExist({ timeout: 10_000 });
 }
 
-/** What can be made, called up by the word after "close" and "search" on the places. */
+/** What can be made, called up by the first mark after the × and its line on the places. */
 async function make(browser: WebdriverIO.Browser): Promise<void> {
   await places(browser);
-  await click(browser, ".foot-sheet > .foot-row > .foot-word:nth-child(3)");
+  await click(browser, ".foot-sheet > .foot-row > .foot-mark:nth-child(3)");
   await browser.$(row("jot")).waitForExist({ timeout: 10_000 });
 }
 
@@ -119,12 +119,12 @@ export const scenes: Scene[] = [
   },
   { name: "scrawl", widths: both, url: "/", ready: '.day-group[data-day="2026-08-01"]' },
   {
-    name: "scrawl-entry-open",
+    name: "scrawl-entry-sheet",
     widths: both,
     url: "/",
     // The newest line, so that nothing is scrolled to reach it
     act: (browser) => click(browser, "[data-entry] .entry-text", { strict: false }),
-    ready: ".entry-open",
+    ready: ".foot-sheet .sheet-title",
   },
   { name: "places", widths: both, url: "/", act: places, ready: row("/codex") },
   {

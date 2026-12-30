@@ -20,38 +20,61 @@ export interface NoteRowDeps {
 export function noteRows({ note, backlinks, paper, promote, remove }: NoteRowDeps): PickRow[] {
   const codex = note.kind === "codex";
   const rows: (PickRow | false)[] = [
+    codex && {
+      id: "history",
+      label: t().codex.history,
+      does: "keeps",
+      run: note.toggleHistory,
+    },
     backlinks !== undefined && {
       id: "backlinks",
       label: t().viewer.pointedFrom,
+      does: "keeps",
       run: backlinks,
     },
-    { id: "map", label: t().notes.map, on: note.map, run: note.toggleMap },
+    { id: "map", label: t().notes.map, on: note.map, does: "keeps", run: note.toggleMap },
     note.examples !== undefined && {
       id: "examples",
       label: t().notes.examples,
       on: note.examples,
+      does: "keeps",
       run: note.toggleExamples,
     },
-    { id: "paper", label: t().palm.paper, run: paper },
-    note.canRevert && { id: "revert", label: t().notes.revert, run: note.revert },
-    note.canCommit && {
-      id: "commit",
-      label: t().codex.commit,
-      aside: note.commitDelta,
-      run: note.commit,
-    },
-    codex && { id: "history", label: t().codex.history, run: note.toggleHistory },
+    { id: "paper", label: t().palm.paper, does: "keeps", run: paper },
     // The two that cannot be taken back in the same way are held, not confirmed (96): the
     // question and its answer are one press, and nothing opens over the note
     !codex && {
       id: "promote",
       label: t().codex.promote,
+      does: "turns",
       hold: t().palm.holdPromote,
       run: promote,
+    },
+    note.canRevert && {
+      id: "revert",
+      label: t().notes.revert,
+      does: "changes",
+      run: note.revert,
+    },
+    note.canCommit && {
+      id: "commit",
+      label: t().codex.commit,
+      aside: note.commitDelta,
+      does: "changes",
+      run: note.commit,
+    },
+    {
+      id: "write",
+      label: t().viewer.write,
+      icon: "pencil-simple",
+      does: "changes",
+      run: note.write,
     },
     {
       id: "delete",
       label: t().common.delete,
+      icon: "trash",
+      does: "changes",
       tone: "danger",
       hold: t().palm.holdDelete,
       run: remove,

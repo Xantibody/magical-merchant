@@ -18,12 +18,15 @@ const sources = Object.entries(
 const PRESSED = {
   // Words: a row of a sheet, one on the row at the foot, one of a few on a line
   words: ["foot-word", "pick-row", "sheet-word"],
+  // A picture instead of a word, on the row at the foot
+  marks: ["foot-mark"],
+  // Where you are, by its word; on a phone's level the ‹ that goes back there
+  place: ["foot-place"],
   // What was written, wherever it is listed
   records: ["record"],
   // The one place each is needed
   single: [
-    // The act a stroke to the left uncovers, and the press that has to be held
-    "swipe-action",
+    // The press that has to be held
     "hold-button",
     // The keyboard's way into a record. It draws nothing but its ring, over words that are read
     "entry-opener",
@@ -83,11 +86,17 @@ describe("one look for one thing", () => {
     expect(files(/role="listbox"/u)).toStrictEqual(["FieldRows.tsx", "TagEditor.tsx"]);
   });
 
-  // The app says what it does in words. The rest draws a × beside the thing it takes off
-  it("draws an icon only where words do not fit", () => {
+  // Side by side at the foot a picture is read at a glance, and only the ones everyone knows are
+  // drawn. In a row, on a page, in a list the app speaks in words. The rest draws a × beside the
+  // thing it takes off
+  it("draws an icon only at the foot, over the keyboard and as a ×", () => {
     expect(files(/<Icon\b/u)).toStrictEqual([
-      "GlyphSheet.tsx",
+      "FootLine.tsx",
+      "FootMark.tsx",
+      "HoldButton.tsx",
       "MarkdownToolbar.tsx",
+      "ScrawlSheet.tsx",
+      "SearchField.tsx",
       "TagEditor.tsx",
     ]);
   });

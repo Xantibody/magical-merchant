@@ -1,5 +1,7 @@
-import { createMemo, For, Show } from "solid-js";
+import { createMemo, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
+import FootActions from "./FootActions";
+import FootMark from "./FootMark";
 import { t } from "../lib/i18n";
 import type { PickRow } from "../lib/pick";
 
@@ -7,7 +9,7 @@ interface FootSheetProps {
   /** Its name for a screen reader: nothing on it says it a second time. */
   label: string;
   onClose: () => void;
-  /** What the row at the foot offers after "close". */
+  /** What the row at the foot offers after its ×: words, and marks where a picture says it. */
   words?: PickRow[];
   /** The row at the foot, where it is a field instead of words. */
   foot?: JSX.Element;
@@ -27,7 +29,7 @@ interface FootSheetProps {
 /**
  * What anything called up stands on: the line at the foot, risen as far as what is asked for needs.
  * The page stays where it was under it, dimmed, and a press on it puts the sheet away. Its foot is
- * the foot's own row, so the word that called it is where "close" now is.
+ * the foot's own row under the foot's own line, so the × is where the word that called it was.
  *
  * AIDEV-NOTE: not modal, and it takes no focus: what is typed into under it keeps its caret and a
  * phone its keyboard. AppLayout's one Escape closes it.
@@ -78,33 +80,13 @@ export default function FootSheet(props: FootSheetProps): JSX.Element {
             when={foot()}
             fallback={
               <>
-                <button
-                  type="button"
-                  class="foot-word foot-word--first"
+                <FootMark
+                  icon="x"
+                  class="foot-mark--out"
+                  label={t().common.close}
                   onClick={() => props.onClose()}
-                >
-                  {t().common.close}
-                </button>
-                <For each={props.words ?? []} keyed={(word) => word.id}>
-                  {(word) => (
-                    <button
-                      type="button"
-                      class="foot-word"
-                      disabled={word().disabled}
-                      onClick={() => word().run()}
-                    >
-                      {word().label}
-                      <Show when={word().aside}>
-                        {(aside) => (
-                          <>
-                            {" "}
-                            <span class="pick-row-aside">{aside()}</span>
-                          </>
-                        )}
-                      </Show>
-                    </button>
-                  )}
-                </For>
+                />
+                <FootActions rows={props.words ?? []} />
               </>
             }
           >

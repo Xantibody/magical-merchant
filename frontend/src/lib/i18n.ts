@@ -84,14 +84,13 @@ const ja = {
   },
   scrawl: {
     promote: "Note にする",
-    promoteConfirm: "この記録を本文にした Note を作って開きます。Scrawl の記録はそのまま残ります。",
     unlink: (title: string) => `「${title}」との関係を解除`,
-    unlinkWord: "外す",
     unlinked: "Note との関係を解除しました",
     unlinkFailed: "Note との関係を解除できませんでした",
     relinkFailed: "Note との関係を戻せませんでした",
     emptyToday: "今日はまだ何も記録していません。",
-    actions: "この記録の操作",
+    /** The name of the sheet a pressed record calls up. */
+    panel: "この記録",
     deleted: (count: number) => `${count}件のエントリを削除しました`,
     /** The ones left, not the ones done: the reread list shows what went. */
     deleteFailed: (count: number) => `${count}件のエントリを削除できませんでした`,
@@ -100,6 +99,8 @@ const ja = {
     bulkDelete: "まとめて削除",
     selectionCleared: "一覧を読み直したので選択を解除しました",
     deleteCount: (count: number) => `削除 (${count}件)`,
+    /** After the bin: how many are chosen. */
+    count: (count: number) => `${count}件`,
   },
   capture: {
     label: "書き留める",
@@ -114,7 +115,7 @@ const ja = {
   },
   notes: {
     empty: "Note がありません",
-    emptyHint: "足もとの「作る」から始めると、ここに並びます。",
+    emptyHint: "足もとの ＋ から始めると、ここに並びます。",
     /** The name of the sheet an open note's … calls up. */
     panel: "この Note",
     /** The row that calls it up, while ⌘ is held. */
@@ -238,7 +239,7 @@ const ja = {
     title: "テンプレート",
     manage: "テンプレートを管理",
     empty: "テンプレートがありません",
-    emptyHint: "足もとの「作る」から始めると、ここに並びます。",
+    emptyHint: "足もとの ＋ から始めると、ここに並びます。",
     /** The name of the sheet an open template's … calls up. */
     panel: "このテンプレート",
     name: "名前",
@@ -248,7 +249,7 @@ const ja = {
     titleLabel: "Note のタイトル",
     titlePlaceholder: "タイトル",
     bodyLabel: "本文",
-    rename: "名前を変更",
+    rename: "名前を変える",
     renameWarn: (count: number) =>
       `このテンプレートから作った ${count} 件の Note との紐付けが切れます。Note 自体は残ります。`,
     renameNone: "このテンプレートから作った Note はまだありません。",
@@ -402,7 +403,6 @@ const ja = {
     glyphName: "名前",
     glyphNameHint: "小文字の英数字と _ + - だけ、32 文字まで",
     glyphUnsupported: "PNG か SVG の画像を選んでください",
-    deleteGlyph: (name: string) => `:${name}: を削除`,
     glyphDeleted: "特殊文字を削除しました",
     glyphSaved: (name: string) => `:${name}: を登録しました`,
     glyphSaveFailed: (reason: string) => `登録できませんでした: ${reason}`,
@@ -411,7 +411,7 @@ const ja = {
     versionLine: (version: string) => `Magical Merchant ${version}`,
   },
   search: {
-    placeholder: "探す",
+    label: "探す",
     /** What a search is narrowed by, as a screen reader names each line of choices. */
     kind: "種類",
     period: "期間",
@@ -502,11 +502,7 @@ const ja = {
     /** 96: what a held button says before it fills. */
     holdDelete: "押し続けて削除",
     holdPromote: "押し続けて Codex に",
-    /** The same, behind a row, where half a row has room for one word (25). */
-    holdShort: "長押し",
-    /** A row's hidden actions, a mark and one short word each (25). */
-    rowToNote: "Note に",
-    rowToCodex: "Codex に",
+
     /** 85: the page alone. */
     paper: "紙だけ",
     paperHint: "2 本指で 2 回たたくと戻ります",
@@ -610,15 +606,12 @@ const en: Messages = {
   },
   scrawl: {
     promote: "Make a Note",
-    promoteConfirm:
-      "It makes a Note from this record and opens it. The record stays in Scrawl as it is.",
     unlink: (title: string) => `Unlink “${title}”`,
-    unlinkWord: "Unlink",
     unlinked: "Note unlinked from this day",
     unlinkFailed: "Could not unlink the Note",
     relinkFailed: "Could not link the Note back",
     emptyToday: "Nothing recorded today yet.",
-    actions: "Actions for this record",
+    panel: "This record",
     deleted: (count: number) => `Deleted ${count} ${count === 1 ? "entry" : "entries"}`,
     deleteFailed: (count: number) =>
       `Could not delete ${count} ${count === 1 ? "entry" : "entries"}`,
@@ -627,6 +620,7 @@ const en: Messages = {
     bulkDelete: "Delete several",
     selectionCleared: "The list was reloaded, so the selection was cleared",
     deleteCount: (count: number) => `Delete (${count})`,
+    count: (count: number) => `${count}`,
   },
   capture: {
     label: "Jot down",
@@ -641,7 +635,7 @@ const en: Messages = {
   },
   notes: {
     empty: "No Notes yet",
-    emptyHint: "Start one with New at the foot and it lands here.",
+    emptyHint: "Start one with + at the foot and it lands here.",
     panel: "This Note",
     about: "About this Note",
     map: "Map",
@@ -729,7 +723,7 @@ const en: Messages = {
     title: "Templates",
     manage: "Manage templates",
     empty: "No templates yet",
-    emptyHint: "Start one with New at the foot and it lands here.",
+    emptyHint: "Start one with + at the foot and it lands here.",
     panel: "This template",
     name: "Name",
     namePlaceholder: "e.g. daily",
@@ -886,14 +880,13 @@ const en: Messages = {
     glyphName: "Name",
     glyphNameHint: "Lowercase letters, digits, _ + - only; up to 32 characters",
     glyphUnsupported: "Choose a PNG or SVG image",
-    deleteGlyph: (name: string) => `Delete :${name}:`,
     glyphDeleted: "Glyph deleted",
     glyphSaved: (name: string) => `Registered :${name}:`,
     glyphSaveFailed: (reason: string) => `Could not register it: ${reason}`,
     versionLine: (version: string) => `Magical Merchant ${version}`,
   },
   search: {
-    placeholder: "Search",
+    label: "Search",
     kind: "Kind",
     period: "Period",
     tags: "Tags",
@@ -975,9 +968,7 @@ const en: Messages = {
     takeBackFailed: "Could not take it back",
     holdDelete: "Hold to delete",
     holdPromote: "Hold to make a Codex",
-    holdShort: "Hold",
-    rowToNote: "To Note",
-    rowToCodex: "To Codex",
+
     paper: "Page only",
     paperHint: "Tap twice with two fingers to bring the controls back",
     paperBack: "Bring the controls back",

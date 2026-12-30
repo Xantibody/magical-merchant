@@ -1,10 +1,9 @@
 import { For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import HoldButton from "./HoldButton";
 import ListPane from "./ListPane";
 import RecordHeading from "./RecordHeading";
 import RecordRow from "./RecordRow";
-import { closeSwipedRows, createArmed } from "../lib/palm-gestures";
+
 import type { NoteKind } from "../lib/commands";
 import { t } from "../lib/i18n";
 import { itemTitle, stepNote } from "../lib/items";
@@ -13,7 +12,7 @@ import type { DropTarget } from "../lib/pick";
 import { useShell } from "../lib/shell";
 
 interface NoteListProps {
-  /** Which surface: it decides what a new one is and what stands behind a row. */
+  /** Which surface: it decides what an empty list says. */
   kind: NoteKind;
   groups: ItemGroup[];
   /** The surface's notes in list order. Up and Down step through them. */
@@ -22,16 +21,16 @@ interface NoteListProps {
   selectedId: string | undefined;
   /** Called up over the page (a wide window) rather than a page of its own: it takes the keys. */
   called?: boolean;
+  /** The selected note's sheet is up over the list: its row is the one it is about. */
+  asked?: boolean;
   onSelect: (item: NoteItem) => void;
   /**
    * Up or Down moved to the neighboring row. The focus has already moved; the selection follows
    * here, without the press waiting for the save.
    */
   onStep: (id: string) => void;
-  /** Behind a row (25): open it to write, grow a Note into a Codex (held), or delete it (held). */
-  onWriteRow: (item: NoteItem) => void;
-  onPromoteRow: (item: NoteItem) => void;
-  onDeleteRow: (item: NoteItem) => void;
+  /** A stroke to the left on a row (25): the same sheet the note's own … calls up. */
+  onAsk: (item: NoteItem) => void;
   /** "Make" carried onto a row and let go (7): that note, open to write on a new last line. */
   onAppendRow: (item: NoteItem) => void;
 }
@@ -95,53 +94,16 @@ export default function NoteList(props: NoteListProps): JSX.Element {
             <section class="list-group">
               <RecordHeading words={group().label} />
               <For each={group().items} keyed={(item) => item.id}>
-                {(item) => {
-                  const [armed, armRef] = createArmed();
-                  return (
-                    <div class="swipe-row" data-swipe ref={armRef}>
-                      {/* Behind the row (25): write it now, then the two that cannot be
-                            taken back, each a held press (96). Mounted only for the row a stroke
-                            has picked. Hidden from the keys and the reader: the same actions
-                            stand in the note's panel, which both can reach */}
-                      <Show when={armed()}>
-                        <div class="swipe-actions" data-swipe-actions aria-hidden="true">
-                          <button
-                            type="button"
-                            class="swipe-action"
-                            tabindex={-1}
-                            onClick={() => {
-                              closeSwipedRows();
-                              props.onWriteRow(item() as NoteItem);
-                            }}
-                          >
-                            {t().viewer.write}
-                          </button>
-                          <HoldButton
-                            label={props.kind === "note" ? t().palm.rowToCodex : t().common.delete}
-                            tabindex={-1}
-                            hint={t().palm.holdShort}
-                            danger={props.kind !== "note"}
-                            onConfirm={() => {
-                              closeSwipedRows();
-                              if (props.kind === "note") {
-                                props.onPromoteRow(item() as NoteItem);
-                              } else {
-                                props.onDeleteRow(item() as NoteItem);
-                              }
-                            }}
-                          />
-                        </div>
-                      </Show>
-                      <RecordRow
-                        id={item().id}
-                        here={props.called && props.selectedId === item().id}
-                        onOpen={() => props.onSelect(item() as NoteItem)}
-                      >
-                        {itemTitle(item())}
-                      </RecordRow>
-                    </div>
-                  );
-                }}
+                {(item) => (
+                  <RecordRow
+                    id={item().id}
+                    here={(props.called || props.asked) && props.selectedId === item().id}
+                    onOpen={() => props.onSelect(item() as NoteItem)}
+                    onAsk={() => props.onAsk(item() as NoteItem)}
+                  >
+                    {itemTitle(item())}
+                  </RecordRow>
+                )}
               </For>
             </section>
           )}

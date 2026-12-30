@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from "vitest";
 import { noteRows } from "./note-rows";
+import { byEffect } from "./pick";
 import { noteState } from "../test/note-state";
 import type { NoteState } from "./shell";
 
@@ -17,40 +18,40 @@ function rowsOf(note: Partial<NoteState>, backlinks?: () => void) {
   });
 }
 
-const labels = (note: Partial<NoteState>, backlinks?: () => void): string[] =>
-  rowsOf(note, backlinks).map((row) => row.label);
+/** As the sheet draws them: what leaves the note alone, what makes another of it, what changes it. */
+const parts = (note: Partial<NoteState>, backlinks?: () => void): string[][] =>
+  byEffect(rowsOf(note, backlinks)).map((part) => part.map((row) => row.label));
 
 describe("noteRows", () => {
   it("asks a plain Note only what it can answer now", () => {
-    expect(labels({ examples: undefined })).toStrictEqual([
-      "マップ",
-      "紙だけ",
-      "Codex にする",
-      "削除",
+    expect(parts({ examples: undefined })).toStrictEqual([
+      ["マップ", "紙だけ"],
+      ["Codex にする"],
+      ["書く", "削除"],
     ]);
   });
 
   // A row that could do nothing would have to say why, so it is not there until it can
   it("adds each of the rest once pressing it would do something", () => {
-    expect(labels({ examples: true, canRevert: true }, nothing)).toStrictEqual([
-      "ここを指す記録",
-      "マップ",
-      "記入例",
-      "紙だけ",
-      "編集前に戻す",
-      "Codex にする",
-      "削除",
+    expect(parts({ examples: true, canRevert: true }, nothing)).toStrictEqual([
+      ["ここを指す記録", "マップ", "記入例", "紙だけ"],
+      ["Codex にする"],
+      ["編集前に戻す", "書く", "削除"],
     ]);
   });
 
   it("gives a Codex its versions, and no way to become one", () => {
-    expect(labels({ kind: "codex", examples: undefined, canCommit: true })).toStrictEqual([
-      "マップ",
-      "紙だけ",
-      "版を刻む",
-      "履歴",
-      "削除",
+    expect(parts({ kind: "codex", examples: undefined, canCommit: true })).toStrictEqual([
+      ["履歴", "マップ", "紙だけ"],
+      ["版を刻む", "書く", "削除"],
     ]);
+  });
+
+  // The pencil and the bin mean the same everywhere. The rest have no picture anyone knows
+  it("has a picture only for writing and for the bin", () => {
+    const drawn = rowsOf({ canRevert: true }, nothing).filter((row) => row.icon);
+
+    expect(drawn.map((row) => row.id)).toStrictEqual(["write", "delete"]);
   });
 
   it("carries how far the draft has moved on the commit itself", () => {

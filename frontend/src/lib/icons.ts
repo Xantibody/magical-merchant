@@ -1,3 +1,31 @@
+import caretLeft from "@phosphor-icons/core/assets/regular/caret-left.svg?raw";
+import checkCircle from "@phosphor-icons/core/assets/regular/check-circle.svg?raw";
+import copy from "@phosphor-icons/core/assets/regular/copy.svg?raw";
+import dotsThree from "@phosphor-icons/core/assets/regular/dots-three.svg?raw";
+import gearSix from "@phosphor-icons/core/assets/regular/gear-six.svg?raw";
+import magnifyingGlass from "@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw";
+import pencilSimple from "@phosphor-icons/core/assets/regular/pencil-simple.svg?raw";
+import plus from "@phosphor-icons/core/assets/regular/plus.svg?raw";
+import trash from "@phosphor-icons/core/assets/regular/trash.svg?raw";
+import x from "@phosphor-icons/core/assets/regular/x.svg?raw";
+
+/**
+ * The marks at the foot, on the first screen and on every sheet. They come with the app: a sheet
+ * that rose with its marks still on their way would fill in after it.
+ */
+const MARKS = {
+  "caret-left": caretLeft,
+  "check-circle": checkCircle,
+  copy,
+  "dots-three": dotsThree,
+  "gear-six": gearSix,
+  "magnifying-glass": magnifyingGlass,
+  "pencil-simple": pencilSimple,
+  plus,
+  trash,
+  x,
+} as const;
+
 const ICONS = {
   table: () => import("@phosphor-icons/core/assets/regular/table.svg?raw"),
   "caret-down": () => import("@phosphor-icons/core/assets/regular/caret-down.svg?raw"),
@@ -8,26 +36,35 @@ const ICONS = {
   "text-indent": () => import("@phosphor-icons/core/assets/regular/text-indent.svg?raw"),
   "text-outdent": () => import("@phosphor-icons/core/assets/regular/text-outdent.svg?raw"),
   "code-block": () => import("@phosphor-icons/core/assets/regular/code-block.svg?raw"),
-  x: () => import("@phosphor-icons/core/assets/regular/x.svg?raw"),
   // AIDEV-NOTE: a fill weight, when one is needed, is registered as one entry with -fill on the
   // name (from assets/fill/). There is no weight argument
 } as const;
 
-export type IconName = keyof typeof ICONS;
+type MarkName = keyof typeof MARKS;
+type LazyName = keyof typeof ICONS;
+
+export type IconName = MarkName | LazyName;
 
 const loaded = new Map<IconName, string>();
 
+function isMark(name: IconName): name is MarkName {
+  return Object.hasOwn(MARKS, name);
+}
+
 /** The picture, where it is already here. */
 export function iconSvg(name: IconName): string | undefined {
-  return loaded.get(name);
+  return isMark(name) ? MARKS[name] : loaded.get(name);
 }
 
 /** The picture, fetched. A missing one leaves its box empty; it does not take the screen with it. */
 export async function loadIcon(name: IconName): Promise<string> {
+  if (isMark(name)) {
+    return MARKS[name];
+  }
   try {
-    const mod = await ICONS[name]();
-    loaded.set(name, mod.default);
-    return mod.default;
+    const { default: svg } = await ICONS[name]();
+    loaded.set(name, svg);
+    return svg;
   } catch {
     return "";
   }

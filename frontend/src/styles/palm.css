@@ -56,70 +56,10 @@
     opacity 240ms var(--app-ease);
 }
 
-/* ---------------- a row's actions behind it (25) ---------------- */
-
-.swipe-row {
-  position: relative;
-  overflow: hidden;
-}
-
-/* The row stays; the stroke draws its actions in over the row's end, 196px of them
-   (ROW_ACTIONS_PX in gesture.ts), so the start of what is acted on (a line's first words, a
-   note's title) is still read. They come on the row's own ground, which fades in over the words
-   they cover rather than cutting them. Two words, centred on the row's height. Until a stroke
-   places them they wait off the row's right end */
-.swipe-face {
-  position: relative;
-  z-index: 1;
-  background: var(--app-surface);
-}
-
-.swipe-actions {
-  --swipe-ground: var(--app-surface);
-
-  position: absolute;
-  inset: 0 0 0 auto;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 196px;
-  padding: 0 4px 0 24px;
-  box-sizing: border-box;
-  background: linear-gradient(to right, transparent, var(--swipe-ground) 22px);
-  transform: translateX(100%);
-}
-
-/* Two equal halves, whatever their words: the held one says more after a short press */
-.swipe-actions > * {
-  flex: 1 1 0;
-  min-width: 0;
-}
-
-.swipe-action,
-.swipe-actions .hold-button {
-  justify-content: center;
-  min-height: 44px;
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 14px;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.swipe-action {
-  color: var(--app-text);
-}
-
-/* A wide window opens a row the same way with two fingers on a trackpad. Nothing waits behind
-   a row until a stroke picks it (palm-gestures.ts arms it), so no rule has to hide it here */
-
 /* ---------------- hold to confirm (96) ---------------- */
 
-/* A word like the ones beside it. What it stands among (a foot's words, a sheet's rows, the
-   actions behind a row) decides how high it is and where it lies */
+/* A word like the ones beside it. What it stands among (the marks at the foot, a sheet's rows)
+   decides how high it is and where it lies */
 .hold-button {
   position: relative;
   display: inline-flex;

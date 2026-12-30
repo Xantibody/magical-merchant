@@ -22,9 +22,9 @@ function mountScrawl(entries: number, foot = FIELD): void {
   const rows = Array.from(
     { length: entries },
     (_, i) => `
-      <article class="swipe-row"><div class="entry swipe-face">
+      <article class="entry">
         <p class="record entry-text long-press">エントリ ${i}</p>
-      </div></article>`,
+      </article>`,
   ).join("");
   document.body.innerHTML = `
     <div class="app">

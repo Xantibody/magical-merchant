@@ -1,16 +1,16 @@
 /* The row at the foot of every screen, on either width: the word that says where you are
-   (FootLine.tsx) and, after it, the few words or the one field this screen is for. Everything
-   starts at the left edge and nothing is set at the right. No box, no mark and no shadow: the tone
-   says these are not the writing, and one line parts them from it.
+   (FootLine.tsx) and, after it, the few marks and words or the one field this screen is for.
+   Everything starts at the left edge and nothing is set at the right. No box and no shadow: the
+   tone says these are not the writing, and one line parts them from it.
 
-   A sheet raised from it (foot-sheet.css) ends on the same row, so "close" lands on the word that
+   A sheet raised from it (foot-sheet.css) ends on the same row, so its × lands on the word that
    called it */
 .foot-row {
   position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;
-  gap: 20px;
+  gap: 22px;
   min-height: 58px;
   padding: 7px var(--gutter);
   font-size: 15px;
@@ -55,8 +55,64 @@
   color: var(--app-text);
 }
 
-.foot-word:disabled {
+.foot-word:disabled,
+.foot-mark:disabled {
   cursor: default;
+}
+
+/* A picture where a word would be (FootMark.tsx). It is as wide as a finger and stands half of
+   that into the gap on either side, so the pictures are as far apart as the words are */
+.foot-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  height: 44px;
+  margin-inline: -11px;
+  padding: 0 11px;
+  border: none;
+  background: none;
+  color: var(--app-text-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* At the start of a row its strokes, not its box, stand on the edge the words start from */
+.foot-row > .foot-mark:first-child {
+  margin-left: -14px;
+}
+
+.foot-mark:not(.hold-button--danger):hover:not(:disabled) {
+  color: var(--app-text);
+}
+
+.foot-mark:disabled {
+  opacity: 0.4;
+}
+
+/* What was called up is about to be pressed, so its marks are as bright as its words. The way
+   out stays a step back, and a bin keeps its red */
+.foot-sheet .foot-mark:not(.foot-mark--out, .hold-button--danger) {
+  color: var(--app-text);
+}
+
+/* Pressed too short, a bin says how it works after its picture */
+.foot-mark .hold-button-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Between the way out and what is done here, and between what cannot hurt and what can */
+.foot-split {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 18px;
+  margin: 0 -3px;
+  background: var(--app-border);
 }
 
 /* One of the words, but nothing happens to it when it is pressed */
@@ -87,7 +143,7 @@
   display: flex;
   flex: 1;
   align-items: flex-end;
-  gap: 20px;
+  gap: 22px;
   min-width: 0;
 }
 
@@ -146,7 +202,7 @@
   display: flex;
   flex: 1;
   align-items: flex-end;
-  gap: 20px;
+  gap: 22px;
   min-width: 0;
 }
 
@@ -154,7 +210,7 @@
   display: flex;
   flex: 1;
   align-items: flex-end;
-  gap: 20px;
+  gap: 22px;
   min-width: 0;
 }
 
@@ -182,6 +238,16 @@
   max-height: calc(5lh + 20px);
 }
 
+/* What it is for is drawn before it, and pressed that is the field too */
+.search-field {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  color: var(--app-text-muted);
+}
+
 /* The browser's own frame and its clear button, which would be a mark at the right edge */
 .search-input {
   appearance: none;
@@ -193,8 +259,7 @@
 
 /* The question stays one line even where the field is narrow: wrapped, it would make the resting
    field two lines tall */
-.capture-input::placeholder,
-.search-input::placeholder {
+.capture-input::placeholder {
   color: var(--app-text-faint);
   white-space: nowrap;
   overflow: hidden;
