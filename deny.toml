@@ -25,13 +25,6 @@ ignore = [
   # note or anything a sync carries. Drop once tauri's plist moves past it
   { id = "RUSTSEC-2026-0194", reason = "quick-xml via tauri's plist reads only our own Info.plist; no upgrade path yet" },
   { id = "RUSTSEC-2026-0195", reason = "quick-xml via tauri's plist reads only our own Info.plist; no upgrade path yet" },
-  # HACK(https://github.com/Xantibody/magical-merchant/issues/447): drop once
-  # keyring and tauri-plugin-opener both take zbus 6. The fix is in 6.9, which no
-  # stable release of either accepts yet. Only Linux builds zbus: a program on the
-  # user's own D-Bus session can cut the connection, so that reading or saving the
-  # sync login fails; the opener's one use of it, showing a file in its folder, is
-  # never called
-  { id = "RUSTSEC-2026-0724", reason = "zbus via keyring and tauri-plugin-opener, Linux only, a lost connection at worst; no upgrade path yet" },
 ]
 
 [licenses]
