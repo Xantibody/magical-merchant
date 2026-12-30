@@ -81,6 +81,37 @@ describe("RecordDays", () => {
     ]);
   });
 
+  // What was found is the stored text, and what is read is the title: the line goes under the
+  // words on screen. Cut at the word, a link read as `[[20260810_090000|heavy one]]`
+  it.each([
+    ["重い方", "見よ [[20260810_090000|重い方のノート]] を", ["見よ 重い方のノート を", "重い方"]],
+    ["計測", "見よ [[20260810_090000]] を計測", ["見よ 計測の記録 を計測", "計測"]],
+    // The words written for it do not have the ID, so the whole of it is what was found
+    ["0810", "見よ [[20260810_090000]] を", ["見よ 計測の記録 を", "計測の記録"]],
+    ["見よ", "見よ [[20260810_090000]] を", ["見よ 計測の記録 を", "見よ"]],
+    // A Note that is not there is not made to look like it is
+    ["重い", "見よ [[20200101_000000|重い]] を", ["見よ [[20200101_000000|重い]] を", "重い"]],
+  ])("keeps a link whole when %s was looked for in or beside it", (word, snippet, drawn) => {
+    render(() => (
+      <RecordDays
+        hits={[
+          hit({
+            title: "献立",
+            snippet,
+            match_start: snippet.lastIndexOf(word),
+            match_len: word.length,
+          }),
+        ]}
+        noteTitles={new Map([["20260810_090000", "計測の記録"]])}
+        word={word}
+        onOpen={vi.fn<(hit: SearchHit) => void>()}
+      />
+    ));
+
+    const below = document.querySelector(".record-below");
+    expect([below?.textContent, below?.querySelector("mark")?.textContent]).toStrictEqual(drawn);
+  });
+
   it("opens the record that is pressed", () => {
     const onOpen = vi.fn<(hit: SearchHit) => void>();
     render(() => <RecordDays hits={HITS} onOpen={onOpen} />);

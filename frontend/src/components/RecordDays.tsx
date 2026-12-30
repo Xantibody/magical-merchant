@@ -1,7 +1,6 @@
 import { createMemo, For, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import RecordHeading from "./RecordHeading";
-import GlyphText from "./GlyphText";
 import RecordRow from "./RecordRow";
 import TagText from "./TagText";
 import type { SearchHit } from "../lib/commands";
@@ -40,19 +39,18 @@ function byDay(hits: readonly SearchHit[]): Day[] {
   return [...days].map(([date, found]) => ({ date, hits: found }));
 }
 
-/** A tag or a shortcode the word cuts through stays text: the stored text is what was searched. */
+/** The text whole, with a line under the word: cut there, a link it stands in would not be one. */
 function Marked(props: {
   parts: SnippetParts;
   noteTitles: ReadonlyMap<string, string>;
 }): JSX.Element {
+  const start = (): number => props.parts.before.length;
   return (
-    <>
-      <TagText text={props.parts.before} noteTitles={props.noteTitles} />
-      <mark>
-        <GlyphText text={props.parts.match} />
-      </mark>
-      <TagText text={props.parts.after} noteTitles={props.noteTitles} />
-    </>
+    <TagText
+      text={props.parts.before + props.parts.match + props.parts.after}
+      found={{ start: start(), end: start() + props.parts.match.length }}
+      noteTitles={props.noteTitles}
+    />
   );
 }
 
