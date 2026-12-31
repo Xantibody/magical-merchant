@@ -1,23 +1,15 @@
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
-  extends: ["config:recommended", ":semanticCommitTypeAll(chore)"],
+  // 1 依存 1 PR で毎晩出し、major 以外は CI が緑になったら人を待たずに入れる。落ちた 1 つが残りを
+  // 止めないように、まとめるのは下の「同じ版でないと動かない」組だけにする
+  extends: ["github>Xantibody/renovate-config"],
 
-  // Mend の App は All repositories でインストールすると silent (dryRun=lookup) で
-  // 起動し、PR も dependency dashboard も作らない。ここで明示的に打ち消す
-  mode: "full",
-
-  timezone: "Asia/Tokyo",
-  // 毎晩に散らす。1 依存 1 PR なので週 1 回だと月曜の朝に集中し、prHourlyLimit (既定 2) で
-  // あふれた分が次の週に回る
-  schedule: ["before 6am"],
-  labels: ["dependencies"],
+  // 必須チェック (ci) があるので、待つのも入れるのも GitHub の auto-merge に任せられる
+  platformAutomerge: true,
 
   // renovate-hash.yml が Renovate のブランチに積む commit の author。これが無いと Renovate は
   // 人が編集した PR とみなし、main に合わせて作り直すのをやめる
   gitIgnoredAuthors: ["41898282+github-actions[bot]@users.noreply.github.com"],
-
-  // nix manager は beta で既定が無効。flake.nix の入力を追うのに要る
-  nix: { enabled: true },
 
   // config:recommended (:ignoreModulesAndTests) は **/tests/** を見ない。tests/screens は
   // 自前の依存を持つので外す。ignorePaths は足し算ではなく置き換えなので、残りは書き写す
@@ -38,27 +30,11 @@
   packageRules: [
     {
       description: [
-        "1 依存 1 PR で出し、major 以外は CI (必須チェックの ci) が緑になったら人を待たずに入れる。",
-        "落ちた 1 つが残りを止めないように、まとめるのは下の「同じ版でないと動かない」組だけにする",
-      ],
-      matchUpdateTypes: ["minor", "patch", "digest"],
-      automerge: true,
-      // auto だと squash になる。このリポジトリの PR はどれも merge commit で入れている
-      automergeStrategy: "merge-commit",
-    },
-    {
-      description: [
-        "人が見ずに入るので、出た直後の版は避ける。3 日は npm が公開を取り消せる期間。",
         "frontend/pnpm-workspace.yaml の minimumReleaseAge と揃える (ずれると pnpm が lock を拒む)。",
-        "nix の入力は公開日を持たず、待ちを付けると永久に出てこないので入れない",
+        "preset の待ちが変わっても、ここは pnpm の側と一緒にしか動かさない",
       ],
-      matchManagers: ["npm", "cargo", "github-actions"],
+      matchManagers: ["npm"],
       minimumReleaseAge: "3 days",
-    },
-    {
-      description: "入力は 4 つとも branch 追従で毎日動く。毎晩出すと、開発環境の作り直しと全ジョブの CI が毎日走る",
-      matchManagers: ["nix"],
-      schedule: ["before 6am on monday"],
     },
     {
       description: "@milkdown/plugin-highlight は他の @milkdown/* を同じ版に固定している",
