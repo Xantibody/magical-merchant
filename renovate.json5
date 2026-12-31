@@ -3,6 +3,8 @@
   // 1 依存 1 PR で毎晩出し、major 以外は CI が緑になったら人を待たずに入れる。落ちた 1 つが残りを
   // 止めないように、まとめるのは下の「同じ版でないと動かない」組だけにする
   extends: ["github>Xantibody/renovate-config"],
+  // この行が無いと Renovate は調べるだけになる。App は眠った状態で始まり、preset は mode を持たない
+  mode: "full",
 
   // 必須チェック (ci) があるので、待つのも入れるのも GitHub の auto-merge に任せられる
   platformAutomerge: true,
