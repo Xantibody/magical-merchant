@@ -16,8 +16,18 @@
   // 人が編集した PR とみなし、main に合わせて作り直すのをやめる
   gitIgnoredAuthors: ["41898282+github-actions[bot]@users.noreply.github.com"],
 
-  // nix manager は beta で既定が無効。flake.nix の入力を追うのに要る
-  nix: { enabled: true },
+  // nix manager は beta で既定が無効。入力は全部 branch 追従で、Renovate は rev を書いていない
+  // 入力に個別の更新を出さない。flake.lock は lockFileMaintenance だけが動かす。
+  // nix に限るのは、全体で有効にすると Cargo.lock と pnpm-lock.yaml も丸ごと引き直されるため。
+  // 入力は毎日動く。毎晩出すと、開発環境の作り直しと全ジョブの CI が毎日走るので週 1 回にする
+  nix: {
+    enabled: true,
+    lockFileMaintenance: {
+      enabled: true,
+      schedule: ["before 6am on monday"],
+      commitMessageAction: "Update flake inputs",
+    },
+  },
 
   // config:recommended (:ignoreModulesAndTests) は **/tests/** を見ない。tests/screens は
   // 自前の依存を持つので外す。ignorePaths は足し算ではなく置き換えなので、残りは書き写す
@@ -41,7 +51,7 @@
         "1 依存 1 PR で出し、major 以外は CI (必須チェックの ci) が緑になったら人を待たずに入れる。",
         "落ちた 1 つが残りを止めないように、まとめるのは下の「同じ版でないと動かない」組だけにする",
       ],
-      matchUpdateTypes: ["minor", "patch", "digest"],
+      matchUpdateTypes: ["minor", "patch", "digest", "lockFileMaintenance"],
       automerge: true,
       // auto だと squash になる。このリポジトリの PR はどれも merge commit で入れている
       automergeStrategy: "merge-commit",
@@ -49,16 +59,10 @@
     {
       description: [
         "人が見ずに入るので、出た直後の版は避ける。3 日は npm が公開を取り消せる期間。",
-        "frontend/pnpm-workspace.yaml の minimumReleaseAge と揃える (ずれると pnpm が lock を拒む)。",
-        "nix の入力は公開日を持たず、待ちを付けると永久に出てこないので入れない",
+        "frontend/pnpm-workspace.yaml の minimumReleaseAge と揃える (ずれると pnpm が lock を拒む)",
       ],
       matchManagers: ["npm", "cargo", "github-actions"],
       minimumReleaseAge: "3 days",
-    },
-    {
-      description: "入力は 4 つとも branch 追従で毎日動く。毎晩出すと、開発環境の作り直しと全ジョブの CI が毎日走る",
-      matchManagers: ["nix"],
-      schedule: ["before 6am on monday"],
     },
     {
       description: "@milkdown/plugin-highlight は他の @milkdown/* を同じ版に固定している",
