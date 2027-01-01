@@ -93,7 +93,7 @@ function declaredCommands(): string[] {
     .filter((name) => name !== undefined);
 }
 
-// Enforces CLAUDE.md's "every new Tauri command gets a handler in ipc-mock".
+// Enforces AGENTS.md's "every new Tauri command gets a handler in ipc-mock".
 // Forget it and only the browser check dies with `mock: unknown command`, and the person
 // who notices is whoever opens dev-browser
 describe("dev/ipc-mock.js", () => {

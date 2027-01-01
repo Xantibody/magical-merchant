@@ -182,4 +182,4 @@ the entry is already on disk.
 > [!NOTE]
 > UI priorities (simple → lightweight → stylish), the Milkdown plugin
 > policy, and editor performance constraints are defined in
-> [`CLAUDE.md`](../CLAUDE.md) and apply to every UI change.
+> [`AGENTS.md`](../AGENTS.md) and apply to every UI change.
