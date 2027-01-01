@@ -71,6 +71,7 @@ import { createSheetPress } from "../components/SheetPress";
 import type { DropTarget, PickRow } from "../lib/pick";
 import { plainWords } from "../lib/plain-line";
 import { createKeyboardInset } from "../lib/keyboard-inset";
+import { createWide } from "../lib/media";
 import type { NoteLinkTarget } from "../lib/note-link-plugin";
 import type { NoteKind, SearchHit } from "../lib/commands";
 import { noteRoute } from "../lib/note-route";
@@ -213,21 +214,13 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     savedTimer = setTimeout(() => setSaveStatus("savedAt"), SAVED_MS);
   };
 
-  /**
-   * Whether the width has list and detail side by side. On a narrow device the body is not on
-   * screen until the detail opens, so starting Milkdown there would make someone who is only
-   * looking at the list load the whole of ProseMirror.
-   */
-  const wideEnough = globalThis.matchMedia("(min-width: 768px)");
-  const [twoPane, setTwoPane] = createSignal(wideEnough.matches);
-  const onWidthChange = (e: MediaQueryListEvent): void => {
-    setTwoPane(e.matches);
-  };
-  wideEnough.addEventListener("change", onWidthChange);
-  onCleanup(() => wideEnough.removeEventListener("change", onWidthChange));
+  const wide = createWide();
 
-  /** Whether the body is actually on screen. While it is not, no editor is built either. */
-  const bodyVisible = createMemo<boolean>(() => twoPane() || detailOpen());
+  /**
+   * Whether the body is actually on screen. On a phone's list it is not, and starting Milkdown
+   * there would make someone who is only looking at the list load the whole of ProseMirror.
+   */
+  const bodyVisible = createMemo<boolean>(() => wide() || detailOpen());
 
   // The list brings both stores in at once. Narrowing by surface happens here: rather than one IPC
   // call per surface, it is better to hold all of them so `?file=` knows where to send you
@@ -298,7 +291,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    * rather than a block pinned over it, and scroll away as the text is read (4). Not with the
    * map up: a phone swaps the body for the map, and the title would go with it.
    */
-  const headInBody = (): boolean => !twoPane() && !writing() && !mapShown();
+  const headInBody = (): boolean => !wide() && !writing() && !mapShown();
 
   /**
    * The table that resolves `[[ID]]` to a title. The preview looks it up every time it draws.
@@ -341,7 +334,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const [detailsOpen, setDetailsOpen] = createSignal(false);
   /** Lifts a sheet over the keyboard: the note's tags are typed on it, a table is being written. */
   const keyboard = createKeyboardInset(
-    () => shell.sheet() === "table" || (!twoPane() && shell.sheet() === "note"),
+    () => shell.sheet() === "table" || (!wide() && shell.sheet() === "note"),
   );
 
   /** The frontmatter the sheet edits: own tags, created time (`lib/note-meta-editor.ts`). */
@@ -1173,7 +1166,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     void session.settleEdit();
     setDetailOpen(false);
   };
-  const overList = createMemo(() => detailOpen() && !twoPane());
+  const overList = createMemo(() => detailOpen() && !wide());
   createEffect(overList, (over) => {
     if (!over) {
       return;
@@ -1408,7 +1401,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       groups={groups()}
       items={visibleItems()}
       selectedId={selected()?.id}
-      called={twoPane()}
+      called={wide()}
       asked={shell.sheet() === "note"}
       onSelect={select}
       onStep={stepTo}
@@ -1426,7 +1419,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       {/* A phone's list is a page of its own. A wide window shows the note alone, and its list
           only once it is called, over the places (AppLayout hands over where) */}
       <Show
-        when={!twoPane()}
+        when={!wide()}
         fallback={
           <Show when={shell.listSlot()}>{(slot) => <Portal mount={slot()}>{list()}</Portal>}</Show>
         }
@@ -1457,7 +1450,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         <Show
           when={selected()}
           fallback={
-            <Show when={twoPane() && notes()}>
+            <Show when={wide() && notes()}>
               <EmptyNotes kind={kind()} />
             </Show>
           }
@@ -1491,7 +1484,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                 {/* A save that went well is not said on a phone. One that failed is, here, since
                     the writing screen has no word at its foot to carry the mark; a wide window
                     keeps its word there */}
-                <Show when={!twoPane() && saveStatus() === "failed"}>
+                <Show when={!wide() && saveStatus() === "failed"}>
                   <p class="detail-save-failed" role="alert">
                     {t().status.saveFailed}
                   </p>
