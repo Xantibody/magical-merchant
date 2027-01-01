@@ -451,6 +451,20 @@ describe("AppLayout › 足元の 1 行", () => {
 
   // The complaint this sheet answers: Codex stood in one row with Settings, as if both were
   // places to write. The places are the rows; what is asked for from anywhere is a mark at the foot
+  // Two rows at the foot had two ways out of the same thing, one over the other
+  it.each(WIDTHS)("gives its place to a bar of the screen's own on %s", async (_, width) => {
+    await page.viewport(width, 844);
+    await renderApp("/");
+
+    theShell().setPlacesAway(true);
+    flush();
+    expect(footWord()).toBeNull();
+
+    theShell().setPlacesAway(false);
+    flush();
+    expect(footWord()).not.toBeNull();
+  });
+
   it.each(WIDTHS)("lists the three places, and the rest beside the ×, on %s", async (_, width) => {
     await page.viewport(width, 844);
     await renderApp("/notes");

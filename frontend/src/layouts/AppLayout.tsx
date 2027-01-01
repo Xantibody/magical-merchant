@@ -304,7 +304,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
    * since the keyboard has the foot then; a wide window has the room to keep it.
    */
   const footShown = (): boolean =>
-    !shell.paper() && (wide() || (!writing() && !shell.placesAway() && !shell.quickJot()));
+    !shell.paper() && !shell.placesAway() && (wide() || (!writing() && !shell.quickJot()));
   /**
    * What failed, in words, or nothing. No state is drawn while all is well: saved and synced is
    * what is expected of the app, and the details say when for whoever asks.
