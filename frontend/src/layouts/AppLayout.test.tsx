@@ -258,15 +258,57 @@ describe("AppLayout › キーの振り分け", () => {
     expect(theShell().sheet()).toBeNull();
   });
 
-  it("closes the sheet and the page alone on Esc", async () => {
+  /** What is up over the page, or open on it, each as a word. */
+  const layers = (): string[] =>
+    [
+      theShell().sheet() !== null && "sheet",
+      theShell().paper() && "paper",
+      theShell().level() !== null && "level",
+    ].filter((layer) => layer !== false);
+
+  // The order Android's back and the strokes take them away in
+  it("takes one layer away at a press of Esc, the topmost first", async () => {
     await renderApp("/notes");
-    theShell().openSheet("sync");
+    theShell().setLevel(() => theShell().setLevel(null));
     theShell().setPaper(true);
+    theShell().openSheet("sync");
+    flush();
+    const seen = [layers()];
 
-    press("Escape", {}, globalThis);
+    for (let presses = 0; presses < 3; presses += 1) {
+      press("Escape");
+      flush();
+      seen.push(layers());
+    }
 
-    expect(theShell().sheet()).toBeNull();
-    expect(theShell().paper()).toBe(false);
+    expect(seen).toStrictEqual([["sheet", "paper", "level"], ["paper", "level"], ["level"], []]);
+  });
+
+  /** An Esc pressed in `className`, which marks it as handled. Says whether the note was left. */
+  async function escapeMarkedIn(className: string): Promise<boolean> {
+    await renderApp("/notes");
+    let left = false;
+    theShell().setLevel(() => {
+      left = true;
+    });
+    flush();
+    const nearer = document.createElement("div");
+    nearer.className = className;
+    nearer.addEventListener("keydown", (e) => e.preventDefault());
+    document.body.append(nearer);
+    press("Escape", { cancelable: true }, nearer);
+    nearer.remove();
+    return left;
+  }
+
+  // The rows under a field, a list of variables: the first press was theirs
+  it("stays where it is on an Esc that something nearer took", async () => {
+    await expect(escapeMarkedIn("rows")).resolves.toBe(false);
+  });
+
+  // ProseMirror marks every Escape as handled, whether or not it did anything with it
+  it("leaves the body on an Esc pressed in it", async () => {
+    await expect(escapeMarkedIn("ProseMirror")).resolves.toBe(true);
   });
 
   // A search is typed with an IME too, and its Esc cancels the conversion (#102)

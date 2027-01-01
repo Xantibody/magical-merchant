@@ -556,29 +556,18 @@ export default function Scrawl(): JSX.Element {
       </RecordRow>
     );
 
-  // The select bar stands where the foot's line is, so the line steps away meanwhile
+  // Choosing is a level over the records: whatever takes one step back leaves it. Its bar stands
+  // where the foot's line is, so the line steps away meanwhile
   createEffect(selecting, (choosing) => {
     if (!choosing) {
       return;
     }
     shell.setPlacesAway(true);
-    return () => shell.setPlacesAway(false);
-  });
-
-  // Esc leaves select mode
-  createEffect(selecting, (on) => {
-    if (!on) {
-      return;
-    }
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== "Escape") {
-        return;
-      }
-      e.preventDefault();
-      exitSelecting();
+    shell.setLevel(exitSelecting);
+    return () => {
+      shell.setPlacesAway(false);
+      shell.setLevel(null);
     };
-    globalThis.addEventListener("keydown", onKey);
-    return () => globalThis.removeEventListener("keydown", onKey);
   });
 
   return (

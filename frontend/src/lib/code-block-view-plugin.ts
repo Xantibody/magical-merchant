@@ -179,6 +179,8 @@ class CodeBlockPreviewView implements NodeView {
         input.blur();
         this.focusSource();
       } else if (event.key === "Escape") {
+        // The page's Escape leaves the writing screen: this one only puts the language back
+        event.stopPropagation();
         input.value = this.node.attrs.language as string;
         input.blur();
       }

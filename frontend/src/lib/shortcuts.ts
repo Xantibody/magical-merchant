@@ -113,3 +113,17 @@ export function startsTypedSearch(e: KeyboardEvent): boolean {
   }
   return !(e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]'));
 }
+
+/**
+ * Whether an Escape is the page's to answer. One that cancels a conversion is the IME's, and what
+ * stands nearer (a field's rows, the marks over chosen words) marks the one it took. ProseMirror's
+ * base keymap marks every one pressed in the body, whether or not it did anything (it selects the
+ * parent node), so there the mark says nothing: what really takes it there stops it on its way.
+ */
+export function isPageEscape(e: KeyboardEvent): boolean {
+  if (e.key !== "Escape" || isImeComposing(e)) {
+    return false;
+  }
+  const inBody = e.target instanceof Element && e.target.closest(".ProseMirror") !== null;
+  return inBody || !e.defaultPrevented;
+}

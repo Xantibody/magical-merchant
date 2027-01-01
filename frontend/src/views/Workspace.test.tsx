@@ -806,11 +806,11 @@ describe("Workspace › ビューアと書く画面", () => {
   });
 
   // The save is automatic, so leaving is only a change of screen
-  it("goes back to the viewer on Escape from the body", async () => {
+  it("goes back to the viewer from the body, with what was written", async () => {
     await openNoteA();
     typeInEditor?.("書き足した本文");
 
-    fireEvent.keyDown(editorBody(), { key: "Escape" });
+    shell?.level()?.();
 
     await waitFor(() => expect(screen.queryByTestId("editor-body")).toBeNull());
     await expect(screen.findByText("書き足した本文")).resolves.toBeDefined();
@@ -2095,8 +2095,8 @@ describe("Workspace › Codex の版", () => {
     // The page is a version's: it is read, compared with another, gone back to or left
     expect(footWords()).toStrictEqual(["版 1 と比較中", "戻す", "やめる"]);
 
-    // Esc leaves it, and the viewer's body comes back
-    fireEvent.keyDown(globalThis, { key: "Escape" });
+    // One step back leaves it, and the viewer's body comes back
+    shell?.level()?.();
     await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
     expect(document.querySelector(".diff-mark")).toBeNull();
     expect(screen.queryByText("最初の一行")).toBeNull();

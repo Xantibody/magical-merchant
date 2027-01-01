@@ -57,7 +57,6 @@ import type { NoteView } from "../lib/note-view";
 import { splitTitle } from "../lib/note-title";
 import { formatClock } from "../lib/day-labels";
 import { t } from "../lib/i18n";
-import { isImeComposing } from "../lib/ime";
 import { isTypingTarget, matchesShortcut } from "../lib/shortcuts";
 import { versionAside } from "../lib/versions";
 import { readBackup, writeBackup } from "../lib/edit-backup";
@@ -1059,24 +1058,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   });
 
   /**
-   * Esc peels one layer at a time: the tag field and the created time take theirs first, a sheet
-   * is the shell's to put away, and then what is compared and the writing screen give way to the
-   * page read.
-   */
-  const onEscape = (e: KeyboardEvent): void => {
-    if (shell.sheet() !== null) {
-      return;
-    }
-    if (comparing()) {
-      e.preventDefault();
-      stopComparing();
-    } else if (writing()) {
-      e.preventDefault();
-      stopWriting();
-    }
-  };
-
-  /**
    * The keys that act on the open note. They are taken here because the target is "the one note
    * now selected": AppLayout's table holds only what means the same on every screen.
    *
@@ -1101,14 +1082,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     const onKeyDown = (e: KeyboardEvent): void => {
       const item = selected();
       if (!item) {
-        return;
-      }
-      // ProseMirror's base keymap takes Escape (selectParentNode) and marks it handled, so the
-      // way out of the writing screen would never arrive. From inside the body it is ours,
-      // unless an IME is converting: there Esc cancels the conversion
-      const fromBody = e.target instanceof Element && e.target.closest(".ProseMirror") !== null;
-      if (e.key === "Escape" && fromBody && !isImeComposing(e)) {
-        onEscape(e);
         return;
       }
       // The search over the note has keys of its own
@@ -1141,9 +1114,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
           return;
         }
       }
-      if (e.key === "Escape") {
-        onEscape(e);
-      }
     };
     globalThis.addEventListener("keydown", onKeyDown);
     return () => globalThis.removeEventListener("keydown", onKeyDown);
@@ -1151,7 +1121,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
 
   /**
    * A phone's note is one level in from its list, so one level out (the word at the foot, the
-   * stroke to the right) goes back there. What is compared is a level further in and peels first.
+   * stroke to the right) goes back there. What is compared or written is a level further in and
+   * peels first; on a wide window, which has no list to go back to, those two are all there is.
    */
   const backToList = (): void => {
     if (comparing()) {
@@ -1167,13 +1138,16 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     setDetailOpen(false);
   };
   const overList = createMemo(() => detailOpen() && !wide());
-  createEffect(overList, (over) => {
-    if (!over) {
-      return;
-    }
-    shell.setLevel(backToList);
-    return () => shell.setLevel(null);
-  });
+  createEffect(
+    () => overList() || comparing() || writing(),
+    (within) => {
+      if (!within) {
+        return;
+      }
+      shell.setLevel(backToList);
+      return () => shell.setLevel(null);
+    },
+  );
 
   /**
    * What a stroke to the right slides on a phone (60, 61): the note, with its list showing

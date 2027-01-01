@@ -141,12 +141,15 @@ export default function DiagramZoom(props: {
   onSettled(() => {
     fitToScreen();
 
+    // Taken before the page hears of it, which would go one step back under the diagram
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
         props.onClose();
       }
     };
-    globalThis.addEventListener("keydown", onKeyDown);
+    globalThis.addEventListener("keydown", onKeyDown, true);
 
     // Not passive. Without preventDefault, a pinch (ctrl+wheel) is taken by the OS as a
     // zoom of the whole page
@@ -156,7 +159,7 @@ export default function DiagramZoom(props: {
     };
     stage?.addEventListener("wheel", onWheel, { passive: false });
     return () => {
-      globalThis.removeEventListener("keydown", onKeyDown);
+      globalThis.removeEventListener("keydown", onKeyDown, true);
       stage?.removeEventListener("wheel", onWheel);
     };
   });

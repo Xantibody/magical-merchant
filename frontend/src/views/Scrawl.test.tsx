@@ -894,6 +894,19 @@ describe("Scrawl › 選択の入り口", () => {
     expect(under()).toBeNull();
   });
 
+  // Esc, a stroke and Android's back all go by the level the screen has open (AppLayout)
+  it("is one step to leave, with nothing chosen left behind", async () => {
+    await openScrawl();
+    expect(shell.level()).toBeNull();
+    chooseFrom("ベガのラッシュ止まらん");
+
+    shell.level()?.();
+    flush();
+
+    expect(screen.queryByRole("toolbar", { name: "まとめて削除" })).toBeNull();
+    expect(shell.level()).toBeNull();
+  });
+
   it("says what to do while nothing is chosen", async () => {
     await openScrawl();
     chooseFrom("ベガのラッシュ止まらん");

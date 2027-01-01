@@ -352,6 +352,25 @@ describe("Note table editing and inline decorations", () => {
     expect(heard).not.toContain("Escape");
   });
 
+  // Nor of the one that only puts the language of a code block back
+  it("puts a code block's language back on Escape, and stays in the writing", async () => {
+    const heard: string[] = [];
+    const hear = (event: KeyboardEvent): void => {
+      heard.push(event.key);
+    };
+    globalThis.addEventListener("keydown", hear);
+    const h = await mount("```rust\nfn main() {}\n```");
+    const language = screen.getByLabelText<HTMLInputElement>("言語");
+    await userEvent.fill(language, "go");
+
+    await userEvent.keyboard("{Escape}");
+
+    globalThis.removeEventListener("keydown", hear);
+    expect(language.value).toBe("rust");
+    expect(h.markdown()).toContain("```rust");
+    expect(heard).not.toContain("Escape");
+  });
+
   // A note link is not Markdown, so the serializer would escape it as text: `\\[\\[20260920\\_120000]]`
   // reads back the same, but the backlink search looks for the raw `[[ID`
   it.each([

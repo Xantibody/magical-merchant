@@ -43,6 +43,7 @@ import {
   matchesShortcut,
   SHORTCUT_LIST_KEY,
   shortcutLabel,
+  isPageEscape,
   startsTypedSearch,
 } from "../lib/shortcuts";
 import type { ShortcutName } from "../lib/shortcuts";
@@ -57,7 +58,6 @@ import type { RoutePath } from "../lib/routes";
 import { noteRoute, writeRoute } from "../lib/note-route";
 import { typedInvoke } from "../lib/commands";
 import type { NoteKind, SearchHit, Template } from "../lib/commands";
-import { isImeComposing } from "../lib/ime";
 import { createWidgetLaunch, watchWidgetLaunch } from "../lib/widget-launch";
 import { getDeviceSignals, warmLocation } from "../lib/client-context";
 import { applyStartFullscreen } from "../lib/fullscreen";
@@ -470,15 +470,9 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         openSearch();
         return;
       }
-      // The Esc that cancels a conversion is the IME's
-      if (e.key === "Escape" && !isImeComposing(e)) {
-        if (shell.sheet() !== null) {
-          // The topmost layer takes the press: the note under the sheet keeps what it has open
-          e.preventDefault();
-        }
-        shell.closeSheet();
-        // The page alone is left by the same key that leaves everything else
-        shell.setPaper(false);
+      // One layer a press, the same one that a stroke to the right and Android's back take away
+      if (isPageEscape(e) && peel()) {
+        e.preventDefault();
       }
     };
     globalThis.addEventListener("keydown", onKeyDown);
