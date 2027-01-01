@@ -26,6 +26,20 @@ function lifted(tr: Transaction, pos: number): number | null {
 }
 
 /**
+ * Makes the block at `pos` a code block. An item that holds nothing else leaves its list: the
+ * first block of one has to be a paragraph. null where no code can stand, in a table's cell.
+ */
+export function setCodeBlock(
+  tr: Transaction,
+  pos: number,
+  type: NodeType,
+  language: string,
+): Transaction | null {
+  const at = takes(tr, pos, type) ? pos : lifted(tr, pos);
+  return at !== null && takes(tr, at, type) ? tr.setBlockType(at, at, type, { language }) : null;
+}
+
+/**
  * A fence at the start of a line, then a space or Enter, makes a code block.
  *
  * Replaces Milkdown's rule, which declined on the line a Shift+Enter made and in a list item,
@@ -40,7 +54,7 @@ export const openFenceInputRule = $inputRule(
       (state, match, start, end) => {
         const type = codeBlockSchema.type(ctx);
         const { tr } = state;
-        let at: number | null = start;
+        let at = start;
         if (match.groups?.leaf) {
           if (state.doc.nodeAt(start)?.type.name !== "hardbreak") {
             return null;
@@ -50,13 +64,7 @@ export const openFenceInputRule = $inputRule(
         } else {
           tr.delete(start, end);
         }
-        if (!takes(tr, at, type)) {
-          at = lifted(tr, at);
-        }
-        if (at === null || !takes(tr, at, type)) {
-          return null;
-        }
-        return tr.setBlockType(at, at, type, { language: match.groups?.language ?? "" });
+        return setCodeBlock(tr, at, type, match.groups?.language ?? "");
       },
     ),
 );

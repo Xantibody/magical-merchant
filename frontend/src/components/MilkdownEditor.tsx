@@ -51,6 +51,7 @@ import { noteLinkText } from "../lib/note-link-serializer";
 import type { NoteLinkTarget } from "../lib/note-link-plugin";
 import { createLineRowsPlugin } from "../lib/line-rows-plugin";
 import type { LineOffer } from "../lib/line-rows-plugin";
+import { slashRows } from "../lib/slash-rows";
 import { lineRoom, seenThrough } from "../lib/line-room";
 import { createGlyphPlugin } from "../lib/glyph-plugin";
 import { createExamplePlugin } from "../lib/example-plugin";
@@ -279,7 +280,12 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       .use(hrSelectionPlugin)
       .use(props.placeholder ? createPlaceholderPlugin(props.placeholder) : [])
       .use(props.noteLinks ? createNoteLinkPlugin(props.noteLinks) : [])
-      .use(createLineRowsPlugin(props.noteLinks ? [noteLinkRows(props.noteLinks)] : [], setOffered))
+      .use(
+        createLineRowsPlugin(
+          (ctx) => [...(props.noteLinks ? [noteLinkRows(props.noteLinks)] : []), slashRows(ctx)],
+          setOffered,
+        ),
+      )
       .use(props.glyphs ? createGlyphPlugin(props.glyphs) : [])
       .use(props.examples ? createExamplePlugin(props.examples) : [])
       .create();
@@ -313,6 +319,15 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       editor?.destroy();
       props.onEditorReady?.();
     };
+  });
+
+  // The rows may be more than the page has room for: the one the arrow keys are on stays in sight
+  createEffect(offered, (offer) => {
+    if (offer) {
+      host
+        ?.querySelector('.line-rows [aria-selected="true"]')
+        ?.scrollIntoView({ block: "nearest" });
+    }
   });
 
   /** The rows hang under the line being typed, or stand on it where the page ends below it. */

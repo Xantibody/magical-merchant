@@ -459,6 +459,21 @@ const ja = {
     closeKeyboard: "キーボードを閉じる",
     /** The phone's formatting bar above the keyboard, as a screen reader announces it */
     toolbar: "書式",
+    /** The rows a `/` at the start of a line lists, as a screen reader announces them */
+    shape: "この行を何にするか",
+  },
+  /** What a line can become. A name is written with the IME, so its reading finds it as well */
+  shapes: {
+    table: { name: "表", reading: "ひょう" },
+    code: { name: "コードブロック", reading: "こーど" },
+    diagram: { name: "図", reading: "ず" },
+    checklist: { name: "チェックリスト", reading: "ちぇっく" },
+    bullets: { name: "箇条書き", reading: "かじょうがき" },
+    numbers: { name: "番号付きリスト", reading: "ばんごう" },
+    heading: { name: "見出し", reading: "みだし" },
+    subheading: { name: "小見出し", reading: "こみだし" },
+    quote: { name: "引用", reading: "いんよう" },
+    rule: { name: "区切り線", reading: "くぎりせん" },
   },
   preview: {
     zoom: "拡大",
@@ -929,6 +944,19 @@ const en: Messages = {
     codeBlock: "Code block",
     closeKeyboard: "Close the keyboard",
     toolbar: "Markdown formatting",
+    shape: "What this line becomes",
+  },
+  shapes: {
+    table: { name: "Table", reading: "" },
+    code: { name: "Code block", reading: "" },
+    diagram: { name: "Diagram", reading: "" },
+    checklist: { name: "Checklist", reading: "" },
+    bullets: { name: "Bulleted list", reading: "" },
+    numbers: { name: "Numbered list", reading: "" },
+    heading: { name: "Heading", reading: "" },
+    subheading: { name: "Subheading", reading: "" },
+    quote: { name: "Quote", reading: "" },
+    rule: { name: "Divider", reading: "" },
   },
   preview: {
     zoom: "Zoom",

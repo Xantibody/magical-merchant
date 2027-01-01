@@ -1,7 +1,7 @@
 import { $prose } from "@milkdown/kit/utils";
 import { Plugin } from "@milkdown/kit/prose/state";
 import type { EditorView } from "@milkdown/kit/prose/view";
-import type { MilkdownPlugin } from "@milkdown/kit/ctx";
+import type { Ctx, MilkdownPlugin } from "@milkdown/kit/ctx";
 import { isImeComposing } from "./ime";
 import type { PickRow } from "./pick";
 
@@ -34,6 +34,8 @@ class LineSuggest {
   private rows: PickRow[] = [];
   private label = "";
   private cursor = 0;
+  /** Sent away with Escape. The same word being typed on does not bring them back. */
+  private dismissed = false;
 
   constructor(
     view: EditorView,
@@ -61,6 +63,9 @@ class LineSuggest {
     for (const read of this.readers) {
       const found = read(before, this.view);
       if (found && found.rows.length > 0) {
+        if (this.dismissed) {
+          return;
+        }
         this.rows = found.rows;
         this.label = found.label;
         this.cursor = Math.min(this.cursor, this.rows.length - 1);
@@ -95,6 +100,7 @@ class LineSuggest {
       // The page's Escape leaves the writing screen: this one only takes the rows away
       event.stopPropagation();
       this.withdraw();
+      this.dismissed = true;
       return true;
     }
     return false;
@@ -106,6 +112,7 @@ class LineSuggest {
   }
 
   withdraw(): void {
+    this.dismissed = false;
     this.rows = [];
     this.cursor = 0;
     this.offer(null);
@@ -114,15 +121,15 @@ class LineSuggest {
 
 /** Offers what the line being typed could be. The first of `readers` that knows it is asked. */
 export function createLineRowsPlugin(
-  readers: readonly ReadLine[],
+  readers: (ctx: Ctx) => readonly ReadLine[],
   offer: (offer: LineOffer | null) => void,
 ): MilkdownPlugin {
   let suggest: LineSuggest | undefined;
   return $prose(
-    () =>
+    (ctx) =>
       new Plugin({
         view(editorView) {
-          suggest = new LineSuggest(editorView, readers, offer);
+          suggest = new LineSuggest(editorView, readers(ctx), offer);
           return {
             update: () => suggest?.update(),
             destroy: () => {
