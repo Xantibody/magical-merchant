@@ -17,6 +17,14 @@ function createMedia(query: string): Accessor<boolean> {
 }
 
 /**
+ * Whether something can rest on the screen without pressing it, as a mouse does. Such a device has
+ * a keyboard of its own too, so nothing comes up over the foot of its window however narrow it is.
+ */
+export function hasPointer(): boolean {
+  return globalThis.matchMedia("(hover: hover)").matches;
+}
+
+/**
  * Whether the window is wide, followed as it is resized. The chrome mounts a different shape
  * per width (a sheet's own field or the foot's), not only a different style: a hidden copy would
  * still read the data and hold a draft of its own.

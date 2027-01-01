@@ -62,7 +62,7 @@ import { createWidgetLaunch, watchWidgetLaunch } from "../lib/widget-launch";
 import { getDeviceSignals, warmLocation } from "../lib/client-context";
 import { applyStartFullscreen } from "../lib/fullscreen";
 import { loadGlyphs } from "../lib/glyphs";
-import { createWide } from "../lib/media";
+import { createWide, hasPointer } from "../lib/media";
 import { attachGestures } from "../lib/palm-gestures";
 import { watchScrolled } from "../lib/scrolled";
 import { topLayer } from "../lib/top-layer";
@@ -300,11 +300,13 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const canGoBack = (): boolean => shell.level() !== null;
   /**
    * Whether the word at the foot stands. It does on every screen, Settings and Templates
-   * included: it is the way out of them as it is the way in (P8). On a phone not while writing,
-   * since the keyboard has the foot then; a wide window has the room to keep it.
+   * included: it is the way out of them as it is the way in (P8). Under a finger not while
+   * writing, since the keyboard has the foot then.
    */
   const footShown = (): boolean =>
-    !shell.paper() && !shell.placesAway() && (wide() || (!writing() && !shell.quickJot()));
+    !shell.paper() &&
+    !shell.placesAway() &&
+    (wide() || ((!writing() || hasPointer()) && !shell.quickJot()));
   /**
    * What failed, in words, or nothing. No state is drawn while all is well: saved and synced is
    * what is expected of the app, and the details say when for whoever asks.

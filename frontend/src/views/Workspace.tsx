@@ -70,7 +70,7 @@ import { createSheetPress } from "../components/SheetPress";
 import type { DropTarget, PickRow } from "../lib/pick";
 import { plainWords } from "../lib/plain-line";
 import { createKeyboardInset } from "../lib/keyboard-inset";
-import { createWide } from "../lib/media";
+import { createWide, hasPointer } from "../lib/media";
 import type { NoteLinkTarget } from "../lib/note-link-plugin";
 import type { NoteKind, SearchHit } from "../lib/commands";
 import { noteRoute } from "../lib/note-route";
@@ -81,6 +81,7 @@ import "../styles/workspace.css";
 // stays clear of that weight (on a narrow device list and detail swap, so it waits for an open)
 const MilkdownEditor = lazy(() => import("../components/MilkdownEditor"));
 const MarkdownToolbar = lazy(() => import("../components/MarkdownToolbar"));
+const TableMark = lazy(() => import("../components/TableMark"));
 const TableSheet = lazy(() => import("../components/TableSheet"));
 // markmap-view drags d3 along. It is not loaded until a note turned into a mindmap is opened
 const MindmapView = lazy(() => import("../components/MindmapView"));
@@ -1689,18 +1690,37 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         )}
       </Show>
 
-      {/* The writing bar: over the keyboard on a touch device, on the row at the foot where a
-          pointer is. It is lazy, so drawing it unconditionally would load the whole editor just
-          from looking at the list. It is drawn only once the editor is up */}
+      {/* Under a finger the notation is a bar over the keyboard. With a keyboard of keys it is
+          typed (`/` lists what no hand remembers), so the foot has only the way out of the writing,
+          and the table the caret is in. Both are lazy: drawn unconditionally they would load the
+          whole editor just from looking at the list */}
+      <Show when={hasPointer() && writing() && shell.placesSlot()}>
+        {(slot) => (
+          <Portal mount={slot()}>
+            <FootSplit class="foot-near" />
+            <button type="button" class="foot-word foot-near" onClick={stopWriting}>
+              {t().viewer.done}
+            </button>
+            <Show when={markdownEditor()}>
+              {(editor) => (
+                <Loading>
+                  <TableMark editor={editor()} onPress={() => shell.openSheet("table")} />
+                </Loading>
+              )}
+            </Show>
+          </Portal>
+        )}
+      </Show>
       <Show when={markdownEditor()}>
         {(editor) => (
           <Loading>
-            <MarkdownToolbar
-              editor={editor()}
-              onDone={stopWriting}
-              onTable={() => shell.openSheet("table")}
-              row={matchMedia("(hover: hover)").matches ? shell.placesSlot() : undefined}
-            />
+            <Show when={!hasPointer()}>
+              <MarkdownToolbar
+                editor={editor()}
+                onDone={stopWriting}
+                onTable={() => shell.openSheet("table")}
+              />
+            </Show>
             <Show when={shell.sheet() === "table"}>
               <TableSheet editor={editor()} lift={keyboard()} onClose={shell.closeSheet} />
             </Show>

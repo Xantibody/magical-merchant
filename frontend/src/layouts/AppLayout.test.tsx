@@ -12,6 +12,7 @@ import { t } from "../lib/i18n";
 import { landing } from "../test-landing";
 import { TestRouter } from "../test-router";
 import { HINT_HOLD_MS } from "../lib/hints";
+import { onTouch } from "../test/touch";
 import { noteState } from "../test/note-state";
 import AppLayout from "./AppLayout";
 
@@ -653,9 +654,18 @@ describe("AppLayout › スマホの足元", () => {
   });
 
   it("gives the foot to the writing screen", async () => {
+    onTouch();
     await renderApp("/notes?file=a.md&edit=1");
 
     expect(footWord()).toBeNull();
+  });
+
+  // A window made narrow on a computer has no keyboard coming up over its foot. Without the word
+  // there was no way out of the writing in sight
+  it("keeps the word while writing where there is a pointer", async () => {
+    await renderApp("/notes?file=a.md&edit=1");
+
+    expect(footWord()?.textContent).toBe("Note");
   });
 
   // An open template is a level like a note: the word is the way back, and its own words follow it

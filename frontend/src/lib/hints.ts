@@ -6,6 +6,7 @@
 
 import { createSignal, onCleanup } from "solid-js";
 import type { Accessor } from "solid-js";
+import { hasPointer } from "./media";
 
 /** From press to sheet. A normal shortcut, pressed and released at once, shows nothing. */
 export const HINT_HOLD_MS = 300;
@@ -28,11 +29,7 @@ export interface Hints {
 }
 
 /** A touch-only device has no modifier key. */
-function supportsHover(): boolean {
-  return !globalThis.matchMedia("(hover: none)").matches;
-}
-
-export function createHints(enabled: boolean = supportsHover()): Hints {
+export function createHints(enabled: boolean = hasPointer()): Hints {
   const [visible, setVisible] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 

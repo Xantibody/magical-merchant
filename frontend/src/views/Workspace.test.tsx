@@ -14,6 +14,7 @@ import { setExamplesShown } from "../lib/template-examples";
 import { TestRouter } from "../test-router";
 import FootSlot from "../test/foot-slot";
 import ListSlot from "../test/list-slot";
+import { onTouch } from "../test/touch";
 import Workspace from "./Workspace";
 
 // The real Milkdown drags in all of ProseMirror. What matters here is only the decision of
@@ -60,12 +61,18 @@ vi.mock(import("../components/MilkdownEditor"), () => ({
   },
 }));
 
+// It reads where the caret is off a real editor (TableMark.test.tsx)
+vi.mock(import("../components/TableMark"), () => ({
+  default: (): JSX.Element => document.createElement("span"),
+}));
+
 // The row of tools that appears once the editor is up. Only the way out of the writing matters here
 vi.mock(import("../components/MarkdownToolbar"), () => ({
   default: (props: { onDone: () => void }): JSX.Element => {
     const done = document.createElement("button");
     done.type = "button";
     done.textContent = "完了";
+    done.dataset.testid = "writing-bar";
     done.addEventListener("click", () => props.onDone());
     return done;
   },
@@ -696,6 +703,32 @@ describe("Workspace › 一覧の行", () => {
 describe("Workspace › ビューアと書く画面", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
+
+  // The marks a thumb has over the keyboard are typed on one with keys: a list is `- `, and a `/`
+  // lists the rest. All the foot has to say is how the writing ends
+  it.each([
+    ["a wide window", 1280, 800],
+    ["a narrow one", 600, 800],
+  ])("has the way out at the foot and no bar of marks in %s", async (_, width, height) => {
+    await page.viewport(width, height);
+    await openNoteA();
+    await waitFor(() => expect(document.activeElement).toBe(editorBody()));
+
+    const slot = document.querySelector<HTMLElement>(".foot-slot") as HTMLElement;
+    expect(screen.queryByTestId("writing-bar")).toBeNull();
+    fireEvent.click(await within(slot).findByRole("button", { name: "完了" }));
+
+    await waitFor(() => expect(here?.search).not.toContain("edit=1"));
+  });
+
+  it("has the bar over the keyboard under a finger", async () => {
+    onTouch();
+    await page.viewport(390, 844);
+    await openNoteA();
+
+    await expect(screen.findByTestId("writing-bar")).resolves.toBeDefined();
+    expect(document.querySelector(".foot-slot")?.textContent).toBe("");
+  });
 
   // A record opens to be read (ADR 0003). Nothing can be rewritten by accident, so the editor
   // and the title field wait for Write
@@ -3065,6 +3098,7 @@ describe("Workspace › スマホの読む手", () => {
   });
 
   it("enters the writing screen from write, and steps away while writing", async () => {
+    onTouch();
     await page.viewport(390, 844);
     await viewNoteA();
 

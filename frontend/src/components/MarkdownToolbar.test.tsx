@@ -118,10 +118,9 @@ function createMockEditor(
   };
 }
 
-/** hidden elements are included because where a pointer is, the keyboard-closing button is display: none. */
 function labels(): (string | null)[] {
   return screen
-    .getAllByRole("button", { hidden: true })
+    .getAllByRole("button")
     .map((button) => button.getAttribute("aria-label") ?? button.textContent);
 }
 
@@ -296,20 +295,6 @@ describe("MarkdownToolbar", () => {
     expect(document.body.classList.contains("md-toolbar-open")).toBe(true);
     unmount();
     expect(document.body.classList.contains("md-toolbar-open")).toBe(false);
-  });
-
-  // On the row at the foot nothing is under it, so the page keeps its height
-  it("stands on the row it is given, and leaves the page alone", () => {
-    const { editor } = createMockEditor();
-    const row = document.createElement("div");
-    document.body.append(row);
-    render(() => (
-      <MarkdownToolbar editor={editor} onDone={() => {}} onTable={() => {}} row={row} />
-    ));
-
-    expect(row.contains(screen.getByRole("toolbar", { hidden: true }))).toBe(true);
-    expect(document.body.classList.contains("md-toolbar-open")).toBe(false);
-    row.remove();
   });
 
   it("hides toolbar when editor becomes undefined", () => {

@@ -59,6 +59,7 @@ import type { MarksOffer } from "../lib/text-marks-plugin";
 import { lineRoom, seenThrough } from "../lib/line-room";
 import { createGlyphPlugin } from "../lib/glyph-plugin";
 import { createExamplePlugin } from "../lib/example-plugin";
+import { hasPointer } from "../lib/media";
 import { getShikiTheme } from "../lib/theme";
 import FieldRows from "./FieldRows";
 import TextMarks from "./TextMarks";
@@ -305,7 +306,7 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
         ),
       )
       // Where a finger selects, its own menu stands beside the words: the bar has these instead
-      .use(matchMedia("(hover: hover)").matches ? createTextMarksPlugin(setMarking) : [])
+      .use(hasPointer() ? createTextMarksPlugin(setMarking) : [])
       .use(props.glyphs ? createGlyphPlugin(props.glyphs) : [])
       .use(props.examples ? createExamplePlugin(props.examples) : [])
       .create();
