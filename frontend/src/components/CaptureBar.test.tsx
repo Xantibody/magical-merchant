@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeAll, beforeEach, onTestFinished } from "vitest";
 import { cdp } from "vitest/browser";
 import { render, fireEvent, cleanup, screen } from "@solidjs/testing-library";
 import { flush } from "solid-js";
@@ -291,6 +291,23 @@ describe("CaptureBar", () => {
       fireEvent.input(textarea, { target: { value: "/探" } });
 
       expect(screen.getAllByRole("option").map((row) => row.textContent)).toStrictEqual(["探す"]);
+    });
+
+    // The screen is in one language, and the hand may know the other's word
+    it.each([
+      ["ja", "/search", "探す"],
+      ["ja", "/sagasu", "探す"],
+      ["ja", "/new", "Note を作る"],
+      ["en", "/探", "Search"],
+      ["en", "／つくる", "New Note"],
+    ] as const)("finds a row by its name in either language: %s, %s", (now, line, row) => {
+      setLocale(now);
+      onTestFinished(() => setLocale("ja"));
+      const { textarea } = renderCaptureBar();
+
+      fireEvent.input(textarea, { target: { value: line } });
+
+      expect(screen.getAllByRole("option").map((one) => one.textContent)).toStrictEqual([row]);
     });
 
     // A line may well begin with a path. It is a record unless a row was offered

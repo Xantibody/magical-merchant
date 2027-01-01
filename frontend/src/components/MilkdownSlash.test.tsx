@@ -2,13 +2,17 @@ import "../index.css";
 import { cleanup, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { setLocale } from "../lib/i18n";
 import { mountEditor } from "../test/editor";
 
 const options = (): (string | null)[] =>
   screen.queryAllByRole("option").map((option) => option.textContent);
 
 describe("A `/` typed at the start of a line", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    setLocale("ja");
+  });
 
   it("lists what the line could become, a table first", async () => {
     await mountEditor();
@@ -48,6 +52,26 @@ describe("A `/` typed at the start of a line", () => {
 
     expect(h.markdown()).toMatch(saved);
     expect(options()).toStrictEqual([]);
+  });
+
+  // What it is called on the screen is one language's word, and the hand may know the other's. With
+  // the IME off a Japanese word is typed in the letters the IME would have taken
+  it.each([
+    ["ja", "bulleted", "箇条書き -"],
+    ["ja", "divider", "区切り線 ---"],
+    ["ja", "ｔａｂｌｅ", "表"],
+    ["ja", "hyou", "表"],
+    ["ja", "komidasi", "小見出し ###"],
+    ["ja", "komidashi", "小見出し ###"],
+    ["en", "表", "Table"],
+    ["en", "ひょう", "Table"],
+    ["en", "tyekku", "Checklist - [ ]"],
+  ] as const)("finds a shape by its name in either language: %s, /%s", async (now, word, row) => {
+    setLocale(now);
+    const h = await mountEditor();
+    h.view.dispatch(h.view.state.tr.insertText(`/${word}`));
+
+    await expect.poll(options).toStrictEqual([row]);
   });
 
   it("makes a table, the caret in its first heading", async () => {

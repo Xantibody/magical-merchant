@@ -8,24 +8,19 @@ import { setCodeBlock } from "./code-fence-plugin";
 import { t } from "./i18n";
 import type { ReadLine } from "./line-rows-plugin";
 import { toggleBulletList, toggleOrderedList, toggleTaskItem } from "./list-commands";
+import { answers, calledIn, slashWord } from "./slash";
 
 /** One thing a line can become. */
 interface Shape {
   /** Its name in the string tables, and what a `/` finds it by first. */
   id: keyof ReturnType<typeof t>["shapes"];
-  /** What else it is typed as. The table's own words are per language; these are Markdown's. */
+  /** What else it is typed as. The tables' own words are per language; these are Markdown's. */
   words: string[];
   /** What makes it without the `/`. */
   typed?: string;
   /** Declines, asked without a dispatch, where the line stands in something that cannot hold it. */
   make: Command;
 }
-
-/**
- * The whole line being one `/word`, as on Scrawl. The full-width slash is what a Japanese keyboard
- * gives while the IME is on. A space ends it, so a line that begins with a path stays a line.
- */
-const SLASH_LINE = /^[/／](?<word>\S*)$/u;
 
 const code =
   (language: string): Command =>
@@ -91,7 +86,7 @@ const shapes = (ctx: Ctx): Shape[] => [
 export function slashRows(ctx: Ctx): ReadLine {
   const all = shapes(ctx);
   return (before, view) => {
-    const word = SLASH_LINE.exec(before)?.groups?.word.toLowerCase();
+    const word = slashWord(before);
     const { state } = view;
     const { parent, parentOffset } = state.selection.$from;
     if (
@@ -102,13 +97,8 @@ export function slashRows(ctx: Ctx): ReadLine {
     ) {
       return null;
     }
-    const finds = ({ id, words }: Shape): boolean => {
-      const { name, reading } = t().shapes[id];
-      return (
-        name.toLowerCase().includes(word) ||
-        [id, reading, ...words].some((other) => other.startsWith(word))
-      );
-    };
+    const finds = ({ id, words }: Shape): boolean =>
+      answers(word, [...calledIn(({ shapes: named }) => named[id]), { name: id, typed: words }]);
     const rows = all
       .filter((shape) => finds(shape) && shape.make(state))
       .map(({ id, typed, make }) => ({

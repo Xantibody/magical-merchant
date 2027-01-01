@@ -109,8 +109,10 @@ const ja = {
     saveFailed: "記録を保存できませんでした。入力は残っています。",
     suggestLabel: "タグ候補",
     menuLabel: "メニュー",
-    menuSearch: "探す",
-    menuNote: "Note を作る",
+    menu: {
+      search: { name: "探す", typed: ["さがす", "sagasu", "けんさく", "kensaku"] },
+      note: { name: "Note を作る", typed: ["つくる", "tukuru", "tsukuru"] },
+    },
     newTag: (draft: string) => `+「#${draft}」を新規タグとして確定`,
   },
   notes: {
@@ -468,18 +470,21 @@ const ja = {
     strikethrough: "取り消し線",
     inlineCode: "コード",
   },
-  /** What a line can become. A name is written with the IME, so its reading finds it as well */
+  /**
+   * What a line can become, and what else is typed for it: the reading, and the letters of that
+   * reading with the IME off (`slash.ts`).
+   */
   shapes: {
-    table: { name: "表", reading: "ひょう" },
-    code: { name: "コードブロック", reading: "こーど" },
-    diagram: { name: "図", reading: "ず" },
-    checklist: { name: "チェックリスト", reading: "ちぇっく" },
-    bullets: { name: "箇条書き", reading: "かじょうがき" },
-    numbers: { name: "番号付きリスト", reading: "ばんごう" },
-    heading: { name: "見出し", reading: "みだし" },
-    subheading: { name: "小見出し", reading: "こみだし" },
-    quote: { name: "引用", reading: "いんよう" },
-    rule: { name: "区切り線", reading: "くぎりせん" },
+    table: { name: "表", typed: ["ひょう", "hyou"] },
+    code: { name: "コードブロック", typed: ["こーど", "kodo", "ko-do"] },
+    diagram: { name: "図", typed: ["ず", "zu"] },
+    checklist: { name: "チェックリスト", typed: ["ちぇっく", "tyekku", "chekku"] },
+    bullets: { name: "箇条書き", typed: ["かじょうがき", "kajou", "kazyou"] },
+    numbers: { name: "番号付きリスト", typed: ["ばんごう", "bangou"] },
+    heading: { name: "見出し", typed: ["みだし", "midasi", "midashi"] },
+    subheading: { name: "小見出し", typed: ["こみだし", "komidasi", "komidashi"] },
+    quote: { name: "引用", typed: ["いんよう", "inyou"] },
+    rule: { name: "区切り線", typed: ["くぎりせん", "kugiri"] },
   },
   preview: {
     zoom: "拡大",
@@ -650,8 +655,10 @@ const en: Messages = {
     saveFailed: "Could not save the entry. Your text is still here.",
     suggestLabel: "Tag suggestions",
     menuLabel: "Menu",
-    menuSearch: "Search",
-    menuNote: "New Note",
+    menu: {
+      search: { name: "Search", typed: ["find"] },
+      note: { name: "New Note", typed: ["make", "create"] },
+    },
     newTag: (draft: string) => `+ Use “#${draft}” as a new tag`,
   },
   notes: {
@@ -958,16 +965,16 @@ const en: Messages = {
     inlineCode: "Code",
   },
   shapes: {
-    table: { name: "Table", reading: "" },
-    code: { name: "Code block", reading: "" },
-    diagram: { name: "Diagram", reading: "" },
-    checklist: { name: "Checklist", reading: "" },
-    bullets: { name: "Bulleted list", reading: "" },
-    numbers: { name: "Numbered list", reading: "" },
-    heading: { name: "Heading", reading: "" },
-    subheading: { name: "Subheading", reading: "" },
-    quote: { name: "Quote", reading: "" },
-    rule: { name: "Divider", reading: "" },
+    table: { name: "Table", typed: [] },
+    code: { name: "Code block", typed: [] },
+    diagram: { name: "Diagram", typed: [] },
+    checklist: { name: "Checklist", typed: [] },
+    bullets: { name: "Bulleted list", typed: [] },
+    numbers: { name: "Numbered list", typed: [] },
+    heading: { name: "Heading", typed: [] },
+    subheading: { name: "Subheading", typed: [] },
+    quote: { name: "Quote", typed: [] },
+    rule: { name: "Divider", typed: [] },
   },
   preview: {
     zoom: "Zoom",
