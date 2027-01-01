@@ -46,14 +46,15 @@ import { hrSelectionPlugin } from "../lib/hr-selection-plugin";
 import { DIAGRAM_SETTLED_EVENT, hasPendingDiagram } from "../lib/diagram-pending";
 import { markdownPastePlugin } from "../lib/markdown-paste-plugin";
 import { createPlaceholderPlugin } from "../lib/placeholder-plugin";
-import { createNoteLinkPlugin } from "../lib/note-link-plugin";
+import { createNoteLinkPlugin, noteLinkRows } from "../lib/note-link-plugin";
 import { noteLinkText } from "../lib/note-link-serializer";
-import type { NoteLinkOffer, NoteLinkTarget } from "../lib/note-link-plugin";
+import type { NoteLinkTarget } from "../lib/note-link-plugin";
+import { createLineRowsPlugin } from "../lib/line-rows-plugin";
+import type { LineOffer } from "../lib/line-rows-plugin";
 import { lineRoom, seenThrough } from "../lib/line-room";
 import { createGlyphPlugin } from "../lib/glyph-plugin";
 import { createExamplePlugin } from "../lib/example-plugin";
 import { getShikiTheme } from "../lib/theme";
-import { t } from "../lib/i18n";
 import FieldRows from "./FieldRows";
 import "../styles/editor.css";
 
@@ -110,8 +111,8 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
   let disposed = false;
   let cancelCaret: (() => void) | undefined;
   let report: (() => void) | undefined;
-  /** What the `[[` being typed could be. */
-  const [offered, setOffered] = createSignal<NoteLinkOffer | null>(null);
+  /** What the word being typed could be. */
+  const [offered, setOffered] = createSignal<LineOffer | null>(null);
 
   /** Restore the view the preview had, then put the caret on the character at the pressed point. */
   const placeCaret = (created: Editor): void => {
@@ -277,7 +278,8 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       .use(tabKeymapPlugin)
       .use(hrSelectionPlugin)
       .use(props.placeholder ? createPlaceholderPlugin(props.placeholder) : [])
-      .use(props.noteLinks ? createNoteLinkPlugin(props.noteLinks, setOffered) : [])
+      .use(props.noteLinks ? createNoteLinkPlugin(props.noteLinks) : [])
+      .use(createLineRowsPlugin(props.noteLinks ? [noteLinkRows(props.noteLinks)] : [], setOffered))
       .use(props.glyphs ? createGlyphPlugin(props.glyphs) : [])
       .use(props.examples ? createExamplePlugin(props.examples) : [])
       .create();
@@ -314,12 +316,12 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
   });
 
   /** The rows hang under the line being typed, or stand on it where the page ends below it. */
-  const beside = ({ items, line }: NoteLinkOffer): JSX.CSSProperties => {
+  const beside = ({ rows, line }: LineOffer): JSX.CSSProperties => {
     if (!host) {
       return {};
     }
     const page = host.getBoundingClientRect();
-    const room = lineRoom(line, seenThrough(closestScroller(host)), items.length * ROW_H);
+    const room = lineRoom(line, seenThrough(closestScroller(host)), rows.length * ROW_H);
     return {
       "max-height": `${room.height}px`,
       ...(room.up
@@ -341,19 +343,11 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
   return (
     <div ref={host} class="milkdown-editor" role="presentation" onClick={handleClick}>
       <div ref={ref} class="editor-content" />
-      {/* What a `[[` could be: the rows a tag or a `/` lists, at the line being typed */}
+      {/* What a word being typed could be: the rows a tag lists on Scrawl, at its line */}
       <Show when={offered()}>
         {(offer) => (
           <div class="line-rows" style={beside(offer())}>
-            <FieldRows
-              label={t().editor.noteLink}
-              rows={offer().items.map((target) => ({
-                id: target.id,
-                label: target.title,
-                run: () => offer().pick(target),
-              }))}
-              at={offer().at}
-            />
+            <FieldRows label={offer().label} rows={offer().rows} at={offer().at} />
           </div>
         )}
       </Show>
