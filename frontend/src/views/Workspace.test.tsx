@@ -7,6 +7,7 @@ import { createEffect, flush, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { Editor } from "@milkdown/kit/core";
 import type { SearchHit, TagUsage } from "../lib/commands";
+import { formatDayLine, formatMonthLine } from "../lib/day-labels";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import { setExamplesShown } from "../lib/template-examples";
@@ -672,7 +673,8 @@ describe("Workspace › 一覧の行", () => {
     renderWorkspace();
     await rowOf(TITLE_A);
 
-    expect(document.querySelector(".list-scroll")?.textContent).toBe(`9月${TITLE_A}`);
+    const month = formatMonthLine("2026-09-01", new Date());
+    expect(document.querySelector(".list-scroll")?.textContent).toBe(`${month}${TITLE_A}`);
   });
 
   // The page filled up from blank on every visit, so each one looked like another screen
@@ -2631,8 +2633,9 @@ describe("Workspace › ここを指す記録", () => {
         day.querySelector(".record")?.textContent,
       ]),
     ).toStrictEqual([
-      ["9/3 木", `${TITLE_B} Note`],
-      ["9/1 火", "朝に書いた一行"],
+      // How a day is written today: once its year is over, it says the year too
+      [formatDayLine("2026-09-03", new Date()), `${TITLE_B} Note`],
+      [formatDayLine("2026-09-01", new Date()), "朝に書いた一行"],
     ]);
     expect(calls.find((c) => c.cmd === "find_backlinks")?.args).toStrictEqual({
       filename: FILE_A,

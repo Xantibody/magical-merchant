@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
 import RecordDays from "./RecordDays";
 import type { SearchHit } from "../lib/commands";
+import { formatDayLine } from "../lib/day-labels";
 
 function hit(change: Partial<SearchHit>): SearchHit {
   return {
@@ -23,6 +24,9 @@ const HITS: SearchHit[] = [
 ];
 
 const NO_TITLES = new Map<string, string>();
+
+/** How a day is written today: once its year is over, it says the year too. */
+const dayLine = (iso: string): string => formatDayLine(iso, new Date());
 
 describe("RecordDays", () => {
   afterEach(cleanup);
@@ -49,8 +53,8 @@ describe("RecordDays", () => {
         [...day.querySelectorAll(".record-heading-label, .record")].map((one) => one.textContent),
       ),
     ).toStrictEqual([
-      ["9/3 木", "買い物メモ Note", "昼に書いた一行"],
-      ["9/1 火", "朝に書いた一行"],
+      [dayLine("2026-09-03"), "買い物メモ Note", "昼に書いた一行"],
+      [dayLine("2026-09-01"), "朝に書いた一行"],
     ]);
   });
 
