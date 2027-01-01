@@ -18,6 +18,7 @@ import { startNoteLink } from "../lib/note-link-plugin";
 import { t } from "../lib/i18n";
 import { createKeyboardTop, keyboardTopStyle } from "../lib/keyboard";
 import { marksOn } from "../lib/text-marks";
+import FootMark from "./FootMark";
 import Icon from "./Icon";
 import TextMarks from "./TextMarks";
 import type { IconName } from "../lib/icons";
@@ -213,9 +214,7 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
           aria-label={t().editor.toolbar}
           style={keyboardTopStyle(toolbarTop())}
         >
-          <button type="button" class="foot-word" onClick={() => props.onDone()}>
-            {t().viewer.done}
-          </button>
+          <FootMark icon="check" label={t().viewer.done} onClick={() => props.onDone()} />
           <Show when={marked()}>{(on) => <TextMarks editor={props.editor} on={on()} />}</Show>
           {buttons.map((button) => (
             <Show when={button.when?.() ?? true}>

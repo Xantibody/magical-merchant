@@ -1,4 +1,4 @@
-/* What a thumb presses while writing (MarkdownToolbar.tsx), over the keyboard: the word that ends
+/* What a thumb presses while writing (MarkdownToolbar.tsx), over the keyboard: the check that ends
    it, then the notation */
 .markdown-toolbar {
   display: flex;
@@ -71,13 +71,14 @@
   --markdown-toolbar-h: 45px;
 }
 
-/* The word stays at the left edge however far the notation is scrolled under it */
-.markdown-toolbar .foot-word {
+/* The check stays at the left edge however far the notation is scrolled under it, its strokes on
+   the edge every word starts from */
+.markdown-toolbar > .foot-mark {
   position: sticky;
   left: 0;
   z-index: 1;
-  margin-inline-end: 0;
-  padding-inline: var(--gutter) 12px;
+  margin-inline: 0;
+  padding-inline: calc(var(--gutter) - 3px) 11px;
   background: var(--app-surface);
 }
 

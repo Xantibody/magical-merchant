@@ -738,7 +738,10 @@ describe("Workspace › ビューアと書く画面", () => {
 
     const slot = document.querySelector<HTMLElement>(".foot-slot") as HTMLElement;
     expect(screen.queryByTestId("writing-bar")).toBeNull();
-    fireEvent.click(await within(slot).findByRole("button", { name: "完了" }));
+    const out = await within(slot).findByRole("button", { name: "完了" });
+    // A check says it, beside the pencil that began it: no word is drawn
+    expect(out.textContent).toBe("");
+    fireEvent.click(out);
 
     await waitFor(() => expect(here?.search).not.toContain("edit=1"));
   });

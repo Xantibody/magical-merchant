@@ -281,7 +281,9 @@ describe("MarkdownToolbar", () => {
     const done = vi.fn<() => void>();
     render(() => <MarkdownToolbar editor={mock.editor} onDone={done} onTable={() => {}} />);
 
-    fireEvent.click(screen.getByText("完了"));
+    const out = screen.getByRole("button", { name: "完了", hidden: true });
+    expect(out.textContent).toBe("");
+    fireEvent.click(out);
 
     expect(done).toHaveBeenCalledTimes(1);
   });

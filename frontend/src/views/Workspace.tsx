@@ -1645,9 +1645,12 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         {(slot) => (
           <Portal mount={slot()}>
             <FootSplit class="foot-near" />
-            <button type="button" class="foot-word foot-near" onClick={stopWriting}>
-              {t().viewer.done}
-            </button>
+            <FootMark
+              icon="check"
+              label={t().viewer.done}
+              class="foot-near"
+              onClick={stopWriting}
+            />
             <Show when={markdownEditor()}>
               {(editor) => (
                 <Loading>

@@ -1,4 +1,5 @@
 import caretLeft from "@phosphor-icons/core/assets/regular/caret-left.svg?raw";
+import check from "@phosphor-icons/core/assets/regular/check.svg?raw";
 import checkCircle from "@phosphor-icons/core/assets/regular/check-circle.svg?raw";
 import copy from "@phosphor-icons/core/assets/regular/copy.svg?raw";
 import dotsThree from "@phosphor-icons/core/assets/regular/dots-three.svg?raw";
@@ -15,6 +16,7 @@ import x from "@phosphor-icons/core/assets/regular/x.svg?raw";
  */
 const MARKS = {
   "caret-left": caretLeft,
+  check,
   "check-circle": checkCircle,
   copy,
   "dots-three": dotsThree,
