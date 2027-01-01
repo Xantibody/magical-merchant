@@ -1,3 +1,5 @@
+import { plainWords } from "./plain-line";
+
 /**
  * Split a search hit's snippet into before, match and after. The position core returns is
  * a count of characters, so it is counted in code points, not UTF-16 indices.
@@ -10,14 +12,14 @@ export interface SnippetParts {
 }
 
 /**
- * The marks that made a line a heading or a checklist item. Core cuts the excerpt from the stored
- * text and joins its lines with a space, so they stand among the words. A plain `-` stays: there
- * is no telling it from a dash that was written.
+ * The marks that made a line a heading, a checklist item, a fence or an empty line. Core cuts the
+ * excerpt from the stored text and joins its lines with a space, so they stand among the words. A
+ * plain `-` stays: there is no telling it from a dash that was written.
  */
-const LINE_MARKS = /(?<=^|[\s…])(?:#{1,6}|[-*+] \[[ x]\]) /giu;
+const LINE_MARKS = /(?<=^|[\s…])(?:(?:#{1,6}|[-*+] \[[ x]\]|<br ?\/?>) |`{3}[^\s`]* ?)/giu;
 
 function words(excerpt: string): string {
-  return excerpt.replaceAll(LINE_MARKS, "");
+  return plainWords(excerpt.replaceAll(LINE_MARKS, ""));
 }
 
 export function splitSnippet(

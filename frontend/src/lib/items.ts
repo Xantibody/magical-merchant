@@ -4,7 +4,7 @@ import { formatMonthLine } from "./day-labels";
 import { t } from "./i18n";
 import { linksAsTitles, noteTitlesOf } from "./note-link";
 import { parseScrawlEntry } from "./parse-scrawl";
-import { isPreservedEmptyLine } from "./preserved-empty-line";
+import { titleLine } from "./plain-line";
 import type { DeviceContext } from "./parse-scrawl";
 
 export interface ScrawlItem {
@@ -52,12 +52,6 @@ export interface ItemGroup {
 /** What a record without a title is called. Exists only so a list row is not left blank. */
 const untitled = (): string => t().notes.untitled;
 
-function firstLine(text: string): string {
-  // Milkdown saves an empty line as a <br /> line. The title skips those too
-  const line = text.split("\n").find((l) => l.trim().length > 0 && !isPreservedEmptyLine(l));
-  return line?.replace(/^#+\s*/u, "").trim() ?? "";
-}
-
 /**
  * Turns one day's lines into ScrawlItems, newest first (the order the screen shows).
  * The file is append-only, so its lines are oldest first. `index` keeps the original line position.
@@ -89,7 +83,7 @@ export function toNoteItems(notes: Note[]): NoteItem[] {
     path: note.path,
     date: note.time?.slice(0, 10) ?? "",
     time: note.time?.slice(11, 16) ?? "",
-    title: firstLine(note.preview) || untrack(untitled),
+    title: titleLine(note.preview) || untrack(untitled),
     tags: note.tags,
     preview: note.preview,
     origin: note.origin,
@@ -233,5 +227,5 @@ export function stepNote(
 }
 
 export function itemTitle(item: Item): string {
-  return item.kind === "scrawl" ? firstLine(item.text) || untitled() : item.title;
+  return item.kind === "scrawl" ? titleLine(item.text) || untitled() : item.title;
 }

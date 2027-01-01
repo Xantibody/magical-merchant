@@ -5,6 +5,7 @@ import MarkdownPreview from "./MarkdownPreview";
 import { glyphs } from "../lib/glyphs";
 import { t } from "../lib/i18n";
 import type { PickRow } from "../lib/pick";
+import { plainWords } from "../lib/plain-line";
 import { useShell } from "../lib/shell";
 import { tagAt } from "../lib/tag-press";
 
@@ -28,7 +29,7 @@ interface NotePeekProps {
  */
 export default function NotePeek(props: NotePeekProps): JSX.Element {
   const shell = useShell();
-  const title = (): string => props.title || t().notes.untitled;
+  const title = (): string => plainWords(props.title) || t().notes.untitled;
   return (
     <FootSheet label={title()} full words={props.words} onClose={() => props.onClose()}>
       <div

@@ -63,6 +63,15 @@ describe("toNoteItems", () => {
     expect(toNoteItems([note({ preview: "## 見出し" })])[0].title).toBe("見出し");
   });
 
+  it("reads the marks in a first line as the words they mark, and a fence as none", () => {
+    const titles = toNoteItems([
+      note({ preview: "# `a` と **b**" }),
+      note({ preview: "```rust\nfn main() {" }),
+    ]).map((item) => item.title);
+
+    expect(titles).toStrictEqual(["a と b", "fn main() {"]);
+  });
+
   it("labels a note with no body", () => {
     expect(toNoteItems([note({ preview: "   " })])[0].title).toBe("(空の Note)");
   });

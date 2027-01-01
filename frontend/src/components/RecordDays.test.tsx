@@ -43,6 +43,24 @@ describe("RecordDays", () => {
     expect(document.querySelector(".record")?.textContent).toBe("続きは 買い物メモ に");
   });
 
+  // Scrawl draws a record as it was typed, and so does its row here
+  it("reads the marks in a Note's title, and leaves a record as it was typed", () => {
+    render(() => (
+      <RecordDays
+        hits={[
+          hit({ kind: "note", title: "**同期** の `log`", filename: "20260903_130000.md" }),
+          hit({ title: "**同期**", index: 1 }),
+        ]}
+        noteTitles={NO_TITLES}
+        onOpen={vi.fn<(hit: SearchHit) => void>()}
+      />
+    ));
+
+    expect(
+      [...document.querySelectorAll(".record")].map((record) => record.textContent),
+    ).toStrictEqual(["同期 の log Note", "**同期**"]);
+  });
+
   it("puts records under the day they were written on, in the order they came", () => {
     render(() => (
       <RecordDays hits={HITS} noteTitles={NO_TITLES} onOpen={vi.fn<(hit: SearchHit) => void>()} />

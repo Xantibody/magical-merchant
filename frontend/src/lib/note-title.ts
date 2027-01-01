@@ -6,7 +6,7 @@
  * avoided. This module only takes on cutting the leading H1 out and writing it back; the screen
  * shows the title field and the editor separately. Inside the file it stays one body.
  *
- * The list's title (`firstLine` in `items.ts`) is still derived from the first line. The split is
+ * The list's title (`titleLine` in `plain-line.ts`) is still derived from the first line. The split is
  * only for display and editing; the stored form does not change.
  */
 

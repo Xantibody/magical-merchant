@@ -36,6 +36,12 @@ describe("splitSnippet", () => {
     });
   });
 
+  // The rows read "```mermaid flowchart LR" and "**…**"
+  it("leaves out a fence with its language, an empty line's tag and the marks around words", () => {
+    const parts = splitSnippet("…図 ```mermaid flowchart LR``` <br /> **同期** の `log`", 14, 9);
+    expect(parts).toStrictEqual({ before: "…図 ", match: "flowchart", after: " LR 同期 の log" });
+  });
+
   it("keeps a dash, a number and a tag, which may be what was written", () => {
     const parts = splitSnippet("8/1 - 8/3 #plan 1. go", 16, 2);
     expect(parts).toStrictEqual({ before: "8/1 - 8/3 #plan ", match: "1.", after: " go" });

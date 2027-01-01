@@ -69,6 +69,7 @@ import type { OpenedLine } from "../lib/opened-line";
 import type { DropSpot, TapSpot } from "../lib/tap-to-write";
 import { createSheetPress } from "../components/SheetPress";
 import type { DropTarget, PickRow } from "../lib/pick";
+import { plainWords } from "../lib/plain-line";
 import { createKeyboardInset } from "../lib/keyboard-inset";
 import type { NoteLinkTarget } from "../lib/note-link-plugin";
 import type { NoteKind, SearchHit } from "../lib/commands";
@@ -164,6 +165,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     epoch: bodyEpoch,
     full: fullBody,
   } = buffer;
+  /** The title where it is read. The field it is typed in keeps its marks. */
+  const titleWords = (): string => plainWords(noteTitle()) || t().notes.untitled;
   /** Whether the tags on the meta line (or the phone's panel) are being edited. */
   const [tagEditing, setTagEditing] = createSignal(false);
   /** What a touch device's toolbar acts on. undefined while no note is open. */
@@ -1325,7 +1328,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const noteSheet = (item: () => NoteItem, note: () => NoteState): JSX.Element => (
     <NoteSheet
       kind={kind()}
-      title={noteTitle() || t().notes.untitled}
+      title={titleWords()}
       rows={noteRows({
         note: note(),
         backlinks: backlinks()?.length ? () => shell.openSheet("backlinks") : undefined,
@@ -1434,7 +1437,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       {/* The page to be read, under the one being written while a finger slides it away (61) */}
       <Show when={peekReading() && selected()}>
         <div class="detail-peek" ref={peekRef} aria-hidden="true">
-          <h1 class="note-title-view">{noteTitle() || t().notes.untitled}</h1>
+          <h1 class="note-title-view">{titleWords()}</h1>
           <MarkdownPreview source={noteBody()} noteTitles={noteTitles()} glyphs={glyphs()} />
         </div>
       </Show>
@@ -1482,7 +1485,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                 </Show>
 
                 <Show when={!writing()}>
-                  <h1 class="note-title-view">{noteTitle() || t().notes.untitled}</h1>
+                  <h1 class="note-title-view">{titleWords()}</h1>
                 </Show>
 
                 {/* A save that went well is not said on a phone. One that failed is, here, since
