@@ -1,14 +1,20 @@
 import { describe, it, expect } from "vitest";
-import { openedMeta } from "./scrawl-meta";
+import { keptWith, shortTime } from "./scrawl-meta";
 import type { DeviceContext } from "./parse-scrawl";
 
 function context(overrides: Partial<DeviceContext> = {}): DeviceContext {
   return { os: "macos", arch: "aarch64", ...overrides };
 }
 
-describe("openedMeta", () => {
+describe("shortTime", () => {
+  it("leaves the seconds to the file", () => {
+    expect(shortTime("12:34:56")).toBe("12:34");
+  });
+});
+
+describe("keptWith", () => {
   // A row says nothing but the words written, so everything kept with them is said here
-  it("says the time, the place and the way in first, then the phone's own state", () => {
+  it("says the place and the way in first, then the phone's own state", () => {
     const full = context({
       os: "android",
       os_version: "15",
@@ -18,37 +24,37 @@ describe("openedMeta", () => {
       s: "widget",
     });
 
-    expect(openedMeta("12:34:56", full, () => "丸の内")).toBe(
-      "12:34 · 丸の内 · ウィジェット · android 15 · モバイル回線 · 49%",
+    expect(keptWith(full, () => "丸の内")).toBe(
+      "丸の内 · ウィジェット · android 15 · モバイル回線 · 49%",
     );
   });
 
-  it("still says the time of a record that kept nothing else", () => {
-    expect(openedMeta("08:00:00", null)).toBe("08:00");
+  it("is empty for a record that kept nothing", () => {
+    expect(keptWith(null)).toBe("");
   });
 
   it("says nothing of a platform that was not known", () => {
-    expect(openedMeta("08:00:00", context({ os: "" }))).toBe("08:00");
+    expect(keptWith(context({ os: "" }))).toBe("");
   });
 
   it("tells wired from wireless", () => {
     const opened = (network_type: DeviceContext["network_type"]) =>
-      openedMeta("08:00:00", context({ network_type }));
+      keptWith(context({ network_type }));
 
-    expect(opened("WiFi")).toBe("08:00 · macos · Wi-Fi");
-    expect(opened("Ethernet")).toBe("08:00 · macos · 有線");
-    expect(opened("Offline")).toBe("08:00 · macos · オフライン");
+    expect(opened("WiFi")).toBe("macos · Wi-Fi");
+    expect(opened("Ethernet")).toBe("macos · 有線");
+    expect(opened("Offline")).toBe("macos · オフライン");
   });
 
   // What was recorded is the coordinate: it is what is said until a name for it is found
   it("says the coordinate, its hemispheres kept, while the place has no name", () => {
     const south = context({ location: { latitude: -33.8688, longitude: -70.6693 } });
 
-    expect(openedMeta("08:00:00", south)).toBe("08:00 · -33.8688, -70.6693 · macos");
+    expect(keptWith(south)).toBe("-33.8688, -70.6693 · macos");
   });
 
   /** A line written by a version with a wider vocabulary can still be read. */
   it("passes an unknown way in through as written", () => {
-    expect(openedMeta("08:00:00", context({ s: "future" }))).toBe("08:00 · future · macos");
+    expect(keptWith(context({ s: "future" }))).toBe("future · macos");
   });
 });

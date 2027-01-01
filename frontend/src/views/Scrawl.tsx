@@ -3,6 +3,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  flush,
   For,
   isPending,
   lazy,
@@ -18,7 +19,7 @@ import RecordHeading from "../components/RecordHeading";
 import RecordRow from "../components/RecordRow";
 import ScrawlEntry from "../components/ScrawlEntry";
 import ScrawlScrubber from "../components/ScrawlScrubber";
-import ScrawlSheet from "../components/ScrawlSheet";
+import ScrawlActions from "../components/ScrawlActions";
 import FootActions from "../components/FootActions";
 import FootMark, { FootSplit } from "../components/FootMark";
 import { useNavigate, useSearchParams } from "@solidjs/router";
@@ -99,9 +100,8 @@ export default function Scrawl(): JSX.Element {
   /** The record just left. Its dot stays green for a moment. */
   const [freshId, setFreshId] = createSignal<string | null>(null);
   /**
-   * The record its sheet is about, as it was read when it was pressed. Not its id, which is a place
-   * in the day: a reread under the sheet could put its neighbour there, and what was asked of this
-   * one would be done to that.
+   * The record that was pressed, as it was read then. Not its id, which is a place in the day: a
+   * reread could put its neighbour there, and what was asked of this one would be done to that.
    */
   const [asked, setAsked] = createSignal<ScrawlItem | null>(null);
   /** The Note a record's link points at, while its sheet is up. */
@@ -451,11 +451,52 @@ export default function Scrawl(): JSX.Element {
     }
   };
 
-  /** The record the sheet is about, while it is up. */
-  const open = (): ScrawlItem | null => (shell.sheet() === "entry" ? asked() : null);
+  /** The pressed record among the rows as they are now. A reread that moved it made it anew. */
+  const open = createMemo<ScrawlItem | undefined>(() => {
+    const pressed = shell.sheet() === "entry" ? asked() : null;
+    if (!pressed || entries().includes(pressed)) {
+      return pressed ?? undefined;
+    }
+    return entries().find((item) => item.date === pressed.date && item.raw === pressed.raw);
+  });
+  // Deleted elsewhere, it takes with it what stood under it
+  createEffect(
+    () => shell.sheet() === "entry" && !open(),
+    (gone) => {
+      if (gone) {
+        shell.closeSheet();
+      }
+    },
+  );
+
+  /** Puts away what stands under the open record, with `row` staying where it is on the screen. */
+  const foldOver = (row: Element | null): void => {
+    const before = row?.getBoundingClientRect().top ?? 0;
+    shell.closeSheet();
+    flush();
+    if (scrollRef && row) {
+      scrollRef.scrollTop += row.getBoundingClientRect().top - before;
+    }
+  };
+  /**
+   * A press on a record brings out what can be done with it, and on the same one again puts that
+   * away. The row pressed stays under the finger, whatever folds over it.
+   */
   const ask = (item: ScrawlItem): void => {
-    setAsked(item);
-    shell.openSheet("entry");
+    const pressed = open();
+    if (pressed) {
+      foldOver(document.querySelector(`[data-entry="${item.id}"]`));
+    }
+    if (pressed !== item) {
+      setAsked(item);
+      shell.openSheet("entry");
+    }
+  };
+  /** A press on the page itself asks for nothing, so what was brought out goes. */
+  const pressPage = (e: MouseEvent): void => {
+    if (open() && e.target instanceof Element && !e.target.closest(".entry")) {
+      shell.closeSheet();
+    }
   };
 
   const runDelete = (): Promise<void> => {
@@ -483,7 +524,32 @@ export default function Scrawl(): JSX.Element {
         }
         onOpenLink={openLink}
         onFindTag={shell.findTag}
-      />
+      >
+        <Show when={open() === row.item}>
+          <ScrawlActions
+            item={row.item}
+            notes={notesFor(row.item)}
+            onCopy={() => {
+              void copy(row.item);
+            }}
+            onPromote={() => {
+              void promote(row.item);
+            }}
+            onSelect={() => {
+              setSelecting(true);
+              toggleSelected(row.item.id);
+            }}
+            onDelete={() => {
+              void deleteEntries([row.item]);
+            }}
+            onOpenNote={openNote}
+            onUnlinkNote={(note) => {
+              void unlinkNote(note);
+            }}
+            onClose={shell.closeSheet}
+          />
+        </Show>
+      </ScrawlEntry>
     ) : (
       <RecordRow side={kindWord(row.note.kind)} onOpen={() => openNote(row.note)}>
         {row.note.title}
@@ -520,7 +586,7 @@ export default function Scrawl(): JSX.Element {
       {/* Newest first, as a feed reads: today at the top under the page's name, older days
           below. The field stays at the foot under the thumb, so a line just sent appears at
           the top and the list goes up to meet it (capture) */}
-      <div class="scrawl-scroll" ref={scrollRef}>
+      <div class="scrawl-scroll" ref={scrollRef} role="presentation" onClick={pressPage}>
         <div class="scrawl-column">
           <section class="day-group day-group--current" data-day={currentDay()}>
             {/* A day with nothing under it says nothing: today is named once it holds a line */}
@@ -623,38 +689,6 @@ export default function Scrawl(): JSX.Element {
               onClose={shell.closeSheet}
             />
           </Loading>
-        )}
-      </Show>
-
-      <Show when={open()} keyed>
-        {(item) => (
-          <ScrawlSheet
-            item={item}
-            notes={notesFor(item)}
-            noteTitles={noteTitles()}
-            onCopy={() => {
-              void copy(item);
-            }}
-            onPromote={() => {
-              void promote(item);
-            }}
-            onSelect={() => {
-              setSelecting(true);
-              // Reread and moved meanwhile, its id is another record's by now
-              if (entries().includes(item)) {
-                toggleSelected(item.id);
-              }
-            }}
-            onDelete={() => {
-              void deleteEntries([item]);
-            }}
-            onOpenNote={openNote}
-            onUnlinkNote={(note) => {
-              void unlinkNote(note);
-            }}
-            onFindTag={shell.findTag}
-            onClose={shell.closeSheet}
-          />
         )}
       </Show>
     </div>

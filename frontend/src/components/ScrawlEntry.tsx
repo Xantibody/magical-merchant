@@ -22,8 +22,9 @@ interface ScrawlEntryProps {
   fresh?: boolean;
   selecting: boolean;
   selected: boolean;
-  /** Its sheet is up (`ScrawlSheet`): it is the one that sheet is about. */
+  /** It was pressed: what can be done with it stands under it (`ScrawlActions`). */
   open: boolean;
+  /** Asks about it, and once it is open puts that away again. */
   onOpen: () => void;
   onToggle: () => void;
   /** Just sent from the field: for a few seconds it can be taken back (36). */
@@ -32,11 +33,13 @@ interface ScrawlEntryProps {
   onOpenLink: (filename: string) => void;
   /** A tag in it was pressed. */
   onFindTag: (tag: string) => void;
+  /** What stands under the words while it is open. */
+  children?: JSX.Element;
 }
 
 /**
- * One line of Scrawl: the words alone. What was kept with them and what can be done with them is
- * on the record's own sheet, called up by a tap, a held finger or a stroke to the left.
+ * One line of Scrawl: the words alone. What was kept with them and what can be done with them
+ * comes out right under them, on a tap, a held finger or a stroke to the left.
  */
 export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
   // Where a tap would open a link, a held finger still asks about the record
@@ -108,7 +111,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
           class="entry-opener"
           aria-label={t().scrawl.panel}
           aria-describedby={wordsId()}
-          aria-haspopup="dialog"
+          aria-expanded={props.open ? "true" : "false"}
           onClick={() => props.onOpen()}
         />
         {/* oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
@@ -125,6 +128,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
         >
           <TagText text={props.item.text} noteTitles={props.noteTitles} linksPressed />
         </p>
+        {props.children}
         {/* The line just sent says how to take it back, on itself, for a few seconds */}
         <Show when={props.onTakeBack}>
           <button type="button" class="entry-take-back" onClick={() => props.onTakeBack?.()}>

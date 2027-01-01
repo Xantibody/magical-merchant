@@ -43,7 +43,7 @@
   position: relative;
 }
 
-/* The one its sheet is about. Bold is "this one", as in the list of Notes */
+/* The one what stands under it is about. Bold is "this one", as in the list of Notes */
 .entry--open > .record {
   font-weight: 700;
 }
@@ -62,8 +62,8 @@
   }
 }
 
-/* The keyboard's way to a record's sheet. It paints its ring and nothing else, a step outside the
-   words, and a press goes through it to them */
+/* The keyboard's way into a record. It paints its ring and nothing else, a step outside the words
+   and what stands under them, and a press goes through it to them */
 .entry-opener {
   position: absolute;
   inset: 0 -6px;

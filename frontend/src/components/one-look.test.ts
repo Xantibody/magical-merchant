@@ -95,7 +95,7 @@ describe("one look for one thing", () => {
       "FootMark.tsx",
       "HoldButton.tsx",
       "MarkdownToolbar.tsx",
-      "ScrawlSheet.tsx",
+      "ScrawlActions.tsx",
       "SearchField.tsx",
       "TagEditor.tsx",
       "TextMarks.tsx",

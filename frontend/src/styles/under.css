@@ -1,0 +1,52 @@
+/* What a press on a row brings out right under it (Under.tsx): the marks and words of the foot, on
+   the page itself. It is the row's, so it stands closer to it than to the next one */
+.under {
+  padding-bottom: 6px;
+  animation: mm-rise 180ms var(--app-ease);
+}
+
+/* Pressed too short, a bin says how it works, and what no longer fits goes on below */
+.under-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 22px;
+  margin-top: -4px;
+  font-size: 15px;
+}
+
+/* When it was, a step quieter than what can be done */
+.under-row > .foot-word:first-child {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* About to be pressed, as what is on a sheet is */
+.under-row > .foot-mark:not(.hold-button--danger),
+.under-row > .foot-word:not(:first-child) {
+  color: var(--app-text);
+}
+
+.under > .sheet-line {
+  padding: 0 0 8px;
+}
+
+/* A Note grown from the record: its row as anywhere, and the × that lets the two go, clear of
+   both the title and the column that says what it is */
+.under-grown {
+  position: relative;
+}
+
+.under-grown .record-words {
+  padding-right: 34px;
+}
+
+.under-grown > .sheet-own-remove {
+  --word-h: 43px;
+
+  position: absolute;
+  top: 0;
+  right: 62px;
+  justify-content: center;
+  margin: 0;
+}

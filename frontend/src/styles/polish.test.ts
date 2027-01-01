@@ -108,13 +108,13 @@ describe("where words start", () => {
   it("is the left edge", () => {
     expect(caught(startsElsewhere)).toStrictEqual([
       "./foot-sheet.css .foot-sheet-layer",
-      "./foot-sheet.css .sheet-grown > .sheet-own-remove",
       "./foot.css .foot-apart",
       "./markdown-preview.css .markdown-preview .diff-sign",
       "./markdown-toolbar.css .markdown-toolbar-tool",
 
       "./records.css .row-side",
       "./scrawl.css .scrubber-thumb",
+      "./under.css .under-grown > .sheet-own-remove",
     ]);
   });
 });

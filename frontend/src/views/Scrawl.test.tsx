@@ -3,7 +3,7 @@ import { render, screen, fireEvent, cleanup, within, waitFor } from "@solidjs/te
 import { mockIPC, mockWindows, clearMocks } from "@tauri-apps/api/mocks";
 import { page, userEvent } from "vitest/browser";
 import { useLocation, useNavigate } from "@solidjs/router";
-import { Show } from "solid-js";
+import { flush, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
@@ -170,12 +170,13 @@ async function openScrawl(): Promise<void> {
   await screen.findByText("ベガのラッシュ止まらん");
 }
 
-const sheet = (): HTMLElement | null => screen.queryByRole("dialog", { name: "この記録" });
+/** What stands under the record that was pressed. */
+const under = (): HTMLElement | null => screen.queryByRole("group", { name: "この記録" });
 
-/** Presses the record that reads `text`, which calls up what can be done with it. */
+/** Presses the record that reads `text`, which brings out what can be done with it. */
 function press(text: string): HTMLElement {
   fireEvent.click(screen.getByText(text));
-  return screen.getByRole("dialog", { name: "この記録" });
+  return screen.getByRole("group", { name: "この記録" });
 }
 
 /** Starts choosing several, the record that reads `text` first. */
@@ -523,8 +524,8 @@ describe("Scrawl › Note にする", () => {
     teardownScrawl();
   });
 
-  // The record's sheet is the question already: a stray press on a line only calls that up
-  it("makes the Note from the record's sheet, and opens it", async () => {
+  // What comes out under the record is the question already: a stray press asks no more than that
+  it("makes the Note from under the record, and opens it", async () => {
     let body: unknown;
     HANDLERS.create_draft = (args) => {
       ({ body } = args);
@@ -598,7 +599,7 @@ describe("Scrawl › a link to a Note in a record", () => {
 
     const peek = await screen.findByRole("dialog", { name: "Weekly review" });
     await within(peek).findByText("Read on");
-    expect(sheet()).toBeNull();
+    expect(under()).toBeNull();
 
     fireEvent.click(within(peek).getByRole("button", { name: "開く" }));
 
@@ -607,7 +608,7 @@ describe("Scrawl › a link to a Note in a record", () => {
   });
 });
 
-/** A Note promoted from this morning's run. It is listed on that record's sheet. */
+/** A Note promoted from this morning's run. It is listed under that record once it is pressed. */
 const PROMOTED = {
   kind: "note",
   path: "/data/notes/20260903_091200.md",
@@ -639,7 +640,7 @@ describe("Scrawl › Note との関係の解除", () => {
     // Nothing offers an undo of an unlink that did not happen
     expect(shell.toast()?.undo).toBeUndefined();
     expect(
-      within(sheet() as HTMLElement).getByRole("button", { name: "Weekly review Note" }),
+      within(under() as HTMLElement).getByRole("button", { name: "Weekly review Note" }),
     ).toBeDefined();
   });
 
@@ -693,45 +694,77 @@ describe("Scrawl › 記録を開く", () => {
     teardownScrawl();
   });
 
-  // The row stays as it was; it is bold for as long as its sheet is up
-  it("calls up the record's sheet, and marks the record it is about", async () => {
+  // Right where the press was: called up from the foot, it was a page away from what it was about
+  it("brings out what can be done with it right under it, and nothing over the page", async () => {
     await openScrawl();
 
-    const title = within(press("朝ラン 5km")).getByRole("heading");
+    const line = press("朝ラン 5km");
 
-    expect(title.textContent).toBe("朝ラン 5km #運動");
-    expect(
-      [...document.querySelectorAll(".entry--open")].map((one) => one.textContent),
-    ).toStrictEqual(["朝ラン 5km #運動"]);
+    expect(screen.getByText("朝ラン 5km").nextElementSibling).toBe(line);
+    expect(document.querySelectorAll(".entry--open")).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  // The sheet is drawn far from the record: the keys go to it, and come back when it is done
-  it("takes the keys onto the sheet, and gives them back to the record", async () => {
+  it("goes away on a second press, on another record, and on the page itself", async () => {
+    await openScrawl();
+    press("朝ラン 5km");
+
+    fireEvent.click(screen.getByText("朝ラン 5km"));
+    expect(under()).toBeNull();
+
+    press("朝ラン 5km");
+    const other = press("ベガのラッシュ止まらん");
+    expect(entryOf("ベガのラッシュ止まらん")?.contains(other)).toBe(true);
+    expect(entryOf("朝ラン 5km")?.querySelector(".under")).toBeNull();
+
+    fireEvent.click(document.querySelector(".scrawl-scroll") as Element);
+    expect(under()).toBeNull();
+  });
+
+  // It is the next thing on the page, so Tab goes to it and Esc back to the record
+  it("is next on the keyboard's way, and gives the keys back to the record", async () => {
     await openScrawl();
     const opener = entryOf("朝ラン 5km")?.querySelector<HTMLElement>(".entry-opener");
     await userEvent.tab();
     opener?.focus();
 
     await userEvent.keyboard("{Enter}");
-    await waitFor(() => expect(sheet()?.contains(document.activeElement)).toBe(true));
+    expect(opener?.getAttribute("aria-expanded")).toBe("true");
+    await userEvent.tab();
+    expect(under()?.contains(document.activeElement)).toBe(true);
 
     shell.closeSheet();
-    await waitFor(() => expect(sheet()).toBeNull());
+    await waitFor(() => expect(under()).toBeNull());
     expect(document.activeElement).toBe(opener);
   });
 
-  // The record it is about is held as it was read. Its place in the day may be its neighbour's by now
-  it("keeps to the record that was pressed when the day is read again under it", async () => {
-    const write = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  // Its place in the day may be its neighbour's by now
+  it("stays with the record that was pressed when a line lands before it", async () => {
     await openScrawl();
-    const copy = within(press("ベガのラッシュ止まらん")).getByRole("button", { name: "コピー" });
-    days[TODAY] = ["- [08:15:00] 朝ラン 5km #運動", "- [09:00:00] 割り込んだ記録"];
+    press("ベガのラッシュ止まらん");
+    days[TODAY]?.splice(1, 0, "- [09:00:00] 割り込んだ記録");
     shell.refreshData();
     await screen.findByText("割り込んだ記録");
 
-    fireEvent.click(copy);
+    expect(entryOf("ベガのラッシュ止まらん")?.contains(under())).toBe(true);
+    await holdDown(within(under() as HTMLElement).getByRole("button", { name: /^削除 \(/u }));
 
-    await waitFor(() => expect(write).toHaveBeenCalledWith("ベガのラッシュ止まらん #SF6"));
+    await waitFor(() => expect(shell.toast()?.message).toBe("1件のエントリを削除しました"));
+    expect(days[TODAY]).toStrictEqual([
+      "- [08:15:00] 朝ラン 5km #運動",
+      "- [09:00:00] 割り込んだ記録",
+    ]);
+  });
+
+  it("goes with a record that was deleted elsewhere", async () => {
+    await openScrawl();
+    press("ベガのラッシュ止まらん");
+    days[TODAY] = ["- [08:15:00] 朝ラン 5km #運動"];
+
+    shell.refreshData();
+
+    await waitFor(() => expect(under()).toBeNull());
+    await waitFor(() => expect(shell.sheet()).toBeNull());
   });
 
   it("copies the record's text as written", async () => {
@@ -753,6 +786,59 @@ describe("Scrawl › 記録を開く", () => {
     await waitFor(() => expect(shell.toast()?.message).toBe("1件のエントリを削除しました"));
     expect(days[TODAY]).toStrictEqual(["- [21:34:00] ベガのラッシュ止まらん #SF6"]);
     expect(screen.queryByText("朝ラン 5km")).toBeNull();
+  });
+});
+
+/** A day long enough to scroll, drawn as the app draws it: what each row's place on the screen is. */
+async function openLongDay(): Promise<HTMLElement> {
+  await import("../index.css");
+  days[PAST_DAY] = Array.from({ length: 60 }, (_, at) => `- [11:00:00] 行 ${at}`);
+  await openScrawl();
+  const column = document.querySelector<HTMLElement>(".scrawl") as HTMLElement;
+  column.style.height = "600px";
+  const list = column.querySelector<HTMLElement>(".scrawl-scroll") as HTMLElement;
+  list.scrollTop = 900;
+  return list;
+}
+
+/** The records that can be seen whole, from the top. */
+function seen(list: HTMLElement): HTMLElement[] {
+  const { top, bottom } = list.getBoundingClientRect();
+  return [...list.querySelectorAll<HTMLElement>(".entry-text")].filter((row) => {
+    const box = row.getBoundingClientRect();
+    return box.top >= top && box.bottom <= bottom;
+  });
+}
+
+describe("Scrawl › 開いた記録の場所", () => {
+  beforeEach(setupScrawl);
+  afterEach(teardownScrawl);
+
+  // What folds over it is a line high, and the row would slip out from under the finger
+  it("leaves the pressed record where it is on the screen", async () => {
+    const rows = seen(await openLongDay());
+    const [above, below] = [rows[1] as HTMLElement, rows[4] as HTMLElement];
+    fireEvent.click(above);
+    flush();
+    const { top } = below.getBoundingClientRect();
+
+    fireEvent.click(below);
+    flush();
+
+    expect(under()).not.toBeNull();
+    expect(below.getBoundingClientRect().top).toBeCloseTo(top, 0);
+  });
+
+  it("brings the line into sight under the last record on the screen", async () => {
+    const list = await openLongDay();
+
+    fireEvent.click(seen(list).at(-1) as HTMLElement);
+
+    await waitFor(() =>
+      expect(under()?.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        list.getBoundingClientRect().bottom + 1,
+      ),
+    );
   });
 });
 
@@ -805,7 +891,7 @@ describe("Scrawl › 選択の入り口", () => {
     // Drawn as a bin, and how many it would take
     expect(screen.getByRole("toolbar", { name: "まとめて削除" }).textContent).toBe("1件");
     // Once in, the foot takes over. The same role is not shown in two places
-    expect(sheet()).toBeNull();
+    expect(under()).toBeNull();
   });
 
   it("says what to do while nothing is chosen", async () => {

@@ -284,26 +284,6 @@ button.sheet-word {
   gap: 2px;
 }
 
-/* A Note grown from the record: its row as anywhere, and the × that lets the two go, clear of
-   both the title and the column that says what it is */
-.sheet-grown {
-  position: relative;
-}
-
-.sheet-grown .record-words {
-  padding-right: 34px;
-}
-
-.sheet-grown > .sheet-own-remove {
-  --word-h: 43px;
-
-  position: absolute;
-  top: 0;
-  right: 62px;
-  justify-content: center;
-  margin: 0;
-}
-
 /* A small mark in a finger's box. The box takes the gap before the next word as well */
 .sheet-own-remove {
   display: inline-flex;

@@ -6,7 +6,7 @@ import { byEffect } from "../lib/pick";
 import type { PickRow } from "../lib/pick";
 
 /** A word on the row at the foot, or a mark where a picture says it (`PickRow.icon`). */
-function Action(props: { row: PickRow }): JSX.Element {
+export function FootAction(props: { row: PickRow }): JSX.Element {
   const word = (): JSX.Element => (
     <button
       type="button"
@@ -75,7 +75,7 @@ export default function FootActions(props: { rows: PickRow[] }): JSX.Element {
           <>
             <FootSplit />
             <For each={part()} keyed={(row) => row.id}>
-              {(row) => <Action row={row()} />}
+              {(row) => <FootAction row={row()} />}
             </For>
           </>
         )}
@@ -83,7 +83,7 @@ export default function FootActions(props: { rows: PickRow[] }): JSX.Element {
       <Show when={props.rows.find((row) => row.apart)}>
         {(row) => (
           <span class="foot-apart">
-            <Action row={row()} />
+            <FootAction row={row()} />
           </span>
         )}
       </Show>

@@ -63,8 +63,9 @@ interface Kept {
 }
 
 /**
- * What the foot can be asked (`components/FootSheet.tsx`), one at a time. The first seven are the
- * app's (AppLayout); the rest belong to one screen, and its view draws them.
+ * What is called up, one at a time, on the sheet at the foot (`components/FootSheet.tsx`) or right
+ * under the row that was pressed (`components/Under.tsx`). The first seven are the app's
+ * (AppLayout); the rest belong to one screen, and its view draws them.
  */
 type SheetName =
   | "places"

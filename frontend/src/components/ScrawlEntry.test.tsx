@@ -9,7 +9,7 @@ const PLAN = "20260813_083000.md";
 
 interface Given {
   text?: string;
-  /** Its sheet is up. */
+  /** It was pressed, and what can be done with it stands under it. */
   open?: boolean;
   onTakeBack?: () => void;
 }
@@ -52,15 +52,14 @@ describe("ScrawlEntry", () => {
   });
   afterEach(cleanup);
 
-  // What is kept with a record is kept to be asked for: on the page there are the words alone,
-  // pressed or not
-  it.each([false, true])("draws nothing but the words, its sheet up: %s", (open) => {
-    const { container } = renderEntry({ open });
+  // What is kept with a record is kept to be asked for: on the page there are the words alone
+  it("draws nothing but the words", () => {
+    const { container } = renderEntry();
 
     expect(container.textContent).toBe("walk");
   });
 
-  it("is bold while its sheet is up, as what is open is in a list", () => {
+  it("is bold while it is open, as what is open is in a list", () => {
     renderEntry({ open: true });
 
     expect(getComputedStyle(screen.getByText("walk")).fontWeight).toBe("700");
