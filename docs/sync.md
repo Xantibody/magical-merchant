@@ -299,7 +299,7 @@ restore point.
 
 While the bucket cannot be reached nothing is marked: what you wrote is on the
 device and goes out later. When something needs you, the word at the foot gets
-a red mark, and the list it opens says in words what it is. In the code these
+a red mark, and the column it opens says in words what it is. In the code these
 are the kinds of a `SyncError`:
 
 | Kind                    | What it means                                                                                                              |

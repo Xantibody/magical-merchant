@@ -10,20 +10,23 @@ description: UI component patterns, design tokens, layout and mobile conventions
 All colors go through the `--app-*` tokens in `styles/base.css` (built on
 Open Props, with a dark theme via `:root[data-theme="dark"]`):
 
-- Surfaces: `--app-surface` (the page, and every sheet over it), `--app-surface-2`
-  (code). Nothing else has a ground of its own
+- Surfaces: `--app-surface` (the page), `--app-surface-2` (code), `--app-side`
+  (the column at the left) and `--app-side-here` (the row in it that you are on, or
+  that Enter opens), `--app-board` (whatever is called up over the page) and
+  `--app-board-here` (the row on it under the pointer or the keys). Nothing else
+  has a ground of its own
 - Text: `--app-text`, `--app-text-muted` (prose that accompanies, dates),
   `--app-text-faint` (labels, keys). Two helper steps, no third
-- Lines, never words: `--app-rule` (between two things read apart: the page and
-  the sheet, the list and the page, one day and the next), `--app-hairline`
+- Lines, never words: `--app-rule` (between two things read apart: the parts of a
+  sheet, one day and the next), `--app-hairline`
   (inside one thing: a table's cells), `--app-border` (in the prose: a quote's
   bar, a check box)
 - Accent: `--app-accent` (a mark: a bar, a filled check), `--app-accent-soft`
   (a highlight), `--app-focus` (the keyboard focus ring, below). No fill carries
   words: there is no filled button, and bold says which
-- Elevation: `--shadow-pop` is the only shadow, worn by what a hand moves (the
-  page under a finger, the scrubber's thumb) and by the one-line window. A sheet
-  is parted by a line, a toast by its dark ground
+- Elevation: `--shadow-pop` is the only shadow, and its ring is the only edge: worn
+  by the board, by what a hand moves (the page under a finger, the scrubber's
+  thumb) and by the one-line window. A toast is parted by its dark ground
 - Status: `--app-ok`, `--app-danger` (words and marks), `--app-undo`, toast pair
 
 A token nothing reads fails `styles/tokens.test.ts`: take it out with its last use.
@@ -61,25 +64,50 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
      `SideColumn`); screens draw that, not the parts
 - The app's own CSS stays plain: no utility class outside `components/ui/`
 - **A mark only for what everybody knows as one** (×, a glass, ＋, a gear, a
-  pencil, a copy, a check, a bin, ‹, …): `MARKS` in `lib/icons.ts`, Phosphor
-  regular. A mark stands on the row at the foot with others of its kind
-  (`FootMark`, 22px), never in a column and never beside its own word; its name is
-  its `aria-label`. Anything a picture cannot say is a word. The other icons
+  pencil, a copy, a check, a tag, a bin, ‹, …): `MARKS` in `lib/icons.ts`, Phosphor
+  regular. A mark stands on the row at the foot, or on the line under a record or a
+  title, with others of its kind (`FootMark`, 22px), never in a column and never
+  beside its own word; its name is its `aria-label`. Only the ‹ has a word, where you
+  are, the glass a field, and the caret the word that brings a board. Anything a
+  picture cannot say is a word. The other icons
   (`ICONS`) are the notation on the writing bar and the small ones in a line: × and
   ＋ on a note's tags
-- **Whatever is called up is one sheet** (`components/FootSheet.tsx`), and what
+- **What it is for decides where it comes out.** What leads from one thing to
+  another is the column at the left (`components/SideColumn.tsx`), and a screen
+  only hands it its files: `shell.setList(() => ({ rows, make }))`, a `SideRow` each
+  (`lib/side-list.ts`). What is done with a thing: one line under what was pressed,
+  in the page (`components/Under.tsx`, its marks and words with `FootActions`; a
+  `PickRow` with `choices` and `open` does it by itself). What is read or chosen
+  apart from the page: a sheet. What a screen is in the middle of (writing,
+  comparing, choosing) has a level, `shell.setLevel(back)`
+- **What is called up is one sheet** (`components/FootSheet.tsx`), and what
   is on it is one of these: a row to press (`PickRows`, a `PickRow` each:
-  `aside` after its word, `on`, `here`, `tone`, `hold`), words side by side to
+  `aside` at the right, `on`, `here`, `tone`, `hold`), words side by side to
   choose from (`Choices`), a plain sentence (`<p class="sheet-line">`), a field
-  (`SheetField`). What goes on from there stands after the × (`words`). Give it a
+  (`SheetField`). What goes on from there stands on its last line (`words`), after
+  the × a phone has. Where it stands is its own affair: a wide window has it beside
+  what was pressed (`lib/called-from.ts`), a phone from the foot. Give it a
   name in `shell.tsx`'s `SheetName`, call it with `shell.openSheet(name)`; the
   shell holds the one that is up, its Escape and its veil, so a sheet never closes
-  itself
-- **What can be done with one thing is on that thing's sheet**
+  itself. What comes out under a row has a name there too, so there is one at a time
+- **Whatever lies over the page wears `.board`** (`styles/foot-sheet.css`), the
+  Dropdown Menu of Solid UI in this app's tokens, and stands where the hand is: a
+  list for a field goes in a `.over-field` inside the field's `.under-board`, one
+  under a word of the search in a `.side-narrow-board` inside that word's, one in
+  the body at the word (`lineRoom` and `keepIn` in `lib/line-room.ts` keep it in
+  sight). Its rows are `FieldRows` in all of them. It never takes the focus from
+  what is typed in
+- **Esc is one step back** and the shell's (`peel` in `AppLayout.tsx`, over
+  `lib/top-layer.ts`). What needs an Escape of its own calls `preventDefault` on
+  it, and `stopPropagation` too from inside the editor, or the page goes a step
+  back on the same press
+- **What can be done with a record or a note is on the line under it**
+  (`ScrawlActions`, `NoteActions`), and with a template or a glyph on its sheet
   (`components/ThingSheet.tsx`: title, `facts`, `rows`). A new action is one
-  `PickRow` there: say what it does to the thing (`does`: "keeps", "turns" into
-  another, "changes") and the line between the parts follows; give it an `icon`
-  only when it is in `MARKS`, and it moves to the foot by itself
+  `PickRow` (`lib/note-rows.ts` for a note), there only while pressing it would do
+  something; give it an `icon` only when it is in `MARKS`, and it stands with the
+  marks by itself. On a sheet, say what it does to the thing (`does`: "keeps",
+  "turns" into another, "changes") and the line between the parts follows
 - A second look for something that has one fails `one-look.test.ts` by name: a
   button in a class of its own, a `<dialog>`, a listbox, another icon. Add to
   its lists only what no row can be. A better component takes the place of the old
@@ -109,40 +137,44 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
 
 ## Layout rules
 
-1. **What is open is the page and one word at the foot.** No bar, no box round a
-   pane, no shadow, no second surface colour. Everything else is a row on the
-   sheet that is about its subject: the places, the note's own, the keys
-   (`lib/key-rows.ts`). A new action gets a row there, not a button on the page
+1. **What is open is the page and one word at the foot.** No bar, no line, no box
+   round a pane, no shadow on it. The way to everything else is the column that word
+   calls, and what can be done comes out under what it is done to, when that is
+   pressed. A new action gets a place there, not a button on the page at rest
 2. **Every word starts at the left edge** (`--gutter`), on both widths. What
    belongs to a word (its key, its date, what it is set to) follows it a step
-   quieter; nothing is put in the middle. The one column at the right is
-   `.row-side`, 48px wide and read from its own left: which of Note and Codex a
-   row is where they are mixed, and that a switch is on. A screen whose words are
+   quieter, and on a board stands at its right; nothing is put in the middle. The
+   one column at the right of a page is `.row-side`, 48px wide and read from its own
+   left: which of Note and Codex a row is where they are mixed, and that a switch is
+   on. A row's own ground stands 8px out past its words. A screen whose words are
    not a column of text says why in `styles/polish.test.ts`
-3. **Bold is "this one"**: the place you are on, the choice that holds, the open
-   note in its list. Nothing else is bold but a title and the word at the foot
+3. **"This one" is bold** on a sheet and in the page (the choice that holds, the
+   row whose sheet is up), and in the column a ground of its own. Nothing else is
+   bold but a title and the word at the foot
 4. The page is `--page-w` (640px) in the middle of a wide window and all of a
-   phone; a sheet is `--list-w` on a wide window, the whole width for a search
-   or a note raised over another
+   phone; a board is as wide as its rows, from `--sheet-w` to 400px, and as wide as
+   a page for a note raised over another; the column is 240px of a wide window, and
+   318px of a phone. Rows are 32px on a wide window, 44px or more on a phone
 5. One way to each thing. A place is changed in one spot, a record is made from
    ＋, and there is one search: before adding a control, find the one that
    already does the job. A row opens what it names, and a tag pressed looks for
    what else carries it (`lib/tag-press.ts`), wherever either is
-6. A control keeps its place from one screen to the next (`styles/layout.test.ts`):
-   the × stands where the word that called the sheet stood
+6. A control keeps its place from one screen to the next (`styles/layout.test.ts`),
+   and what is always there is never moved by what was used last
+7. The page does not move for what stands over it, and nothing wears the focus
+   ring before a key is pressed
 
 ## Mobile (max-width: 767px)
 
 - **What is on the screen is what was written.** The bright text is the
   writer's own; a tool, a date, a count or a state is not drawn until it is
-  called. Keep the information and take it off the page: it is on the thing's own
-  sheet, or behind the word at the foot. What goes well is never announced; what
+  called. Keep the information and take it off the page: it is under the thing when
+  that is pressed, or behind the word at the foot. What goes well is never announced; what
   failed is
 - No header: the page runs to the top edge, and everything pressed is at the
   foot — one word at the lower left (`components/FootLine.tsx`), and the few
   things the screen is for right after it (`styles/foot.css`)
-- One pane at a time; a level's way back is a ‹ where that word stood (a stroke
-  to the right and Android's back do the same); hit targets ≥ 44px
+- Hit targets ≥ 44px
 - A control drawn smaller than that keeps its look and takes the rest as a box
   that paints nothing: add it to the list in `layout.css`, and keep its
   neighbours far enough apart that the boxes meet (`styles/hit-area.test.ts`)

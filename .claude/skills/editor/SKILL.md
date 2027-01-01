@@ -44,10 +44,18 @@ path — `Workspace` itself is lazy, prefetched during idle time from
 | Custom   | tab-keymap-plugin                                               | Tab / Shift-Tab never leave the editor; in code blocks they indent                         |
 | Custom   | table-target-plugin                                             | marks the row and column the table's sheet would act on, while it is up                    |
 | Custom   | note-link-plugin                                                | `[[id]]` drawn as its title; says what a `[[` being typed could be                         |
+| Custom   | line-rows-plugin                                                | the rows at the line being typed, and their keys; `[[` and `slash-rows` say which          |
+| Custom   | text-marks-plugin                                               | bold, italics, strikethrough and code beside the selected words                            |
+| Custom   | code-fence-plugin                                               | ` ``` ` opens a block also in a list and after Shift+Enter; one on the last line closes it |
+| Custom   | markdown-paste-plugin                                           | Markdown another app wrapped in empty HTML is read as Markdown                             |
+| Custom   | cjk-emphasis-plugin                                             | marks that touch Japanese brackets, by the viewer's own rule (`cjk-emphasis.ts`)           |
+| Custom   | link-input-rule                                                 | `[words](address)` typed becomes a link                                                    |
 | Custom   | hr-selection-plugin                                             | after the `---` rule the cursor lands below the rule, not on it                            |
 
-**Rejected** (do not re-propose): block/tooltip/slash (visible chrome),
-code-block component (CodeMirror ~150KB), indent/upload/image-\*/table-block
+**Rejected** (do not re-propose): Milkdown's block/tooltip/slash plugins (a
+handle beside every block, and a floating box with a look of its own: what they
+do is `line-rows-plugin` and `text-marks-plugin` here), code-block component
+(CodeMirror ~150KB), indent/upload/image-\*/table-block
 (component — not the `gfm` preset)/list-item-block (no need), gfm's
 `columnResizingPlugin` (column widths are not Markdown).
 
@@ -65,13 +73,25 @@ code-block component (CodeMirror ~150KB), indent/upload/image-\*/table-block
 - Milkdown reports typing 200 ms late. Whatever reads the body as the person leaves
   it goes through `session.settleEdit`, which has the editor report first
 - `MarkdownToolbar` (lazy, only while an editor exists) is the format bar, for
-  hard-to-type syntax: over the keyboard on a phone, on the foot's row in a wide
-  window. List buttons are toggles (`lib/list-commands.ts`): the `- ` / `1. `
-  input rules do not fire reliably through a mobile IME
+  what is hard to type with a finger: over the keyboard on a phone, and nowhere
+  else. A computer has the `/`, and at the foot only the mark of the table the
+  cursor is in (`TableMark`). List buttons are toggles (`lib/list-commands.ts`):
+  the `- ` / `1. ` input rules do not fire reliably through a mobile IME
+- A piece of the page that shows what the editor's state is reads it through
+  `followState` (`lib/follow-state.ts`)
 - Nothing the editor offers has a look of its own: a table's rows and columns
-  are a sheet (`TableSheet`), and what a `[[` could be is the rows a `#tag`
-  lists on Scrawl (`FieldRows`), hung at the line being typed (`.line-rows`,
-  `lib/line-room.ts`)
+  are a sheet (`TableSheet`), and what a `[[`, or a `/` at the start of a line,
+  could be is the rows a `#tag` lists on Scrawl (`FieldRows`), hung at the line
+  being typed (`.line-rows`, `lib/line-room.ts`). What selected words can be made
+  (`TextMarks`) stands in the same band under them where a pointer is, and first
+  on the bar on a phone. A new shape for a line is a row in `lib/slash-rows.ts`
+  and a name in both languages (`shapes` in `lib/i18n.ts`, with how it is typed);
+  `slashOffer` (`lib/slash.ts`) finds it by either and numbers it
+- Whatever takes an Escape in the editor stops it (`stopPropagation`): the page's
+  own leaves the writing screen
+- The viewer (markdown-it) and the editor (remark) read the same file, so a
+  Markdown rule of ours is one function both call. What only one of them reads is
+  drawn raw in the other, and the editor saves it escaped
 - Key handling order: every `$prose` plugin runs before Milkdown's own keymap,
   so a `$prose` keymap pre-empts a preset key; a `$shortcut` with `priority: 0`
   runs after every preset key and is the place for fallbacks
