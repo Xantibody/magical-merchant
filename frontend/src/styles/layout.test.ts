@@ -420,6 +420,99 @@ describe("the window over another app", () => {
   });
 });
 
+describe("the board under a word that narrows a search", () => {
+  const ROWS = ["すべて", "Scrawl", "Note", "Codex"]
+    .map((word) => `<button class="pick-row">${word}</button>`)
+    .join("");
+
+  /** The column with the board of its `last` word out, or of its first. */
+  function mountColumn(words: string[], last: boolean): DOMRect {
+    const out = last ? words.length - 1 : 0;
+    const line = words
+      .map(
+        (word, i) => `
+        <div class="under-board">
+          <button class="sheet-word"><span>${word}</span><span class="icon" style="width: 12px"></span></button>
+          ${i === out ? `<div class="side-narrow-board board"><div class="field-rows">${ROWS}</div></div>` : ""}
+        </div>`,
+      )
+      .join("");
+    document.body.innerHTML = `
+      <nav class="side-column flex flex-col" style="width: var(--sidebar-width); transition: none">
+        <div class="p-2">
+          <div><div class="side-narrow-veil"></div><div class="side-narrow">${line}</div></div>
+        </div>
+        <div>${`<button class="pick-row list-row">一つ目</button>`.repeat(6)}</div>
+      </nav>`;
+    return element(".side-narrow-board").getBoundingClientRect();
+  }
+
+  beforeAll(async () => {
+    await import("../index.css");
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  afterAll(() => page.viewport(1280, 800));
+
+  it("begins at the word's own edge, right under it", () => {
+    const board = mountColumn(["種類", "期間", "タグ"], false);
+    const word = element(".sheet-word > span").getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element(".side-narrow-board .pick-row"));
+
+    expect(range.getBoundingClientRect().left).toBeCloseTo(word.left, 0);
+    expect(board.top).toBeGreaterThan(word.bottom);
+    expect(board.top - word.bottom).toBeLessThan(20);
+  });
+
+  // The rows under it open a note, and a press meant to put the board away is not one
+  it("keeps a press beside it from the list under it", () => {
+    const board = mountColumn(["種類", "期間", "タグ"], false);
+    const veil = element(".side-narrow-veil");
+
+    expect(veil.contains(document.elementFromPoint(board.right + 10, board.top + 40))).toBe(true);
+    expect(veil.contains(document.elementFromPoint(board.left + 40, board.top + 20))).toBe(false);
+    // Another word is one press away
+    const next = element(".under-board + .under-board").getBoundingClientRect();
+    expect(
+      element(".under-board + .under-board").contains(
+        document.elementFromPoint(next.left + 4, next.top + 8),
+      ),
+    ).toBe(true);
+  });
+
+  it("stays inside a phone's window under the last word", async () => {
+    await page.viewport(390, 844);
+
+    const board = mountColumn(["Scrawl", "This month", "#design"], true);
+
+    expect(board.right).toBeLessThanOrEqual(390);
+  });
+
+  // Only the tags can be that many, and the board says them all
+  it.each([
+    [1280, 240],
+    [390, 318],
+  ])("keeps them on one line in a window of %ipx", async (window, width) => {
+    await page.viewport(window, 844);
+    mountColumn(["Scrawl", "This month", "#design #perf #CognitiveBias"], true);
+
+    const line = element(".side-narrow").getBoundingClientRect();
+    const last = element(".under-board:last-child > .sheet-word").getBoundingClientRect();
+
+    expect(element(".side-column").getBoundingClientRect().width).toBe(width);
+    expect(last.right).toBeLessThanOrEqual(line.right + 1);
+    expect(last.height).toBeLessThanOrEqual(44);
+    expect(last.top).toBeCloseTo(
+      element(".under-board > .sheet-word").getBoundingClientRect().top,
+      0,
+    );
+  });
+});
+
 describe("what floats over the app", () => {
   beforeAll(async () => {
     await import("../index.css");

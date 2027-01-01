@@ -1,4 +1,5 @@
 import arrowBendUpLeft from "@phosphor-icons/core/assets/regular/arrow-bend-up-left.svg?raw";
+import caretDown from "@phosphor-icons/core/assets/regular/caret-down.svg?raw";
 import caretLeft from "@phosphor-icons/core/assets/regular/caret-left.svg?raw";
 import check from "@phosphor-icons/core/assets/regular/check.svg?raw";
 import checkCircle from "@phosphor-icons/core/assets/regular/check-circle.svg?raw";
@@ -14,11 +15,13 @@ import treeStructure from "@phosphor-icons/core/assets/regular/tree-structure.sv
 import x from "@phosphor-icons/core/assets/regular/x.svg?raw";
 
 /**
- * The marks at the foot, on every sheet and under what was pressed. They come with the app: a
- * sheet that rose with its marks still on their way would fill in after it.
+ * The marks at the foot, on every sheet and under what was pressed, and the one after a word that
+ * brings a board. They come with the app: a sheet that rose with its marks still on their way would
+ * fill in after it.
  */
 const MARKS = {
   "arrow-bend-up-left": arrowBendUpLeft,
+  "caret-down": caretDown,
   "caret-left": caretLeft,
   check,
   "check-circle": checkCircle,
@@ -36,7 +39,6 @@ const MARKS = {
 
 const ICONS = {
   table: () => import("@phosphor-icons/core/assets/regular/table.svg?raw"),
-  "caret-down": () => import("@phosphor-icons/core/assets/regular/caret-down.svg?raw"),
   "arrow-line-down": () => import("@phosphor-icons/core/assets/regular/arrow-line-down.svg?raw"),
   "list-bullets": () => import("@phosphor-icons/core/assets/regular/list-bullets.svg?raw"),
   "list-numbers": () => import("@phosphor-icons/core/assets/regular/list-numbers.svg?raw"),

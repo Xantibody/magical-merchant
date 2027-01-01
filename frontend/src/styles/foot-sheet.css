@@ -267,7 +267,8 @@
 }
 
 /* The place you are on. Bold is "this one" wherever something is chosen, and nothing else is */
-.pick-row[aria-current="page"] {
+.pick-row[aria-current="page"],
+.pick-row[aria-checked="true"] {
   font-weight: 700;
 }
 

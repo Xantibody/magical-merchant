@@ -51,16 +51,66 @@
   display: none;
 }
 
-/* The words a search is narrowed by, as they stand on a sheet, at the size of the rows here */
-.side-choices {
+/* What a search is narrowed by: a word each on one line under the field, and what it can be set to
+   on a board that hangs from it, the words on both starting at one edge */
+.side-narrow {
   --word-h: 32px;
 
+  display: flex;
+  gap: 18px;
+  margin-bottom: 8px;
   padding: 0 8px;
   font-size: 13px;
 }
 
-.side-choices > :last-child {
-  margin-bottom: 8px;
+/* Everything beside the board puts it away. The words stand over it: another is one press away */
+.side-narrow-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+.side-narrow > .under-board {
+  z-index: 1;
+  flex: none;
+}
+
+/* Only the tags can be more than there is room for, and the board says them all */
+.side-narrow > .under-board:last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.side-narrow .sheet-word {
+  gap: 4px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+/* What it is set to, as the chosen row on its board says it */
+.side-narrow .sheet-word:not(.sheet-word--ask) {
+  font-weight: 700;
+}
+
+.side-narrow .sheet-word > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.side-narrow .sheet-word > .icon {
+  flex: none;
+  color: var(--app-text-faint);
+}
+
+.side-narrow-board {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: -12px;
+  box-sizing: border-box;
+  min-width: 150px;
+  max-width: 220px;
+  max-height: 60dvh;
+  overflow-y: auto;
 }
 
 .side-words {
@@ -122,9 +172,14 @@
     background: color-mix(in oklab, var(--app-surface) 64%, transparent);
   }
 
-  .side-choices {
+  .side-narrow {
     --word-h: 44px;
 
     font-size: 15px;
+  }
+
+  /* The last word begins past the middle of the window */
+  .side-narrow-board {
+    max-width: calc(100vw - 216px);
   }
 }

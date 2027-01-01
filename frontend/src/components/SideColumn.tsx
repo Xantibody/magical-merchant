@@ -1,9 +1,9 @@
 import { createEffect, createMemo, createSignal, For, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import Choices from "./Choices";
 import FootMark from "./FootMark";
 import FoundRow from "./FoundRow";
 import Icon from "./Icon";
+import SearchNarrow from "./SearchNarrow";
 import { createSheetPress } from "./SheetPress";
 import SideButton from "./SideButton";
 import {
@@ -22,6 +22,7 @@ import { isImeComposing } from "../lib/ime";
 import { toNoteItems } from "../lib/items";
 import type { NoteItem } from "../lib/items";
 import { createWide } from "../lib/media";
+import { createNarrowBoard } from "../lib/narrow-board";
 import { noteTitlesOf } from "../lib/note-link";
 import { noteRoute } from "../lib/note-route";
 import { runAs } from "../lib/pick";
@@ -69,7 +70,7 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
   let rootRef: HTMLElement | undefined;
   let inputRef: HTMLInputElement | undefined;
 
-  /** The field has the caret, or one of the choices under it was just pressed. */
+  /** The field has the caret, or one of the words under it the keys. */
   const [asking, setAsking] = createSignal(false);
   const search = createRecordSearch({
     tag: shell.searchTag,
@@ -81,6 +82,8 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
       }
     },
   });
+
+  const narrow = createNarrowBoard(search.narrowing);
 
   /** The Notes, unless the screen on show has just read them. */
   const read = createAside<NoteItem[]>(() =>
@@ -152,7 +155,7 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
   };
 
   const onKeyDown = (e: KeyboardEvent): void => {
-    if (isImeComposing(e)) {
+    if (isImeComposing(e) || narrow.keys(e)) {
       return;
     }
     const inField = e.target === inputRef;
@@ -233,27 +236,6 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
     </>
   );
 
-  /** What narrows a search: all of it with the caret in an empty field, else what is on. */
-  const choices = (): JSX.Element => (
-    // Its mousedown leaves the caret in the field
-    <div class="side-choices" role="presentation" onMouseDown={(e) => e.preventDefault()}>
-      <Show
-        when={asking() && !search.typing()}
-        fallback={
-          <Show when={search.inEffect().length > 0}>
-            <Choices label={t().search.narrowed} choices={search.inEffect()} />
-          </Show>
-        }
-      >
-        <Choices label={t().search.kind} choices={search.kinds()} />
-        <Choices label={t().search.period} choices={search.periods()} />
-        <Show when={search.tags().length > 0}>
-          <Choices label={t().search.tags} choices={search.tags()} />
-        </Show>
-      </Show>
-    </div>
-  );
-
   return (
     <>
       <Show when={props.asked}>
@@ -279,7 +261,11 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
           onFocusIn={() => setAsking(true)}
           onFocusOut={(e) => {
             const next = e.relatedTarget;
-            setAsking(next instanceof Node && e.currentTarget.contains(next));
+            const stays = next instanceof Node && e.currentTarget.contains(next);
+            setAsking(stays);
+            if (!stays) {
+              narrow.close();
+            }
           }}
         >
           <div class="side-field">
@@ -293,10 +279,15 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
               aria-label={t().search.label}
               placeholder={t().search.label}
               value={search.text()}
-              onInput={(e) => search.type(e.currentTarget.value)}
+              onInput={(e) => {
+                narrow.close();
+                search.type(e.currentTarget.value);
+              }}
             />
           </div>
-          {choices()}
+          <Show when={asking() || search.asked()}>
+            <SearchNarrow words={search.narrowing()} board={narrow} />
+          </Show>
         </SidebarHeader>
 
         <SidebarContent>

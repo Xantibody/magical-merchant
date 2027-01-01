@@ -12,8 +12,8 @@ interface FieldRowsProps {
 
 /**
  * What a word being typed could be (a tag, a `/` command, a template's variable), over the field's
- * own row. The field keeps the focus and the keys: it moves `at` and takes the Enter, and a press
- * here must not take the caret from it.
+ * own row, and what a search can be narrowed to. The field keeps the focus and the keys: it moves
+ * `at` and takes the Enter, and a press here must not take the caret from it.
  */
 export default function FieldRows(props: FieldRowsProps): JSX.Element {
   return (
@@ -24,6 +24,8 @@ export default function FieldRows(props: FieldRowsProps): JSX.Element {
             type="button"
             role="option"
             aria-selected={props.at === i() ? "true" : "false"}
+            aria-checked={row().on === undefined ? undefined : `${row().on === true}`}
+            tabindex={-1}
             class={["pick-row", { "pick-row--under": props.at === i() }]}
             onMouseDown={(e) => {
               e.preventDefault();

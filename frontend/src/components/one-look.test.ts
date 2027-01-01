@@ -94,8 +94,8 @@ describe("one look for one thing", () => {
 
   // Side by side at the foot a picture is read at a glance, and only the ones everyone knows are
   // drawn. In a row, on a page, in a list the app speaks in words. What the selected words can be
-  // made is a letter that looks like it. The rest draws a × beside the thing it takes off, and the
-  // glass a search field is known by
+  // made is a letter that looks like it. The rest draws a × beside the thing it takes off, the
+  // glass a search field is known by, and the caret that says a word brings a board
   it("draws an icon only at the foot, over the keyboard, for selected words, to search and as a ×", () => {
     expect(files(/<Icon\b/u)).toStrictEqual([
       "FootLine.tsx",
@@ -103,6 +103,7 @@ describe("one look for one thing", () => {
       "HoldButton.tsx",
       "MarkdownToolbar.tsx",
       "ScrawlActions.tsx",
+      "SearchNarrow.tsx",
       "SideColumn.tsx",
       "TagEditor.tsx",
       "TextMarks.tsx",

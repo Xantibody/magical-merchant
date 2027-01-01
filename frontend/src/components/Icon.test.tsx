@@ -42,7 +42,7 @@ describe("Icon", () => {
   });
 
   it("reserves the default 24px box when no size is given", () => {
-    const { baseElement } = render(() => <Icon name="caret-down" />);
+    const { baseElement } = render(() => <Icon name="table" />);
     const span = query<HTMLSpanElement>(baseElement, ".icon");
     expect(span.style.width).toBe("24px");
     expect(span.style.height).toBe("24px");

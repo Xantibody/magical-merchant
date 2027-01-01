@@ -60,25 +60,29 @@ async function findRecords(condition: SearchCondition): Promise<SearchHit[]> {
   return newestFirst(answers.flat());
 }
 
+/** One of the words a search is narrowed by, and what it can be set to. */
+export interface Narrowing {
+  id: "kind" | "period" | "tags";
+  label: string;
+  choices: Choice[];
+  /** What it is set to, where it narrows anything: "all" and "any time" do not. */
+  to?: string;
+}
+
 export interface RecordSearch {
   /** What is in the field. */
   text: Accessor<string>;
   type: (text: string) => void;
   /** Whether anything is asked at all. Nothing asked, nothing is found. */
   asked: Accessor<boolean>;
-  /** Whether a word is typed. */
-  typing: Accessor<boolean>;
   /** The word what was found was found by. */
   word: Accessor<string>;
   found: Accessor<SearchHit[]>;
   failed: Accessor<string | undefined>;
   /** Whether what was found answers what is in the field. */
   settled: Accessor<boolean>;
-  kinds: Accessor<Choice[]>;
-  periods: Accessor<Choice[]>;
-  tags: Accessor<Choice[]>;
-  /** The choices that are on: "all" and "any time" narrow nothing. */
-  inEffect: Accessor<Choice[]>;
+  /** What it can be narrowed by. The tags are there once one is in use. */
+  narrowing: Accessor<Narrowing[]>;
   dropLastTag: () => void;
   /** Asks nothing any more. */
   clear: () => void;
@@ -113,10 +117,13 @@ export function createRecordSearch(deps: RecordSearchDeps): RecordSearch {
     period: period(),
   });
   const hits = createSearchHits(() => findRecords(conditionFor(word())));
+  const asked = createMemo(() => hasCondition(conditionFor(text())));
 
+  /** Once read they stay: the one that is on is among them when the keys have left the field. */
+  const wanted = createMemo<boolean>((was) => was === true || deps.offers() || asked());
   const usedTags = createMemo<string[]>(
     async () => {
-      if (!deps.offers()) {
+      if (!wanted()) {
         return [];
       }
       try {
@@ -174,23 +181,42 @@ export function createRecordSearch(deps: RecordSearchDeps): RecordSearch {
     ),
   );
 
+  const narrowing = createMemo(() => {
+    const words: Narrowing[] = [
+      {
+        id: "kind",
+        label: t().search.kind,
+        choices: kinds(),
+        to: kind() === "all" ? undefined : kindLabel(kind()),
+      },
+      {
+        id: "period",
+        label: t().search.period,
+        choices: periods(),
+        to: period() === "any" ? undefined : periodLabel(period()),
+      },
+      {
+        id: "tags",
+        label: t().search.tags,
+        choices: tags(),
+        to:
+          on()
+            .map((tag) => `#${tag}`)
+            .join(" ") || undefined,
+      },
+    ];
+    return words.filter(({ choices }) => choices.length > 0);
+  });
+
   return {
     text,
     type: setText,
-    asked: createMemo(() => hasCondition(conditionFor(text()))),
-    typing: createMemo(() => text().trim() !== ""),
+    asked,
     word: () => searchWord(word()),
     found: hits.found,
     failed: hits.failed,
     settled: () => word() === text() && hits.landed(),
-    kinds,
-    periods,
-    tags,
-    inEffect: createMemo(() =>
-      [...kinds(), ...periods(), ...tags()].filter(
-        ({ id, on: chosen }) => chosen && id !== "all" && id !== "any",
-      ),
-    ),
+    narrowing,
     dropLastTag: () => setOn((own) => own.slice(0, -1)),
     clear: () => {
       setText("");

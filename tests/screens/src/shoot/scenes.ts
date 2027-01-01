@@ -149,7 +149,17 @@ export const scenes: Scene[] = [
     widths: both,
     url: "/notes",
     act: (browser) => press(browser, "k"),
-    ready: ".side-choices button",
+    ready: ".side-narrow .sheet-word",
+  },
+  {
+    name: "search-narrow",
+    widths: both,
+    url: "/notes",
+    act: async (browser) => {
+      await press(browser, "k");
+      await click(browser, ".side-narrow .under-board:first-child .sheet-word");
+    },
+    ready: ".side-narrow-board .pick-row",
   },
   {
     name: "search-word",

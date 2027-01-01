@@ -177,27 +177,10 @@ const NOTE = shell(
 /** The column at the left before anything is asked: the narrowest words stand side by side. */
 const SEARCH = `
   <nav class="side-column" style="width: 318px">
-      <div class="side-choices">
-        <div class="sheet-words">
-          <button class="sheet-word" aria-pressed="true">すべて</button>
-          <button class="sheet-word">Scrawl</button>
-          <button class="sheet-word">Note</button>
-          <button class="sheet-word">Codex</button>
-        </div>
-        <div class="sheet-words">
-          <button class="sheet-word" aria-pressed="true">いつでも</button>
-          <button class="sheet-word">今日</button>
-          <button class="sheet-word">今週</button>
-          <button class="sheet-word">今月</button>
-        </div>
-        <div class="sheet-words">
-          <button class="sheet-word">#ai</button>
-          <button class="sheet-word">#fgc</button>
-          <button class="sheet-word">#perf</button>
-          <button class="sheet-word">#CognitiveBias</button>
-          <button class="sheet-word">#sync</button>
-          <button class="sheet-word">#design</button>
-        </div>
+      <div class="side-narrow">
+        <div class="under-board"><button class="sheet-word sheet-word--ask"><span>種類</span>${icon(12)}</button></div>
+        <div class="under-board"><button class="sheet-word"><span>今日</span>${icon(12)}</button></div>
+        <div class="under-board"><button class="sheet-word"><span>#ai</span>${icon(12)}</button></div>
       </div>
       <div class="p-2"><div class="side-foot">${mark()}${mark()}</div></div>
   </nav>`;

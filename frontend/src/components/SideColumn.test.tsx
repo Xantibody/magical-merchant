@@ -1,6 +1,16 @@
 import { createRoot, createSignal, flush, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { describe, it, expect, afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  onTestFinished,
+  vi,
+} from "vitest";
 import { render, fireEvent, cleanup, screen, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { page, userEvent } from "vitest/browser";
@@ -177,20 +187,37 @@ const listed = (): (string | null)[] =>
     (one) => one.textContent,
   );
 
-/** The choices in sight, the ones that are on in brackets. */
-const choices = (): string[][] =>
-  screen.queryAllByRole("group").map((group) =>
-    within(group)
-      .getAllByRole("button")
-      .map((one) =>
-        one.getAttribute("aria-pressed") === "true"
-          ? `[${String(one.textContent)}]`
-          : String(one.textContent),
-      ),
-  );
+/** The words that narrow a search, as they read: what each is set to, or else what it is. */
+const narrowed = (): (string | null)[] =>
+  screen
+    .queryAllByRole("group", { name: "絞り込み" })
+    .flatMap((group) => within(group).getAllByRole("button"))
+    .map((one) => one.textContent);
 
-const KINDS = ["[すべて]", "Scrawl", "Note", "Codex"];
-const PERIODS = ["[いつでも]", "今日", "今週", "今月"];
+/** What the board that is out offers, the ones that are on in brackets. */
+const offered = (): string[] =>
+  screen
+    .queryAllByRole("option")
+    .map((one) =>
+      one.getAttribute("aria-checked") === "true"
+        ? `[${String(one.textContent)}]`
+        : String(one.textContent),
+    );
+
+/** Presses one of the words once it is there: the tags in use are read first. */
+const narrowTo = async (word: string): Promise<void> => {
+  fireEvent.click(await screen.findByRole("button", { name: new RegExp(`^${word}`, "u") }));
+};
+
+/** And then a choice on the board it brings. */
+const narrow = async (word: string, choice: string): Promise<void> => {
+  await narrowTo(word);
+  fireEvent.mouseDown(screen.getByRole("option", { name: choice }));
+};
+
+/** The row of the board the keys are on. */
+const keysOn = (): string | null | undefined =>
+  screen.queryAllByRole("option").find((one) => one.ariaSelected === "true")?.textContent;
 
 describe("SideColumn", () => {
   beforeAll(async () => {
@@ -370,9 +397,9 @@ describe("SideColumn", () => {
     it("offers what a search can be narrowed to, and asks nothing", async () => {
       const { searches } = renderColumn({ find: [hit("買い物")], rows: [row("一つ目")] });
 
-      await screen.findByRole("button", { name: "#perf" });
+      await narrowTo("タグ");
 
-      expect(choices()).toStrictEqual([KINDS, PERIODS, ["#design", "#perf", "#sync"]]);
+      expect(offered()).toStrictEqual(["#design", "#perf", "#sync"]);
       expect(listed()).toStrictEqual(["一つ目"]);
       expect(searches).toHaveLength(0);
     });
@@ -380,14 +407,44 @@ describe("SideColumn", () => {
     // Called up to choose a Note from, the column says nothing of a search but its field
     it("offers nothing until the caret is in it", async () => {
       const { input } = renderColumn({ rows: [row("一つ目")], props: { searching: false } });
-      expect(choices()).toStrictEqual([]);
+      expect(narrowed()).toStrictEqual([]);
 
       input.focus();
-      await screen.findByRole("button", { name: "#perf" });
-      expect(choices()).toHaveLength(3);
+      await waitFor(() => expect(narrowed()).toStrictEqual(["種類", "期間", "タグ"]));
+      expect(offered()).toStrictEqual([]);
 
       screen.getByRole("button", { name: "一つ目" }).focus();
-      await waitFor(() => expect(choices()).toStrictEqual([]));
+      await waitFor(() => expect(narrowed()).toStrictEqual([]));
+    });
+
+    it("brings what a word can be set to under it, and puts it away again", async () => {
+      renderColumn();
+
+      press("種類");
+      expect(offered()).toStrictEqual(["[すべて]", "Scrawl", "Note", "Codex"]);
+      expect(screen.getByRole("button", { name: "種類" }).ariaExpanded).toBe("true");
+
+      press("期間");
+      expect(offered()).toStrictEqual(["[いつでも]", "今日", "今週", "今月"]);
+
+      press("期間");
+      await waitFor(() => expect(offered()).toStrictEqual([]));
+    });
+
+    it("puts the board away alone when what is beside it is pressed", () => {
+      const { onClose } = renderColumn();
+      press("種類");
+
+      fireEvent.click(document.querySelector(".side-narrow-veil") as Element);
+
+      expect(offered()).toStrictEqual([]);
+      expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("has no word for the tags while there is none in use", async () => {
+      renderColumn({ tags: [] });
+
+      await waitFor(() => expect(narrowed()).toStrictEqual(["種類", "期間"]));
     });
 
     it("offers the six tags used most", async () => {
@@ -398,9 +455,9 @@ describe("SideColumn", () => {
       }));
       renderColumn({ tags: many });
 
-      await screen.findByRole("button", { name: "#t5" });
+      await narrowTo("タグ");
 
-      expect(screen.queryByRole("button", { name: "#t6" })).toBeNull();
+      expect(offered()).toStrictEqual(["#t0", "#t1", "#t2", "#t3", "#t4", "#t5"]);
     });
 
     // A tag pressed on a record or a note asks for what else carries it. It is the first one in
@@ -417,62 +474,61 @@ describe("SideColumn", () => {
       expect(searches.map(({ query, tags }) => ({ query, tags }))).toStrictEqual([
         { query: "", tags: ["Perf"] },
       ]);
-      await waitFor(() =>
-        expect(choices()).toStrictEqual([KINDS, PERIODS, ["[#Perf]", "#design", "#sync"]]),
-      );
+      await waitFor(() => expect(narrowed()).toStrictEqual(["種類", "期間", "#Perf"]));
 
-      press("#Perf");
+      press("タグ #Perf");
+      expect(offered()).toStrictEqual(["[#Perf]", "#design", "#sync"]);
+      fireEvent.mouseDown(screen.getByRole("option", { name: "#Perf" }));
 
       await waitFor(() => expect(listed()).toStrictEqual(["一つ目"]));
-      expect(choices()).toStrictEqual([KINDS, PERIODS, ["#Perf", "#design", "#sync"]]);
+      expect(narrowed()).toStrictEqual(["種類", "期間", "タグ"]);
     });
 
-    // What was typed says what is wanted. The choices come back with an empty field
+    // The words stay where they are, or what was found would jump as the keys go to it
     it("lists what a word finds in place of what the screen has", async () => {
       const { input } = renderColumn({ find: [hit("買い物")], rows: [row("一つ目")] });
+      await waitFor(() => expect(narrowed()).toHaveLength(3));
 
       typed(input, "買");
 
       await waitFor(() => expect(listed()).toStrictEqual(["買い物 Note"]));
-      expect(choices()).toStrictEqual([]);
+      expect(narrowed()).toStrictEqual(["種類", "期間", "タグ"]);
+      screen.getByRole("button", { name: /買い物/u }).focus();
+      flush();
+      expect(narrowed()).toStrictEqual(["種類", "期間", "タグ"]);
 
       typed(input, "");
 
       await waitFor(() => expect(listed()).toStrictEqual(["一つ目"]));
-      expect(choices()[0]).toStrictEqual(KINDS);
     });
 
-    it("lists on a choice alone, and keeps them all in sight", async () => {
+    it("lists on a choice alone, and says each in the place of its word", async () => {
       const { searches } = renderColumn({ find: [hit("買い物")] });
-      await screen.findByRole("button", { name: "#perf" });
 
-      press("今日");
-      press("#perf");
-      fireEvent.click(within(screen.getByRole("group", { name: "種類" })).getByText("Codex"));
+      await narrow("期間", "今日");
+      await narrow("タグ", "#perf");
+      await narrow("種類", "Codex");
 
       await waitFor(() => expect(searches.at(-1)?.filter.kind).toBe("codex"));
       expect(searches.at(-1)?.tags).toStrictEqual(["perf"]);
       expect(searches.at(-1)?.filter.from).toBe(searches.at(-1)?.filter.to);
       await waitFor(() => expect(listed()).toStrictEqual(["買い物 Note"]));
-      expect(choices()).toStrictEqual([
-        ["すべて", "Scrawl", "Note", "[Codex]"],
-        ["いつでも", "[今日]", "今週", "今月"],
-        ["#design", "[#perf]", "#sync"],
-      ]);
+      expect(narrowed()).toStrictEqual(["Codex", "今日", "#perf"]);
+      // One press is one choice: the board goes with it
+      expect(offered()).toStrictEqual([]);
     });
 
-    it("lets a choice go when it is pressed again, or when its line's first word is", async () => {
+    it("lets a choice go when it is pressed again, or when its board's first row is", async () => {
       renderColumn({ rows: [row("一つ目")] });
-      await screen.findByRole("button", { name: "#perf" });
-      fireEvent.click(within(screen.getByRole("group", { name: "種類" })).getByText("Codex"));
-      press("今日");
-      press("#perf");
+      await narrow("種類", "Codex");
+      await narrow("期間", "今日");
+      await narrow("タグ", "#perf");
 
-      press("#perf");
-      press("今日");
-      press("すべて");
+      await narrow("タグ", "#perf");
+      await narrow("期間", "今日");
+      await narrow("種類", "すべて");
 
-      expect(choices().slice(0, 2)).toStrictEqual([KINDS, PERIODS]);
+      expect(narrowed()).toStrictEqual(["種類", "期間", "タグ"]);
       // Nothing is asked any more, so what the screen has is back
       expect(listed()).toStrictEqual(["一つ目"]);
     });
@@ -480,20 +536,32 @@ describe("SideColumn", () => {
     // A word is narrowed further by a choice made before it, and that has to be seen
     it("keeps the choices that narrow a word over what it finds", async () => {
       const { input, searches } = renderColumn({ find: [hit("買い物")] });
-      press("今日");
+      await narrow("期間", "今日");
 
       typed(input, "買");
 
       await waitFor(() => expect(searches.at(-1)?.query).toBe("買"));
       expect(searches.at(-1)?.filter.from).not.toBeNull();
-      expect(choices()).toStrictEqual([["[今日]"]]);
+      expect(narrowed()).toContain("今日");
+    });
+
+    // The tags in use are read while they are wanted, and the one that is on outlives that
+    it("still says the tag that is on once the keys go to what was found", async () => {
+      renderColumn({ find: [hit("買い物")] });
+      await narrow("タグ", "#perf");
+
+      const first = await screen.findByRole("button", { name: /買い物/u });
+      first.focus();
+      flush();
+
+      expect(narrowed()).toStrictEqual(["種類", "期間", "#perf"]);
     });
 
     it("removes the last tag on Backspace in an empty field", async () => {
       const { input, searches } = renderColumn({ find: [hit("買い物")] });
-      await screen.findByRole("button", { name: "#perf" });
-      press("#perf");
-      press("#sync");
+      await narrow("タグ", "#perf");
+      await narrow("タグ", "#sync");
+      expect(narrowed()).toStrictEqual(["種類", "期間", "#perf #sync"]);
 
       fireEvent.keyDown(input, { key: "Backspace" });
 
@@ -625,6 +693,45 @@ describe("SideColumn", () => {
       expect(keyed("a")).toBe(input);
     });
 
+    // The caret stays in the field, as it does under what / brings
+    it("are the board's while one is out", async () => {
+      const { input, searches } = renderColumn({ find: [hit("一つ目")], rows: [row("二つ目")] });
+      press("種類");
+      expect(keysOn()).toBeUndefined();
+
+      expect(keyed("ArrowDown")).toBe(input);
+      keyed("ArrowDown");
+      expect(keysOn()).toBe("Scrawl");
+      keyed("ArrowUp");
+      keyed("ArrowUp");
+      expect(keysOn()).toBe("Codex");
+      keyed("Enter");
+
+      await waitFor(() => expect(searches.at(-1)?.filter.kind).toBe("codex"));
+      expect(offered()).toStrictEqual([]);
+    });
+
+    it("put the board away on Escape, and what is typed puts it away too", () => {
+      const { input } = renderColumn();
+      // Whether an Escape is left for the page to answer (`isPageEscape`)
+      const left: boolean[] = [];
+      const answer = (e: KeyboardEvent): void => {
+        left.push(!e.defaultPrevented);
+      };
+      globalThis.addEventListener("keydown", answer);
+      onTestFinished(() => globalThis.removeEventListener("keydown", answer));
+
+      press("種類");
+      keyed("Escape");
+      expect(offered()).toStrictEqual([]);
+      keyed("Escape");
+      expect(left).toStrictEqual([false, true]);
+
+      press("種類");
+      typed(input, "買");
+      expect(offered()).toStrictEqual([]);
+    });
+
     // The Enter that confirms a conversion is the IME's, and so are the arrows choosing one (#102)
     it.each([{ isComposing: true }, { keyCode: 229 }])("are left to the IME: %o", async (ime) => {
       const { input, onHit } = renderColumn({ find: [hit("一つ目")] });
@@ -691,13 +798,23 @@ describe("SideColumn", () => {
     });
 
     // The keyboard goes, and what was found has its room
-    it("puts the keyboard away once a choice is made", () => {
+    it("puts the keyboard away once a choice is made", async () => {
       const { input } = renderColumn();
       expect(document.activeElement).toBe(input);
 
-      press("今日");
+      await narrow("期間", "今日");
 
       expect(document.activeElement).not.toBe(input);
+    });
+
+    // With the keyboard down the words are still there to be pressed
+    it("narrows further after that", async () => {
+      renderColumn({ find: [hit("買い物")] });
+      await narrow("期間", "今日");
+
+      await narrow("タグ", "#perf");
+
+      await waitFor(() => expect(narrowed()).toStrictEqual(["種類", "今日", "#perf"]));
     });
 
     it("leaves the keyboard down when a tag has asked already", () => {

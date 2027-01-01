@@ -601,15 +601,14 @@ describe("AppLayout › 足元の 1 行", () => {
     await renderApp("/notes");
 
     theShell().findTag("design");
-    const chosen = await screen.findByRole("button", { name: "#design" });
-    expect(chosen.getAttribute("aria-pressed")).toBe("true");
+    await screen.findByRole("button", { name: `${t().search.tags} #design` });
 
     theShell().closeSheet();
     flush();
     press("k", { metaKey: true });
     flush();
     expect(screen.getByRole("searchbox")).not.toBeNull();
-    expect(screen.queryByRole("button", { name: "#design" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /#design/u })).toBeNull();
   });
 
   // Opened from Settings, no screen has read the notes yet, and a link in what was found would be
