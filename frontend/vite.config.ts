@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { defineConfig } from "vite";
 import solid from "@solidjs/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import type { PluginOption } from "vite";
 
 const host = process.env.TAURI_DEV_HOST;
@@ -31,7 +32,8 @@ function browserMock(): PluginOption {
 }
 
 export default defineConfig(async () => ({
-  plugins: [solid(), browserMock()],
+  // Tailwind is for the components copied into src/components/ui/ alone (src/styles/ui.css)
+  plugins: [solid(), tailwindcss(), browserMock()],
 
   clearScreen: false,
   // Two pages: the app, and the one-line window the global key floats over other apps

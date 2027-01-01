@@ -1,0 +1,17 @@
+/* Tailwind, for the components copied from Solid UI into components/ui/ and for nothing else. The
+   app's own classes are in the other files here.
+
+   Its reset stays out: normalize is the app's. And its utilities stand in no layer, or normalize,
+   which is in none either, would win over every one of them */
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" source(none);
+
+@source "../components/ui";
+
+/* What Solid UI calls its colours, as the app has them */
+@theme inline {
+  --color-sidebar: var(--app-side);
+  --color-sidebar-foreground: var(--app-text);
+  --color-sidebar-accent: var(--app-side-here);
+  --color-muted-foreground: var(--app-text-muted);
+}
