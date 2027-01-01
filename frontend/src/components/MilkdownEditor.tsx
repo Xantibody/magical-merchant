@@ -11,6 +11,7 @@ import {
 import { Selection, TextSelection } from "@milkdown/kit/prose/state";
 import {
   commonmark,
+  createCodeBlockInputRule,
   wrapInBulletListInputRule,
   wrapInHeadingInputRule,
 } from "@milkdown/kit/preset/commonmark";
@@ -25,6 +26,12 @@ import { createParser } from "@milkdown/plugin-highlight/shiki";
 import { getHighlighter } from "../lib/highlighter";
 import { withKnownLanguages } from "../lib/highlight-parser";
 import { buildLanguageSuggestions, ensureLanguageDatalist } from "../lib/language-suggestions";
+import {
+  closedFenceEnterPlugin,
+  closeFenceInputRule,
+  openFenceInputRule,
+} from "../lib/code-fence-plugin";
+import { cjkEmphasisPlugins } from "../lib/cjk-emphasis-plugin";
 import { exitCodeBlockPlugin } from "../lib/exit-code-block-plugin";
 import { codeBlockViewPlugin } from "../lib/code-block-view-plugin";
 import { codeBlockActivePlugin } from "../lib/code-block-active-plugin";
@@ -34,20 +41,29 @@ import { imeKeyPlugin } from "../lib/ime-key-plugin";
 import { listKeymapPlugin } from "../lib/list-keymap-plugin";
 import { headingInputRule, headingKeymapPlugin } from "../lib/heading-plugin";
 import { bulletListInputRule } from "../lib/bullet-list-input-rule";
+import { linkInputRule } from "../lib/link-input-rule";
 import { inputRuleUndoPlugin } from "../lib/input-rule-undo-plugin";
 import { tabKeymapPlugin } from "../lib/tab-keymap-plugin";
 import { hrSelectionPlugin } from "../lib/hr-selection-plugin";
 import { DIAGRAM_SETTLED_EVENT, hasPendingDiagram } from "../lib/diagram-pending";
+import { markdownPastePlugin } from "../lib/markdown-paste-plugin";
 import { createPlaceholderPlugin } from "../lib/placeholder-plugin";
-import { createNoteLinkPlugin } from "../lib/note-link-plugin";
+import { createNoteLinkPlugin, noteLinkRows } from "../lib/note-link-plugin";
 import { noteLinkText } from "../lib/note-link-serializer";
-import type { NoteLinkOffer, NoteLinkTarget } from "../lib/note-link-plugin";
-import { lineRoom, seenThrough } from "../lib/line-room";
+import type { NoteLinkTarget } from "../lib/note-link-plugin";
+import { createLineRowsPlugin } from "../lib/line-rows-plugin";
+import type { LineOffer } from "../lib/line-rows-plugin";
+import { slashRows } from "../lib/slash-rows";
+import { createTextMarksPlugin } from "../lib/text-marks-plugin";
+import type { MarksOffer } from "../lib/text-marks-plugin";
+import { keepIn, lineRoom, seenThrough } from "../lib/line-room";
 import { createGlyphPlugin } from "../lib/glyph-plugin";
 import { createExamplePlugin } from "../lib/example-plugin";
+import { createWide, hasPointer } from "../lib/media";
 import { getShikiTheme } from "../lib/theme";
-import { t } from "../lib/i18n";
 import FieldRows from "./FieldRows";
+import TextMarks from "./TextMarks";
+import { t } from "../lib/i18n";
 import "../styles/editor.css";
 
 /** The spot pressed in the preview. Once the editor is up, the caret goes here. */
@@ -76,15 +92,24 @@ interface MilkdownEditorProps {
   examples?: () => ReadonlyMap<string, string[]>;
 }
 
+/** How tall a row of a board is, for a finger and for a pointer, and its edges (foot-sheet.css). */
+const ROW_H = { finger: 47, pointer: 32 };
+const BOARD_EDGES = 8;
+const ROWS_W = 240;
+
+/** The board of the marks: four of them, and its edges (editor.css). */
+const MARKS_W = 136;
+const MARKS_H = 40;
+
+/** Between a board and what it is about. */
+const GAP = 4;
+
 /**
  * The element that actually scrolls. The editor only grows with its content;
  * scrolling belongs to the same parent as the preview (Workspace's .detail-body).
  * Looking at overflow instead of binding to a class name keeps this component
  * free of the structure it is placed in.
  */
-/** How tall one row of a list of words is (foot-sheet.css). */
-const ROW_H = 47;
-
 function closestScroller(el: HTMLElement): HTMLElement | undefined {
   for (let node: HTMLElement | null = el; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node);
@@ -103,8 +128,11 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
   let disposed = false;
   let cancelCaret: (() => void) | undefined;
   let report: (() => void) | undefined;
-  /** What the `[[` being typed could be. */
-  const [offered, setOffered] = createSignal<NoteLinkOffer | null>(null);
+  /** What the word being typed could be. */
+  const wide = createWide();
+  const [offered, setOffered] = createSignal<LineOffer | null>(null);
+  /** The words selected, while they can be made something. */
+  const [marking, setMarking] = createSignal<MarksOffer | null>(null);
 
   /** Restore the view the preview had, then put the caret on the character at the pressed point. */
   const placeCaret = (created: Editor): void => {
@@ -232,27 +260,41 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
           });
         }
       })
-      // The heading and bullet list rules are replaced by ours (heading-plugin, bullet-list-input-rule)
+      // The heading, bullet list and code block rules are replaced by ours (heading-plugin,
+      // bullet-list-input-rule, code-fence-plugin)
       .use(
         commonmark.filter(
-          (plugin) => plugin !== wrapInHeadingInputRule && plugin !== wrapInBulletListInputRule,
+          (plugin) =>
+            plugin !== wrapInHeadingInputRule &&
+            plugin !== wrapInBulletListInputRule &&
+            plugin !== createCodeBlockInputRule,
         ),
       )
-      .use([headingInputRule, bulletListInputRule])
+      .use([
+        headingInputRule,
+        bulletListInputRule,
+        linkInputRule,
+        openFenceInputRule,
+        closeFenceInputRule,
+      ])
       .use(hardbreakLiveDomSchema)
       // The preview (markdown-it) draws tables and strikethrough by default. Now
       // that the editor is always open, without them here a note collapses into
       // paragraphs of pipes the moment it opens. Column resizing
       // (columnResizingPlugin) is not part of gfm and not in Markdown, so it stays out
       .use(gfm)
+      .use(cjkEmphasisPlugins)
       .use(tableTargetPlugin)
       .use(listener)
       .use(highlight)
       .use(cursor)
       .use(history)
+      // Ahead of the clipboard, which goes by the HTML whenever there is any
+      .use(markdownPastePlugin)
       .use(clipboard)
       .use(trailing)
       .use(inputRuleUndoPlugin)
+      .use(closedFenceEnterPlugin)
       .use(exitCodeBlockPlugin)
       .use(codeBlockViewPlugin)
       .use(codeBlockActivePlugin)
@@ -263,7 +305,15 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       .use(tabKeymapPlugin)
       .use(hrSelectionPlugin)
       .use(props.placeholder ? createPlaceholderPlugin(props.placeholder) : [])
-      .use(props.noteLinks ? createNoteLinkPlugin(props.noteLinks, setOffered) : [])
+      .use(props.noteLinks ? createNoteLinkPlugin(props.noteLinks) : [])
+      .use(
+        createLineRowsPlugin(
+          (ctx) => [...(props.noteLinks ? [noteLinkRows(props.noteLinks)] : []), slashRows(ctx)],
+          setOffered,
+        ),
+      )
+      // Where a finger selects, its own menu stands beside the words: the bar has these instead
+      .use(hasPointer() ? createTextMarksPlugin(setMarking) : [])
       .use(props.glyphs ? createGlyphPlugin(props.glyphs) : [])
       .use(props.examples ? createExamplePlugin(props.examples) : [])
       .create();
@@ -299,18 +349,48 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
     };
   });
 
-  /** The rows hang under the line being typed, or stand on it where the page ends below it. */
-  const beside = ({ items, line }: NoteLinkOffer): JSX.CSSProperties => {
+  // The rows may be more than the page has room for: the one the arrow keys are on stays in sight
+  createEffect(offered, (offer) => {
+    if (offer) {
+      host
+        ?.querySelector('.line-rows [aria-selected="true"]')
+        ?.scrollIntoView({ block: "nearest" });
+    }
+  });
+
+  /** The rows hang from the word being typed, or stand on it where the page ends below it. */
+  const beside = ({ rows, word }: LineOffer): JSX.CSSProperties => {
     if (!host) {
       return {};
     }
     const page = host.getBoundingClientRect();
-    const room = lineRoom(line, seenThrough(closestScroller(host)), items.length * ROW_H);
+    const seen = seenThrough(closestScroller(host));
+    const tall = rows.length * (wide() ? ROW_H.pointer : ROW_H.finger) + BOARD_EDGES;
+    const room = lineRoom(word, seen, tall + GAP);
     return {
-      "max-height": `${room.height}px`,
+      left: `${keepIn(word.left, ROWS_W, seen) - page.left}px`,
+      width: `${ROWS_W}px`,
+      "max-height": `${room.height - GAP}px`,
       ...(room.up
-        ? { bottom: `${page.bottom - line.top + 4}px` }
-        : { top: `${line.bottom - page.top + 4}px` }),
+        ? { bottom: `${page.bottom - word.top + GAP}px` }
+        : { top: `${word.bottom - page.top + GAP}px` }),
+    };
+  };
+
+  /** The marks stand about the end of the selection that was let go, on the side it ran to. */
+  const byWords = ({ end, upwards }: MarksOffer): JSX.CSSProperties => {
+    if (!host) {
+      return {};
+    }
+    const page = host.getBoundingClientRect();
+    const seen = seenThrough(closestScroller(host));
+    const { up } = lineRoom(end, seen, MARKS_H + GAP, upwards);
+    const top = up ? end.top - MARKS_H - GAP : end.bottom + GAP;
+    // That end can be out of sight, all of a long body selected: they stay at the edge nearest it
+    const inSight = Math.max(seen.top, Math.min(top, seen.bottom - MARKS_H));
+    return {
+      left: `${keepIn(end.left - MARKS_W / 2, MARKS_W, seen) - page.left}px`,
+      top: `${inSight - page.top}px`,
     };
   };
 
@@ -327,19 +407,23 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
   return (
     <div ref={host} class="milkdown-editor" role="presentation" onClick={handleClick}>
       <div ref={ref} class="editor-content" />
-      {/* What a `[[` could be: the rows a tag or a `/` lists, at the line being typed */}
+      {/* What a word being typed could be: the rows a tag lists on Scrawl, at its line */}
       <Show when={offered()}>
         {(offer) => (
-          <div class="line-rows" style={beside(offer())}>
-            <FieldRows
-              label={t().editor.noteLink}
-              rows={offer().items.map((target) => ({
-                id: target.id,
-                label: target.title,
-                run: () => offer().pick(target),
-              }))}
-              at={offer().at}
-            />
+          <div class="line-rows board" style={beside(offer())}>
+            <FieldRows label={offer().label} rows={offer().rows} at={offer().at} />
+          </div>
+        )}
+      </Show>
+      <Show when={marking()}>
+        {(offer) => (
+          <div
+            class="text-marks board"
+            role="toolbar"
+            aria-label={t().editor.marks}
+            style={byWords(offer())}
+          >
+            <TextMarks editor={editor} on={offer().on} />
           </div>
         )}
       </Show>

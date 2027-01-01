@@ -12,6 +12,7 @@ import { t } from "../lib/i18n";
 import { landing } from "../test-landing";
 import { TestRouter } from "../test-router";
 import { HINT_HOLD_MS } from "../lib/hints";
+import { onTouch } from "../test/touch";
 import { noteState } from "../test/note-state";
 import AppLayout from "./AppLayout";
 
@@ -156,15 +157,23 @@ async function renderApp(
 }
 
 /** A key pressed with nothing focused: the window's own listener is the one that hears it. */
+const nothing = (): void => {
+  // Stands in for a call whose effect is not under test
+};
+
 function press(key: string, init: KeyboardEventInit = {}, target: EventTarget = document.body) {
   fireEvent(target as Element, new KeyboardEvent("keydown", { key, bubbles: true, ...init }));
 }
 
 const createDrafts = () => calls.filter((call) => call.cmd === "create_draft");
 
+/** The column at the left, or null while it is away. */
+const column = (): HTMLElement | null =>
+  screen.queryByRole("navigation", { name: t().library.list });
+
 async function setupApp(): Promise<void> {
   await page.viewport(1280, 800);
-  // Browser mode keeps a real localStorage: `list-tucked` and the like would leak between tests
+  // Browser mode keeps a real localStorage: what was put away once would leak between tests
   localStorage.clear();
   shell = undefined;
   location = undefined;
@@ -214,10 +223,10 @@ describe("AppLayout › キーの振り分け", () => {
     press("k", { metaKey: true });
     fireEvent.input(screen.getByRole("searchbox"), { target: { value: "朝" } });
 
-    fireEvent.click(await screen.findByRole("button", { name: "朝の一行" }));
+    fireEvent.click(await screen.findByRole("button", { name: "朝の一行 Scrawl" }));
 
     await waitFor(() => expect(here()).toBe("/?day=2026-09-03"));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(column()).toBeNull();
     HANDLERS.search_records = () => [];
   });
 
@@ -250,23 +259,65 @@ describe("AppLayout › キーの振り分け", () => {
   });
 
   // A note's viewer has keys of its own (e and Enter write)
-  it("does not start a search from a typed character on /notes", async () => {
-    await renderApp("/notes");
+  it.each(["/notes", "/codex"])("leaves a character typed on %s to the page", async (route) => {
+    await renderApp(route);
 
     press("a");
 
     expect(theShell().sheet()).toBeNull();
   });
 
-  it("closes the sheet and the page alone on Esc", async () => {
+  /** What is up over the page, or open on it, each as a word. */
+  const layers = (): string[] =>
+    [
+      theShell().sheet() !== null && "sheet",
+      theShell().paper() && "paper",
+      theShell().level() !== null && "level",
+    ].filter((layer) => layer !== false);
+
+  // The order Android's back and the strokes take them away in
+  it("takes one layer away at a press of Esc, the topmost first", async () => {
     await renderApp("/notes");
-    theShell().openSheet("sync");
+    theShell().setLevel(() => theShell().setLevel(null));
     theShell().setPaper(true);
+    theShell().openSheet("sync");
+    flush();
+    const seen = [layers()];
 
-    press("Escape", {}, globalThis);
+    for (let presses = 0; presses < 3; presses += 1) {
+      press("Escape");
+      flush();
+      seen.push(layers());
+    }
 
-    expect(theShell().sheet()).toBeNull();
-    expect(theShell().paper()).toBe(false);
+    expect(seen).toStrictEqual([["sheet", "paper", "level"], ["paper", "level"], ["level"], []]);
+  });
+
+  /** An Esc pressed in `className`, which marks it as handled. Says whether the note was left. */
+  async function escapeMarkedIn(className: string): Promise<boolean> {
+    await renderApp("/notes");
+    let left = false;
+    theShell().setLevel(() => {
+      left = true;
+    });
+    flush();
+    const nearer = document.createElement("div");
+    nearer.className = className;
+    nearer.addEventListener("keydown", (e) => e.preventDefault());
+    document.body.append(nearer);
+    press("Escape", { cancelable: true }, nearer);
+    nearer.remove();
+    return left;
+  }
+
+  // The rows under a field, a list of variables: the first press was theirs
+  it("stays where it is on an Esc that something nearer took", async () => {
+    await expect(escapeMarkedIn("rows")).resolves.toBe(false);
+  });
+
+  // ProseMirror marks every Escape as handled, whether or not it did anything with it
+  it("leaves the body on an Esc pressed in it", async () => {
+    await expect(escapeMarkedIn("ProseMirror")).resolves.toBe(true);
   });
 
   // A search is typed with an IME too, and its Esc cancels the conversion (#102)
@@ -296,7 +347,7 @@ describe("AppLayout › キーの振り分け", () => {
     expect(next.defaultPrevented).toBe(false);
   });
 
-  // What was called up belongs to the page it was called on
+  // What was called up belongs to the page it was called on. The column is the way between them
   it("puts the sheet away when the page changes under it", async () => {
     await renderApp("/notes");
     theShell().openSheet("sync");
@@ -333,10 +384,15 @@ describe("AppLayout › キーの振り分け", () => {
 
 /** The word at the foot that says where you are, or null where the foot belongs to something else. */
 const footWord = (): HTMLElement | null => document.querySelector<HTMLElement>(".foot-place");
-
-const nothing = (): void => {
-  // Stands in for a call whose effect is not under test
-};
+/** Scrawl's lines, more of them than the window is high. */
+function longScrawl(): HTMLElement {
+  const lines = document.createElement("div");
+  lines.className = "scrawl-scroll";
+  lines.style.cssText = "height: 100px; overflow: auto";
+  lines.innerHTML = '<div style="height: 2000px"></div>';
+  document.querySelector(".app-main")?.append(lines);
+  return lines;
+}
 
 function pressWord(): void {
   const word = footWord();
@@ -349,22 +405,33 @@ function pressWord(): void {
 /** The words a sheet lists and the words at its foot, as they are read. */
 function wordsOn(sheet: HTMLElement): { rows: string[]; foot: string[] } {
   const texts = (selector: string): string[] =>
-    [...sheet.querySelectorAll(selector)].map((one) => one.textContent ?? "");
+    [...sheet.querySelectorAll(selector)].map(
+      (one) => one.getAttribute("aria-label") ?? one.textContent ?? "",
+    );
   return { rows: texts(".pick-row"), foot: texts(".foot-row button") };
 }
 
-/** The sheet of places, called by a press on the word at the foot. */
-function callPlaces(): Promise<HTMLElement> {
+/** What stands under the column's list: the places, and the marks after them. */
+function underList(called: HTMLElement): { places: string[]; marks: string[] } {
+  const footer = called.querySelector("[data-slot='sidebar-footer']");
+  return {
+    places: [...(footer?.querySelectorAll("li") ?? [])].map((one) => one.textContent),
+    marks: [...(footer?.querySelectorAll(".foot-mark") ?? [])].map((one) => one.ariaLabel ?? ""),
+  };
+}
+
+/** The column at the left, called by a press on the word at the foot. */
+function callList(): Promise<HTMLElement> {
   pressWord();
-  return screen.findByRole("dialog", { name: t().library.places });
+  return screen.findByRole("navigation", { name: t().library.list });
 }
 
-/** One press on the sheet of places: a row, or a word at its foot. */
+/** One press in the column: a place, or a mark under them. */
 async function choose(name: string): Promise<void> {
-  fireEvent.click(within(await callPlaces()).getByRole("button", { name }));
+  fireEvent.click(within(await callList()).getByRole("button", { name }));
 }
 
-/** One of the things that can be made, from "make" on the sheet of places. */
+/** One of the things that can be made, from "make" in the column. */
 async function makeOne(name: string): Promise<void> {
   await choose(t().make.word);
   const sheet = await screen.findByRole("dialog", { name: t().make.word });
@@ -403,75 +470,113 @@ describe("AppLayout › 足元の 1 行", () => {
     expect(document.querySelector(".app")?.querySelectorAll("button")).toHaveLength(1);
   });
 
-  // The complaint this sheet answers: Codex stood in one row with Settings, as if both were
-  // places to write. The places are the rows; what is asked for from anywhere is at the foot
-  it.each(WIDTHS)("lists the three places, and the rest beside close, on %s", async (_, width) => {
+  // Two rows at the foot had two ways out of the same thing, one over the other
+  it.each(WIDTHS)("gives its place to a bar of the screen's own on %s", async (_, width) => {
+    await page.viewport(width, 844);
+    await renderApp("/");
+
+    theShell().setPlacesAway(true);
+    flush();
+    expect(footWord()).toBeNull();
+
+    theShell().setPlacesAway(false);
+    flush();
+    expect(footWord()).not.toBeNull();
+  });
+
+  // Codex once stood in one row with Settings, as if both were places to write. The places are the
+  // rows; what is asked for from anywhere is a mark under them
+  it.each(WIDTHS)("calls the column, the places under its list, on %s", async (_, width) => {
     await page.viewport(width, 844);
     await renderApp("/notes");
 
-    const sheet = await callPlaces();
+    const called = await callList();
 
-    expect(wordsOn(sheet)).toStrictEqual({
-      rows: ["Codex", "Note", "Scrawl"],
-      foot: ["閉じる", "探す", "作る", "設定"],
+    expect(underList(called)).toStrictEqual({
+      places: ["Codex", "Note", "Scrawl"],
+      marks: ["作る", "設定"],
     });
-    expect(within(sheet).getByRole("button", { name: "Note" }).getAttribute("aria-current")).toBe(
-      "page",
-    );
-    expect(sheet.querySelector(".icon")).toBeNull();
+    expect(within(called).getByRole("button", { name: "Note" }).ariaCurrent).toBe("page");
+    expect(footWord()?.ariaExpanded).toBe("true");
   });
 
-  it("goes to the place chosen, and the sheet goes with it", async () => {
+  // A place is gone to for one of the things in it, and those are what the column lists next
+  it("goes to a place that lists something else, and stays up to choose from it", async () => {
     await renderApp("/notes");
 
     await choose("Codex");
 
     await waitFor(() => expect(here()).toBe("/codex"));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    const still = column() as HTMLElement;
+    expect(within(still).getByRole("button", { name: "Codex" }).ariaCurrent).toBe("page");
+  });
+
+  // Scrawl is read whole, and from it the Notes were listed already
+  it.each([
+    ["/codex", "Scrawl", "/"],
+    ["/", "Note", "/notes"],
+    ["/notes", "Note", "/notes"],
+  ])("from %s it goes to %s, and the column with it", async (from, name, to) => {
+    await renderApp(from);
+
+    await choose(name);
+
+    await waitFor(() => expect(here()).toBe(to));
+    expect(column()).toBeNull();
   });
 
   // The one you are on is open already, so its top is the only thing left to ask for
-  it("goes back to the top when the place you are on is chosen", async () => {
-    await page.viewport(390, 844);
-    await renderApp("/notes");
-    const list = document.createElement("div");
-    list.className = "list-scroll";
-    list.style.cssText = "height: 100px; overflow: auto";
-    list.innerHTML = '<div style="height: 2000px"></div>';
-    document.querySelector(".app-main")?.append(list);
-    list.scrollTop = 900;
+  it.each(WIDTHS)("goes to the top of Scrawl when it is chosen there on %s", async (_, width) => {
+    await page.viewport(width, 844);
+    await renderApp("/");
+    const lines = longScrawl();
+    lines.scrollTop = 900;
 
-    await choose("Note");
+    await choose("Scrawl");
 
-    await waitFor(() => expect(list.scrollTop).toBe(0));
-    expect(here()).toBe("/notes");
+    await waitFor(() => expect(lines.scrollTop).toBe(0));
+    expect(here()).toBe("/");
   });
 
-  it("opens the search and Settings from the words beside close", async () => {
+  it("opens Settings from the gear under the places", async () => {
     await renderApp("/notes");
-
-    await choose(t().palm.search);
-    expect(document.activeElement).toBe(screen.getByRole("searchbox"));
-    theShell().closeSheet();
 
     await choose(t().header.settings);
+
     await waitFor(() => expect(here()).toBe("/settings"));
+    expect(column()).toBeNull();
   });
 
-  it("puts the sheet away on close, on Esc and on a press on the page", async () => {
+  it("puts the column away on the word that called it, on Esc and on a press beside it", async () => {
     await renderApp("/notes");
 
-    await choose(t().common.close);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    await callList();
+    pressWord();
+    expect(column()).toBeNull();
 
-    await callPlaces();
+    await callList();
+    press("Escape", {}, globalThis);
+    flush();
+    expect(column()).toBeNull();
+
+    await callList();
+    fireEvent.click(document.querySelector(".side-veil") as HTMLElement);
+    expect(column()).toBeNull();
+  });
+
+  it("puts away what rose from the column first, and then the column", async () => {
+    await renderApp("/notes");
+    await choose(t().make.word);
+    await screen.findByRole("dialog", { name: t().make.word });
+
     press("Escape", {}, globalThis);
     flush();
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(column()).not.toBeNull();
 
-    await callPlaces();
-    fireEvent.click(document.querySelector(".foot-sheet-veil") as HTMLElement);
-    expect(screen.queryByRole("dialog")).toBeNull();
+    press("Escape", {}, globalThis);
+    flush();
+    expect(column()).toBeNull();
   });
 
   // Quiet while all is well: only what failed marks the page
@@ -482,11 +587,78 @@ describe("AppLayout › 足元の 1 行", () => {
     theShell().setSaveState({ status: "failed", at: "" });
     await waitFor(() => expect(document.querySelector(".foot-fault")).not.toBeNull());
     expect(footWord()?.getAttribute("aria-label")).toBe(`Note · ${t().status.saveFailed}`);
-    const sheet = await callPlaces();
-    expect(wordsOn(sheet).rows[0]).toBe(t().status.saveFailed);
-    fireEvent.click(within(sheet).getByRole("button", { name: t().status.saveFailed }));
+    const called = await callList();
+    expect(underList(called).places[0]).toBe(t().status.saveFailed);
+    fireEvent.click(within(called).getByRole("button", { name: t().status.saveFailed }));
 
     await screen.findByRole("dialog", { name: t().header.sync });
+    expect(column()).toBeNull();
+  });
+
+  // A tag pressed on a page asks for what else carries it. Asked for by its key, the search has
+  // forgotten it
+  it("searches by the tag that was pressed, and only until the search is opened anew", async () => {
+    await renderApp("/notes");
+
+    theShell().findTag("design");
+    await screen.findByRole("button", { name: `${t().search.tags} #design` });
+
+    theShell().closeSheet();
+    flush();
+    press("k", { metaKey: true });
+    flush();
+    expect(screen.getByRole("searchbox")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: /#design/u })).toBeNull();
+  });
+
+  // Opened from Settings, no screen has read the notes yet, and a link in what was found would be
+  // left as its bare ID
+  it("names the Notes a found record links to, whatever screen it was opened from", async () => {
+    const list = vi.fn<() => object[]>(() => [
+      {
+        kind: "note",
+        path: "",
+        filename: "20260813_083000.md",
+        time: "2026-08-13T08:30:00+09:00",
+        tags: [],
+        preview: "# 短いメモ",
+      },
+    ]);
+    HANDLERS.list_notes = list;
+    HANDLERS.search_records = () => [
+      {
+        kind: "scrawl",
+        title: "続きは [[20260813_083000]] に",
+        snippet: "続きは [[20260813_083000]] に",
+        date: "2026-08-14",
+        filename: null,
+        index: 0,
+        tags: [],
+        match_start: null,
+        match_len: null,
+      },
+    ];
+    await renderApp("/settings");
+    expect(list).not.toHaveBeenCalled();
+
+    theShell().findTag("design");
+
+    await screen.findByRole("button", { name: "続きは 短いメモ に Scrawl" });
+    HANDLERS.list_notes = () => [];
+    HANDLERS.search_records = () => [];
+  });
+
+  // The word does one thing wherever it stands. What is being written stays as it is under the
+  // column; one step out of it is what a stroke, Esc and Android's back do
+  it.each(WIDTHS)("calls the column over something being done too on %s", async (_, width) => {
+    const back = vi.fn<() => void>();
+    await page.viewport(width, 844);
+    await renderApp("/notes");
+    theShell().setLevel(back);
+
+    await callList();
+
+    expect(back).not.toHaveBeenCalled();
   });
 
   it.each(WIDTHS)("goes away for the page alone on %s", async (_, width) => {
@@ -506,26 +678,6 @@ describe("AppLayout › スマホの足元", () => {
   });
   afterEach(teardownApp);
 
-  it("says make beside the name of a list, and on no other screen", async () => {
-    await renderApp("/notes");
-    expect(document.querySelector(".foot-line")?.textContent).toBe("Note作る");
-
-    navigateTo?.("/");
-    await waitFor(() => expect(document.querySelector(".foot-line")?.textContent).toBe("Scrawl"));
-  });
-
-  it("is the way out on a level", async () => {
-    const headerBack = vi.fn<() => void>();
-    await renderApp("/notes");
-
-    theShell().setHeaderBack(headerBack);
-    await waitFor(() => expect(footWord()?.textContent).toBe("‹ Note"));
-    fireEvent.click(screen.getByRole("button", { name: `${t().common.back} · Note` }));
-
-    expect(headerBack).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
   it("gives the foot to the one-line window", async () => {
     await renderApp("/notes");
 
@@ -535,19 +687,24 @@ describe("AppLayout › スマホの足元", () => {
   });
 
   it("gives the foot to the writing screen", async () => {
+    onTouch();
     await renderApp("/notes?file=a.md&edit=1");
 
     expect(footWord()).toBeNull();
   });
 
-  // An open template is a level like a note: the word is the way back, and its own words follow it
-  it("keeps the word under an open template, as the way out of it", async () => {
+  // A window made narrow on a computer has no keyboard coming up over its foot. Without the word
+  // there was no way out of the writing in sight
+  it("keeps the word while writing where there is a pointer", async () => {
+    await renderApp("/notes?file=a.md&edit=1");
+
+    expect(footWord()?.textContent).toBe("Note");
+  });
+
+  it("is what the templates are left by, too", async () => {
     await renderApp("/templates");
+
     expect(footWord()?.textContent).toBe("テンプレート");
-
-    theShell().setHeaderBack(nothing);
-
-    await waitFor(() => expect(footWord()?.textContent).toBe("‹ テンプレート"));
   });
 });
 
@@ -562,24 +719,24 @@ describe("AppLayout › 場所のキー", () => {
   beforeEach(setupApp);
   afterEach(teardownApp);
 
-  it("calls the templates up over the places on ⌘\\", async () => {
-    await renderApp("/templates");
+  it("goes to the top of Scrawl on ⌘1 there", async () => {
+    await renderApp("/");
+    const lines = longScrawl();
+    lines.scrollTop = 900;
 
-    press("\\", { metaKey: true });
+    press("1", { metaKey: true });
 
-    await waitFor(() => expect(theShell().listSlot()?.isConnected).toBe(true));
+    await waitFor(() => expect(lines.scrollTop).toBe(0));
+    expect(here()).toBe("/");
   });
 
-  // The place you are on, asked for again: its list is what was asked for
-  it("calls the list up instead of moving on ⌘2 on /notes", async () => {
+  // Where a note is read is not to be lost to a key pressed once too often
+  it("leaves the open note as it is on ⌘2 there", async () => {
     await renderApp("/notes?file=a.md");
 
     press("2", { metaKey: true });
+    await sleep(50);
 
-    await waitFor(() => expect(theShell().listSlot()?.isConnected).toBe(true));
-    // The router commits a move inside a transition, a few ms after the press (the next test
-    // waits for one); give it far longer than that before saying none happened
-    await sleep(150);
     expect(here()).toBe("/notes?file=a.md");
   });
 
@@ -592,32 +749,120 @@ describe("AppLayout › 場所のキー", () => {
     expect(theShell().sheet()).toBeNull();
   });
 
-  it("calls the list and puts it away with the one key", async () => {
-    await renderApp("/notes?file=a.md");
+  it.each(["/", "/notes", "/templates"])(
+    String.raw`calls the column with ⌘\ on %s, and puts it away with it`,
+    async (path) => {
+      await renderApp(path);
 
-    press("\\", { metaKey: true });
-    await waitFor(() => expect(theShell().listSlot()?.isConnected).toBe(true));
+      press("\\", { metaKey: true });
+      await waitFor(() => expect(column()).not.toBeNull());
 
-    press("\\", { metaKey: true });
-    await waitFor(() => expect(theShell().listSlot()).toBeUndefined());
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
+      press("\\", { metaKey: true });
+      await waitFor(() => expect(column()).toBeNull());
+    },
+  );
 
-  // Two fingers to the right: writing gives way to reading, and the note to the list it came from
-  it("steps out of the writing first, then to the list", async () => {
-    await renderApp("/notes?file=a.md");
-    const done = vi.fn<() => void>();
-    theShell().setNoteState(noteState({ writing: true, done }));
+  // Two fingers to the right take the step a finger takes on a phone, and none under a sheet
+  it("goes one step back on a stroke to the right", async () => {
+    const back = vi.fn<() => void>();
+    await renderApp("/notes");
+    theShell().setLevel(back);
+    theShell().openSheet("note");
+    flush();
 
     strokeOut();
-    expect(done).toHaveBeenCalledTimes(1);
-    expect(theShell().sheet()).toBeNull();
+    expect(back).not.toHaveBeenCalled();
 
-    theShell().setNoteState(noteState({ writing: false }));
+    theShell().closeSheet();
     // Another stroke, once the first has stopped (WHEEL_GAP_MS)
     await sleep(400);
     strokeOut();
-    await waitFor(() => expect(theShell().sheet()).toBe("places"));
+    await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
+  });
+
+  it("calls the column on that stroke where nothing is being done", async () => {
+    await renderApp("/notes");
+
+    strokeOut();
+
+    await waitFor(() => expect(column()).not.toBeNull());
+  });
+});
+
+/** The mouse at `x`, over `over`. */
+function pointAt(x: number, over: Element = document.body): void {
+  over.dispatchEvent(
+    new PointerEvent("pointermove", {
+      bubbles: true,
+      clientX: x,
+      clientY: 400,
+      pointerType: "mouse",
+    }),
+  );
+}
+
+describe("AppLayout › 左端に寄せたマウス", () => {
+  beforeEach(setupApp);
+  afterEach(teardownApp);
+
+  /** The mouse rested at the window's edge until the column has come. */
+  function restAtEdge(): Promise<HTMLElement> {
+    pointAt(2);
+    return screen.findByRole("navigation", { name: t().library.list });
+  }
+
+  it("brings the column, and lets it go again once the mouse has left it", async () => {
+    await renderApp("/notes");
+
+    await restAtEdge();
+    pointAt(600);
+
+    await waitFor(() => expect(column()).toBeNull());
+  });
+
+  // It is only looked at: a press on the page is the page's
+  it("lays nothing over the page, and takes no keys from it", async () => {
+    await renderApp("/notes");
+    const before = document.activeElement;
+
+    await restAtEdge();
+
+    expect(document.querySelector(".side-veil")).toBeNull();
+    expect(document.activeElement).toBe(before);
+  });
+
+  it("keeps it while the mouse is on it", async () => {
+    await renderApp("/notes");
+
+    pointAt(100, await restAtEdge());
+    await sleep(400);
+
+    expect(column()).not.toBeNull();
+  });
+
+  it("puts it away on Esc, and asks for it on the word at the foot", async () => {
+    await renderApp("/notes");
+    await restAtEdge();
+
+    press("Escape", {}, globalThis);
+    await waitFor(() => expect(column()).toBeNull());
+
+    await callList();
+    pointAt(600);
+    await sleep(400);
+    expect(column()).not.toBeNull();
+  });
+
+  // Something was called up: what comes over it would hide what was asked for
+  it("brings nothing over a sheet", async () => {
+    await renderApp("/notes");
+    theShell().openSheet("sync");
+    flush();
+
+    pointAt(2);
+    await sleep(350);
+
+    expect(column()).toBeNull();
   });
 });
 
@@ -628,13 +873,15 @@ describe("AppLayout › 作る", () => {
   const MADE = ["テンプレートから作る", "Codex を作る", "Note を作る", "Scrawl に 1 行"];
 
   // One order and one look, whichever way it was asked for
-  it("lists the same four from the sheet of places and from the word held", async () => {
+  it("lists the same four from the column and from the word held", async () => {
     await renderApp("/notes");
 
     await choose(t().make.word);
     const called = await screen.findByRole("dialog", { name: t().make.word });
     expect(wordsOn(called).rows).toStrictEqual(MADE);
-    fireEvent.click(within(called).getByRole("button", { name: t().common.close }));
+    fireEvent.click(document.querySelector(".foot-sheet-veil") as Element);
+    theShell().closeSheet();
+    flush();
 
     expect(wordsOn(await holdWord()).rows).toStrictEqual(MADE);
   });
@@ -745,10 +992,10 @@ describe("AppLayout › Android の戻る", () => {
 
   it("peels one layer per press, the topmost first, then leaves the app", async () => {
     const historyBack = vi.spyOn(globalThis.history, "back").mockImplementation(nothing);
-    const headerBack = vi.fn<() => void>();
+    const back = vi.fn<() => void>();
     await renderApp("/notes");
     await waitFor(() => expect(android.press).toBeDefined());
-    theShell().setHeaderBack(headerBack);
+    theShell().setLevel(back);
     theShell().setQuickJot(true);
     await holdWord();
 
@@ -769,12 +1016,12 @@ describe("AppLayout › Android の戻る", () => {
 
     pressBack();
     expect(theShell().paper()).toBe(false);
-    expect(headerBack).not.toHaveBeenCalled();
+    expect(back).not.toHaveBeenCalled();
 
     pressBack();
-    expect(headerBack).toHaveBeenCalledTimes(1);
+    expect(back).toHaveBeenCalledTimes(1);
 
-    theShell().setHeaderBack(null);
+    theShell().setLevel(null);
     pressBack(true);
     expect(historyBack).toHaveBeenCalledTimes(1);
     expect(android.exit).not.toHaveBeenCalled();
@@ -817,13 +1064,13 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
         "書く E",
         "マップ ⌘⇧M",
         "この Note のこと ⌘.",
-        "一覧をしまう・出す ⌘\\",
+        "一覧 ⌘\\",
         "今すぐ同期 ⌘⇧S",
         "Codex ⌘3",
         "Note ⌘2",
         "Scrawl ⌘1",
       ],
-      foot: ["閉じる", "探す ⌘K", "作る ⌘N", "設定 ⌘,"],
+      foot: ["作る ⌘N", "探す ⌘K", "設定 ⌘,"],
     });
 
     releaseCommand();
@@ -838,6 +1085,17 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
     await screen.findByRole("dialog");
 
     expect(document.querySelector(".foot-sheet-veil")).toBeNull();
+  });
+
+  // macOS keeps the release after ⌘⇧4 to itself, and the sheet would stand on the page for good
+  it("goes with the first move of the pointer when the release never came", async () => {
+    await renderApp("/notes");
+    holdCommand();
+    await screen.findByRole("dialog");
+
+    globalThis.dispatchEvent(new PointerEvent("pointermove"));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
   // A shortcut pressed at the usual speed is not a question
@@ -857,6 +1115,7 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
     holdCommand();
 
     expect(wordsOn(await screen.findByRole("dialog")).rows).toStrictEqual([
+      "一覧 ⌘\\",
       "今すぐ同期 ⌘⇧S",
       "Codex ⌘3",
       "Note ⌘2",
@@ -871,7 +1130,7 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
     holdCommand();
     await sleep(HINT_HOLD_MS + 100);
 
-    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.queryByRole("searchbox")).not.toBeNull();
   });
 
@@ -882,7 +1141,7 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
     const sheet = await screen.findByRole("dialog", { name: "キー" });
 
     expect(wordsOn(sheet).rows).toStrictEqual([
-      "一覧をしまう・出す ⌘\\",
+      "一覧 ⌘\\",
       "今すぐ同期 ⌘⇧S",
       "Codex ⌘3",
       "Note ⌘2",

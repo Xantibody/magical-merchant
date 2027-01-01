@@ -1,7 +1,7 @@
 /**
  * The DOM side of the gesture rule (`gesture.ts`): reads what is under a landing finger, asks
- * the rule what the stroke means, then lets the screen or a row follow the finger and settle
- * when it lifts.
+ * the rule what the stroke means, then lets the screen follow the finger and settle when it
+ * lifts, or calls up what the stroke asked for.
  *
  * Touch events, not pointer events. A pointer stream is cancelled the moment the browser takes
  * a stroke for its own scroll; touchmove keeps arriving either way. A mouse has none of this: on a wide
@@ -11,21 +11,10 @@
  * listening for itself could not know that the same stroke is also the way back.
  */
 
-import { createSignal } from "solid-js";
-import type { Accessor } from "solid-js";
-import {
-  commitsSlide,
-  decideGesture,
-  DOUBLE_TAP_MS,
-  DOUBLE_TAP_PX,
-  ROW_ACTIONS_PX,
-  rowDrawer,
-  rowStaysOpen,
-  slideFollow,
-} from "./gesture";
+import { commitsSlide, decideGesture, DOUBLE_TAP_MS, DOUBLE_TAP_PX, slideFollow } from "./gesture";
 import type { GestureContext, GestureIntent } from "./gesture";
 
-/** A screen that can be slid away to show the one below it (Workspace's note over its list). */
+/** A screen that can be slid away to show the one below it (Workspace's writing over reading). */
 export interface BackStage {
   /** The screen the finger moves. */
   page: HTMLElement;
@@ -37,16 +26,18 @@ export interface BackStage {
 
 export interface GestureHooks {
   /** What the shell knows about the screen right now. */
-  screen: () => { canGoBack: boolean; sheet: boolean };
+  screen: () => { canGoBack: boolean; canList: boolean; sheet: boolean };
   /** The screen with a level below it hands over what slides. Null: nothing to slide. */
   back: () => BackStage | null;
-  /** The bar was pushed up: the note's sheet rises. */
+  /** The column at the left is called, by either kind of stroke. */
+  list: () => void;
+  /** The bar was pushed up: what can be done with the note comes out. */
   sheet: () => void;
   /** Two fingers tapped twice: the page alone, or the chrome back (85). */
   paper: () => void;
   /**
    * A wide window's two-finger trackpad strokes, read by the same rule: what one level out would
-   * do right now (null: nothing), and the page that leans with the fingers.
+   * do right now (null: there is none), and the page that leans with the fingers.
    */
   wide: {
     active: () => boolean;
@@ -86,44 +77,20 @@ function sideScroller(el: Element | null, root: Element): { back: boolean; on: b
 }
 
 /**
- * What a stroke moves on a row: the actions it draws in over the row's end. The row itself
- * stays, so its start is still read while it is acted on (gesture.ts rowDrawer). Null until the
- * stroke has armed the row and they are mounted.
+ * Said to a row (`data-swipe`) by a stroke to the left on it.
+ *
+ * AIDEV-NOTE: actions drawn in from behind the row were here before. They were a second look for
+ * what a sheet says, with room for only two of them, so the stroke calls the sheet itself up.
  */
-function drawer(row: HTMLElement): HTMLElement | null {
-  return row.querySelector<HTMLElement>("[data-swipe-actions]");
+const ASK_EVENT = "palm:ask";
+
+function ask(row: HTMLElement | undefined): void {
+  row?.dispatchEvent(new CustomEvent(ASK_EVENT));
 }
 
-/** Stands a row's actions where a stroke that has come `travel` px puts them. */
-function drawTo(row: HTMLElement, travel: number): void {
-  const el = drawer(row);
-  if (el) {
-    el.style.transform = `translateX(${rowDrawer(travel)}px)`;
-  }
-}
-
-/**
- * Said to a row when a stroke picks it (true) and once it has folded again (false). A row
- * mounts what lies behind it only between the two, so a list of years of lines keeps one row's
- * actions in the page, not one set per line (CLAUDE.md: keep the DOM small).
- */
-const ARM_EVENT = "palm:arm";
-
-function arm(row: HTMLElement, armed: boolean): void {
-  row.dispatchEvent(new CustomEvent<boolean>(ARM_EVENT, { detail: armed }));
-}
-
-/**
- * A row's side of the arming: whether its actions are mounted, and the ref that listens for it.
- * The event arrives inside the stroke's handler, so the actions are in the page before the
- * stroke first draws them.
- */
-export function createArmed(): [Accessor<boolean>, (row: HTMLElement) => void] {
-  const [armed, setArmed] = createSignal(false);
-  const ref = (row: HTMLElement): void => {
-    row.addEventListener(ARM_EVENT, (e) => setArmed((e as CustomEvent<boolean>).detail));
-  };
-  return [armed, ref];
+/** A row's side of it: the ref that calls up what can be done with it. */
+export function onRowStroke(run: () => void): (row: HTMLElement) => void {
+  return (row) => row.addEventListener(ASK_EVENT, () => run());
 }
 
 /**
@@ -158,14 +125,6 @@ function settle(el: HTMLElement, transform: string, then?: () => void): void {
   setTimeout(finish, 320);
 }
 
-/** Lets a row's actions settle in their place, open. */
-function drawOpen(row: HTMLElement): void {
-  const el = drawer(row);
-  if (el) {
-    settle(el, "translateX(0px)");
-  }
-}
-
 interface Stroke {
   x: number;
   y: number;
@@ -176,8 +135,6 @@ interface Stroke {
   context: GestureContext;
   intent: GestureIntent | "pending";
   row?: HTMLElement;
-  /** Where an already open row stood when this stroke picked it up. */
-  rowFrom: number;
   stage?: BackStage | null;
 }
 
@@ -188,44 +145,37 @@ interface TwoTap {
   y: number;
 }
 
+/** The page a stroke back slides, under the finger. */
+function follow({ stage }: Stroke, dx: number): void {
+  if (!stage) {
+    return;
+  }
+  const width = globalThis.innerWidth;
+  const x = slideFollow(dx, width);
+  const progress = Math.min(1, x / width);
+  stage.page.style.transform = `translateX(${x}px)`;
+  if (stage.under) {
+    // The screen below starts a quarter back and dimmed, and comes forward with the finger
+    stage.under.style.transform = `translateX(${(progress - 1) * 25}%)`;
+    stage.under.style.opacity = String(0.55 + progress * 0.45);
+  }
+}
+
 /**
  * Wires the gestures onto `root` (the app). Returns the function that takes them off.
  */
 export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => void {
   let stroke: Stroke | null = null;
-  /** The row standing open on its actions, if any. One at a time. */
-  let openRow: HTMLElement | null = null;
-  /** A press that only closed an open row must not also tap what was under it. */
-  let swallowClick = false;
   let twoFinger: { t: number; x: number; y: number; moved: boolean } | null = null;
   let lastTwoTap: TwoTap | null = null;
 
-  const closeRow = (row: HTMLElement): void => {
-    delete row.dataset.swiped;
-    const el = drawer(row);
-    // Back off the row's end: what was drawn in can go
-    const done = (): void => {
-      if (row.dataset.swiped === undefined) {
-        arm(row, false);
-      }
-    };
-    if (el) {
-      settle(el, `translateX(${ROW_ACTIONS_PX}px)`, done);
-    } else {
-      done();
-    }
-    if (openRow === row) {
-      openRow = null;
-    }
-  };
-
   const contextAt = (target: Element, x: number): GestureContext => {
     const screen = hooks.screen();
-    const row = target.closest<HTMLElement>("[data-swipe]");
     return {
       startX: x,
       canGoBack: screen.canGoBack,
-      onRow: row !== null && target.closest("[data-swipe-actions]") === null,
+      canList: screen.canList,
+      onRow: target.closest("[data-swipe]") !== null,
       sideScroll: sideScroller(target, root),
       inText: target.closest(TEXT) !== null,
       onSheetBar: screen.sheet && target.closest(".foot-line") !== null,
@@ -256,15 +206,6 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
       stroke = null;
       return;
     }
-    const row = target.closest<HTMLElement>("[data-swipe]") ?? undefined;
-    // Touching anywhere but an open row's actions folds it, and that touch does nothing else
-    if (openRow && !(row === openRow && target.closest("[data-swipe-actions]"))) {
-      const wasOpen = openRow;
-      closeRow(wasOpen);
-      if (row === wasOpen) {
-        swallowClick = true;
-      }
-    }
     stroke = {
       x: touch.clientX,
       y: touch.clientY,
@@ -273,39 +214,8 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
       vx: 0,
       context: contextAt(target, touch.clientX),
       intent: "pending",
-      row,
-      rowFrom: 0,
+      row: target.closest<HTMLElement>("[data-swipe]") ?? undefined,
     };
-  };
-
-  const follow = (s: Stroke, dx: number): void => {
-    switch (s.intent) {
-      case "back": {
-        if (!s.stage) {
-          return;
-        }
-        const width = globalThis.innerWidth;
-        const x = slideFollow(dx, width);
-        const progress = Math.min(1, x / width);
-        s.stage.page.style.transform = `translateX(${x}px)`;
-        if (s.stage.under) {
-          // The screen below starts a quarter back and dimmed, and comes forward with the finger
-          s.stage.under.style.transform = `translateX(${(progress - 1) * 25}%)`;
-          s.stage.under.style.opacity = String(0.55 + progress * 0.45);
-        }
-        break;
-      }
-      case "row": {
-        if (!s.row) {
-          return;
-        }
-        drawTo(s.row, s.rowFrom + dx);
-        break;
-      }
-      default: {
-        break;
-      }
-    }
   };
 
   const begin = (s: Stroke): void => {
@@ -318,15 +228,11 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
       s.stage.page.classList.add("palm-lifted");
       s.stage.under?.classList.add("palm-under");
     }
-    if (s.intent === "row" && s.row) {
-      if (s.row.dataset.swiped !== undefined) {
-        s.rowFrom = -ROW_ACTIONS_PX;
-      }
-      // Another row standing open folds as this one starts
-      if (openRow && openRow !== s.row) {
-        closeRow(openRow);
-      }
-      arm(s.row, true);
+    if (s.intent === "row") {
+      ask(s.row);
+    }
+    if (s.intent === "list") {
+      hooks.list();
     }
     if (s.intent === "sheet") {
       hooks.sheet();
@@ -373,56 +279,32 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
     follow(s, dx);
   };
 
-  const end = (s: Stroke, dx: number): void => {
-    switch (s.intent) {
-      case "back": {
-        const { stage } = s;
-        if (!stage) {
-          return;
-        }
-        const through = commitsSlide({ distance: dx, velocity: s.vx }, globalThis.innerWidth);
-        const clear = (): void => {
-          stage.page.classList.remove("palm-lifted");
-          stage.page.style.transform = "";
-          if (stage.under) {
-            stage.under.classList.remove("palm-under");
-            stage.under.style.transform = "";
-            stage.under.style.opacity = "";
-          }
-          stage.done(through);
-        };
-        if (stage.under) {
-          stage.under.classList.add("palm-settling");
-          requestAnimationFrame(() => {
-            if (stage.under) {
-              stage.under.style.transform = through ? "translateX(0%)" : "translateX(-25%)";
-              stage.under.style.opacity = through ? "1" : "0.55";
-            }
-          });
-          setTimeout(() => stage.under?.classList.remove("palm-settling"), 320);
-        }
-        settle(stage.page, through ? "translateX(100%)" : "translateX(0px)", clear);
-        break;
-      }
-      case "row": {
-        const { row } = s;
-        if (!row) {
-          return;
-        }
-        const travelled = -(s.rowFrom + dx);
-        if (rowStaysOpen({ distance: travelled, velocity: -s.vx })) {
-          row.dataset.swiped = "";
-          openRow = row;
-          drawOpen(row);
-        } else {
-          closeRow(row);
-        }
-        break;
-      }
-      default: {
-        break;
-      }
+  const end = ({ stage, vx }: Stroke, dx: number): void => {
+    if (!stage) {
+      return;
     }
+    const through = commitsSlide({ distance: dx, velocity: vx }, globalThis.innerWidth);
+    const clear = (): void => {
+      stage.page.classList.remove("palm-lifted");
+      stage.page.style.transform = "";
+      if (stage.under) {
+        stage.under.classList.remove("palm-under");
+        stage.under.style.transform = "";
+        stage.under.style.opacity = "";
+      }
+      stage.done(through);
+    };
+    if (stage.under) {
+      stage.under.classList.add("palm-settling");
+      requestAnimationFrame(() => {
+        if (stage.under) {
+          stage.under.style.transform = through ? "translateX(0%)" : "translateX(-25%)";
+          stage.under.style.opacity = through ? "1" : "0.55";
+        }
+      });
+      setTimeout(() => stage.under?.classList.remove("palm-settling"), 320);
+    }
+    settle(stage.page, through ? "translateX(100%)" : "translateX(0px)", clear);
   };
 
   const onEnd = (e: TouchEvent): void => {
@@ -465,14 +347,6 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
     end(s, 0);
   };
 
-  const onClick = (e: MouseEvent): void => {
-    if (swallowClick) {
-      swallowClick = false;
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  };
-
   // ---- a wide window: two fingers on a trackpad ----
 
   /**
@@ -487,35 +361,22 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
     intent: GestureIntent | "pending";
     target: Element;
     row?: HTMLElement;
-    /** The page leaning with the fingers, and whether its step has already been taken. */
+    /** The page leaning with the fingers. */
     page: HTMLElement | null;
+    /** What it was for has been done: the rest of the stroke does nothing more. */
     done: boolean;
   }
   let swipe: Swipe | null = null;
   let swipeEnd: ReturnType<typeof setTimeout> | undefined;
 
-  /** The stroke has stopped: a leaning page settles, a row stays open or closes. */
+  /** The stroke has stopped: a leaning page settles. */
   const finishSwipe = (): void => {
-    const s = swipe;
+    const page = swipe?.page;
     swipe = null;
-    if (!s) {
-      return;
-    }
-    if (s.page) {
-      const { page } = s;
+    if (page) {
       settle(page, "translateX(0px)", () => {
         page.style.transform = "";
       });
-    }
-    if (s.intent === "row" && s.row) {
-      const from = s.row.dataset.swiped === undefined ? 0 : -ROW_ACTIONS_PX;
-      if (rowStaysOpen({ distance: -(from + s.dx), velocity: 0 })) {
-        s.row.dataset.swiped = "";
-        openRow = s.row;
-        drawOpen(s.row);
-      } else {
-        closeRow(s.row);
-      }
     }
   };
 
@@ -557,7 +418,8 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
           // The edge is a finger's; two fingers can start anywhere
           startX: Number.POSITIVE_INFINITY,
           canGoBack: out !== null,
-          onRow: s.row !== undefined && s.target.closest("[data-swipe-actions]") === null,
+          canList: hooks.screen().canList,
+          onRow: s.row !== undefined,
           sideScroll: sideScroller(s.target, root),
           inText: s.target.closest(TEXT) !== null,
           onSheetBar: false,
@@ -565,26 +427,15 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
         s.dx,
         s.dy,
       );
-      if (s.intent === "row" && s.row) {
-        if (openRow && openRow !== s.row) {
-          closeRow(openRow);
-        }
-        arm(s.row, true);
-      }
       if (s.intent === "back") {
         s.page = hooks.wide.page();
       }
     }
-    if (s.intent !== "back" && s.intent !== "row") {
+    if (s.intent !== "back" && s.intent !== "row" && s.intent !== "list") {
       return;
     }
     // Ours: neither the page's own scroll nor the browser's history swipe takes it
     e.preventDefault();
-    if (s.intent === "row" && s.row) {
-      const from = s.row.dataset.swiped === undefined ? 0 : -ROW_ACTIONS_PX;
-      drawTo(s.row, from + s.dx);
-      return;
-    }
     if (s.done) {
       return;
     }
@@ -594,7 +445,13 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
     }
     if (Math.abs(s.dx) >= WHEEL_COMMIT_PX) {
       s.done = true;
-      hooks.wide.out()?.();
+      if (s.intent === "row") {
+        ask(s.row);
+      } else if (s.intent === "list") {
+        hooks.list();
+      } else {
+        hooks.wide.out()?.();
+      }
     }
   };
 
@@ -614,7 +471,6 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
   root.addEventListener("touchmove", onMove, { passive: false });
   root.addEventListener("touchend", onEnd, { passive: true });
   root.addEventListener("touchcancel", onCancel, { passive: true });
-  root.addEventListener("click", onClick, { capture: true });
   root.addEventListener("wheel", onWheel, { passive: false });
   return () => {
     globalThis.removeEventListener(CLAIM_EVENT, onClaim);
@@ -622,16 +478,7 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
     root.removeEventListener("touchmove", onMove);
     root.removeEventListener("touchend", onEnd);
     root.removeEventListener("touchcancel", onCancel);
-    root.removeEventListener("click", onClick, { capture: true });
     root.removeEventListener("wheel", onWheel);
     clearTimeout(swipeEnd);
   };
-}
-
-/** Folds whatever row stands open: a tap on one of its actions has been answered. */
-export function closeSwipedRows(): void {
-  for (const row of document.querySelectorAll<HTMLElement>("[data-swipe][data-swiped]")) {
-    delete row.dataset.swiped;
-    arm(row, false);
-  }
 }

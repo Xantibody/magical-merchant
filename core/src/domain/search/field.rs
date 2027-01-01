@@ -232,13 +232,18 @@ pub fn search_records(
     Ok(hits)
 }
 
-/// The one line shown in the list. A note's title is the `# heading` at the head of the
-/// body, so the marker is dropped (the list pane's rows show the same shape).
+/// The one line shown in the list: the first that is neither empty nor a code fence. A note's
+/// title is the `# heading` at the head of the body, so the marker is dropped (the list
+/// pane's rows show the same shape, `titleLine` in `plain-line.ts`).
 ///
 /// Only a `#` followed by whitespace is dropped. A Scrawl entry can start with a `#tag`,
 /// and cutting that too would lose the category from the title.
 pub(crate) fn first_line(text: &str) -> &str {
-    let line = text.lines().next().unwrap_or("").trim();
+    let line = text
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with("```") && !line.starts_with("~~~"))
+        .unwrap_or("");
     let rest = line.trim_start_matches('#');
     if rest.len() == line.len() || !rest.starts_with([' ', '\t']) {
         return line;
@@ -423,6 +428,13 @@ mod tests {
     fn a_note_title_drops_the_heading_marker() {
         assert_eq!(first_line("# 設計メモ\n本文"), "設計メモ");
         assert_eq!(first_line("## 小見出し"), "小見出し");
+    }
+
+    /// The row of such a note read as its opening fence.
+    #[test]
+    fn a_note_that_starts_with_code_is_called_by_its_first_line_of_code() {
+        assert_eq!(first_line("```rust\nfn main() {}\n```"), "fn main() {}");
+        assert_eq!(first_line("```\n```"), "");
     }
 
     /// An entry can start with a `#tag`. That is not a heading's `# `.

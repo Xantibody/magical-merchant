@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { attachGestures, claimStroke } from "./palm-gestures";
+import { attachGestures, claimStroke, onRowStroke } from "./palm-gestures";
 import type { BackStage, GestureHooks } from "./palm-gestures";
 
 interface Fakes {
@@ -15,22 +15,29 @@ interface Fakes {
   back: ReturnType<typeof vi.fn<() => BackStage | null>>;
   done: ReturnType<typeof vi.fn<(commit: boolean) => void>>;
   outStep: ReturnType<typeof vi.fn<() => void>>;
+  list: ReturnType<typeof vi.fn<() => void>>;
   page: HTMLElement;
 }
 
 let root: HTMLElement;
 let detach: (() => void) | undefined;
 
-function fakes(options: { canGoBack?: boolean; wide?: boolean } = {}): Fakes {
+function fakes(options: { canGoBack?: boolean; canList?: boolean; wide?: boolean } = {}): Fakes {
   const page = document.createElement("div");
   root.append(page);
   const done = vi.fn<(commit: boolean) => void>();
   const back = vi.fn<() => BackStage | null>(() => ({ page, done }));
   const paper = vi.fn<() => void>();
   const outStep = vi.fn<() => void>();
+  const list = vi.fn<() => void>();
   const hooks: GestureHooks = {
-    screen: () => ({ canGoBack: options.canGoBack ?? false, sheet: false }),
+    screen: () => ({
+      canGoBack: options.canGoBack ?? false,
+      canList: options.canList ?? false,
+      sheet: false,
+    }),
     back,
+    list,
     sheet: vi.fn<() => void>(),
     paper,
     wide: {
@@ -39,7 +46,7 @@ function fakes(options: { canGoBack?: boolean; wide?: boolean } = {}): Fakes {
       page: () => page,
     },
   };
-  return { hooks, paper, back, done, outStep, page };
+  return { hooks, paper, back, done, outStep, list, page };
 }
 
 function attach(f: Fakes): void {
@@ -157,26 +164,87 @@ describe("palm-gestures › 右へ払って戻る", () => {
   });
 });
 
+describe("palm-gestures › 右へ払って左の列を呼ぶ", () => {
+  beforeEach(mountRoot);
+  afterEach(unmountRoot);
+
+  it("calls the column once, as soon as the stroke is plainly meant", () => {
+    const f = fakes({ canList: true });
+    attach(f);
+
+    stroke(root, 180, [200, 215, 300]);
+
+    expect(f.list).toHaveBeenCalledTimes(1);
+    expect(f.back).not.toHaveBeenCalled();
+  });
+
+  it("calls nothing with a short one, or with a scroll", () => {
+    const f = fakes({ canList: true });
+    attach(f);
+
+    stroke(root, 180, [195]);
+    fire(root, "touchstart", [touchAt(root, 180, 200)]);
+    fire(root, "touchmove", [touchAt(root, 200, 260)]);
+    fire(root, "touchmove", [touchAt(root, 300, 270)]);
+    fire(root, "touchend", [], [touchAt(root, 300, 270)]);
+
+    expect(f.list).not.toHaveBeenCalled();
+  });
+});
+
 describe("palm-gestures › 行を左へ払う", () => {
   beforeEach(mountRoot);
   afterEach(unmountRoot);
 
-  it("leaves the row swiped and tells it palm:arm true", () => {
-    const f = fakes();
-    attach(f);
+  /** A row with words in it, and what a stroke on them asks for. */
+  function mountRow(): { words: HTMLElement; asked: ReturnType<typeof vi.fn<() => void>> } {
     const row = document.createElement("div");
     row.dataset.swipe = "";
-    const label = document.createElement("span");
-    label.textContent = "row";
-    row.append(label);
+    const words = document.createElement("span");
+    words.textContent = "row";
+    row.append(words);
     root.append(row);
-    const armed: boolean[] = [];
-    row.addEventListener("palm:arm", (e) => armed.push((e as CustomEvent<boolean>).detail));
+    const asked = vi.fn<() => void>();
+    onRowStroke(asked)(row);
+    return { words, asked };
+  }
 
-    stroke(label, 300, [280, 150]);
+  it("asks for the row's sheet once, as soon as the stroke is plainly meant", () => {
+    attach(fakes());
+    const { words, asked } = mountRow();
+    const y = 200;
 
-    expect(row.dataset.swiped).toBe("");
-    expect(armed).toStrictEqual([true]);
+    fire(words, "touchstart", [touchAt(words, 300, y)]);
+    fire(words, "touchmove", [touchAt(words, 280, y)]);
+    expect(asked).not.toHaveBeenCalled();
+
+    fire(words, "touchmove", [touchAt(words, 260, y)]);
+    expect(asked).toHaveBeenCalledTimes(1);
+
+    fire(words, "touchmove", [touchAt(words, 150, y)]);
+    fire(words, "touchend", [], [touchAt(words, 150, y)]);
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks for nothing with a stroke up or to the right", () => {
+    attach(fakes());
+    const { words, asked } = mountRow();
+
+    stroke(words, 100, [160, 260]);
+
+    expect(asked).not.toHaveBeenCalled();
+  });
+
+  it("asks once with two fingers on a trackpad too, when they have come 110px", () => {
+    attach(fakes({ wide: true }));
+    const { words, asked } = mountRow();
+
+    wheel(words, 60);
+    expect(asked).not.toHaveBeenCalled();
+
+    wheel(words, 60);
+    wheel(words, 60);
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 });
 

@@ -14,8 +14,9 @@ import {
 } from "solid-js";
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
+import EmptyPage from "../components/EmptyPage";
 import FieldRows from "../components/FieldRows";
-import ListPane from "../components/ListPane";
+import FootMark, { FootSplit } from "../components/FootMark";
 import TagEditor from "../components/TagEditor";
 import TemplateSheet from "../components/TemplateSheet";
 import TemplateToday from "../components/TemplateToday";
@@ -30,6 +31,7 @@ import { createWide } from "../lib/media";
 import { joinTitle, splitTitle } from "../lib/note-title";
 import type { PickRow } from "../lib/pick";
 import { matchesShortcut } from "../lib/shortcuts";
+import type { SideList } from "../lib/side-list";
 import type { TagCount } from "../lib/tags";
 import { classifyLines } from "../lib/template-examples";
 import { createVarMenu } from "../lib/template-var-menu";
@@ -86,16 +88,6 @@ function toRow({ filename, name }: Template, saved: boolean, draft: boolean): Ro
 /** How long typing pauses before the draft is written. Leaving the screen writes it at once. */
 const DRAFT_DELAY_MS = 300;
 
-/** What the screen says while there is no template, as an empty list of Notes does. */
-function EmptyTemplates(): JSX.Element {
-  return (
-    <div class="notes-empty">
-      <p class="notes-empty-title">{t().templates.empty}</p>
-      <p class="notes-empty-body">{t().templates.emptyHint}</p>
-    </div>
-  );
-}
-
 /** The word at the foot must not take the caret: what it does is done where the caret is. */
 function keepCaret(e: MouseEvent): void {
   e.preventDefault();
@@ -105,7 +97,7 @@ function keepCaret(e: MouseEvent): void {
  * The templates: the words a new note starts from.
  *
  * It is the same page as an open note's (Workspace), with the same title and body where a note
- * has them, the same list and the same …. The body is typed as plain text and not in Milkdown,
+ * has them, the same column and the same …. The body is typed as plain text and not in Milkdown,
  * because what matters here is not how it looks but where the `{{...}}` are.
  */
 export default function Templates(): JSX.Element {
@@ -118,7 +110,6 @@ export default function Templates(): JSX.Element {
   const drafts = createAside(() => typedInvoke("list_template_drafts"));
   /** The saved template that is open. Null while there is none, or a new one is being made. */
   const [openFile, setOpenFile] = createSignal<string | null>(null);
-  const [detailOpen, setDetailOpen] = createSignal(false);
   /** Holds a draft name only while creating a new one. null while editing an existing one. */
   const [draftName, setDraftName] = createSignal<string | null>(null);
   const [title, setTitle] = createSignal("");
@@ -249,13 +240,14 @@ export default function Templates(): JSX.Element {
 
   /**
    * Write the edit in progress to the template's draft. The template file itself is not
-   * touched: every note made from it copies it, so it changes only on save.
+   * touched: every note made from it copies it, so it changes only on save. While a new one has
+   * no name to go under, its draft stays under the last it had, or goes under `spare`.
    */
-  const writeDraft = (): void => {
+  const writeDraft = (spare?: string): void => {
     clearTimeout(draftTimer);
     draftTimer = undefined;
-    const filename = targetFilename();
     const previous = draftName() === null ? undefined : newDraftFile;
+    const filename = targetFilename() ?? previous ?? spare;
     if (draftName() !== null) {
       newDraftFile = filename;
     }
@@ -283,12 +275,30 @@ export default function Templates(): JSX.Element {
   /** Called by every edit. The draft is written once typing pauses. */
   const edited = (): void => {
     clearTimeout(draftTimer);
-    draftTimer = setTimeout(writeDraft, DRAFT_DELAY_MS);
+    draftTimer = setTimeout(() => writeDraft(), DRAFT_DELAY_MS);
   };
 
-  /** Write a pending draft now: the screen is about to change. */
+  /** A name nothing has yet, for what was written before it was given one. */
+  const spareFile = (): string => {
+    const taken = new Set(rows().map((row) => row.name));
+    const word = t().templates.unnamed;
+    let name = word;
+    for (let at = 2; taken.has(name); at += 1) {
+      name = `${word} ${at}`;
+    }
+    return `${name}.md`;
+  };
+
+  /**
+   * Write a pending draft now: the screen is about to change. What was never given a name is kept
+   * as well, under one it is found by in the list, since the page it could be offered back on goes.
+   */
   const flushDraft = (): void => {
-    if (draftTimer !== undefined) {
+    const nameless =
+      draftName() !== null && targetFilename() === undefined && newDraftFile === undefined;
+    if (nameless && !isBlank(current())) {
+      writeDraft(spareFile());
+    } else if (draftTimer !== undefined) {
       writeDraft();
     }
   };
@@ -413,29 +423,12 @@ export default function Templates(): JSX.Element {
     return undefined;
   };
 
-  /**
-   * Leave the editor. The draft carries whatever was unsaved, so there is nothing to
-   * discard. The one exception is a new template with no name yet: there is no filename to
-   * keep its draft under, so it is dropped with a way back.
-   */
+  /** Leave the editor. The draft carries whatever was unsaved, so there is nothing to discard. */
   const leaveEditor = (next: () => void): void => {
     flushDraft();
     varMenu.close();
     setNameAsked(false);
     opening += 1;
-    const unnamed = draftName() !== null && targetFilename() === undefined;
-    const draft = current();
-    if (unnamed && !isBlank(draft)) {
-      const name = draftName();
-      shell.showToast(t().templates.discarded, () => {
-        newDraftFile = undefined;
-        opening += 1;
-        setOpenFile(null);
-        setDraftName(name);
-        load(EMPTY_DRAFT, draft);
-        setDetailOpen(true);
-      });
-    }
     newDraftFile = undefined;
     next();
   };
@@ -444,7 +437,6 @@ export default function Templates(): JSX.Element {
     leaveEditor(() => {
       setOpenFile(null);
       setDraftName("");
-      setDetailOpen(true);
       load(EMPTY_DRAFT);
       // Nothing can be saved until the name is settled, so it is what is asked first. Raised
       // now, within the press: a phone's keyboard opens only for a focus close to a gesture
@@ -453,9 +445,9 @@ export default function Templates(): JSX.Element {
     });
   };
 
-  const select = (row: Row): void => {
+  /** Puts a row's template on the page. */
+  const take = (row: Row): void => {
     leaveEditor(() => {
-      setDetailOpen(true);
       if (row.saved) {
         setDraftName(null);
         setOpenFile(row.filename);
@@ -476,32 +468,31 @@ export default function Templates(): JSX.Element {
     });
   };
 
-  /** A press on a row. On a wide window the list it was called on goes once one is chosen. */
-  const pick = (row: Row): void => {
-    shell.closeSheet();
-    if (!(wide() && isOpen(row))) {
-      select(row);
+  /** Another one than the one on the page: that would be read again over what is typed in it. */
+  const select = (row: Row): void => {
+    if (!isOpen(row)) {
+      take(row);
     }
   };
 
-  const neighbor = (filename: string | undefined, step: 1 | -1): Row | undefined => {
-    const at = rows().findIndex((row) => row.filename === filename);
-    return at === -1 ? undefined : rows()[at + step];
+  /** A stroke to the left on a row (25): its page, with its sheet up. */
+  const ask = (row: Row): void => {
+    select(row);
+    openSheet();
   };
-  const openRow = (): Row | undefined => rows().find((row) => isOpen(row));
 
-  // A wide window has no list beside the page to choose from, so there is always one open
+  // The screen is a page, so while there is a template one of them is on it: the first of them
+  // when it is come to, and after the one that was open is deleted
   createEffect(
-    () =>
-      wide() && !editing() && templates() !== undefined && drafts() !== undefined
-        ? rows()[0]
-        : undefined,
-    (first) => {
-      if (first) {
-        select(first);
+    () => (templates() && !editing() ? rows()[0] : undefined),
+    (row) => {
+      if (row) {
+        take(row);
       }
     },
   );
+
+  const openRow = (): Row | undefined => rows().find((row) => isOpen(row));
 
   /** Drop the unsaved edit and go back to the saved template, with a way back. */
   const discardDraft = (): void => {
@@ -536,19 +527,11 @@ export default function Templates(): JSX.Element {
   const remove = (row: Row): void => {
     clearTimeout(draftTimer);
     draftTimer = undefined;
-    // Decided before the row goes. A phone goes back to the list instead, as it came
-    const next = neighbor(row.filename, 1) ?? neighbor(row.filename, -1);
     newDraftFile = undefined;
     opening += 1;
     setHidden((files) => [...files, row.filename]);
     setDraftName(null);
     setOpenFile(null);
-    setDetailOpen(false);
-    // The one that takes its place opens on what is now true, not on the row just hidden
-    flush();
-    if (wide() && next) {
-      select(next);
-    }
 
     // AIDEV-NOTE: this timer outlives the screen on purpose. The undo toast lives in the shell
     // and stays after the route changes, so the delete has to wait out the same grace there:
@@ -573,9 +556,7 @@ export default function Templates(): JSX.Element {
     shell.showToast(t().templates.deleted, () => {
       clearTimeout(commit);
       setHidden((files) => files.filter((file) => file !== row.filename));
-      if (wide()) {
-        select(row);
-      }
+      take(row);
     });
   };
 
@@ -601,53 +582,35 @@ export default function Templates(): JSX.Element {
 
   const keyboard = createKeyboardInset(() => !wide() && shell.sheet() === "note");
 
-  /**
-   * On a phone a template open in the editor is a level over the list, as a note is: the word at
-   * the foot and a stroke to the right go back to it, with the list showing through (60, 61).
-   */
-  let rootRef: HTMLDivElement | undefined;
-  let detailRef: HTMLDivElement | undefined;
-  const backToList = (): void => leaveEditor(() => setDetailOpen(false));
-  createEffect(
-    () => !wide() && detailOpen(),
-    (level) => {
-      if (!level) {
-        return;
-      }
-      shell.setHeaderBack(backToList);
-      shell.setBackStage(() => {
-        if (!detailRef) {
-          return null;
-        }
-        rootRef?.classList.add("workspace--peek");
-        return {
-          page: detailRef,
-          under: rootRef?.querySelector<HTMLElement>(".list-pane") ?? undefined,
-          done: (commit) => {
-            rootRef?.classList.remove("workspace--peek");
-            if (commit) {
-              backToList();
-            }
-          },
-        };
-      });
-      return () => {
-        shell.setHeaderBack(null);
-        shell.setBackStage(null);
-      };
-    },
-  );
-
   /** What an open template can be asked. A row is there only while it would do something. */
   const sheetRows = (): PickRow[] => {
     const open = openRow();
     const asked: (PickRow | false | undefined)[] = [
-      { id: "today", label: t().templates.today, run: () => shell.openSheet("today") },
+      {
+        id: "today",
+        label: t().templates.today,
+        does: "keeps",
+        run: () => shell.openSheet("today"),
+      },
       openFile() !== null &&
-        dirty() && { id: "discard", label: t().templates.discardDraft, run: discardDraft },
+        dirty() && {
+          id: "discard",
+          label: t().templates.discardDraft,
+          does: "changes",
+          run: discardDraft,
+        },
+      {
+        id: "write",
+        label: t().viewer.write,
+        icon: "pencil-simple",
+        does: "changes",
+        run: () => bodyRef?.focus(),
+      },
       open && {
         id: "delete",
         label: t().common.delete,
+        icon: "trash",
+        does: "changes",
         tone: "danger",
         hold: t().palm.holdDelete,
         run: () => remove(open),
@@ -662,77 +625,35 @@ export default function Templates(): JSX.Element {
     ...(usedTags() ?? []),
   ];
 
-  /** The names, as the Note and Codex lists have their titles. */
-  const list = (): JSX.Element => (
-    <ListPane
-      called={wide()}
-      next={(step) => neighbor(openRow()?.filename, step)?.filename}
-      onStep={(filename) => {
-        const row = rows().find((one) => one.filename === filename);
-        if (row) {
-          select(row);
-        }
-      }}
-    >
-      <Show
-        when={rows().length > 0}
-        fallback={
-          <Show when={templates()}>
-            <EmptyTemplates />
-          </Show>
-        }
-      >
-        <For each={rows()} keyed={(row) => row.filename}>
-          {(row) => (
-            <button
-              type="button"
-              class={["list-row", { "list-row--selected": isOpen(row()) }]}
-              data-id={row().filename}
-              onClick={() => pick(row())}
-            >
-              <span class="list-row-title">
-                {row().name}
-                {/* The open row follows the typing; the others what core last reported */}
-                <Show when={isOpen(row()) ? dirty() || !row().saved : row().draft}>
-                  {" "}
-                  <span class="list-row-aside">{t().templates.unsaved}</span>
-                </Show>
-              </span>
-            </button>
-          )}
-        </For>
-      </Show>
-    </ListPane>
-  );
-
-  const newWord = (near: boolean): JSX.Element => (
-    <button type="button" class={["foot-word", { "foot-near": near }]} onClick={startNew}>
-      {t().make.word}
-    </button>
-  );
+  /** What the column at the left lists here (`lib/side-list.ts`). */
+  const sideList = (): SideList => ({
+    rows: rows().map((row) => {
+      const here = isOpen(row);
+      return {
+        id: row.filename,
+        label: row.name,
+        // The open one follows the typing; the others what core last reported
+        side: (here ? dirty() || !row.saved : row.draft) ? t().templates.unsaved : undefined,
+        here,
+        open: () => select(row),
+        ask: () => ask(row),
+      };
+    }),
+    make: [{ id: "new-template", label: t().make.newTemplate, run: startNew }],
+  });
+  onSettled(() => {
+    shell.setList(sideList);
+    return () => shell.setList(null);
+  });
 
   return (
-    <div class={["workspace templates", { "workspace--detail": detailOpen() }]} ref={rootRef}>
-      {/* A phone's list is a page of its own. A wide window shows the template alone, and the
-          list only once it is called, over the places (AppLayout hands over where) */}
-      <Show
-        when={!wide()}
-        fallback={
-          <Show when={shell.listSlot()}>{(slot) => <Portal mount={slot()}>{list()}</Portal>}</Show>
-        }
-      >
-        {list()}
+    <div class="workspace templates">
+      <Show when={templates() && !editing() && rows().length === 0}>
+        <EmptyPage words={t().templates.empty} hint={t().templates.emptyHint} />
       </Show>
 
-      <div class="detail-pane" ref={detailRef}>
-        <Show
-          when={editing()}
-          fallback={
-            <Show when={wide() && templates() && rows().length === 0}>
-              <EmptyTemplates />
-            </Show>
-          }
-        >
+      <div class="detail-pane">
+        <Show when={editing()}>
           <div class="detail-head">
             <TitleField
               ref={(el) => {
@@ -801,40 +722,54 @@ export default function Templates(): JSX.Element {
         </Show>
       </div>
 
-      {/* The words this screen is for, after the one that says where you are. "Save" is there
-          while there is something to save, and that is all that says so. A wide window keeps the
-          others for when the pointer comes to the row */}
+      {/* What this screen is for, after the word that says where you are. "Save" is there while
+          there is something to save, and that is all that says so. A wide window keeps the others
+          for when the pointer comes to the row */}
       <Show when={shell.placesSlot()}>
         {(slot) => (
           <Portal mount={slot()}>
-            <Show when={editing() && (wide() || detailOpen())} fallback={newWord(false)}>
+            <Show
+              when={editing()}
+              fallback={
+                <>
+                  <FootSplit />
+                  <FootMark icon="plus" label={t().make.word} onClick={startNew} />
+                </>
+              }
+            >
+              <FootSplit class={unsaved() ? undefined : "foot-near"} />
               <Show when={unsaved()}>
                 <button type="button" class="foot-word" onMouseDown={keepCaret} onClick={pressSave}>
                   {t().common.save}
                 </button>
               </Show>
-              <button
-                type="button"
-                class="foot-word foot-near"
-                aria-expanded={varMenu.opened() ? "true" : "false"}
-                onMouseDown={keepCaret}
-                onClick={varMenu.toggle}
-              >
-                {t().templates.vars}
-              </button>
-              <button
-                type="button"
-                class="foot-word foot-near"
-                aria-label={t().templates.panel}
+              <span class="under-board">
+                <Show when={varMenu.opened()}>
+                  <div class="over-field board">
+                    <FieldRows
+                      label={t().templates.vars}
+                      rows={varMenu.rows()}
+                      at={varMenu.index()}
+                    />
+                  </div>
+                </Show>
+                <button
+                  type="button"
+                  class="foot-word foot-near"
+                  aria-expanded={varMenu.opened() ? "true" : "false"}
+                  onMouseDown={keepCaret}
+                  onClick={varMenu.toggle}
+                >
+                  {t().templates.vars}
+                </button>
+              </span>
+              <FootMark
+                icon="dots-three"
+                label={t().templates.panel}
+                class="foot-near"
                 aria-expanded={shell.sheet() === "note" ? "true" : "false"}
                 onClick={openSheet}
-              >
-                …
-              </button>
-              <Show when={wide()}>{newWord(true)}</Show>
-              <Show when={varMenu.opened()}>
-                <FieldRows label={t().templates.vars} rows={varMenu.rows()} at={varMenu.index()} />
-              </Show>
+              />
             </Show>
           </Portal>
         )}
@@ -859,6 +794,7 @@ export default function Templates(): JSX.Element {
             nameFault={nameFault()}
             onRename={rename}
             made={(notes() ?? []).filter((note) => note.template === savedName()).length}
+            unsaved={unsaved()}
             onSave={pressSave}
             tags={() => (
               <TagEditor
@@ -871,6 +807,7 @@ export default function Templates(): JSX.Element {
                   setTags(next);
                   edited();
                 }}
+                onFind={shell.findTag}
               />
             )}
             rows={sheetRows()}

@@ -6,6 +6,7 @@
 
 import { createSignal, onCleanup } from "solid-js";
 import type { Accessor } from "solid-js";
+import { hasPointer } from "./media";
 
 /** From press to sheet. A normal shortcut, pressed and released at once, shows nothing. */
 export const HINT_HOLD_MS = 300;
@@ -22,15 +23,13 @@ export interface Hints {
   visible: Accessor<boolean>;
   keyDown: (e: KeyboardEvent) => void;
   keyUp: (e: KeyboardEvent) => void;
+  /** Any move of the pointer over the page. */
+  pointer: (e: MouseEvent) => void;
   hide: () => void;
 }
 
 /** A touch-only device has no modifier key. */
-function supportsHover(): boolean {
-  return !globalThis.matchMedia("(hover: none)").matches;
-}
-
-export function createHints(enabled: boolean = supportsHover()): Hints {
+export function createHints(enabled: boolean = hasPointer()): Hints {
   const [visible, setVisible] = createSignal(false);
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -46,7 +45,13 @@ export function createHints(enabled: boolean = supportsHover()): Hints {
   };
 
   const keyDown = (e: KeyboardEvent): void => {
-    if (!enabled || COMPANION_KEYS.has(e.key)) {
+    if (!enabled) {
+      return;
+    }
+    // Over a sheet that is up it is the first half of a key read there. Before that ⌘ and it are
+    // on the way to a shortcut, and to one the system may keep: after ⌘⇧4 nothing more arrives
+    if (COMPANION_KEYS.has(e.key)) {
+      stopWaiting();
       return;
     }
     // A key other than a modifier means that shortcut is about to run. Boards
@@ -56,7 +61,7 @@ export function createHints(enabled: boolean = supportsHover()): Hints {
       return;
     }
     // Repeats belong to a hold already counted, and one taken down stays down until the next
-    if (e.repeat || timer || visible()) {
+    if (e.repeat || e.shiftKey || e.altKey || timer || visible()) {
       return;
     }
     timer = setTimeout(() => {
@@ -72,5 +77,12 @@ export function createHints(enabled: boolean = supportsHover()): Hints {
     }
   };
 
-  return { visible, keyDown, keyUp, hide };
+  /** A release that went to something over the window (the system's own screenshot) is seen here. */
+  const pointer = (e: MouseEvent): void => {
+    if (visible() && !e.metaKey && !e.ctrlKey) {
+      hide();
+    }
+  };
+
+  return { visible, keyDown, keyUp, pointer, hide };
 }

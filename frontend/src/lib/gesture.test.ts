@@ -1,20 +1,12 @@
 import { describe, it, expect } from "vitest";
-import {
-  commitsSlide,
-  decideGesture,
-  rowDrawer,
-  rowStaysOpen,
-  slideFollow,
-  EDGE_PX,
-  MIDDLE_TRAVEL_PX,
-  ROW_ACTIONS_PX,
-} from "./gesture";
+import { commitsSlide, decideGesture, slideFollow, EDGE_PX, MIDDLE_TRAVEL_PX } from "./gesture";
 import type { GestureContext } from "./gesture";
 
 /** A press in the middle of a surface's list, on nothing in particular. */
 const plain: GestureContext = {
   startX: 180,
   canGoBack: false,
+  canList: false,
   onRow: false,
   sideScroll: null,
   inText: false,
@@ -50,12 +42,18 @@ describe("decideGesture", () => {
       expect(decideGesture(at({ canGoBack: true, startX: 4 }), 30, 4)).toBe("back");
     });
 
-    it("nowhere at the top of a surface: nothing lies further out", () => {
+    it("to the column where no level lies further out", () => {
+      expect(decideGesture(at({ canList: true }), 30, 4)).toBe("list");
+      expect(decideGesture(at({ canList: true, onRow: true }), 30, 0)).toBe("list");
+      expect(decideGesture(at({ canList: true, canGoBack: true }), 30, 4)).toBe("back");
+    });
+
+    it("nowhere while something is up over the page", () => {
       expect(decideGesture(plain, 30, 4)).toBe("none");
       expect(decideGesture(at({ startX: 2 }), 30, 4)).toBe("none");
     });
 
-    it("from a row too: a row's actions open to the left only", () => {
+    it("from a row too: a row is asked about to the left only", () => {
       expect(decideGesture(at({ onRow: true }), 30, 0)).toBe("none");
       expect(decideGesture(at({ onRow: true, canGoBack: true }), 30, 0)).toBe("back");
     });
@@ -78,6 +76,9 @@ describe("decideGesture", () => {
 
     it("leaves the left edge going out even over them", () => {
       expect(decideGesture({ ...onNote, sideScroll: chips, startX: EDGE_PX }, 30, 0)).toBe("back");
+      expect(decideGesture(at({ canList: true, sideScroll: chips, startX: 4 }), 30, 0)).toBe(
+        "list",
+      );
     });
 
     it("lets a row behind them open once they are at their end", () => {
@@ -171,9 +172,10 @@ describe("decideGesture", () => {
       expect(decideGesture(at({ canGoBack: true, startX: 8 }), 12, 1)).toBe("back");
     });
 
-    it("opens a row after a short run of its own", () => {
-      expect(decideGesture(at({ onRow: true }), -11, 1)).toBe("pending");
-      expect(decideGesture(at({ onRow: true }), -16, 1)).toBe("row");
+    // Its sheet comes up under the finger, so a flick on the way to a tap must not call it
+    it("asks about a row only after as long a run", () => {
+      expect(decideGesture(at({ onRow: true }), -(MIDDLE_TRAVEL_PX - 2), 1)).toBe("pending");
+      expect(decideGesture(at({ onRow: true }), -(MIDDLE_TRAVEL_PX + 2), 1)).toBe("row");
     });
   });
 });
@@ -195,33 +197,6 @@ describe("commitsSlide", () => {
   // 61: lifting after turning back is "never mind", however far it went first
   it("springs back when the finger turned back before lifting", () => {
     expect(commitsSlide({ distance: 300, velocity: -0.4 }, 390)).toBe(false);
-  });
-});
-
-describe("rowStaysOpen", () => {
-  it("stays open past half its actions, or on a flick", () => {
-    expect(rowStaysOpen({ distance: 100, velocity: 0 })).toBe(true);
-    expect(rowStaysOpen({ distance: 70, velocity: 0 })).toBe(false);
-    expect(rowStaysOpen({ distance: 30, velocity: 0.6 })).toBe(true);
-  });
-
-  it("closes when flung back", () => {
-    expect(rowStaysOpen({ distance: 140, velocity: -0.5 })).toBe(false);
-  });
-});
-
-describe("rowDrawer", () => {
-  // The actions come in over the row's end; the row itself never moves, so its start (the
-  // time, a title) stays where it was read
-  it("draws the actions in from the right edge as far as the stroke has come", () => {
-    expect(rowDrawer(0)).toBe(ROW_ACTIONS_PX);
-    expect(rowDrawer(-50)).toBe(ROW_ACTIONS_PX - 50);
-    expect(rowDrawer(-ROW_ACTIONS_PX)).toBe(0);
-  });
-
-  it("stops them at their place and off the row's right end", () => {
-    expect(rowDrawer(-ROW_ACTIONS_PX - 80)).toBe(0);
-    expect(rowDrawer(40)).toBe(ROW_ACTIONS_PX);
   });
 });
 

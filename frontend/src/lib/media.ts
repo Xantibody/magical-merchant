@@ -1,7 +1,7 @@
 import { createSignal, onCleanup } from "solid-js";
 import type { Accessor } from "solid-js";
 
-/** The width from which a list stands beside its page. */
+/** The width from which a column of text has room beside it: a computer's window, not a phone. */
 const WIDE_QUERY = "(min-width: 768px)";
 
 /** Whether `query` matches, followed as the window is resized. */
@@ -14,6 +14,14 @@ function createMedia(query: string): Accessor<boolean> {
   media.addEventListener("change", onChange);
   onCleanup(() => media.removeEventListener("change", onChange));
   return matches;
+}
+
+/**
+ * Whether something can rest on the screen without pressing it, as a mouse does. Such a device has
+ * a keyboard of its own too, so nothing comes up over the foot of its window however narrow it is.
+ */
+export function hasPointer(): boolean {
+  return globalThis.matchMedia("(hover: hover)").matches;
 }
 
 /**

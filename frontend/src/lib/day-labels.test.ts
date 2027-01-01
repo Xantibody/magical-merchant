@@ -6,7 +6,6 @@ import {
   daysBetween,
   formatDayHeading,
   formatDayLine,
-  formatMonthLine,
   weekStart,
 } from "./day-labels";
 import { setLocale } from "./i18n";
@@ -51,24 +50,6 @@ describe("formatDayLine", () => {
     flush();
     expect(formatDayLine("2026-08-02", TODAY)).toBe("Aug 2 Sun");
     expect(formatDayLine("2025-12-24", TODAY)).toBe("Dec 24 Wed, 2025");
-  });
-});
-
-describe("formatMonthLine", () => {
-  it.each([
-    ["2026-08-04", "8月"],
-    ["2026-01-31", "1月"],
-    ["2025-12-24", "2025年12月"],
-    ["broken", "日付なし"],
-  ])("reads %s as %s", (iso, line) => {
-    expect(formatMonthLine(iso, TODAY)).toBe(line);
-  });
-
-  it("reads in english", () => {
-    setLocale("en");
-    flush();
-    expect(formatMonthLine("2026-08-04", TODAY)).toBe("August");
-    expect(formatMonthLine("2025-12-24", TODAY)).toBe("December 2025");
   });
 });
 

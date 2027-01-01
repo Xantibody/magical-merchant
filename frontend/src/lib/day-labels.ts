@@ -69,18 +69,6 @@ export function formatDayLine(iso: string, today: Date): string {
   );
 }
 
-/** The month a note was made in, the heading a phone's list groups by. The year as above. */
-export function formatMonthLine(iso: string, today: Date): string {
-  const date = parseIsoDate(iso);
-  if (!date) {
-    return t().day.noDate;
-  }
-  const year = date.getFullYear();
-  return year === today.getFullYear()
-    ? t().day.month(date.getMonth())
-    : t().calendar.monthTitle(year, date.getMonth());
-}
-
 /** Clock reading. "21:40" */
 export function formatClock(date: Date): string {
   const hours = String(date.getHours()).padStart(2, "0");

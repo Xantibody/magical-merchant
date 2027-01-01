@@ -1,31 +1,34 @@
 import { Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import type { HitKind } from "../lib/commands";
-import { HIT_ROUTES, MODE_LABELS } from "../lib/routes";
 
 interface RecordRowProps {
-  kind: HitKind;
   onOpen: () => void;
   /** Its own words: a Note's title, a line of Scrawl. */
   children: JSX.Element;
-  /** More of it on a line below, a step quieter. */
-  below?: JSX.Element;
+  /**
+   * What is said of it in the column at the right: which kind it is (`kindWord`), where a list
+   * holds more than one.
+   */
+  side?: string;
 }
 
 /**
- * A record to be opened, among the lines of a day or among what a search found. Which kind it is
- * is said right after its words and a step quieter; a line of Scrawl is what a list is made of,
- * so it says nothing.
+ * A row that opens what it names, where records are listed on a page or a sheet: among the lines of
+ * a day, under an open note. What is said of it stands in a column of its own, so it is found at one
+ * place whatever the words before it are.
  */
 export default function RecordRow(props: RecordRowProps): JSX.Element {
   return (
     <button type="button" class="record" onClick={() => props.onOpen()}>
-      {props.children}
-      <Show when={props.kind !== "scrawl"}>
-        {" "}
-        <span class="record-kind">{MODE_LABELS[HIT_ROUTES[props.kind]]}</span>
+      <span class="record-words">{props.children}</span>
+      <Show when={props.side}>
+        {(side) => (
+          <>
+            {/* The space is for whoever hears the row: drawn, the gap is the row's own */}{" "}
+            <span class="row-side">{side()}</span>
+          </>
+        )}
       </Show>
-      {props.below}
     </button>
   );
 }

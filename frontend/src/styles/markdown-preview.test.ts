@@ -136,3 +136,30 @@ describe("the word that copies a block of code", () => {
     expect(element("pre").getBoundingClientRect().height).toBe(withCopy);
   });
 });
+
+describe("links in the preview", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+    await import("./markdown-preview.css");
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  // The same link is a tinted title in Scrawl, in the search and while writing; a line under it
+  // here alone would make it read as something else
+  it("draws a link to a Note as everywhere else, and underlines only a link out of the app", () => {
+    document.body.innerHTML = `
+      <p class="outside"><a class="note-link" href="#">短いメモ</a></p>
+      <div class="markdown-preview">
+        <p><a class="note-link inside" href="#">短いメモ</a> <a class="out" href="https://example.com">外</a></p>
+      </div>`;
+
+    const line = (selector: string): string =>
+      getComputedStyle(element(selector)).textDecorationLine;
+
+    expect(line(".inside")).toBe(line(".outside .note-link"));
+    expect(line(".out")).toBe("underline");
+  });
+});

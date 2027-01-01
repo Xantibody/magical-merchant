@@ -19,12 +19,8 @@ import {
 } from "../../lib/capture-window";
 import { typedInvoke } from "../../lib/commands";
 import { t } from "../../lib/i18n";
+import { hasPointer } from "../../lib/media";
 import type { PickRow } from "../../lib/pick";
-
-/** A desktop: a pointer that hovers. A phone has the held word, the icon and Share instead */
-function desktop(): boolean {
-  return globalThis.matchMedia("(hover: hover)").matches;
-}
 
 /** The window the key floats: the real one in the app, the page's stand-in in the harness. */
 async function tryWindow(): Promise<void> {
@@ -87,7 +83,7 @@ export default function OutsideSheet(props: {
   return (
     <FootSheet label={t().reach.outsideTitle} onClose={() => props.onClose()}>
       <Show
-        when={desktop()}
+        when={hasPointer()}
         fallback={
           <>
             <p class="sheet-line">{t().reach.phoneOnly}</p>

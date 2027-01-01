@@ -35,12 +35,14 @@ interface TagEditorProps {
    * written at once and offers it back; a template is not until it is saved.
    */
   onRemoved?: (tag: string, at: number) => void;
+  /** A tag was pressed: look for what else carries it. */
+  onFind: (tag: string) => void;
 }
 
 /**
- * An open note's tags: the words, and one more that adds to them. Pressing any of them brings the
- * field, the × beside each tag that can go, and the tags already in use; until then they are only
- * read.
+ * An open note's tags: the words, and a + that changes them. A word looks for what else carries
+ * it, as it does wherever a tag is read. The + brings the field, the × beside each tag that can
+ * go, and the tags already in use.
  *
  * A tag written in the body as `#tag` shows too, but it has no ×: it lives in the body, and
  * the only honest way to remove it is there.
@@ -143,32 +145,32 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
   );
 
   const word = (tag: string): JSX.Element => (
-    <Show
-      when={isOwn(tag)}
-      fallback={
-        <span class="sheet-word" title={t().tags.fromBody}>
-          #{tag}
-        </span>
-      }
-    >
-      <span class="sheet-own">
-        <button type="button" class="sheet-word" onMouseDown={keepFocus} onClick={start}>
+    <span class="sheet-own">
+      {/* A template's `{{date}}` is a tag only once a note is made from it: nothing carries it */}
+      <Show when={!tag.includes("{{")} fallback={<span class="sheet-word">#{tag}</span>}>
+        <button
+          type="button"
+          class="sheet-word"
+          title={isOwn(tag) ? undefined : t().tags.fromBody}
+          onMouseDown={keepFocus}
+          onClick={() => props.onFind(tag)}
+        >
           #{tag}
         </button>
-        <Show when={props.editing}>
-          <button
-            type="button"
-            class="sheet-own-remove"
-            aria-label={t().meta.removeTag(tag)}
-            onMouseDown={keepFocus}
-            onClick={() => remove(tag)}
-            onBlur={onBlur}
-          >
-            <Icon name="x" size={12} />
-          </button>
-        </Show>
-      </span>
-    </Show>
+      </Show>
+      <Show when={props.editing && isOwn(tag)}>
+        <button
+          type="button"
+          class="sheet-own-remove"
+          aria-label={t().meta.removeTag(tag)}
+          onMouseDown={keepFocus}
+          onClick={() => remove(tag)}
+          onBlur={onBlur}
+        >
+          <Icon name="x" size={14} />
+        </button>
+      </Show>
+    </span>
   );
 
   return (
@@ -177,28 +179,44 @@ export default function TagEditor(props: TagEditorProps): JSX.Element {
       <Show
         when={props.editing}
         fallback={
-          <button type="button" class="sheet-word sheet-word--ask" onClick={start}>
-            {t().tags.add}
-          </button>
+          <>
+            {/* With none yet, the + alone would not say what it adds */}
+            <Show when={props.tags.length === 0}>
+              <span class="tag-editor-hash" aria-hidden="true">
+                #
+              </span>
+            </Show>
+            <button
+              type="button"
+              class="sheet-word sheet-word--ask"
+              aria-label={t().tags.add}
+              title={t().tags.add}
+              onClick={start}
+            >
+              <Icon name="plus" size={20} aria-hidden="true" />
+            </button>
+          </>
         }
       >
-        <input
-          type="text"
-          class="tag-editor-input"
-          aria-label={t().tags.add}
-          placeholder={t().tags.add}
-          disabled={!props.own}
-          value={query()}
-          ref={(el) => {
-            input = el;
-          }}
-          onInput={(e) => {
-            setQuery(e.currentTarget.value);
-            setActive(0);
-          }}
-          onKeyDown={onKeyDown}
-          onBlur={onBlur}
-        />
+        <label class="tag-editor-field">
+          <span aria-hidden="true">#</span>
+          <input
+            type="text"
+            class="tag-editor-input"
+            aria-label={t().tags.add}
+            disabled={!props.own}
+            value={query()}
+            ref={(el) => {
+              input = el;
+            }}
+            onInput={(e) => {
+              setQuery(e.currentTarget.value);
+              setActive(0);
+            }}
+            onKeyDown={onKeyDown}
+            onBlur={onBlur}
+          />
+        </label>
         <Show when={rows() > 0}>
           <div
             class="sheet-words tag-editor-offered"

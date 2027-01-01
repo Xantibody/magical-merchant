@@ -15,9 +15,14 @@
 ## Features
 
 - **What is open, and one word** — the page has the whole window, and the name
-  of the place you are in stands at its foot. Pressing it lists the other
-  places, the search, what can be made and the settings. Whatever you call up
-  is the same sheet with the same rows, and every word on it starts at the left
+  of the place you are in stands at its foot. Pressing it brings a column at the
+  left: the search, your Notes by title, the three places, what can be made and
+  the settings. Rest the pointer at the window's left edge, or stroke to the
+  right on a phone, and it comes too; leave it and it is gone
+- **A thing, then what can be done with it** — press a row to open what it
+  names; what can be done with a record, a note, a Codex or a template is on
+  that thing's own sheet and nowhere else: what it is, then the words, then the
+  marks everybody knows along the foot
 - **Scrawl** (formerly Timeline) — a day-grouped capture journal that reads
   newest first, with its input field always at the foot. On the page are the
   day and your words; the time, the place and the device are kept with each
@@ -28,6 +33,8 @@
   `# heading`, autosave with a local one-step revert, Shiki code highlighting,
   Mermaid diagrams, and a per-note markmap laid alongside the text. The tags,
   the dates and everything that can be done to a Note are on its sheet (`⌘.`)
+- **A tag pressed looks for the rest** — wherever a `#tag` is read, pressing it
+  searches everything that carries it
 - **Scrawl grows into Note** — promote a Scrawl entry into a note; the two
   stay linked through the note's `origin` frontmatter
 - **Note grows into Codex** — a document you keep adding to; it has a
@@ -39,14 +46,14 @@
   points to before going there
 - **One list makes everything** — a line to Scrawl, a Note, a Codex or one from
   a template; holding the word at the foot calls it from any screen. On a phone
-  a stroke also goes back, opens a row's actions or raises the note's sheet,
+  a stroke also goes back or calls the sheet of the row or the note under it,
   each with a visible control that does the same
 - **A line from outside the app** — on the desktop `⌘⇧Space` floats a small
   field over whatever app is in front, and a `magical-merchant://scrawl?text=…`
   link writes a line with no window at all; on Android the launcher icon's
   long-press menu and Share lead to the same sheet the capture widget opens
-- **One search (`⌘K`)** — hidden until called; it looks through the full text of
-  all three surfaces and lands on the note or the day. Kind, period and tag
+- **One search (`⌘K`)** — the field at the top of that column; it looks through
+  the full text of all three surfaces and lands on the note or the day. Kind, period and tag
   narrow it, for the record whose words you cannot recall, and a date typed as
   numbers (`8/3`, `0803`) brings that day's records
 - **Keys you are shown, not told** — hold ⌘, or press `?`, and the sheet names

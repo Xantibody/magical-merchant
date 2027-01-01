@@ -35,8 +35,9 @@ export interface NoteSelection<T extends { id: string }> {
 export function createNoteSelection<T extends { id: string }>(
   items: Accessor<T[]>,
   loadedId: Accessor<string | null>,
+  first: string | null = null,
 ): NoteSelection<T> {
-  const [selectedId, setSelectedId] = createSignal<string | null>(null);
+  const [selectedId, setSelectedId] = createSignal<string | null>(first);
   const selected = createMemo<T | undefined>(() => {
     const list = items();
     return list.find((item) => item.id === selectedId()) ?? list[0];

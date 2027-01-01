@@ -1,9 +1,8 @@
-import { createEffect, createSignal, Show } from "solid-js";
+import { createEffect, createSignal, onSettled, Show } from "solid-js";
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import type { CmdKey, Editor } from "@milkdown/kit/core";
 import { commandsCtx, editorViewCtx, rootCtx } from "@milkdown/kit/core";
-import { listenerCtx } from "@milkdown/kit/plugin/listener";
 import {
   sinkListItemCommand,
   liftListItemCommand,
@@ -11,14 +10,18 @@ import {
 } from "@milkdown/kit/preset/commonmark";
 import { insertTableCommand } from "@milkdown/kit/preset/gfm";
 import { isInTable } from "@milkdown/kit/prose/tables";
-import type { Command, EditorState } from "@milkdown/kit/prose/state";
+import type { Command } from "@milkdown/kit/prose/state";
 import { exitCodeBlock, isInCodeBlock } from "../lib/block-commands";
+import { followState } from "../lib/follow-state";
 import { toggleBulletList, toggleOrderedList, toggleTaskItem } from "../lib/list-commands";
 import { startNoteLink } from "../lib/note-link-plugin";
 import { t } from "../lib/i18n";
 import { createKeyboardTop, keyboardTopStyle } from "../lib/keyboard";
+import { marksOn } from "../lib/text-marks";
+import FootMark from "./FootMark";
 import Icon from "./Icon";
-import type { IconName } from "./Icon";
+import TextMarks from "./TextMarks";
+import type { IconName } from "../lib/icons";
 import "../styles/markdown-toolbar.css";
 
 interface MarkdownToolbarProps {
@@ -27,11 +30,6 @@ interface MarkdownToolbarProps {
   onDone: () => void;
   /** Asks the table the caret is in (TableSheet): one is not put inside another. */
   onTable: () => void;
-  /**
-   * The row at the foot, where a pointer comes to it. Without one it is a bar of its own on the
-   * body, over the keyboard.
-   */
-  row?: HTMLElement;
 }
 
 /** One button. label is used for both aria-label and title. */
@@ -85,12 +83,14 @@ function closeKeyboard(editor: Editor): void {
 }
 
 /**
- * The writing bar: above the phone keyboard, and on the row at the foot of a wide window: the word
- * that ends the writing, then the notation. Same order as the mobile versions of Slack, Notion and
- * Obsidian, hardest syntax to
- * type first: list kinds (`- `, `1. ` and `- [ ]` input rules rarely fire through an IME),
- * indentation, a link to a note, code, a table. Inside a table the last of them raises what that
- * table can be asked instead.
+ * The writing bar, above a phone's keyboard: the word that ends the writing, then the notation.
+ * Same order as the mobile versions of Slack, Notion and Obsidian, hardest syntax to type first:
+ * list kinds (`- `, `1. ` and `- [ ]` input rules rarely fire through an IME), indentation, a link
+ * to a note, code, a table. Inside a table the last of them raises what that table can be asked
+ * instead.
+ *
+ * AIDEV-NOTE: it stood on the row at the foot of a computer's window too, and was in the way there:
+ * every one of these has a key or a `/` on a keyboard (`lib/slash-rows.ts`).
  *
  * Kept to 8 buttons plus close (the exit-block button shows only inside a code
  * block). One row above the keyboard runs out of width just lining up 44px hit
@@ -98,6 +98,7 @@ function closeKeyboard(editor: Editor): void {
  * block deletion via select and delete) is not placed here.
  */
 export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Element {
+  let bar: HTMLDivElement | undefined;
   const toolbarTop = createKeyboardTop();
   // Whether to show "exit block". It only means something inside a code block
   const [inCodeBlock, setInCodeBlock] = createSignal(false);
@@ -105,55 +106,47 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
   // into a code fragment, never into another table
   const [canInsertTable, setCanInsertTable] = createSignal(false);
   const [inTable, setInTable] = createSignal(false);
-  const readCaret = (state: EditorState): void => {
-    const { selection } = state;
-    const { $from, $to } = selection;
-    setInCodeBlock(isInCodeBlock(selection));
-    const inside = isInTable(state);
-    setInTable(inside);
-    setCanInsertTable(
-      selection.empty && $from.sameParent($to) && $from.parent.type.name === "paragraph" && !inside,
-    );
-  };
-
-  // Mark the body while the bar floats: the column gives up its height, so the lines being typed
-  // never sit behind the buttons. On the row at the foot it lies over nothing
-  createEffect(
-    () => props.row === undefined,
-    (floats) => {
-      if (!floats) {
-        return;
-      }
-      document.body.classList.add("md-toolbar-open");
-      return () => document.body.classList.remove("md-toolbar-open");
-    },
-  );
-
-  // Track where the caret is. `selectionUpdated` is told while the transaction is still being
-  // applied, and hears nothing when a press turns a paragraph into a code block. A listener subscription cannot be removed, but it
-  // attaches to an instance discarded with the editor, so it does not pile up.
-  // live shuts it so nothing is written after teardown
-  createEffect(
+  // What the selected words are made; null while none are selected
+  const [marked, setMarked] = createSignal<ReadonlySet<string> | null>(null);
+  followState(
     () => props.editor,
-    (editor) => {
-      if (!editor) {
+    (state) => {
+      if (!state) {
         setInCodeBlock(false);
         setCanInsertTable(false);
         setInTable(false);
+        setMarked(null);
         return;
       }
-      let live = true;
-      editor.action((ctx) => {
-        readCaret(ctx.get(editorViewCtx).state);
-        ctx.get(listenerCtx).stateUpdated((_ctx, state) => {
-          if (live) {
-            readCaret(state);
-          }
-        });
-      });
-      return () => {
-        live = false;
-      };
+      const { selection } = state;
+      const { $from, $to } = selection;
+      setMarked(marksOn(state));
+      setInCodeBlock(isInCodeBlock(selection));
+      const inside = isInTable(state);
+      setInTable(inside);
+      setCanInsertTable(
+        selection.empty &&
+          $from.sameParent($to) &&
+          $from.parent.type.name === "paragraph" &&
+          !inside,
+      );
+    },
+  );
+
+  // Mark the body while the bar floats: the column gives up its height, so the lines being typed
+  // never sit behind the buttons
+  onSettled(() => {
+    document.body.classList.add("md-toolbar-open");
+    return () => document.body.classList.remove("md-toolbar-open");
+  });
+
+  // They come in at the start of the bar, which may have been scrolled past
+  createEffect(
+    () => marked() !== null,
+    (selected) => {
+      if (selected) {
+        bar?.scrollTo({ left: 0 });
+      }
     },
   );
 
@@ -213,24 +206,21 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
 
   return (
     <Show when={props.editor}>
-      <Portal mount={props.row}>
+      <Portal>
         <div
-          class={["markdown-toolbar", props.row ? "foot-near" : "markdown-toolbar--bar"]}
+          ref={bar}
+          class="markdown-toolbar"
           role="toolbar"
           aria-label={t().editor.toolbar}
-          style={props.row ? undefined : keyboardTopStyle(toolbarTop())}
+          style={keyboardTopStyle(toolbarTop())}
         >
-          <button type="button" class="foot-word" onClick={() => props.onDone()}>
-            {t().viewer.done}
-          </button>
+          <FootMark icon="check" label={t().viewer.done} onClick={() => props.onDone()} />
+          <Show when={marked()}>{(on) => <TextMarks editor={props.editor} on={on()} />}</Show>
           {buttons.map((button) => (
             <Show when={button.when?.() ?? true}>
               <button
                 type="button"
-                class={[
-                  "markdown-toolbar-tool",
-                  { "markdown-toolbar-release": button.releases === true },
-                ]}
+                class="markdown-toolbar-tool"
                 // The default pointerdown action takes focus off the body. During an
                 // IME conversion that drops the half-typed characters unconfirmed (#102)
                 onPointerDown={(e) => e.preventDefault()}

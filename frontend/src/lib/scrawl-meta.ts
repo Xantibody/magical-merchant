@@ -27,24 +27,26 @@ function placeLabel(ctx: DeviceContext, nameOf?: PlaceLookup): string | undefine
 /** `12:34:56` is how it is kept; a person reads the minutes. */
 const CLOCK_LENGTH = 5;
 
+export function shortTime(time: string): string {
+  return time.slice(0, CLOCK_LENGTH);
+}
+
 /**
- * Everything a record kept besides its words, in one line for a list that shows none of it
- * until the record is pressed. What tells records apart when reading back comes first (when,
- * where, how it came in); the state the phone was in follows.
+ * Everything a record kept besides its words and its time, in one line, for a list that shows none
+ * of it until it is asked for. What tells records apart when reading back comes first (where, how
+ * it came in); the state the phone was in follows. Empty when nothing was kept.
  */
-export function openedMeta(
-  time: string,
-  context: DeviceContext | null,
-  nameOf?: PlaceLookup,
-): string {
-  const kept = context
-    ? [
-        placeLabel(context, nameOf),
-        context.s && sourceLabel(context.s),
-        context.os_version ? `${context.os} ${context.os_version}` : context.os,
-        context.network_type && networkLabel(context.network_type),
-        context.battery !== undefined && `${context.battery}%`,
-      ]
-    : [];
-  return [time.slice(0, CLOCK_LENGTH), ...kept].filter(Boolean).join(" · ");
+export function keptWith(context: DeviceContext | null, nameOf?: PlaceLookup): string {
+  if (!context) {
+    return "";
+  }
+  return [
+    placeLabel(context, nameOf),
+    context.s && sourceLabel(context.s),
+    context.os_version ? `${context.os} ${context.os_version}` : context.os,
+    context.network_type && networkLabel(context.network_type),
+    context.battery !== undefined && `${context.battery}%`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }

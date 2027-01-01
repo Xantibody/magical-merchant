@@ -17,7 +17,7 @@ function rows(jot: () => void): PickRow[] {
 
 function mount(change: Partial<FootLineProps> = {}): { onPress: () => void } {
   const onPress = vi.fn<() => void>();
-  render(() => <FootLine word="Note" out={false} make={[]} onPress={onPress} {...change} />);
+  render(() => <FootLine word="Note" called={false} make={[]} onPress={onPress} {...change} />);
   return { onPress };
 }
 
@@ -61,17 +61,22 @@ describe("FootLine", () => {
     const { onPress } = mount();
 
     expect(document.querySelector(".foot-line")?.textContent).toBe("Note");
-    expect(document.querySelector(".foot-line .icon")).toBeNull();
     fireEvent.click(word());
 
     expect(onPress).toHaveBeenCalledTimes(1);
   });
 
-  it("points back while it is the way out of a level", () => {
-    mount({ out: true });
+  // The ‹ points at the side the column comes from
+  it("says whether what it calls is up", () => {
+    const [called, setCalled] = createSignal(false);
+    render(() => <FootLine word="Note" called={called()} make={[]} onPress={none} />);
+    expect(word().querySelector(".icon")).not.toBeNull();
+    expect(word().ariaExpanded).toBe("false");
 
-    expect(word().textContent).toBe("‹ Note");
-    expect(screen.queryByRole("button", { name: "戻る · Note" })).toBe(word());
+    setCalled(true);
+    flush();
+
+    expect(word().ariaExpanded).toBe("true");
   });
 
   // Saved and synced is how it should be, so it is not said; a failure is the one mark here
@@ -98,18 +103,6 @@ describe("FootLine", () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  // A list has one more thing to do, and it is the next word rather than a mark at the far edge
-  it("says make beside a list's name, and a tap on it lists the same", async () => {
-    const jot = vi.fn<() => void>();
-    mount({ make: rows(jot), makeWord: { dropAt: null } });
-
-    await press(screen.getByRole("button", { name: "作る" }), 0);
-    pick("Scrawl に 1 行");
-
-    expect(jot).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
   // Scrawl's field is carried into the slot; one left behind would take it to a line gone
   it("hands its slot over and takes it back when it goes", () => {
     const slots: (HTMLElement | undefined)[] = [];
@@ -118,7 +111,7 @@ describe("FootLine", () => {
       <Show when={shown()}>
         <FootLine
           word="Scrawl"
-          out={false}
+          called={false}
           make={[]}
           onPress={none}
           slot={(slot) => slots.push(slot)}

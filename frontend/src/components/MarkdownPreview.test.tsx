@@ -97,10 +97,15 @@ describe("MarkdownPreview", () => {
     await expect.element(screen.locator(".mermaid-figure svg")).toBeInTheDocument();
     await userEvent.click(screen.locator(".mermaid-block"));
     await expect.element(screen.locator(".diagram-stage")).toBeInTheDocument();
+    const heard = vi.fn<(e: Event) => void>();
+    globalThis.addEventListener("keydown", heard);
 
     await userEvent.keyboard("{Escape}");
 
     await expect.element(screen.locator(".diagram-stage")).not.toBeInTheDocument();
+    // The page under it would go one step back on the same press
+    globalThis.removeEventListener("keydown", heard);
+    expect(heard).not.toHaveBeenCalled();
   });
 
   it("fits the diagram to the screen when it opens, and the words at the foot size it", async () => {

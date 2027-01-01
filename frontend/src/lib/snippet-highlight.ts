@@ -1,3 +1,5 @@
+import { plainWords } from "./plain-line";
+
 /**
  * Split a search hit's snippet into before, match and after. The position core returns is
  * a count of characters, so it is counted in code points, not UTF-16 indices.
@@ -10,14 +12,14 @@ export interface SnippetParts {
 }
 
 /**
- * The marks that made a line a heading or a checklist item. Core cuts the excerpt from the stored
- * text and joins its lines with a space, so they stand among the words. A plain `-` stays: there
- * is no telling it from a dash that was written.
+ * The marks that made a line a heading, a checklist item, a fence or an empty line. Core cuts the
+ * excerpt from the stored text and joins its lines with a space, so they stand among the words. A
+ * plain `-` stays: there is no telling it from a dash that was written.
  */
-const LINE_MARKS = /(?<=^|[\s…])(?:#{1,6}|[-*+] \[[ x]\]) /giu;
+const LINE_MARKS = /(?<=^|[\s…])(?:(?:#{1,6}|[-*+] \[[ x]\]|<br ?\/?>) |`{3}[^\s`]* ?)/giu;
 
 function words(excerpt: string): string {
-  return excerpt.replaceAll(LINE_MARKS, "");
+  return plainWords(excerpt.replaceAll(LINE_MARKS, ""));
 }
 
 export function splitSnippet(
@@ -37,6 +39,30 @@ export function splitSnippet(
     match: chars.slice(start, start + len).join(""),
     after: words(chars.slice(start + len).join("")),
   };
+}
+
+/** How many characters of what stands before a word are quoted with it. */
+const LEAD = 8;
+
+/**
+ * What is read as one thing: a link (also the half of it before a word that stands inside), a
+ * glyph, or a character. Half a link or half a glyph would be read as it is stored.
+ */
+const READ_AS_ONE = /\[\[[^\]]*\]{0,2}|:[^\s:]+:|./gsu;
+
+/**
+ * The end of what stands before a word, so that one line of a narrow column reaches the word. What
+ * is short enough to be seen with it comes back as it is.
+ */
+export function leadIn(before: string): string {
+  const pieces = before.match(READ_AS_ONE) ?? [];
+  let start = pieces.length;
+  for (let room = LEAD; start > 0 && room > 0; start -= 1) {
+    // A link is read as a title, which fills the line by itself
+    room -= pieces[start - 1].startsWith("[[") ? LEAD : 1;
+  }
+  // The "…" would take the place of what it left out
+  return start <= 2 ? before : `…${pieces.slice(start).join("").trimStart()}`;
 }
 
 /**

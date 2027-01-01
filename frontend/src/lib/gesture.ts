@@ -1,17 +1,17 @@
 /**
  * The one rule that decides what a finger moving across a phone means. Several things want a
- * horizontal stroke (back from anywhere, a row's hidden actions, a row
+ * horizontal stroke (back from anywhere, what can be done with a row, a row
  * of chips that scrolls sideways) and two want a vertical one (the list's own scroll, the bar
  * pushed up). Each of them deciding for itself would leave the winner to whichever listener ran
  * first; here the landing spot and the first few pixels of travel settle it once, and the
  * stroke keeps that meaning until the finger lifts.
  *
- * The rule, in words: a stroke to the right goes one level out. From a note that is its list,
- * from writing it is reading, and at the top of a surface there is nothing further out, so the
- * stroke is left alone (the word at the foot lists the places). A stroke to the left
- * opens the row under the finger. Something that scrolls sideways keeps the strokes it
- * can still answer, and where text is being written the middle belongs to the caret, so only
- * the left edge goes out. Up on the bar raises the sheet. A list at its foot only scrolls:
+ * The rule, in words: a stroke to the right goes one step out. From writing that is reading, and
+ * where there is no such step it brings the column at the left, which is where every way out of a
+ * page starts (the word at the foot calls the same one). A stroke to the left asks what can
+ * be done with the row under the finger. Something that scrolls sideways keeps the strokes it can
+ * still answer, and where text is being written the middle belongs to the caret, so only the left
+ * edge goes out. Up on the bar raises the sheet. A list at its foot only scrolls:
  * search has one way in, the field at the foot, and a pull past the list would be a second one
  * that nothing on the screen shows.
  * A press held still on the word at the foot is not a stroke at all: the sheet it raises takes it
@@ -28,11 +28,13 @@
 
 /** What a stroke turned out to mean. */
 export type GestureIntent =
-  /** The screen slides right and the one below it shows through (60, 61). */
+  /** The screen slides right and the one below it shows through (61). */
   | "back"
-  /** The row slides left and its actions show behind it (25). */
+  /** The column at the left comes. */
+  | "list"
+  /** The row opens with what can be done with it (25). */
   | "row"
-  /** The bar is pushed up and the note's sheet rises from it (29). */
+  /** The bar is pushed up: what can be done with the note comes out under its title (29). */
   | "sheet"
   /** The browser's own: a scroll, either way. */
   | "scroll"
@@ -45,7 +47,9 @@ export interface GestureContext {
   startX: number;
   /** Whether the screen has a level below it to go back to. */
   canGoBack: boolean;
-  /** Whether the finger landed on a row that keeps actions behind it. */
+  /** Whether the column at the left can come: not while it, or a sheet, is up. */
+  canList: boolean;
+  /** Whether the finger landed on a row that has a sheet of its own. */
   onRow: boolean;
   /**
    * Whether the finger landed in something that scrolls sideways, and which ways it can still
@@ -69,13 +73,10 @@ const SLOP_PX = 10;
 const SIDEWAYS_RATIO = 1.8;
 
 /**
- * How far a stroke from the middle of the screen runs before it goes out (back).
- * The edge needs no more than the slop: nothing else starts there.
+ * How far a stroke from the middle of the screen runs before it goes out (back), or asks about
+ * the row it is on. The edge needs no more than the slop: nothing else starts there.
  */
 export const MIDDLE_TRAVEL_PX = 28;
-
-/** How far a row is dragged before it is taken as opening (its own small slop). */
-const ROW_TRAVEL_PX = 14;
 
 /**
  * The strip along the left edge where a stroke to the right always goes out, even where the
@@ -116,19 +117,21 @@ export function decideGesture(
     if (!edge && context.inText) {
       return "none";
     }
-    // Out is one level back; at the top of a surface nothing lies further out
-    if (!context.canGoBack) {
+    if (!context.canGoBack && !context.canList) {
       return "none";
     }
-    // From the middle the page waits for a longer run, so a short sideways flick on the way
-    // to a tap or a scroll stays what it was
-    return !edge && ax < MIDDLE_TRAVEL_PX ? "pending" : "back";
+    // From the middle it waits for a longer run, so a short sideways flick on the way to a tap
+    // or a scroll stays what it was
+    if (!edge && ax < MIDDLE_TRAVEL_PX) {
+      return "pending";
+    }
+    return context.canGoBack ? "back" : "list";
   }
   if (context.sideScroll?.on) {
     return "scroll";
   }
   if (context.onRow && !context.inText) {
-    return ax < ROW_TRAVEL_PX ? "pending" : "row";
+    return ax < MIDDLE_TRAVEL_PX ? "pending" : "row";
   }
   return "none";
 }
@@ -159,29 +162,6 @@ export function commitsSlide(end: StrokeEnd, span: number): boolean {
     return true;
   }
   return end.distance > span / 3;
-}
-
-/** How far a stroke draws a row's actions in to stand open: their own width. */
-export const ROW_ACTIONS_PX = 196;
-
-/**
- * Where a row's actions stand (their translateX) for a stroke that has come `travel` px (left is
- * negative): in from the row's right edge as far as the finger has come, and no further than
- * their place.
- *
- * Not the row sliding aside: a slid row lost its start, the time of a line or the title of a
- * note, so what was about to be acted on could no longer be read.
- */
-export function rowDrawer(travel: number): number {
-  return Math.min(ROW_ACTIONS_PX, Math.max(0, ROW_ACTIONS_PX + travel));
-}
-
-/** Whether a row let go stays open on its actions, or closes again. */
-export function rowStaysOpen(end: StrokeEnd): boolean {
-  if (end.velocity < -FLICK / 2) {
-    return false;
-  }
-  return end.distance > ROW_ACTIONS_PX / 2 || (end.velocity > FLICK && end.distance > FLICK_MIN_PX);
 }
 
 /**

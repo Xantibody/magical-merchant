@@ -1,16 +1,15 @@
-/* A record and the day over it, wherever records are listed: the days of Scrawl, what a
-   search found */
+/* A record and what it stands under: the days of Scrawl, what points at an open note */
 
-/* As quiet as what is under it, so a line after it is what parts one day from the next. On the
-   name's own row: it adds no height */
-.day-heading {
+/* As quiet as what is under it, so a line after it is what parts one from the next. On the name's
+   own row: it adds no height */
+.record-heading {
   display: flex;
   align-items: center;
   gap: 14px;
   height: 32px;
 }
 
-.day-heading-label {
+.record-heading-label {
   margin: 0;
   color: var(--app-text-muted);
   font-size: 13px;
@@ -19,7 +18,7 @@
   letter-spacing: 0;
 }
 
-.day-heading::after {
+.record-heading::after {
   content: "";
   flex: 1;
   height: 1px;
@@ -50,31 +49,28 @@
   overflow-wrap: anywhere;
 }
 
+/* What it is stands beside its words, in a column of its own */
 button.record {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
   cursor: pointer;
 }
 
-/* The word it was found by. Bold is what is chosen, so a line under it says it */
-.record mark {
-  padding: 0;
-  background: none;
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 5px;
+.record-words {
+  flex: 1;
+  min-width: 0;
 }
 
-/* The words around a match that the row's own do not hold */
-.record-below {
-  display: block;
+/* What is said of a row, always at one place: which kind it is in a list of several, "on" beside a
+   switch on a sheet. As wide as the longest of the kinds, and it starts at its own left edge as
+   every word does */
+.row-side {
+  flex: none;
+  box-sizing: border-box;
+  min-width: 48px;
+  margin-left: auto;
   color: var(--app-text-muted);
   font-size: 14px;
-  line-height: 24px;
-}
-
-/* Which surface it opens on, said after its words. A line of Scrawl says nothing */
-.record-kind {
-  margin-left: 8px;
-  color: var(--app-text-muted);
-  font-size: 14px;
+  font-weight: 400;
 }

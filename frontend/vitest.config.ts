@@ -1,9 +1,10 @@
 import { defineConfig } from "vitest/config";
 import solid from "@solidjs/vite-plugin";
+import tailwindcss from "@tailwindcss/vite";
 import { playwright } from "@vitest/browser-playwright";
 
 export default defineConfig({
-  plugins: [solid()],
+  plugins: [solid(), tailwindcss()],
   optimizeDeps: {
     // 実行中に発見された依存は再最適化とページリロードを引き起こし、Vitest が
     // 「Vite unexpectedly reloaded a test」と警告する。テストからしか使わない

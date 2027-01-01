@@ -2,6 +2,7 @@ import {
   createEffect,
   createMemo,
   flush,
+  For,
   Match,
   onCleanup,
   onSettled,
@@ -13,7 +14,7 @@ import type { JSX } from "@solidjs/web";
 import { useLocation, useNavigate } from "@solidjs/router";
 import FootSheet from "../components/FootSheet";
 import PickRows from "../components/PickRows";
-import SearchField from "../components/SearchField";
+import SideColumn from "../components/SideColumn";
 import QuickJot from "../components/QuickJot";
 import CaptureStandIn from "../components/CaptureStandIn";
 import {
@@ -32,6 +33,7 @@ import FootLine from "../components/FootLine";
 import { foldSheet, sheetStanding } from "../components/SheetPress";
 import { createKeyboardInset } from "../lib/keyboard-inset";
 import { ShellProvider, useShell } from "../lib/shell";
+import { followHand } from "../lib/called-from";
 import { watchLeave } from "../lib/leave";
 import { watchReturn } from "../lib/return";
 import { createSyncState, syncAlertText } from "../lib/sync";
@@ -43,6 +45,7 @@ import {
   matchesShortcut,
   SHORTCUT_LIST_KEY,
   shortcutLabel,
+  isPageEscape,
   startsTypedSearch,
 } from "../lib/shortcuts";
 import type { ShortcutName } from "../lib/shortcuts";
@@ -51,22 +54,22 @@ import { footPlaces } from "../lib/foot-places";
 import { pageRows } from "../lib/key-rows";
 import { makeRows } from "../lib/make-rows";
 import type { PickRow } from "../lib/pick";
+import { inSideColumn } from "../lib/side-list";
+import { createSidePeek } from "../lib/side-peek";
 import { faultWords, saveLine } from "../lib/state-words";
 import { toTop } from "../lib/to-top";
 import type { RoutePath } from "../lib/routes";
-import { noteTitlesOf } from "../lib/note-link";
 import { noteRoute, writeRoute } from "../lib/note-route";
 import { typedInvoke } from "../lib/commands";
 import type { NoteKind, SearchHit, Template } from "../lib/commands";
-import { isImeComposing } from "../lib/ime";
 import { createWidgetLaunch, watchWidgetLaunch } from "../lib/widget-launch";
 import { getDeviceSignals, warmLocation } from "../lib/client-context";
 import { applyStartFullscreen } from "../lib/fullscreen";
 import { loadGlyphs } from "../lib/glyphs";
-import { createWide } from "../lib/media";
+import { createWide, hasPointer } from "../lib/media";
 import { attachGestures } from "../lib/palm-gestures";
 import { watchScrolled } from "../lib/scrolled";
-import { systemBackStep } from "../lib/system-back";
+import { topLayer } from "../lib/top-layer";
 
 /** A screen set to system switches the moment the device setting changes. */
 function onSchemeChange(): void {
@@ -84,6 +87,10 @@ function watching(watch: () => Promise<() => void>): () => void {
   return () => stop?.();
 }
 
+/** What the column at the left lists on a screen: its own files, and where it has none the Notes. */
+const listedOn = (path: string): string =>
+  path === ROUTES.CODEX || path === ROUTES.TEMPLATES ? path : ROUTES.NOTES;
+
 /** Scrawl's own field, on the row at the foot. */
 function focusScrawlField(): void {
   requestAnimationFrame(() =>
@@ -91,17 +98,11 @@ function focusScrawlField(): void {
   );
 }
 
-/** Where the page draws its list while a wide window's places are up (`Workspace`). */
-function ListPlace(): JSX.Element {
-  const shell = useShell();
-  onSettled(() => () => shell.setListSlot());
-  return <div class="foot-sheet-list" ref={shell.setListSlot} />;
-}
-
 function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const shell = useShell();
   const location = useLocation();
   const navigate = useNavigate();
+  let appRef: HTMLDivElement | undefined;
 
   const sync = createSyncState(() => shell.refreshData());
   const hints = createHints();
@@ -132,26 +133,56 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   /** The writing screen is up (the URL carries it): nothing floats over the writing hand. */
   const writing = (): boolean => new URLSearchParams(location.search).get("edit") === "1";
   const wide = createWide();
+
+  /** The column at the left was asked for: by the word at the foot, a key, a stroke, a tag. */
+  const listAsked = (): boolean => shell.sheet() === "list" || shell.sheet() === "search";
+  /** The same column, only looked at by a pointer at the window's edge (`lib/side-peek.ts`). */
+  const peek = createSidePeek({
+    may: () => shell.sheet() === null && !shell.quickJot() && !shell.paper() && !standIn(),
+    inside: inSideColumn,
+    // Typed in, or with a sheet of its own up, it does not go for the pointer having left it
+    held: () =>
+      sheetStanding() ||
+      (inSideColumn(document.activeElement) && isTypingTarget(document.activeElement)),
+  });
+  const listShown = (): boolean => listAsked() || peek.shown();
+  const closeList = (): void => {
+    peek.close();
+    if (listAsked()) {
+      shell.closeSheet();
+    }
+  };
+  createEffect(
+    () => shell.sheet() !== null || shell.quickJot(),
+    (called) => {
+      if (called) {
+        peek.close();
+      }
+    },
+  );
+
   /**
    * Lifts the foot over the keyboard where it is wanted while typing: the line holding Scrawl's
-   * field, the one-line window, the search's field, and the words of an open template.
+   * field, the one-line window, the search's field, and the words of a template.
    */
   const keyboard = createKeyboardInset(
     () =>
       !wide() &&
       (isActive(ROUTES.SCRAWL) ||
+        isActive(ROUTES.TEMPLATES) ||
         shell.quickJot() ||
-        shell.sheet() === "search" ||
-        shell.sheet() === "first-run" ||
-        (isActive(ROUTES.TEMPLATES) && shell.headerBack() !== null)),
+        listShown() ||
+        shell.sheet() === "first-run"),
   );
 
   createEffect(
     () => location.pathname,
     () => {
-      // What was called up belongs to the page it was called on
+      // What was called up belongs to the page it was called on. The column is the way between them
       shell.setQuickJot(false);
-      shell.closeSheet();
+      if (shell.sheet() !== "list") {
+        shell.closeSheet();
+      }
     },
     { defer: true },
   );
@@ -160,8 +191,8 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     shell.openSheet("search");
     // Drawn now: what is typed next has to land in the field, not wait for it
     flush();
-    // Already open with the keys elsewhere: nothing mounts, so nothing would take them back
-    document.querySelector<HTMLInputElement>(".search-input")?.focus();
+    // Already up with the keys elsewhere: nothing mounts, so nothing would take them back
+    document.querySelector<HTMLInputElement>("[data-slot='sidebar-input']")?.focus();
   };
 
   /** Switching the mode alone would mean "found it, now find it again". */
@@ -246,27 +277,38 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     }),
   );
 
-  /** On a wide window the list of the surface you are on comes up over the places, not beside. */
-  const listCalled = (): boolean =>
-    wide() && (isActive(ROUTES.NOTES) || isActive(ROUTES.CODEX) || isActive(ROUTES.TEMPLATES));
-
-  const go = (path: RoutePath) => (): void => {
+  /** A place, by its key. The one you are on is open already: what is left of it is its top. */
+  const go = (path: RoutePath): void => {
+    peek.close();
     shell.closeSheet();
-    // The key of the place you are on: its list is what was asked for, and navigating to the
-    // same path would show nothing new
-    if (isActive(path) && listCalled()) {
-      shell.openSheet("places");
+    if (isActive(path)) {
+      toTop(appRef?.querySelector(".scrawl-scroll"));
+    } else {
+      navigate(path);
+    }
+  };
+
+  /**
+   * A place pressed in the column. Where the column then lists something else it stays, for one of
+   * them to be chosen. Scrawl is read whole, so there it is in the way.
+   */
+  const goFromList = (path: RoutePath): void => {
+    if (path === ROUTES.SCRAWL || listedOn(path) === listedOn(location.pathname)) {
+      go(path);
       return;
+    }
+    if (listAsked()) {
+      shell.openSheet("list");
     }
     navigate(path);
   };
 
-  /** The word at the foot, pressed or by its key: its sheet has the list on it. */
-  const togglePlaces = (): void => {
-    if (shell.sheet() === "places") {
-      shell.closeSheet();
+  /** The word at the foot, pressed or by its key: the column comes, and goes. */
+  const pressFoot = (): void => {
+    if (listAsked()) {
+      closeList();
     } else {
-      shell.openSheet("places");
+      shell.openSheet("list");
     }
   };
 
@@ -279,11 +321,11 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     ["search", openSearch],
     ["find", openSearch],
     ["newNote", newNote],
-    ["scrawl", go(ROUTES.SCRAWL)],
-    ["notes", go(ROUTES.NOTES)],
-    ["codex", go(ROUTES.CODEX)],
-    ["settings", go(ROUTES.SETTINGS)],
-    ["list", togglePlaces],
+    ["scrawl", () => go(ROUTES.SCRAWL)],
+    ["notes", () => go(ROUTES.NOTES)],
+    ["codex", () => go(ROUTES.CODEX)],
+    ["settings", () => go(ROUTES.SETTINGS)],
+    ["list", pressFoot],
     ["syncNow", syncNow],
   ];
 
@@ -297,15 +339,17 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
   // ---- the palm: what a finger does on a phone (lib/palm-gestures.ts) ----
 
-  /** A screen with a level below it: a note over its list, writing over reading. */
-  const canGoBack = (): boolean => shell.headerBack() !== null;
+  /** A screen in the middle of something: writing over reading, a version compared. */
+  const canGoBack = (): boolean => shell.level() !== null;
   /**
    * Whether the word at the foot stands. It does on every screen, Settings and Templates
-   * included: it is the way out of them as it is the way in (P8). On a phone not while writing,
-   * since the keyboard has the foot then; a wide window has the room to keep it.
+   * included: it is the way out of them as it is the way in (P8). Under a finger not while
+   * writing, since the keyboard has the foot then.
    */
   const footShown = (): boolean =>
-    !shell.paper() && (wide() || (!writing() && !shell.placesAway() && !shell.quickJot()));
+    !shell.paper() &&
+    !shell.placesAway() &&
+    (wide() || ((!writing() || hasPointer()) && !shell.quickJot()));
   /**
    * What failed, in words, or nothing. No state is drawn while all is well: saved and synced is
    * what is expected of the app, and the details say when for whoever asks.
@@ -313,19 +357,23 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const fault = (): string | undefined =>
     faultWords(shell.saveState().status, sync.status()) || undefined;
 
-  /** One press of the system's back: the topmost layer goes, as a stroke to the right does. */
-  const runSystemBack = (historyLeft: boolean, leave: () => void): void => {
-    const step = systemBackStep({
-      sheetOpen: sheetStanding() || shell.sheet() !== null,
-      jotOpen: shell.quickJot(),
+  /** Takes the topmost layer away. False when there was none: the press is the system's then. */
+  const peel = (): boolean => {
+    const layer = topLayer({
+      sheet: sheetStanding() || shell.sheet() !== null || peek.shown(),
+      jot: shell.quickJot(),
       paper: shell.paper(),
-      level: shell.headerBack() !== null,
-      canGoBack: historyLeft,
+      level: shell.level() !== null,
     });
-    switch (step) {
+    switch (layer) {
       case "sheet": {
-        foldSheet();
-        shell.closeSheet();
+        // One raised from the column goes first, and leaves the column up
+        if (sheetStanding()) {
+          foldSheet();
+        } else {
+          peek.close();
+          shell.closeSheet();
+        }
         break;
       }
       case "jot": {
@@ -337,20 +385,15 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         break;
       }
       case "level": {
-        shell.headerBack()?.();
-        break;
-      }
-      case "history": {
-        globalThis.history.back();
+        shell.level()?.();
         break;
       }
       default: {
-        leave();
+        return false;
       }
     }
+    return true;
   };
-
-  let appRef: HTMLDivElement | undefined;
 
   onSettled(() => {
     const stops: (() => void)[] = [];
@@ -361,6 +404,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     void applyStartFullscreen();
 
     stops.push(
+      followHand(),
       watching(() => watchWidgetLaunch(runWidgetAction)),
       // A line written from outside the app (the OS key's window, a Spotlight link): whatever is
       // on screen rereads, and the app says where the line came from
@@ -374,18 +418,24 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       ),
     );
 
-    // Android's own back peels the same layers as the stroke to the right, not the browser
-    // history (lib/system-back.ts). The app module loads on demand: it is Android's alone, and
-    // an eager import would carry it into every platform's startup
+    // Android's own back (the key, or the system's edge gesture). Left to the WebView it walks the
+    // browser history, which knows nothing of a sheet or of the writing over a note read: one back
+    // could leave a whole surface. The app module loads on demand: it is Android's alone, and an
+    // eager import would carry it into every platform's startup
     if (navigator.userAgent.includes("Android")) {
       stops.push(
         watching(async () => {
           try {
             const { onBackButtonPress, exit } = await import("@tauri-apps/api/app");
             const listener = await onBackButtonPress((press) => {
-              runSystemBack(press.canGoBack, () => {
+              if (peel()) {
+                return;
+              }
+              if (press.canGoBack) {
+                globalThis.history.back();
+              } else {
                 void exit(0);
-              });
+              }
             });
             return () => {
               void listener.unregister();
@@ -406,21 +456,16 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         attachGestures(root, {
           screen: () => ({
             canGoBack: canGoBack(),
-            sheet: shell.noteState() !== null && canGoBack() && !writing(),
+            canList: footShown() && !listShown() && shell.sheet() === null,
+            sheet: shell.noteState() !== null && !writing(),
           }),
           back: () => shell.backStage()?.() ?? null,
-          sheet: () => shell.noteState()?.toggleSheet(),
+          list: () => shell.openSheet("list"),
+          sheet: () => shell.noteState()?.toggleActions(),
           paper: () => shell.setPaper(!shell.paper()),
-          // Writing gives way to reading, and the note to the list it came from
           wide: {
             active: wide,
-            out: () => {
-              if (!listCalled() || shell.sheet()) {
-                return null;
-              }
-              const note = shell.noteState();
-              return note?.writing ? note.done : () => shell.openSheet("places");
-            },
+            out: () => (shell.sheet() || peek.shown() ? null : shell.level()),
             page: () => root.querySelector<HTMLElement>(".workspace .detail-pane"),
           },
         }),
@@ -469,29 +514,32 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         openSearch();
         return;
       }
-      // The Esc that cancels a conversion is the IME's
-      if (e.key === "Escape" && !isImeComposing(e)) {
-        if (shell.sheet() !== null) {
-          // The topmost layer takes the press: the note under the sheet keeps what it has open
-          e.preventDefault();
-        }
-        shell.closeSheet();
-        // The page alone is left by the same key that leaves everything else
-        shell.setPaper(false);
+      // One layer a press, the same one that a stroke to the right and Android's back take away
+      if (isPageEscape(e) && peel()) {
+        e.preventDefault();
       }
     };
     globalThis.addEventListener("keydown", onKeyDown);
 
     // Hide the moment the key is released. Leaving the window (Cmd+Tab) sends no keyup, so blur is watched too
     const onKeyUp = (e: KeyboardEvent): void => hints.keyUp(e);
-    const onBlur = (): void => hints.hide();
+    const onBlur = (): void => {
+      hints.hide();
+      peek.close();
+    };
     globalThis.addEventListener("keyup", onKeyUp);
     globalThis.addEventListener("blur", onBlur);
+    globalThis.addEventListener("pointermove", hints.pointer, { passive: true });
+    globalThis.addEventListener("pointermove", peek.move, { passive: true });
+    document.documentElement.addEventListener("pointerleave", peek.leave);
     stops.push(
       () => {
         globalThis.removeEventListener("keydown", onKeyDown);
         globalThis.removeEventListener("keyup", onKeyUp);
         globalThis.removeEventListener("blur", onBlur);
+        globalThis.removeEventListener("pointermove", hints.pointer);
+        globalThis.removeEventListener("pointermove", peek.move);
+        document.documentElement.removeEventListener("pointerleave", peek.leave);
       },
       // Coming back is the signal to reread what the CLI, MCP or another device wrote
       // meanwhile, and to pull the other devices' writes in if the user asked (lib/return.ts)
@@ -521,74 +569,57 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     };
   });
 
-  /**
-   * The word at the foot, pressed: everywhere else. On a phone's level it is the way out instead,
-   * the same as a stroke to the right.
-   */
-  const pressFoot = (): void => {
-    const out = wide() ? null : shell.headerBack();
-    if (out) {
-      out();
-      return;
-    }
-    shell.openSheet("places");
-  };
-  /** A place chosen there. The one you are on is open already: what is left of it is its top. */
-  const goPlace = (path: RoutePath): void => {
-    if (isActive(path)) {
-      toTop(appRef?.querySelector(".scrawl-scroll, .list-scroll"));
-      return;
-    }
-    navigate(path);
-  };
   /** ⌘ held is the question the keys answer. Whatever is already open has been asked for first. */
   const keysHeld = (): boolean =>
-    hints.visible() && !shell.sheet() && !shell.quickJot() && !shell.paper() && !standIn();
+    hints.visible() &&
+    !shell.sheet() &&
+    !peek.shown() &&
+    !shell.quickJot() &&
+    !shell.paper() &&
+    !standIn();
   /** The same answer, asked for with ? and left standing. */
   const keysShown = (): boolean => keysHeld() || shell.sheet() === "keys";
-  const places = createMemo(() =>
-    thenClose(
-      footPlaces({
-        at: location.pathname,
-        go: goPlace,
-        keys: keysShown(),
-        fault: fault(),
-        openFault: () => shell.openSheet("sync"),
-      }),
-    ),
-  );
-  /** Beside "close" on the places: what is asked for from anywhere and is not a place. */
-  const placeWords = createMemo(() => {
-    const key = (name: ShortcutName): string | undefined =>
-      keysShown() ? shortcutLabel(name) : undefined;
-    return thenClose([
-      { id: "search", label: t().palm.search, aside: key("search"), run: openSearch },
+  /** The surfaces, and over them what failed: in the column, and with their keys on a sheet. */
+  const places = (goTo: (path: RoutePath) => void, withKeys: boolean): PickRow[] =>
+    footPlaces({
+      at: location.pathname,
+      go: goTo,
+      keys: withKeys,
+      fault: fault(),
+      openFault: () => shell.openSheet("sync"),
+    });
+  const listPlaces = createMemo(() => places(goFromList, false));
+  const keyPlaces = createMemo(() => thenClose(places(go, true)));
+  /** After the × on the keys: what is asked for from anywhere and is not a place. */
+  const keyWords = createMemo(() =>
+    thenClose([
       {
         id: "make",
         label: t().make.word,
-        aside: key("newNote"),
+        icon: "plus",
+        aside: shortcutLabel("newNote"),
         run: () => shell.openSheet("make"),
+      },
+      {
+        id: "search",
+        label: t().palm.search,
+        icon: "magnifying-glass",
+        aside: shortcutLabel("search"),
+        run: openSearch,
       },
       {
         id: "settings",
         label: t().header.settings,
-        aside: key("settings"),
-        run: go(ROUTES.SETTINGS),
+        icon: "gear-six",
+        apart: true,
+        aside: shortcutLabel("settings"),
+        run: () => go(ROUTES.SETTINGS),
       },
-    ]);
-  });
-  const pageKeys = createMemo(() =>
-    thenClose(
-      pageRows({
-        note: shell.noteState(),
-        list: listCalled() ? () => shell.openSheet("places") : null,
-        syncNow,
-      }),
-    ),
+    ]),
   );
-  /** A list says "make" beside its name: on a phone, and never over an open note. */
-  const listing = (): boolean =>
-    !wide() && !canGoBack() && (isActive(ROUTES.NOTES) || isActive(ROUTES.CODEX));
+  const pageKeys = createMemo(() =>
+    thenClose(pageRows({ note: shell.noteState(), list: pressFoot, syncNow })),
+  );
 
   return (
     <div
@@ -606,24 +637,23 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         <main class="app-main">
           <div class="app-route">
             {props.children}
-            {/* The whole of the chrome: one word, the same on every screen. The places, the
-                search, the way back and a failure are all behind it */}
+            {/* The whole of the chrome: one word, the same on every screen. The lists, the places,
+                the search and a failure are all behind it */}
             <Show when={footShown()}>
               <FootLine
                 word={routeLabel(location.pathname)}
-                out={!wide() && canGoBack()}
+                called={listShown()}
                 fault={fault()}
                 onPress={pressFoot}
                 slot={shell.setPlacesSlot}
                 lift={keyboard()}
                 make={make()}
-                makeWord={listing() ? { dropAt: shell.dropAt() } : undefined}
               />
             </Show>
             {/* The page alone (85). The way back is the same two fingers, or this one word where
                 the foot's stood, for a hand that has only one finger free */}
             <Show when={shell.paper()}>
-              <div class="foot-row foot-line foot-line--paper">
+              <div class="foot-row foot-line">
                 <button
                   type="button"
                   class="foot-word"
@@ -640,19 +670,22 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
       <SyncProgressLine progress={sync.progress()} />
 
+      <Show when={listShown()}>
+        <SideColumn
+          asked={listAsked()}
+          searching={shell.sheet() === "search"}
+          places={listPlaces()}
+          make={make()}
+          onSettings={() => go(ROUTES.SETTINGS)}
+          onNote={navigate}
+          onHit={openHit}
+          onClose={closeList}
+          lift={keyboard()}
+        />
+      </Show>
+
       {/* Whatever the foot is asked rises from it on the one sheet, whoever asked */}
       <Switch>
-        <Match when={shell.sheet() === "places"}>
-          <FootSheet
-            label={t().library.places}
-            lift={keyboard()}
-            words={placeWords()}
-            over={listCalled() ? <ListPlace /> : undefined}
-            onClose={shell.closeSheet}
-          >
-            <PickRows rows={places()} />
-          </FootSheet>
-        </Match>
         <Match when={shell.sheet() === "make"}>
           <FootSheet label={t().make.word} lift={keyboard()} onClose={shell.closeSheet}>
             <PickRows rows={thenClose(make())} />
@@ -687,18 +720,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             <SyncDetails sync={sync} onClose={shell.closeSheet} />
           </FootSheet>
         </Match>
-        <Match when={shell.sheet() === "search"}>
-          <SearchField
-            // As the screens read them last: the search itself never reads the list
-            noteTitles={noteTitlesOf(shell.kept.notes ?? [])}
-            lift={keyboard()}
-            onOpen={(hit) => {
-              shell.closeSheet();
-              openHit(hit);
-            }}
-            onClose={shell.closeSheet}
-          />
-        </Match>
         <Match when={shell.sheet() === "first-run"}>
           <FirstRunSheet
             lift={keyboard()}
@@ -715,11 +736,16 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
           <FootSheet
             label={t().library.keys}
             glance={shell.sheet() !== "keys"}
-            words={placeWords()}
+            words={keyWords()}
             onClose={shell.closeSheet}
           >
-            <PickRows rows={pageKeys()} />
-            <PickRows rows={places()} />
+            <For each={[pageKeys(), keyPlaces()].filter((rows) => rows.length > 0)} keyed={false}>
+              {(rows) => (
+                <div class="sheet-part">
+                  <PickRows rows={rows()} />
+                </div>
+              )}
+            </For>
           </FootSheet>
         </Match>
       </Switch>

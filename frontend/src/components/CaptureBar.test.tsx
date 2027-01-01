@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach, beforeAll, beforeEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeAll, beforeEach, onTestFinished } from "vitest";
 import { cdp } from "vitest/browser";
 import { render, fireEvent, cleanup, screen } from "@solidjs/testing-library";
 import { flush } from "solid-js";
@@ -280,7 +280,7 @@ describe("CaptureBar", () => {
       fireEvent.input(textarea, { target: { value: slash } });
 
       expect(screen.getAllByRole("option").map((row) => row.textContent)).toStrictEqual([
-        "探す",
+        "探す search",
         "Note を作る",
       ]);
     });
@@ -290,7 +290,26 @@ describe("CaptureBar", () => {
 
       fireEvent.input(textarea, { target: { value: "/探" } });
 
-      expect(screen.getAllByRole("option").map((row) => row.textContent)).toStrictEqual(["探す"]);
+      expect(screen.getAllByRole("option").map((row) => row.textContent)).toStrictEqual([
+        "探す search",
+      ]);
+    });
+
+    // The screen is in one language, and the hand may know the other's word
+    it.each([
+      ["ja", "/search", "探す search"],
+      ["ja", "/sagasu", "探す search"],
+      ["ja", "/new", "Note を作る"],
+      ["en", "/探", "Search"],
+      ["en", "／つくる", "New Note"],
+    ] as const)("finds a row by its name in either language: %s, %s", (now, line, row) => {
+      setLocale(now);
+      onTestFinished(() => setLocale("ja"));
+      const { textarea } = renderCaptureBar();
+
+      fireEvent.input(textarea, { target: { value: line } });
+
+      expect(screen.getAllByRole("option").map((one) => one.textContent)).toStrictEqual([row]);
     });
 
     // A line may well begin with a path. It is a record unless a row was offered
@@ -362,9 +381,9 @@ describe("CaptureBar", () => {
       fireEvent.keyDown(textarea, { key: "Tab", ...ime });
 
       expect(onSearch).not.toHaveBeenCalled();
-      expect(screen.getByRole("option", { name: "探す" }).getAttribute("aria-selected")).toBe(
-        "true",
-      );
+      expect(
+        screen.getByRole("option", { name: "探す search" }).getAttribute("aria-selected"),
+      ).toBe("true");
     });
 
     it("picks a tag with Tab too", () => {

@@ -5,6 +5,7 @@ import { createSheetPress } from "./SheetPress";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import type { PickRow } from "../lib/pick";
+import { answers, calledIn, slashWord, wordFor } from "../lib/slash";
 import { matchTagPrefix, sameTag, tagDraftAt } from "../lib/tags";
 import type { TagCount } from "../lib/tags";
 
@@ -26,13 +27,6 @@ interface CaptureBarProps {
 /** Past five lines the field scrolls: the list it writes into stays in sight above it. */
 const MAX_ROWS = 5;
 const MAX_SUGGESTIONS = 6;
-
-/**
- * The whole line being one `/word`, the only shape that can call the menu. The full-width
- * slash is what a Japanese keyboard gives while the IME is on. A space ends it, so a line
- * that begins with a path stays a record.
- */
-const SLASH_LINE = /^[/／](?<word>\S*)$/u;
 
 /**
  * The half-typed capture. An entry is written only on send, so until then the text lived
@@ -140,19 +134,29 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
   };
 
   /**
-   * AIDEV-NOTE: filtered by the row names alone, and a word that matches none closes the menu.
+   * AIDEV-NOTE: filtered by what the rows are called alone, and a word that is none closes the menu.
    * Reading `/tmp` as a search instead would take a line away from the person recording it.
    */
   const menu = createMemo<PickRow[]>(() => {
-    const word = dismissed() ? undefined : SLASH_LINE.exec(text())?.groups?.word;
+    const word = dismissed() ? undefined : slashWord(text());
     if (word === undefined) {
       return [];
     }
-    const rows: PickRow[] = [
-      { id: "search", label: t().capture.menuSearch, run: instead(() => props.onSearch()) },
-      { id: "note", label: t().capture.menuNote, run: instead(() => props.onNewNote()) },
-    ];
-    return rows.filter((row) => row.label.toLowerCase().includes(word.toLowerCase()));
+    const acts = [
+      { id: "search", act: () => props.onSearch() },
+      { id: "note", act: () => props.onNewNote() },
+    ] as const;
+    return acts
+      .filter(({ id }) =>
+        answers(
+          word,
+          calledIn((table) => table.capture.menu[id]),
+        ),
+      )
+      .map(({ id, act }) => {
+        const { name } = t().capture.menu[id];
+        return { id, label: name, aside: wordFor(id, name), run: instead(act) };
+      });
   });
 
   const complete = (tag: string): void => {
@@ -297,14 +301,6 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
 
   return (
     <div class="capture-bar">
-      <Show when={rows().length > 0}>
-        <FieldRows
-          label={menu().length > 0 ? t().capture.menuLabel : t().capture.suggestLabel}
-          rows={rows()}
-          at={cursor()}
-        />
-      </Show>
-
       {/* It stands where the word at the foot does, for as long as there is a line to send
           (foot.css): the thumb learns one place, and nothing is drawn at the right */}
       <Show when={text().trim() !== ""}>
@@ -327,24 +323,35 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
         {sendPress.view()}
       </Show>
 
-      <textarea
-        ref={textareaRef}
-        rows={1}
-        class="capture-input"
-        aria-label={t().capture.label}
-        placeholder={t().capture.placeholder}
-        value={text()}
-        onInput={(e) => {
-          setText(e.currentTarget.value);
-          rememberDraft(e.currentTarget.value);
-          setDismissed(false);
-          trackCaret(e.currentTarget);
-          autoGrow();
-        }}
-        onClick={(e) => trackCaret(e.currentTarget)}
-        onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
-        onKeyDown={onKeyDown}
-      />
+      <div class="capture-field under-board">
+        <Show when={rows().length > 0}>
+          <div class="over-field board">
+            <FieldRows
+              label={menu().length > 0 ? t().capture.menuLabel : t().capture.suggestLabel}
+              rows={rows()}
+              at={cursor()}
+            />
+          </div>
+        </Show>
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          class="capture-input"
+          aria-label={t().capture.label}
+          placeholder={t().capture.placeholder}
+          value={text()}
+          onInput={(e) => {
+            setText(e.currentTarget.value);
+            rememberDraft(e.currentTarget.value);
+            setDismissed(false);
+            trackCaret(e.currentTarget);
+            autoGrow();
+          }}
+          onClick={(e) => trackCaret(e.currentTarget)}
+          onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
+          onKeyDown={onKeyDown}
+        />
+      </div>
     </div>
   );
 }

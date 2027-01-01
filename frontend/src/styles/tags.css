@@ -2,3 +2,8 @@
 .tag-inline {
   color: var(--app-text-muted);
 }
+
+/* Pressed, it looks for what else carries it. In a row that is pressed whole it is only a word */
+:is(.entry-text, .sheet-title, .markdown-preview) .tag-inline {
+  cursor: pointer;
+}

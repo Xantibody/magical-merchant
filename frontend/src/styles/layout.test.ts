@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, afterAll, beforeAll, afterEach } from "vitest";
 import { page } from "vitest/browser";
 
 /**
@@ -22,20 +22,7 @@ function element(selector: string): HTMLElement {
   return found;
 }
 
-const LIST = `
-  <div class="list-pane">
-    <div class="list-scroll">
-      <div class="list-group-label">8月</div>
-      <div class="swipe-row list-swipe">
-        <button class="list-row swipe-face list-row--selected"><span class="list-row-title">開いた Note</span></button>
-      </div>
-      <div class="swipe-row list-swipe">
-        <button class="list-row swipe-face" id="other"><span class="list-row-title">ほかの Note の、列の幅にはとても収まらないくらいに長い長い題</span></button>
-      </div>
-    </div>
-  </div>`;
-
-/** A note as a wide window shows it: the page alone. Its list is called (LIST, on a sheet). */
+/** An open note, as Workspace builds it. */
 const NOTE_PAGE = `<div class="workspace"><div class="detail-pane"></div></div>`;
 
 /** The shell as AppLayout builds it, on either width: the page, and the row at its foot. */
@@ -140,18 +127,24 @@ describe("the row at the foot", () => {
 
       expect(words).toHaveLength(3);
       expect(words[0].left).toBe(left);
-      expect(words.slice(1).map((word, at) => word.left - words[at].right)).toStrictEqual([20, 20]);
+      expect(words.slice(1).map((word, at) => word.left - words[at].right)).toStrictEqual([22, 22]);
       expect(new Set(words.map((word) => word.top)).size).toBe(1);
     },
   );
 
-  // The words are told from the writing by their tone and one line, so they wear no box
-  it("draws one line over it, and no box, shadow or ground behind its words", () => {
+  // The words are told from the writing by their tone alone. A line across the window was one more
+  // thing on a page that is only its note: what runs on under the row fades instead of being cut
+  it("draws no line over it, and no box, shadow or ground behind its words", () => {
     mountShell();
     const line = getComputedStyle(element(".foot-line"));
+    const fade = getComputedStyle(element(".foot-line"), "::before");
     const word = getComputedStyle(element(".foot-word"));
 
-    expect([line.borderTopWidth, line.borderTopColor]).toStrictEqual(["1px", token("--app-rule")]);
+    expect([line.borderTopWidth, line.boxShadow, fade.height]).toStrictEqual([
+      "0px",
+      "none",
+      "14px",
+    ]);
     expect([word.borderTopWidth, word.boxShadow, word.backgroundColor]).toStrictEqual([
       "0px",
       "none",
@@ -160,15 +153,21 @@ describe("the row at the foot", () => {
   });
 });
 
-/** The sheet a word raises, over the page it was raised from, with a list over its rows or not. */
-function mountSheet(rows: string, list = "", route?: string): void {
+/** Where the words of `el` start. A row's own ground stands out past them, so its box does not say. */
+function wordsLeft(el: Element): number {
+  const words = document.createRange();
+  words.selectNodeContents(el);
+  return Math.round(words.getBoundingClientRect().left);
+}
+
+/** The sheet a word raises, over the page it was raised from. */
+function mountSheet(rows: string, route?: string): void {
   mountShell(route);
   document.body.insertAdjacentHTML(
     "beforeend",
     `<div class="foot-sheet-layer">
       <div class="foot-sheet-veil"></div>
-      <section class="foot-sheet ${list && "foot-sheet--tall"}">
-        ${list && `<div class="foot-sheet-list">${list}</div>`}
+      <section class="foot-sheet board">
         <div class="foot-sheet-body"><div class="pick-rows">${rows}</div></div>
         <div class="foot-row"><button class="foot-word foot-word--first" id="close">閉じる</button></div>
       </section>
@@ -194,17 +193,26 @@ describe("what is raised from the foot", () => {
   });
 
   // The thumb that called it finds "close" where the word was, and the rows on the same edge
-  it.each(WIDTHS)("stands on the word that raised it on %s", async (_name, width, left) => {
-    await page.viewport(width, 800);
+  it("stands on the word that raised it on a phone", async () => {
+    await page.viewport(390, 800);
     mountSheet(PLACES);
     const place = element(".foot-place").getBoundingClientRect();
     const close = element("#close").getBoundingClientRect();
-    const rows = [...document.querySelectorAll(".pick-row")].map(
-      (row) => row.getBoundingClientRect().left,
-    );
+    const rows = [...document.querySelectorAll(".pick-row")].map((row) => wordsLeft(row));
 
     expect([close.left, close.top]).toStrictEqual([place.left, place.top]);
-    expect(new Set(rows)).toStrictEqual(new Set([left]));
+    expect(new Set(rows)).toStrictEqual(new Set([place.left]));
+  });
+
+  // The word that raised it says what it is about, so the board may not lie over it
+  it("leaves the word that raised it in sight on a wide window, its own words on that edge", async () => {
+    await page.viewport(1280, 800);
+    mountSheet(PLACES);
+    const place = element(".foot-place").getBoundingClientRect();
+    const rows = [...document.querySelectorAll(".pick-row")].map((row) => wordsLeft(row));
+
+    expect(element(".foot-sheet").getBoundingClientRect().bottom).toBeLessThanOrEqual(place.top);
+    expect(new Set(rows)).toStrictEqual(new Set([place.left]));
   });
 
   it("takes the whole width of a phone, and a column of a wide window", async () => {
@@ -236,13 +244,20 @@ describe("what is raised from the foot", () => {
     );
   });
 
-  // What belongs to a word follows it: a key set at the far end would be read as its own column
-  it("sets what belongs to a word right after it", () => {
-    mountSheet(PLACES);
-    const row = element(".pick-row").getBoundingClientRect();
-    const aside = element(".pick-row-aside").getBoundingClientRect();
+  // Right after words of different lengths they began at a new place on every row. A board is no
+  // wider than its rows, so its far end is near
+  it("sets what belongs to a word in one column at the right", () => {
+    mountSheet(
+      `${PLACES}<button class="pick-row">今すぐ同期 <span class="pick-row-aside">⌘⇧S</span></button>`,
+    );
+    const ends = [...document.querySelectorAll(".pick-row-aside")].map(
+      (aside) => aside.getBoundingClientRect().right,
+    );
 
-    expect(aside.right).toBeLessThan(row.left + 120);
+    expect(ends).toHaveLength(2);
+    expect(new Set(ends)).toStrictEqual(
+      new Set([element(".pick-row").getBoundingClientRect().right - 8]),
+    );
   });
 
   it("holds more rows than the window is high by scrolling them, its foot in sight", async () => {
@@ -259,14 +274,15 @@ describe("what is raised from the foot", () => {
 /** Each page with one line of its words, in the boxes its screen draws them in. */
 const PAGES = {
   Scrawl: `<div class="scrawl"><div class="scrawl-scroll"><div class="scrawl-column"><p data-line>行</p></div></div></div>`,
-  Note: `<div class="workspace workspace--detail"><div class="detail-pane"><div class="detail-panes"><div class="detail-body"><p data-line>行</p></div></div></div></div>`,
+  Note: `<div class="workspace"><div class="detail-pane"><div class="detail-panes"><div class="detail-body"><p data-line>行</p></div></div></div></div>`,
+  "a place with nothing in it": `<div class="workspace"><div class="page-empty"><p class="page-empty-title" data-line>行</p></div></div>`,
   Settings: `<div class="settings"><div class="settings-column"><button class="pick-row" data-line>行</button></div></div>`,
 };
 
 /** Where the words of `route` start, measured from the left of the window. */
 function wordsStart(route: string): number {
   mountShell(route);
-  return Math.round(element("[data-line]").getBoundingClientRect().left);
+  return wordsLeft(element("[data-line]"));
 }
 
 describe("the edge the words start from", () => {
@@ -293,6 +309,7 @@ describe("the edge the words start from", () => {
       left,
       left,
       left,
+      left,
     ]);
   });
 
@@ -316,65 +333,23 @@ describe("the shell on a wide window", () => {
     await page.viewport(1280, 800);
   });
 
-  // One ground, one line. A shadow, a corner or a second tone would be another thing to read
-  it.each([
-    ["the list", LIST],
-    ["the places alone", ""],
-  ])("parts %s from the page beside it by a line and nothing else", (_, list) => {
-    mountSheet(PLACES, list, NOTE_PAGE);
+  // Square and on the page's own ground, it read as a piece of another app beside the column at the
+  // left, which is rounded
+  it("lifts what is called up off the page, rounded, on a ground of its own", () => {
+    mountSheet(PLACES, NOTE_PAGE);
     const sheet = getComputedStyle(element(".foot-sheet"));
 
-    // Without it, words the sheet lies over are cut mid-letter and read as broken
-    expect(sheet.borderRightWidth).toBe("1px");
-    expect(sheet.borderRightColor).toBe(token("--app-rule"));
-    expect(sheet.backgroundColor).toBe(token("--app-surface"));
-    expect([sheet.borderRadius, sheet.boxShadow]).toStrictEqual(["0px", "none"]);
+    expect(sheet.borderRadius).toBe("10px");
+    expect(sheet.boxShadow).not.toBe("none");
+    expect(sheet.backgroundColor).toBe(token("--app-board"));
   });
 
-  it("draws that line once where the list is", () => {
-    mountSheet(PLACES, LIST, NOTE_PAGE);
-
-    expect(getComputedStyle(element(".foot-sheet-list")).borderRightWidth).toBe("0px");
-  });
-
-  it("lines the word up with the titles over it", () => {
-    mountSheet(PLACES, LIST, NOTE_PAGE);
-
-    expect(element("#close").getBoundingClientRect().left).toBeCloseTo(
-      element("#other .list-row-title").getBoundingClientRect().left,
-      0,
-    );
-  });
-
-  // Where you are is brighter, not boxed: a ground under one row would be a second mark
-  it("tells the open note from the others by its words alone", () => {
-    mountSheet(PLACES, LIST, NOTE_PAGE);
-    const open = getComputedStyle(element(".list-row--selected .list-row-title"));
-    const other = getComputedStyle(element("#other .list-row-title"));
-
-    expect([open.color, open.fontWeight]).toStrictEqual([token("--app-text"), "600"]);
-    expect([other.color, other.fontWeight]).toStrictEqual([token("--app-text-muted"), "400"]);
-    expect(getComputedStyle(element(".list-row--selected")).backgroundColor).toBe(
-      getComputedStyle(element("#other")).backgroundColor,
-    );
-  });
-
-  // The page is not pushed aside for the list: the line being read stays under the eye
-  it("lays a called list over the page, from the top of the window to the places", () => {
+  // Whatever is called up lies over it, so it is never pushed aside
+  it("gives the whole page to the note", () => {
     mountShell(NOTE_PAGE);
-    const before = element(".detail-pane").getBoundingClientRect();
-    mountSheet(PLACES, LIST, NOTE_PAGE);
-    const list = element(".foot-sheet-list").getBoundingClientRect();
+    const { left, right } = element(".detail-pane").getBoundingClientRect();
 
-    expect(element(".detail-pane").getBoundingClientRect()).toStrictEqual(before);
-    expect([before.left, before.right]).toStrictEqual([0, 1280]);
-    expect([list.left, list.top]).toStrictEqual([0, 0]);
-    // However long a title is, it is cut: the column is as wide as every other list
-    expect(element(".foot-sheet").getBoundingClientRect().right).toBe(300);
-    expect(list.bottom).toBe(element(".foot-sheet-body").getBoundingClientRect().top);
-    expect(element(".foot-sheet-list .list-pane").getBoundingClientRect().height).toBeGreaterThan(
-      400,
-    );
+    expect([left, right]).toStrictEqual([0, 1280]);
   });
 });
 
@@ -400,16 +375,141 @@ describe("the words of an open note on a wide window", () => {
     await expect.poll(() => opacityOf("#write")).toBe("1");
   });
 
-  // A sheet is as wide as the list, and a row with more words than that would show the rest of
-  // them past its edge
-  it("puts them away while a sheet is up over the row", async () => {
-    mountShell(NOTE_PAGE, `<button class="foot-word foot-near" id="write">書く</button>`);
-    element(".foot-place").focus();
-    await expect.poll(() => opacityOf("#write")).toBe("1");
+  // The board stands at the mark that called it, and would hang from nothing once the pointer left
+  it("keeps the one a board was called from in sight", async () => {
+    mountShell(
+      NOTE_PAGE,
+      `<button class="foot-word foot-near" id="write">書く</button>
+       <button class="foot-word foot-near" id="more" aria-expanded="true">…</button>`,
+    );
 
-    document.body.insertAdjacentHTML("beforeend", `<div class="foot-sheet-layer"></div>`);
+    await expect.poll(() => [opacityOf("#more"), opacityOf("#write")]).toStrictEqual(["1", "0"]);
+  });
+});
 
-    await expect.poll(() => opacityOf("#write")).toBe("0");
+// It has the size backend/src/services/windows.rs gives it, and what is past that is not seen: over
+// the line, as they stand in the app, the rows were outside it
+describe("the window over another app", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+    await page.viewport(640, 288);
+    document.documentElement.classList.add("capture-page");
+  });
+
+  afterAll(async () => {
+    document.documentElement.classList.remove("capture-page");
+    document.body.innerHTML = "";
+    await page.viewport(1280, 800);
+  });
+
+  it("holds what a word could be, under its line", () => {
+    const rows = `<button class="pick-row">#tag</button>`.repeat(7);
+    document.body.innerHTML = `
+      <div id="root"><div class="capture-line"><div class="capture-bar">
+        <div class="capture-field under-board">
+          <div class="over-field board"><div class="field-rows">${rows}</div></div>
+          <textarea class="capture-input" rows="1"></textarea>
+        </div>
+      </div></div></div>`;
+    const line = element(".capture-line").getBoundingClientRect();
+    const board = element(".over-field").getBoundingClientRect();
+
+    expect(board.top).toBeGreaterThan(line.bottom);
+    expect(board.bottom).toBeLessThanOrEqual(288);
+    expect(board.height).toBeGreaterThan(6 * 32);
+  });
+});
+
+describe("the board under a word that narrows a search", () => {
+  const ROWS = ["すべて", "Scrawl", "Note", "Codex"]
+    .map((word) => `<button class="pick-row">${word}</button>`)
+    .join("");
+
+  /** The column with the board of its `last` word out, or of its first. */
+  function mountColumn(words: string[], last: boolean): DOMRect {
+    const out = last ? words.length - 1 : 0;
+    const line = words
+      .map(
+        (word, i) => `
+        <div class="under-board">
+          <button class="sheet-word"><span>${word}</span><span class="icon" style="width: 12px"></span></button>
+          ${i === out ? `<div class="side-narrow-board board"><div class="field-rows">${ROWS}</div></div>` : ""}
+        </div>`,
+      )
+      .join("");
+    document.body.innerHTML = `
+      <nav class="side-column flex flex-col" style="width: var(--sidebar-width); transition: none">
+        <div class="p-2">
+          <div><div class="side-narrow-veil"></div><div class="side-narrow">${line}</div></div>
+        </div>
+        <div>${`<button class="pick-row list-row">一つ目</button>`.repeat(6)}</div>
+      </nav>`;
+    return element(".side-narrow-board").getBoundingClientRect();
+  }
+
+  beforeAll(async () => {
+    await import("../index.css");
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  afterAll(() => page.viewport(1280, 800));
+
+  it("begins at the word's own edge, right under it", () => {
+    const board = mountColumn(["種類", "期間", "タグ"], false);
+    const word = element(".sheet-word > span").getBoundingClientRect();
+    const range = document.createRange();
+    range.selectNodeContents(element(".side-narrow-board .pick-row"));
+
+    expect(range.getBoundingClientRect().left).toBeCloseTo(word.left, 0);
+    expect(board.top).toBeGreaterThan(word.bottom);
+    expect(board.top - word.bottom).toBeLessThan(20);
+  });
+
+  // The rows under it open a note, and a press meant to put the board away is not one
+  it("keeps a press beside it from the list under it", () => {
+    const board = mountColumn(["種類", "期間", "タグ"], false);
+    const veil = element(".side-narrow-veil");
+
+    expect(veil.contains(document.elementFromPoint(board.right + 10, board.top + 40))).toBe(true);
+    expect(veil.contains(document.elementFromPoint(board.left + 40, board.top + 20))).toBe(false);
+    // Another word is one press away
+    const next = element(".under-board + .under-board").getBoundingClientRect();
+    expect(
+      element(".under-board + .under-board").contains(
+        document.elementFromPoint(next.left + 4, next.top + 8),
+      ),
+    ).toBe(true);
+  });
+
+  it("stays inside a phone's window under the last word", async () => {
+    await page.viewport(390, 844);
+
+    const board = mountColumn(["Scrawl", "This month", "#design"], true);
+
+    expect(board.right).toBeLessThanOrEqual(390);
+  });
+
+  // Only the tags can be that many, and the board says them all
+  it.each([
+    [1280, 240],
+    [390, 318],
+  ])("keeps them on one line in a window of %ipx", async (window, width) => {
+    await page.viewport(window, 844);
+    mountColumn(["Scrawl", "This month", "#design #perf #CognitiveBias"], true);
+
+    const line = element(".side-narrow").getBoundingClientRect();
+    const last = element(".under-board:last-child > .sheet-word").getBoundingClientRect();
+
+    expect(element(".side-column").getBoundingClientRect().width).toBe(width);
+    expect(last.right).toBeLessThanOrEqual(line.right + 1);
+    expect(last.height).toBeLessThanOrEqual(44);
+    expect(last.top).toBeCloseTo(
+      element(".under-board > .sheet-word").getBoundingClientRect().top,
+      0,
+    );
   });
 });
 

@@ -54,9 +54,17 @@ export function routeLabel(path: string): string {
   }
 }
 
-/** The surface a record kind lives on. Its name in a row is `MODE_LABELS[HIT_ROUTES[kind]]`. */
+/** The surface a record kind lives on. */
 export const HIT_ROUTES: Record<HitKind, SurfaceRoute> = {
   scrawl: ROUTES.SCRAWL,
   note: ROUTES.NOTES,
   codex: ROUTES.CODEX,
 };
+
+/**
+ * What a row says it is, in a list that holds more than one kind. A line of Scrawl is what such a
+ * list is made of, so it says nothing.
+ */
+export function kindWord(kind: HitKind): string | undefined {
+  return kind === "scrawl" ? undefined : MODE_LABELS[HIT_ROUTES[kind]];
+}

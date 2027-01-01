@@ -160,8 +160,12 @@
 /* Breaks anywhere, as in editor.css (the reason is there too) */
 .markdown-preview a {
   color: var(--app-accent);
-  text-decoration: underline;
   word-break: break-all;
+}
+
+/* A link out of the app. One to a Note is a title, drawn the same wherever it is (note-link.css) */
+.markdown-preview a:not(.note-link) {
+  text-decoration: underline;
 }
 
 .markdown-preview hr {

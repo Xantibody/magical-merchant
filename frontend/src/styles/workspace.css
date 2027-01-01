@@ -6,123 +6,26 @@
   position: relative;
 }
 
-/* The titles around a note are not text to take away. The viewer's select-all is the
-   page's own (⌘A, Android's "Select all"), and with these left out it highlights and
-   copies only the note: its title and its body.
-   AIDEV-NOTE: the viewer's ⌘A is not answered with a script-made range from the title to
-   the body. In Chromium such a range is cut short at the first of these it crosses, so only
-   the title came out; the page's own select-all skips them instead */
-.list-pane {
-  user-select: none;
-}
+/* ---------------- nothing yet ---------------- */
 
-/* ---------------- list pane ---------------- */
-
-/* The titles under the months they were made in, and nothing else. A phone's page of its own; on a
-   wide window it is called over the note (foot-sheet.css) and goes once one is chosen */
-.list-pane {
-  background: var(--app-surface);
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  min-height: 0;
-}
-
-.list-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding-bottom: 24px;
-}
-
-/* A month is a name over its titles, no louder than they are */
-.list-group-label {
-  padding: 16px var(--gutter) 0;
-  font-size: 12px;
-  line-height: 24px;
-  color: var(--app-text-muted);
-}
-
-.list-group-label:first-child {
-  padding-top: 34px;
-}
-
-/* The templates stand under no month, so the first name is where a list's first month is */
-.list-scroll > .list-row:first-child {
-  margin-top: 28px;
-}
-
-/* A row is one title, from edge to edge of the column: no box shows where a row ends */
-.list-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 34px;
-  padding: 0 var(--gutter);
-  text-align: start;
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-}
-
-/* While stepping with the arrow keys, the current row is visible. The ring (base.css) is
-   drawn inward because a background painted the full row width would let the line spill
-   over onto the neighbouring row */
-.list-row:focus-visible {
-  outline-offset: -2px;
-}
-
-.list-row-title {
-  flex: 1;
-  min-width: 0;
-  font-size: 13.5px;
-  color: var(--app-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* What belongs to the name follows it, a step quieter: an edit not saved yet */
-.list-row-aside {
-  margin-left: 10px;
-  color: var(--app-text-muted);
-  font-weight: 400;
-}
-
-/* Beside its page, the open one is told by its words, which are as bright as the page they
-   belong to. The others wait a step back */
-@media (min-width: 768px) {
-  .list-row-title {
-    color: var(--app-text-muted);
-  }
-
-  .list-row:hover .list-row-title,
-  .list-row--selected .list-row-title {
-    color: var(--app-text);
-  }
-
-  .list-row--selected .list-row-title {
-    font-weight: 600;
-  }
-}
-
-.notes-empty {
+/* In the page's own column, where the first words of one would be */
+.page-empty {
+  --col-left: max(0px, (100% - 2 * var(--gutter) - var(--page-w)) / 2);
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 34px var(--gutter) 0;
+  padding: 90px calc(var(--gutter) + var(--col-left)) 0;
 }
 
-.notes-empty-title {
+.page-empty-title {
   margin: 0;
   font-size: 15px;
   color: var(--app-text-muted);
 }
 
-.notes-empty-body {
+.page-empty-body {
   margin: 0;
   font-size: 13px;
   color: var(--app-text-muted);
@@ -166,6 +69,13 @@
   --head-right: 28px;
 }
 
+/* Pinned over the page, the title does not scroll away: what comes out under it, however many
+   records point here, leaves most of the room to the text */
+.detail-pane > .detail-head .under-part {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 /* The field and the same words under it, one box: the words give it its height */
 .detail-title-row {
   display: grid;
@@ -176,6 +86,15 @@
   margin: 8px 0 0;
   font-size: 13px;
   color: var(--app-danger);
+}
+
+/* A press on it brings out what can be done with the note, right under it */
+.note-title {
+  position: relative;
+}
+
+.note-title > .note-title-view {
+  cursor: pointer;
 }
 
 /* The viewer's title: the same heading the field writes, read rather than typed */
@@ -304,86 +223,9 @@
   margin-inline: auto;
 }
 
-/* ---------------- mobile: one pane at a time ---------------- */
+/* ---------------- a phone's page ---------------- */
 
 @media (max-width: 767px) {
-  .workspace {
-    flex-direction: column;
-  }
-
-  .list-pane {
-    width: 100%;
-    flex: 1;
-  }
-
-  /* The list alone: the detail folds */
-  .detail-pane {
-    flex: 0 0 auto;
-  }
-
-  .detail-head,
-  .detail-panes {
-    display: none;
-  }
-
-  .workspace--detail .list-pane {
-    display: none;
-  }
-
-  /* The list and the body are single pages that swap in the same place. The body rises
-     at the same 180ms as the history page: without motion in the swap, you cannot tell
-     whether the row you pressed opened or you jumped somewhere else. Folding does not
-     animate (the list comes straight back) */
-  .workspace--detail .detail-pane {
-    flex: 1;
-    animation: mm-rise 180ms var(--app-ease);
-  }
-
-  .workspace--detail .detail-head {
-    display: block;
-  }
-
-  .workspace--detail .detail-panes {
-    display: flex;
-  }
-
-  /* A height a finger can press, at the body's size. The page's own ground on its face, so what
-     stands behind a row does not show through it */
-  .list-row {
-    height: 47px;
-    background: var(--app-surface);
-  }
-
-  .list-row-title {
-    font-size: 16px;
-  }
-
-  .list-scroll > .list-row:first-child {
-    margin-top: 22px;
-  }
-
-  /* A month, as quiet as Scrawl's days. It scrolls away with its titles: stuck to the top it
-     would be the one thing standing still over them */
-  .list-group-label {
-    display: flex;
-    align-items: center;
-    gap: 14px;
-    padding: 22px 20px 6px;
-    font-size: 13px;
-    line-height: 20px;
-  }
-
-  .list-group-label::after {
-    content: "";
-    flex: 1;
-    height: 1px;
-    background: var(--app-rule);
-  }
-
-  .list-group-label:first-child {
-    padding-top: 36px;
-  }
-
   /* The title's field is 44px high for the finger where the heading is 38, so 3px less stands
      over it and under it: the letters do not move when the pencil is pressed */
   .detail-head {
@@ -455,7 +297,7 @@
 }
 
 @media (max-width: 767px) {
-  .workspace--detail .detail-body {
+  .detail-body {
     padding-bottom: 24px;
   }
 
@@ -472,10 +314,6 @@
 
   .detail-peek .note-title-view {
     padding-bottom: 20px;
-  }
-
-  .list-swipe .swipe-actions {
-    align-items: center;
   }
 }
 
@@ -499,9 +337,17 @@
 }
 
 .note-peek-tags {
+  --word-h: 44px;
+
   max-width: none;
-  margin: -14px 0 14px;
-  color: var(--app-text-muted);
-  font-size: 14px;
-  line-height: 30px;
+  margin: -16px 0 12px;
+}
+
+/* When a version was made and what was said of it, which is as long as it is: after its number, and
+   cut where the sheet ends */
+.versions .pick-row > .pick-row-aside {
+  flex: 0 999 auto;
+  margin-left: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

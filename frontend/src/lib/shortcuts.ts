@@ -26,11 +26,10 @@ const SHORTCUTS = {
   codex: { key: "3" },
   syncNow: { key: "s", shift: true },
   settings: { key: "," },
-  // Calls up the places, with the list over them on a wide window's Note and Codex, or puts
-  // them away
+  // The word at the foot, pressed: the column at the left, and away again
   list: { key: "\\" },
   // These work on the open note. Workspace takes them, and they can be pressed only
-  // while one note is open. ⌘. calls the note's sheet up, or puts it away
+  // while one note is open. ⌘. brings out what can be done with it, or puts it away
   noteActions: { key: "." },
   noteMap: { key: "m", shift: true },
   // ⌘⇧ plus the initial. ⌘Z / ⌘⇧Z (redo) and ⌘I (italic) belong to Milkdown and cannot be
@@ -112,4 +111,18 @@ export function startsTypedSearch(e: KeyboardEvent): boolean {
     return false;
   }
   return !(e.target instanceof Element && e.target.closest('[role="dialog"], [role="menu"]'));
+}
+
+/**
+ * Whether an Escape is the page's to answer. One that cancels a conversion is the IME's, and what
+ * stands nearer (a field's rows, the marks over chosen words) marks the one it took. ProseMirror's
+ * base keymap marks every one pressed in the body, whether or not it did anything (it selects the
+ * parent node), so there the mark says nothing: what really takes it there stops it on its way.
+ */
+export function isPageEscape(e: KeyboardEvent): boolean {
+  if (e.key !== "Escape" || isImeComposing(e)) {
+    return false;
+  }
+  const inBody = e.target instanceof Element && e.target.closest(".ProseMirror") !== null;
+  return inBody || !e.defaultPrevented;
 }

@@ -3,10 +3,12 @@
    so that it loads with that chunk (settings.css / workspace.css /
    editor.css / markdown-preview.css / markdown-toolbar.css / templates.css) */
 @import "./styles/base.css";
+@import "./styles/ui.css";
 @import "./styles/layout.css";
 @import "./styles/sync-progress.css";
 @import "./styles/records.css";
 @import "./styles/scrawl.css";
+@import "./styles/under.css";
 @import "./styles/toast.css";
 @import "./styles/tags.css";
 @import "./styles/note-link.css";
@@ -14,3 +16,4 @@
 @import "./styles/palm.css";
 @import "./styles/foot.css";
 @import "./styles/foot-sheet.css";
+@import "./styles/side-column.css";

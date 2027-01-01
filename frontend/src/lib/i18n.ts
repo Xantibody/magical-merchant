@@ -43,7 +43,6 @@ const ja = {
     saving: "保存中…",
     delete: "削除",
     cancel: "やめる",
-    back: "戻る",
     close: "閉じる",
     undo: "元に戻す",
     copy: "コピー",
@@ -60,6 +59,7 @@ const ja = {
   make: {
     word: "作る",
     fromTemplate: "テンプレートから作る",
+    newTemplate: "テンプレートを作る",
     codex: "Codex を作る",
     note: "Note を作る",
     jot: "Scrawl に 1 行",
@@ -80,18 +80,18 @@ const ja = {
     places: "場所",
     /** The same places with the key of each thing the app does, called up by ? */
     keys: "キー",
-    toggle: "一覧をしまう・出す",
+    /** The column at the left, by its name for a reader and beside its key. */
+    list: "一覧",
   },
   scrawl: {
     promote: "Note にする",
-    promoteConfirm: "この記録を本文にした Note を作って開きます。Scrawl の記録はそのまま残ります。",
     unlink: (title: string) => `「${title}」との関係を解除`,
-    unlinkWord: "外す",
     unlinked: "Note との関係を解除しました",
     unlinkFailed: "Note との関係を解除できませんでした",
     relinkFailed: "Note との関係を戻せませんでした",
     emptyToday: "今日はまだ何も記録していません。",
-    actions: "この記録の操作",
+    /** The name of the line a pressed record brings out under it. */
+    panel: "この記録",
     deleted: (count: number) => `${count}件のエントリを削除しました`,
     /** The ones left, not the ones done: the reread list shows what went. */
     deleteFailed: (count: number) => `${count}件のエントリを削除できませんでした`,
@@ -100,6 +100,8 @@ const ja = {
     bulkDelete: "まとめて削除",
     selectionCleared: "一覧を読み直したので選択を解除しました",
     deleteCount: (count: number) => `削除 (${count}件)`,
+    /** After the bin: how many are chosen. */
+    count: (count: number) => `${count}件`,
   },
   capture: {
     label: "書き留める",
@@ -108,14 +110,16 @@ const ja = {
     saveFailed: "記録を保存できませんでした。入力は残っています。",
     suggestLabel: "タグ候補",
     menuLabel: "メニュー",
-    menuSearch: "探す",
-    menuNote: "Note を作る",
+    menu: {
+      search: { name: "探す", typed: ["さがす", "sagasu", "けんさく", "kensaku"] },
+      note: { name: "Note を作る", typed: ["つくる", "tukuru", "tsukuru"] },
+    },
     newTag: (draft: string) => `+「#${draft}」を新規タグとして確定`,
   },
   notes: {
     empty: "Note がありません",
-    emptyHint: "足もとの「作る」から始めると、ここに並びます。",
-    /** The name of the sheet an open note's … calls up. */
+    emptyHint: "左の一覧の ＋ から作ると、ここに開きます。",
+    /** The name of the line the title of an open note brings out, and of that press. */
     panel: "この Note",
     /** The row that calls it up, while ⌘ is held. */
     about: "この Note のこと",
@@ -198,7 +202,7 @@ const ja = {
   },
   codex: {
     empty: "育てる文書がまだありません",
-    emptyHint: "開いた Note を Codex にするか、ここで新しく作ります。",
+    emptyHint: "開いた Note を Codex にするか、左の一覧の ＋ から作ります。",
     panel: "この Codex",
     about: "この Codex のこと",
     promote: "Codex にする",
@@ -238,7 +242,7 @@ const ja = {
     title: "テンプレート",
     manage: "テンプレートを管理",
     empty: "テンプレートがありません",
-    emptyHint: "足もとの「作る」から始めると、ここに並びます。",
+    emptyHint: "足もとの ＋ から作ると、ここに開きます。",
     /** The name of the sheet an open template's … calls up. */
     panel: "このテンプレート",
     name: "名前",
@@ -248,7 +252,7 @@ const ja = {
     titleLabel: "Note のタイトル",
     titlePlaceholder: "タイトル",
     bodyLabel: "本文",
-    rename: "名前を変更",
+    rename: "名前を変える",
     renameWarn: (count: number) =>
       `このテンプレートから作った ${count} 件の Note との紐付けが切れます。Note 自体は残ります。`,
     renameNone: "このテンプレートから作った Note はまだありません。",
@@ -268,6 +272,8 @@ const ja = {
     /** Calls up the Note this template would make now. */
     today: "今日作ると",
     nameTaken: "同じ名前のテンプレートがあります",
+    /** What one left without a name is kept under. */
+    unnamed: "無題",
     deleted: "テンプレートを削除しました",
     unsaved: "未保存",
     discarded: "保存していない変更を破棄しました",
@@ -402,7 +408,6 @@ const ja = {
     glyphName: "名前",
     glyphNameHint: "小文字の英数字と _ + - だけ、32 文字まで",
     glyphUnsupported: "PNG か SVG の画像を選んでください",
-    deleteGlyph: (name: string) => `:${name}: を削除`,
     glyphDeleted: "特殊文字を削除しました",
     glyphSaved: (name: string) => `:${name}: を登録しました`,
     glyphSaveFailed: (reason: string) => `登録できませんでした: ${reason}`,
@@ -411,7 +416,7 @@ const ja = {
     versionLine: (version: string) => `Magical Merchant ${version}`,
   },
   search: {
-    placeholder: "探す",
+    label: "探す",
     /** What a search is narrowed by, as a screen reader names each line of choices. */
     kind: "種類",
     period: "期間",
@@ -459,6 +464,30 @@ const ja = {
     closeKeyboard: "キーボードを閉じる",
     /** The phone's formatting bar above the keyboard, as a screen reader announces it */
     toolbar: "書式",
+    /** The rows a `/` at the start of a line lists, as a screen reader announces them */
+    shape: "この行を何にするか",
+    /** What the selected words can be made, as a screen reader announces the row of them */
+    marks: "選んだ文字",
+    bold: "太字",
+    italic: "斜体",
+    strikethrough: "取り消し線",
+    inlineCode: "コード",
+  },
+  /**
+   * What a line can become, and what else is typed for it: the reading, and the letters of that
+   * reading with the IME off (`slash.ts`).
+   */
+  shapes: {
+    table: { name: "表", typed: ["ひょう", "hyou"] },
+    code: { name: "コードブロック", typed: ["こーど", "kodo", "ko-do"] },
+    diagram: { name: "図", typed: ["ず", "zu"] },
+    checklist: { name: "チェックリスト", typed: ["ちぇっく", "tyekku", "chekku"] },
+    bullet: { name: "箇条書き", typed: ["かじょうがき", "kajou", "kazyou"] },
+    number: { name: "番号付きリスト", typed: ["ばんごう", "bangou"] },
+    heading: { name: "見出し", typed: ["みだし", "midasi", "midashi"] },
+    subheading: { name: "小見出し", typed: ["こみだし", "komidasi", "komidashi"] },
+    quote: { name: "引用", typed: ["いんよう", "inyou"] },
+    divider: { name: "区切り線", typed: ["くぎりせん", "kugiri"] },
   },
   preview: {
     zoom: "拡大",
@@ -481,15 +510,12 @@ const ja = {
   day: {
     today: "今日",
     yesterday: "昨日",
-    noDate: "日付なし",
     weekdays: ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"],
     /** The calendar date shown on a day group's heading. */
     monthDay: (month: number, day: number) => `${month}月${day}日`,
     /** A phone's day heading, `weekday` counted from Sunday. The year only when it is not this one. */
     shortDate: (month: number, day: number, weekday: number, year?: number): string =>
       `${year === undefined ? "" : `${year}/`}${month}/${day} ${"日月火水木金土"[weekday] ?? ""}`,
-    /** A phone's heading over the notes of one month of this year, counted from 0. */
-    month: (month: number) => `${month + 1}月`,
   },
   palm: {
     /** The way into search, wherever it is said. */
@@ -502,11 +528,7 @@ const ja = {
     /** 96: what a held button says before it fills. */
     holdDelete: "押し続けて削除",
     holdPromote: "押し続けて Codex に",
-    /** The same, behind a row, where half a row has room for one word (25). */
-    holdShort: "長押し",
-    /** A row's hidden actions, a mark and one short word each (25). */
-    rowToNote: "Note に",
-    rowToCodex: "Codex に",
+
     /** 85: the page alone. */
     paper: "紙だけ",
     paperHint: "2 本指で 2 回たたくと戻ります",
@@ -572,7 +594,6 @@ const en: Messages = {
     saving: "Saving…",
     delete: "Delete",
     cancel: "Cancel",
-    back: "Back",
     close: "Close",
     undo: "Undo",
     copy: "Copy",
@@ -587,6 +608,7 @@ const en: Messages = {
   make: {
     word: "New",
     fromTemplate: "New from a template",
+    newTemplate: "New template",
     codex: "New Codex",
     note: "New Note",
     jot: "A line to Scrawl",
@@ -606,19 +628,16 @@ const en: Messages = {
   library: {
     places: "Places",
     keys: "Keys",
-    toggle: "Tuck the list away or bring it back",
+    list: "List",
   },
   scrawl: {
     promote: "Make a Note",
-    promoteConfirm:
-      "It makes a Note from this record and opens it. The record stays in Scrawl as it is.",
     unlink: (title: string) => `Unlink “${title}”`,
-    unlinkWord: "Unlink",
     unlinked: "Note unlinked from this day",
     unlinkFailed: "Could not unlink the Note",
     relinkFailed: "Could not link the Note back",
     emptyToday: "Nothing recorded today yet.",
-    actions: "Actions for this record",
+    panel: "This record",
     deleted: (count: number) => `Deleted ${count} ${count === 1 ? "entry" : "entries"}`,
     deleteFailed: (count: number) =>
       `Could not delete ${count} ${count === 1 ? "entry" : "entries"}`,
@@ -627,6 +646,7 @@ const en: Messages = {
     bulkDelete: "Delete several",
     selectionCleared: "The list was reloaded, so the selection was cleared",
     deleteCount: (count: number) => `Delete (${count})`,
+    count: (count: number) => `${count}`,
   },
   capture: {
     label: "Jot down",
@@ -635,13 +655,15 @@ const en: Messages = {
     saveFailed: "Could not save the entry. Your text is still here.",
     suggestLabel: "Tag suggestions",
     menuLabel: "Menu",
-    menuSearch: "Search",
-    menuNote: "New Note",
+    menu: {
+      search: { name: "Search", typed: ["find"] },
+      note: { name: "New Note", typed: ["make", "create"] },
+    },
     newTag: (draft: string) => `+ Use “#${draft}” as a new tag`,
   },
   notes: {
     empty: "No Notes yet",
-    emptyHint: "Start one with New at the foot and it lands here.",
+    emptyHint: "Make one with + in the list at the left and it opens here.",
     panel: "This Note",
     about: "About this Note",
     map: "Map",
@@ -698,7 +720,7 @@ const en: Messages = {
   },
   codex: {
     empty: "Nothing is growing yet",
-    emptyHint: "Turn an open Note into a Codex, or make one here.",
+    emptyHint: "Turn an open Note into a Codex, or make one with + in the list at the left.",
     panel: "This Codex",
     about: "About this Codex",
     promote: "Make a Codex",
@@ -729,7 +751,7 @@ const en: Messages = {
     title: "Templates",
     manage: "Manage templates",
     empty: "No templates yet",
-    emptyHint: "Start one with New at the foot and it lands here.",
+    emptyHint: "Make one with + at the foot and it opens here.",
     panel: "This template",
     name: "Name",
     namePlaceholder: "e.g. daily",
@@ -758,6 +780,7 @@ const en: Messages = {
     varExampleHint: "never written into the Note",
     today: "Made today",
     nameTaken: "A template with this name already exists",
+    unnamed: "Untitled",
     deleted: "Template deleted",
     unsaved: "Unsaved",
     discarded: "Discarded the unsaved changes",
@@ -886,14 +909,13 @@ const en: Messages = {
     glyphName: "Name",
     glyphNameHint: "Lowercase letters, digits, _ + - only; up to 32 characters",
     glyphUnsupported: "Choose a PNG or SVG image",
-    deleteGlyph: (name: string) => `Delete :${name}:`,
     glyphDeleted: "Glyph deleted",
     glyphSaved: (name: string) => `Registered :${name}:`,
     glyphSaveFailed: (reason: string) => `Could not register it: ${reason}`,
     versionLine: (version: string) => `Magical Merchant ${version}`,
   },
   search: {
-    placeholder: "Search",
+    label: "Search",
     kind: "Kind",
     period: "Period",
     tags: "Tags",
@@ -936,6 +958,24 @@ const en: Messages = {
     codeBlock: "Code block",
     closeKeyboard: "Close the keyboard",
     toolbar: "Markdown formatting",
+    shape: "What this line becomes",
+    marks: "Selected text",
+    bold: "Bold",
+    italic: "Italic",
+    strikethrough: "Strikethrough",
+    inlineCode: "Code",
+  },
+  shapes: {
+    table: { name: "Table", typed: [] },
+    code: { name: "Code block", typed: [] },
+    diagram: { name: "Diagram", typed: [] },
+    checklist: { name: "Checklist", typed: [] },
+    bullet: { name: "Bulleted list", typed: [] },
+    number: { name: "Numbered list", typed: [] },
+    heading: { name: "Heading", typed: [] },
+    subheading: { name: "Subheading", typed: [] },
+    quote: { name: "Quote", typed: [] },
+    divider: { name: "Divider", typed: [] },
   },
   preview: {
     zoom: "Zoom",
@@ -958,14 +998,12 @@ const en: Messages = {
   day: {
     today: "Today",
     yesterday: "Yesterday",
-    noDate: "No date",
     weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     monthDay: (month: number, day: number) => `${SHORT_MONTHS[month - 1] ?? month} ${day}`,
     shortDate: (month: number, day: number, weekday: number, year?: number): string => {
       const line = `${SHORT_MONTHS[month - 1] ?? month} ${day} ${SHORT_WEEKDAYS[weekday] ?? ""}`;
       return year === undefined ? line : `${line}, ${year}`;
     },
-    month: (month: number) => MONTHS[month] ?? String(month + 1),
   },
   palm: {
     search: "Search",
@@ -975,9 +1013,7 @@ const en: Messages = {
     takeBackFailed: "Could not take it back",
     holdDelete: "Hold to delete",
     holdPromote: "Hold to make a Codex",
-    holdShort: "Hold",
-    rowToNote: "To Note",
-    rowToCodex: "To Codex",
+
     paper: "Page only",
     paperHint: "Tap twice with two fingers to bring the controls back",
     paperBack: "Bring the controls back",

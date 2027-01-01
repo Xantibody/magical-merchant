@@ -31,6 +31,26 @@ describe("PickRows", () => {
     );
   });
 
+  // The same column that says which kind a record is, so a value is read down one line
+  it("stands what a switch is set to in the column at the right", async () => {
+    await import("../index.css");
+    render(() => (
+      <div data-testid="column" style={{ width: "350px" }}>
+        <PickRows
+          rows={[
+            { id: "map", label: "マップ", on: true, run: nothing },
+            { id: "paper", label: "紙だけ", on: false, run: nothing },
+          ]}
+        />
+      </div>
+    ));
+    const column = screen.getByTestId("column").getBoundingClientRect();
+    const sides = [...document.querySelectorAll(".row-side")];
+
+    expect(sides.map((side) => side.textContent)).toStrictEqual(["オン"]);
+    expect(sides[0].getBoundingClientRect().left).toBe(column.right - 48);
+  });
+
   // The hold is not explained until it is needed: a press too short to count says it
   it("runs a held row only once it has been held, and says so after a short press", async () => {
     const run = vi.fn<() => void>();

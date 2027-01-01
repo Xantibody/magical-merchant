@@ -966,9 +966,19 @@ const unifiedDiff = (from, to, fromName, toName) => {
         if (at === -1) {
           return { snippet: flat.slice(0, 90), match_start: null, match_len: null };
         }
-        const start = Math.max(0, at - 40);
+        const head = Math.max(0, at - 40);
+        const tail = at + needle.length + 40;
+        // Core takes a link its window would cut in two whole
+        const links = [...flat.matchAll(/\[\[[^[\]]*\]\]/gu)].map((link) => ({
+          start: link.index,
+          end: link.index + link[0].length,
+        }));
+        /** @param {number} edge */
+        const across = (edge) => links.find((link) => link.start < edge && edge < link.end);
+        const start = across(head)?.start ?? head;
+        const end = across(tail)?.end ?? tail;
         const lead = start > 0 ? "…" : "";
-        const snippet = lead + flat.slice(start, at + needle.length + 40);
+        const snippet = lead + flat.slice(start, end) + (end < flat.length ? "…" : "");
         return {
           snippet,
           match_start: charCount(lead + flat.slice(start, at)),

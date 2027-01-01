@@ -1,36 +1,37 @@
 import { describe, it, expect } from "vitest";
 import { pageRows } from "./key-rows";
-import type { PageRowDeps } from "./key-rows";
 import { noteState } from "../test/note-state";
+import type { NoteState } from "./shell";
 import { shortcutLabel } from "./shortcuts";
 
 const nothing = (): void => {
   // Stands in for a press that is not under test
 };
 
-/** The one row that has nothing to do with the page: its key has no other place to be read. */
-const SYNC = `今すぐ同期 ${shortcutLabel("syncNow")}`;
+/** The rows that have nothing to do with the page. */
+const ANYWHERE = [`一覧 ${shortcutLabel("list")}`, `今すぐ同期 ${shortcutLabel("syncNow")}`];
 
 /** Each row as "label key", the way it reads. */
-function page(note: Parameters<typeof noteState>[0], list: PageRowDeps["list"] = null): string[] {
-  return pageRows({ note: noteState(note), list, syncNow: nothing })
-    .map((row) => `${row.label} ${row.aside}`)
-    .filter((row) => row !== SYNC);
+function every(note: NoteState | null): string[] {
+  return pageRows({ note, list: nothing, syncNow: nothing }).map(
+    (row) => `${row.label} ${row.aside}`,
+  );
 }
 
-describe("pageRows", () => {
-  it("says the key of the sync alone with no note open and no list to call", () => {
-    const rows = pageRows({ note: null, list: null, syncNow: nothing });
+const page = (note: Parameters<typeof noteState>[0]): string[] =>
+  every(noteState(note)).filter((row) => !ANYWHERE.includes(row));
 
-    expect(rows.map((row) => `${row.label} ${row.aside}`)).toStrictEqual([SYNC]);
+describe("pageRows", () => {
+  it("says the keys of the list and the sync alone with no note open", () => {
+    expect(every(null)).toStrictEqual(ANYWHERE);
   });
 
-  it("lists what can be done to the note being read, then to the list", () => {
-    expect(page({}, nothing)).toStrictEqual([
+  it("lists what can be done to the note being read, then what can be done anywhere", () => {
+    expect(every(noteState({}))).toStrictEqual([
       "書く E",
       `マップ ${shortcutLabel("noteMap")}`,
       `この Note のこと ${shortcutLabel("noteActions")}`,
-      `一覧をしまう・出す ${shortcutLabel("list")}`,
+      ...ANYWHERE,
     ]);
   });
 

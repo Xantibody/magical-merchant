@@ -121,6 +121,42 @@ describe("createHints", () => {
     });
   });
 
+  // ⌘⇧4 takes a picture of the screen, and macOS keeps the 4 and every release after it to
+  // itself. The keys would come up over what the picture was for, and stay
+  it("does not come up for a ⌘ that Shift joins before it is long enough", () => {
+    withHints(true, (hints) => {
+      hints.keyDown(press("Meta"));
+      hints.keyDown(press("Shift", { metaKey: true, shiftKey: true }));
+      vi.advanceTimersByTime(HINT_HOLD_MS * 2);
+      flush();
+      expect(hints.visible()).toBe(false);
+
+      hints.keyUp(press("Shift", { metaKey: true }));
+      hints.keyUp(press("Meta"));
+      hints.keyDown(press("Shift", { shiftKey: true }));
+      hints.keyDown(press("Meta", { metaKey: true, shiftKey: true }));
+      vi.advanceTimersByTime(HINT_HOLD_MS * 2);
+      flush();
+      expect(hints.visible()).toBe(false);
+    });
+  });
+
+  // The release can go to whatever the system put over the window. The pointer still says what is
+  // held, so the first move of it over the page tells
+  it("goes once the pointer moves with nothing held", () => {
+    withHints(true, (hints) => {
+      hints.keyDown(press("Meta"));
+      vi.advanceTimersByTime(HINT_HOLD_MS);
+      flush();
+
+      hints.pointer(new PointerEvent("pointermove", { metaKey: true }));
+      expect(hints.visible()).toBe(true);
+
+      hints.pointer(new PointerEvent("pointermove"));
+      expect(hints.visible()).toBe(false);
+    });
+  });
+
   // A touch-only device has no modifier key, and nowhere to show them
   it("never shows anything where there is no hover", () => {
     withHints(false, (hints) => {

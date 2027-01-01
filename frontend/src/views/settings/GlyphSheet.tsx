@@ -4,8 +4,8 @@ import { createMemo, createSignal, For, refresh, Show } from "solid-js";
 import type { Accessor } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import FootSheet from "../../components/FootSheet";
-import Icon from "../../components/Icon";
 import SheetField from "../../components/SheetField";
+import ThingSheet from "../../components/ThingSheet";
 import { createAside } from "../../lib/aside";
 import { errorText, typedInvoke } from "../../lib/commands";
 import type { GlyphSummary } from "../../lib/commands";
@@ -187,6 +187,22 @@ export function createGlyphState(say: (text: string, undo?: () => void) => void)
   };
 }
 
+/** A glyph beside the name a body calls it by. */
+function Named(props: { name: string }): JSX.Element {
+  return (
+    <>
+      <Show when={glyphs().get(props.name)}>
+        {(url) => (
+          <>
+            <img class="glyph" src={url()} alt="" draggable={false} />{" "}
+          </>
+        )}
+      </Show>
+      {`:${props.name}:`}
+    </>
+  );
+}
+
 export default function GlyphSheet(props: {
   glyphs: GlyphState;
   lift?: number;
@@ -194,6 +210,10 @@ export default function GlyphSheet(props: {
 }): JSX.Element {
   let files: HTMLInputElement | undefined;
   let folder: HTMLInputElement | undefined;
+  /** The one pressed: its own sheet stands where the list did, and the way out of it is the list. */
+  const [asked, setAsked] = createSignal<string | null>(null);
+  const askedGlyph = (): GlyphSummary | undefined =>
+    props.glyphs.registered().find((glyph) => glyph.name === asked());
 
   const words = createMemo((): PickRow[] => {
     const { glyphs: state } = props;
@@ -224,7 +244,7 @@ export default function GlyphSheet(props: {
     input.value = "";
   };
 
-  return (
+  const list = (): JSX.Element => (
     <FootSheet
       label={t().settings.glyphs}
       lift={props.lift}
@@ -239,22 +259,17 @@ export default function GlyphSheet(props: {
             <div class="sheet-words" role="group" aria-label={t().settings.glyphs}>
               <For each={props.glyphs.registered()} keyed={(glyph) => glyph.name}>
                 {(glyph) => (
-                  <span class="sheet-own">
-                    <span class="sheet-word">
-                      <Show when={glyphs().get(glyph().name)}>
-                        {(url) => <img class="glyph" src={url()} alt="" draggable={false} />}
-                      </Show>
-                      <span>:{glyph().name}:</span>
+                  <button
+                    type="button"
+                    class="sheet-word"
+                    aria-haspopup="dialog"
+                    onClick={() => setAsked(glyph().name)}
+                  >
+                    {/* In a line of its own, or the space after the image would go */}
+                    <span>
+                      <Named name={glyph().name} />
                     </span>
-                    <button
-                      type="button"
-                      class="sheet-own-remove"
-                      aria-label={t().settings.deleteGlyph(glyph().name)}
-                      onClick={() => props.glyphs.remove(glyph())}
-                    >
-                      <Icon name="x" size={12} />
-                    </button>
-                  </span>
+                  </button>
                 )}
               </For>
             </div>
@@ -317,5 +332,29 @@ export default function GlyphSheet(props: {
         onChange={(e) => take(e.currentTarget)}
       />
     </FootSheet>
+  );
+
+  return (
+    <Show when={askedGlyph()} fallback={list()}>
+      {(glyph) => (
+        <ThingSheet
+          label={`:${glyph().name}:`}
+          title={<Named name={glyph().name} />}
+          lift={props.lift}
+          rows={[
+            {
+              id: "delete",
+              label: t().common.delete,
+              icon: "trash",
+              does: "changes",
+              tone: "danger",
+              hold: t().palm.holdDelete,
+              run: () => props.glyphs.remove(glyph()),
+            },
+          ]}
+          onClose={() => setAsked(null)}
+        />
+      )}
+    </Show>
   );
 }

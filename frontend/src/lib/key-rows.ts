@@ -12,8 +12,8 @@ import { shortcutLabel } from "./shortcuts";
 export interface PageRowDeps {
   /** The open note, or null while there is none. */
   note: NoteState | null;
-  /** Calls up the list the page is on, or null where it is on none. */
-  list: (() => void) | null;
+  /** Calls the column at the left. */
+  list: () => void;
   syncNow: () => void;
 }
 
@@ -25,12 +25,12 @@ function noteRows(note: NoteState): (PickRow | false)[] {
     !note.writing &&
       !note.comparing && { id: "write", label: t().viewer.write, aside: "E", run: note.write },
     { id: "map", label: t().notes.map, aside: shortcutLabel("noteMap"), run: note.toggleMap },
-    // The note's sheet does not come up over writing
+    // Nothing comes out over writing
     !note.writing && {
       id: "about",
       label: codex ? t().codex.about : t().notes.about,
       aside: shortcutLabel("noteActions"),
-      run: note.toggleSheet,
+      run: note.toggleActions,
     },
     codex && {
       id: "history",
@@ -56,12 +56,7 @@ function noteRows(note: NoteState): (PickRow | false)[] {
 export function pageRows({ note, list, syncNow }: PageRowDeps): PickRow[] {
   const rows: (PickRow | false)[] = [
     ...(note ? noteRows(note) : []),
-    list !== null && {
-      id: "list",
-      label: t().library.toggle,
-      aside: shortcutLabel("list"),
-      run: list,
-    },
+    { id: "list", label: t().library.list, aside: shortcutLabel("list"), run: list },
     { id: "sync", label: t().sync.now, aside: shortcutLabel("syncNow"), run: syncNow },
   ];
   return rows.filter((row) => row !== false);

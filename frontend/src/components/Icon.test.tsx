@@ -28,14 +28,21 @@ describe("Icon", () => {
     // The SVG arrives late through a dynamic import. If the span is 0px until then, the
     // layout around it grows the moment it arrives and the whole screen shifts. This was
     // the main source of CLS at startup.
-    const { baseElement } = render(() => <Icon name="caret-left" size={18} />);
+    const { baseElement } = render(() => <Icon name="table" size={18} />);
     const span = query<HTMLSpanElement>(baseElement, ".icon");
     expect(span.style.width).toBe("18px");
     expect(span.style.height).toBe("18px");
   });
 
+  // A sheet rises with its foot drawn, not with a row of empty boxes that fill in after it
+  it("draws a mark of the foot at once", () => {
+    const { baseElement } = render(() => <Icon name="trash" />);
+
+    expect(baseElement.querySelector(".icon svg")).not.toBeNull();
+  });
+
   it("reserves the default 24px box when no size is given", () => {
-    const { baseElement } = render(() => <Icon name="caret-down" />);
+    const { baseElement } = render(() => <Icon name="table" />);
     const span = query<HTMLSpanElement>(baseElement, ".icon");
     expect(span.style.width).toBe("24px");
     expect(span.style.height).toBe("24px");

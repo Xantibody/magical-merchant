@@ -2,10 +2,10 @@ import { $prose } from "@milkdown/kit/utils";
 import { Plugin, TextSelection } from "@milkdown/kit/prose/state";
 import type { Command } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
-import type { EditorView } from "@milkdown/kit/prose/view";
 import type { Node as ProseNode } from "@milkdown/kit/prose/model";
 import type { MilkdownPlugin } from "@milkdown/kit/ctx";
-import { isImeComposing } from "./ime";
+import { t } from "./i18n";
+import type { ReadLine } from "./line-rows-plugin";
 import { splitNoteLinks } from "./note-link";
 
 /** The link target candidates. Workspace builds them from the current list and passes them. */
@@ -57,7 +57,7 @@ function titleOf(targets: NoteLinkTarget[], id: string): string | undefined {
 }
 
 /**
- * Type `[[`. The closing brackets are not inserted: NoteLinkSuggest below takes the rest,
+ * Type `[[`. The closing brackets are not inserted: noteLinkRows below takes the rest,
  * and it is completed to `[[ID]]` the moment an ID is chosen. On a phone keyboard the
  * brackets sit deep in the symbol plane and take two steps, so an entry from the format
  * bar is provided.
@@ -67,132 +67,39 @@ export const startNoteLink: Command = (state, dispatch) => {
   return true;
 };
 
-/** What a `[[` being typed could be. The editor's component lists it (MilkdownEditor). */
-export interface NoteLinkOffer {
-  items: NoteLinkTarget[];
-  /** The one the arrow keys are on. */
-  at: number;
-  /** The top and the bottom of the line being typed, in the window. */
-  line: { top: number; bottom: number };
-  pick: (target: NoteLinkTarget) => void;
-}
-
-/** Follows a `[[` being typed: what it could be, and the keys that choose. */
-class NoteLinkSuggest {
-  private readonly view: EditorView;
-  private readonly targets: () => NoteLinkTarget[];
-  private readonly offer: (offer: NoteLinkOffer | null) => void;
-  private items: NoteLinkTarget[] = [];
-  private cursor = 0;
-  private matchFrom = -1;
-
-  constructor(
-    view: EditorView,
-    targets: () => NoteLinkTarget[],
-    offer: (offer: NoteLinkOffer | null) => void,
-  ) {
-    this.view = view;
-    this.targets = targets;
-    this.offer = offer;
-  }
-
-  update(view: EditorView): void {
-    const { state } = view;
-    const { $from, empty } = state.selection;
-    if (
-      !empty ||
-      !$from.parent.isTextblock ||
-      $from.parent.type.spec.code ||
-      (state.storedMarks ?? $from.marks()).some((mark) => mark.type.spec.code)
-    ) {
-      this.withdraw();
-      return;
+/** What a `[[` being typed could be. The one chosen completes the half-typed `[[query` to `[[ID]]`. */
+export function noteLinkRows(targets: () => NoteLinkTarget[]): ReadLine {
+  return (before, view) => {
+    const query = /\[\[(?<query>[^\n[\]]*)$/u.exec(before)?.groups?.query;
+    if (query === undefined) {
+      return null;
     }
-    const before = $from.parent.textBetween(0, $from.parentOffset, "\n", "\n");
-    const match = /\[\[(?<query>[^\n[\]]*)$/u.exec(before);
-    if (!match) {
-      this.withdraw();
-      return;
-    }
-    const query = match.groups?.query ?? "";
-    this.matchFrom = $from.pos - query.length;
-    this.items = this.targets()
-      .filter((t) => t.title.includes(query) || t.id.startsWith(query))
-      .slice(0, 6);
-    if (this.items.length === 0) {
-      this.withdraw();
-      return;
-    }
-    this.cursor = Math.min(this.cursor, this.items.length - 1);
-    this.tell();
-  }
-
-  /** Intercept the arrows and Enter only while something is offered. */
-  handleKey(event: KeyboardEvent): boolean {
-    if (this.items.length === 0) {
-      return false;
-    }
-    if (event.key === "ArrowDown") {
-      this.cursor = (this.cursor + 1) % this.items.length;
-      this.tell();
-      return true;
-    }
-    if (event.key === "ArrowUp") {
-      this.cursor = (this.cursor - 1 + this.items.length) % this.items.length;
-      this.tell();
-      return true;
-    }
-    // The Enter that confirms a conversion belongs to the IME. It does not pick a candidate (#102)
-    if (event.key === "Enter" && !isImeComposing(event)) {
-      this.pick(this.items[this.cursor]);
-      return true;
-    }
-    if (event.key === "Escape") {
-      // The page's Escape leaves the writing screen: this one only takes the rows away
-      event.stopPropagation();
-      this.withdraw();
-      return true;
-    }
-    return false;
-  }
-
-  private pick(target: NoteLinkTarget): void {
-    const { state } = this.view;
-    // Complete the half-typed `[[query` into `[[ID]]`
-    this.view.dispatch(state.tr.insertText(`${target.id}]]`, this.matchFrom, state.selection.from));
-    this.view.focus();
-    this.withdraw();
-  }
-
-  private tell(): void {
-    const { top, bottom } = this.view.coordsAtPos(this.view.state.selection.from);
-    this.offer({
-      items: this.items,
-      at: this.cursor,
-      line: { top, bottom },
-      pick: (target) => this.pick(target),
-    });
-  }
-
-  withdraw(): void {
-    this.items = [];
-    this.cursor = 0;
-    this.offer(null);
-  }
+    const rows = targets()
+      .filter((target) => target.title.includes(query) || target.id.startsWith(query))
+      .slice(0, 6)
+      .map((target) => ({
+        id: target.id,
+        label: target.title,
+        run: () => {
+          const { state } = view;
+          const to = state.selection.from;
+          view.dispatch(state.tr.insertText(`${target.id}]]`, to - query.length, to));
+          view.focus();
+        },
+      }));
+    return { label: t().editor.noteLink, rows, typed: query.length + 2 };
+  };
 }
 
 /**
- * The bundle of Milkdown plugins that shows a `[[ID]]` link as a chip of its title.
+ * Shows a `[[ID]]` link as a chip of its title.
  *
  * No node is added to the schema: the stored form stays plain text in the body, and a
  * decoration swaps only the display for the title. While the cursor touches the range,
  * the stored form is shown as it is (the same manner as a code block's is-active).
  */
-export function createNoteLinkPlugin(
-  targets: () => NoteLinkTarget[],
-  offer: (offer: NoteLinkOffer | null) => void,
-): MilkdownPlugin[] {
-  const decorations = $prose(
+export function createNoteLinkPlugin(targets: () => NoteLinkTarget[]): MilkdownPlugin {
+  return $prose(
     () =>
       new Plugin({
         props: {
@@ -240,26 +147,4 @@ export function createNoteLinkPlugin(
         },
       }),
   );
-
-  let suggest: NoteLinkSuggest | undefined;
-  const autocomplete = $prose(
-    () =>
-      new Plugin({
-        view(editorView) {
-          suggest = new NoteLinkSuggest(editorView, targets, offer);
-          return {
-            update: (view) => suggest?.update(view),
-            destroy: () => {
-              suggest?.withdraw();
-              suggest = undefined;
-            },
-          };
-        },
-        props: {
-          handleKeyDown: (_view, event) => suggest?.handleKey(event) ?? false,
-        },
-      }),
-  );
-
-  return [decorations, autocomplete];
 }

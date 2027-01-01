@@ -287,7 +287,8 @@ frontend/src/
                Templates, CaptureWindow, Settings (+ settings/ sheets)
   <thing>/     note/ codex/ scrawl/ templates/ glyphs/ tags/ search/
                backlinks/ device/ sync/ editor/ markdown/ shell/ i18n/ theme/
-  ui/          components that belong to no thing (FootSheet, PickRows, HoldButton, …)
+  ui/          components that belong to no thing (FootSheet, PickRows, HoldButton, …),
+               and those copied from Solid UI (sidebar), the only place Tailwind reads
   services/    one outside party each: backend.ts (Tauri invoke and the wire
                types), window.ts, app.ts, deep-link.ts, geolocation.ts, os.ts,
                local-storage.ts, clipboard.ts, vibration.ts

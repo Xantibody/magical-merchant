@@ -1,7 +1,7 @@
 /**
- * What a press on the word at the foot lists (`components/FootLine.tsx`): the three surfaces, by
- * name alone, the first of them lowest, where the thumb is. Settings, the search and what can be
- * made are not places; they are the words beside "close" on the same sheet.
+ * The three surfaces, by name alone, the first of them lowest, where the thumb is: at the foot of
+ * the column at the left (`components/SideColumn.tsx`), and with their keys while ⌘ is held.
+ * Settings, the search and what can be made are not places; they are marks beside them.
  */
 
 import type { PickRow } from "./pick";

@@ -20,7 +20,7 @@ function renderField(initial = "") {
   const onNext = vi.fn<() => void>();
   const [title, setTitle] = createSignal(initial);
   render(() => (
-    <div class="workspace workspace--detail">
+    <div class="workspace">
       <div class="detail-pane">
         <div class="detail-head">
           <TitleField

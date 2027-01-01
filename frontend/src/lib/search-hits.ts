@@ -2,6 +2,8 @@ import { createDeferred, isPending } from "solid-js";
 import type { Accessor } from "solid-js";
 import { errorText } from "./commands";
 import type { SearchHit } from "./commands";
+import { t } from "./i18n";
+import { plainLine } from "./plain-line";
 
 /**
  * The name of a record found. A Note is its filename (the immutable ID); a line of Scrawl has no
@@ -71,4 +73,10 @@ export function createSearchHits(ask: () => Promise<SearchHit[]>): SearchHits {
     landed: () => last() !== undefined && !isPending(() => last()),
     failed: () => last()?.failed,
   };
+}
+
+/** What a record found is called in a list of them, on one line and without its Markdown. */
+export function hitWords({ kind, title, snippet }: SearchHit): string {
+  // Scrawl draws a record as it was typed; what Markdown a Note's title has is read
+  return (kind === "scrawl" ? title : plainLine(title)) || snippet || t().notes.untitled;
 }

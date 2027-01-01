@@ -3,6 +3,7 @@ import {
   createEffect,
   createMemo,
   createSignal,
+  flush,
   For,
   isPending,
   lazy,
@@ -14,17 +15,18 @@ import {
 import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import CaptureBar from "../components/CaptureBar";
-import DayHeading from "../components/DayHeading";
+import RecordHeading from "../components/RecordHeading";
 import RecordRow from "../components/RecordRow";
 import ScrawlEntry from "../components/ScrawlEntry";
 import ScrawlScrubber from "../components/ScrawlScrubber";
-import FootSheet from "../components/FootSheet";
-import HoldButton from "../components/HoldButton";
+import ScrawlActions from "../components/ScrawlActions";
+import FootActions from "../components/FootActions";
+import FootMark, { FootSplit } from "../components/FootMark";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { typedInvoke } from "../lib/commands";
 import { getClientContext } from "../lib/client-context";
 import { useShell } from "../lib/shell";
-import { toIsoDate } from "../lib/day-labels";
+import { formatDayLine, toIsoDate } from "../lib/day-labels";
 import { locale, t } from "../lib/i18n";
 import {
   keepUnchangedItems,
@@ -40,6 +42,7 @@ import { noteTitlesOf } from "../lib/note-link";
 import { places } from "../lib/places";
 import { sameEntries } from "../lib/same-entries";
 import { noteRoute, writeRoute } from "../lib/note-route";
+import { kindWord } from "../lib/routes";
 import { scrawlDays } from "../lib/scrawl-days";
 import type { ScrawlRow } from "../lib/scrawl-days";
 import { countTags, parseTags } from "../lib/tags";
@@ -96,10 +99,11 @@ export default function Scrawl(): JSX.Element {
   const [deleting, setDeleting] = createSignal(false);
   /** The record just left. Its dot stays green for a moment. */
   const [freshId, setFreshId] = createSignal<string | null>(null);
-  /** The record opened by a tap: its full meta and its actions show. One at a time. */
-  const [openId, setOpenId] = createSignal<string | null>(null);
-  /** The record a Note is asked to be made of, while the sheet says what comes of it. */
-  const [promoting, setPromoting] = createSignal<ScrawlItem | null>(null);
+  /**
+   * The record that was pressed, as it was read then. Not its id, which is a place in the day: a
+   * reread could put its neighbour there, and what was asked of this one would be done to that.
+   */
+  const [asked, setAsked] = createSignal<ScrawlItem | null>(null);
   /** The Note a record's link points at, while its sheet is up. */
   const [peekFile, setPeekFile] = createSignal<string | null>(null);
   /** The line just sent, while it can still be taken back (36). */
@@ -447,9 +451,52 @@ export default function Scrawl(): JSX.Element {
     }
   };
 
-  const deleteOne = async (item: ScrawlItem): Promise<void> => {
-    await deleteEntries([item]);
-    setOpenId(null);
+  /** The pressed record among the rows as they are now. A reread that moved it made it anew. */
+  const open = createMemo<ScrawlItem | undefined>(() => {
+    const pressed = shell.sheet() === "entry" ? asked() : null;
+    if (!pressed || entries().includes(pressed)) {
+      return pressed ?? undefined;
+    }
+    return entries().find((item) => item.date === pressed.date && item.raw === pressed.raw);
+  });
+  // Deleted elsewhere, it takes with it what stood under it
+  createEffect(
+    () => shell.sheet() === "entry" && !open(),
+    (gone) => {
+      if (gone) {
+        shell.closeSheet();
+      }
+    },
+  );
+
+  /** Puts away what stands under the open record, with `row` staying where it is on the screen. */
+  const foldOver = (row: Element | null): void => {
+    const before = row?.getBoundingClientRect().top ?? 0;
+    shell.closeSheet();
+    flush();
+    if (scrollRef && row) {
+      scrollRef.scrollTop += row.getBoundingClientRect().top - before;
+    }
+  };
+  /**
+   * A press on a record brings out what can be done with it, and on the same one again puts that
+   * away. The row pressed stays under the finger, whatever folds over it.
+   */
+  const ask = (item: ScrawlItem): void => {
+    const pressed = open();
+    if (pressed) {
+      foldOver(document.querySelector(`[data-entry="${item.id}"]`));
+    }
+    if (pressed !== item) {
+      setAsked(item);
+      shell.openSheet("entry");
+    }
+  };
+  /** A press on the page itself asks for nothing, so what was brought out goes. */
+  const pressPage = (e: MouseEvent): void => {
+    if (open() && e.target instanceof Element && !e.target.closest(".entry")) {
+      shell.closeSheet();
+    }
   };
 
   const runDelete = (): Promise<void> => {
@@ -461,26 +508,13 @@ export default function Scrawl(): JSX.Element {
     row.kind === "scrawl" ? (
       <ScrawlEntry
         item={row.item}
-        notes={notesFor(row.item)}
         noteTitles={noteTitles()}
         fresh={freshId() === row.item.id}
         selecting={selecting()}
         selected={selected().has(row.item.id)}
-        open={openId() === row.item.id}
-        onOpenChange={(open) => setOpenId(open ? row.item.id : null)}
+        open={open() === row.item}
+        onOpen={() => ask(row.item)}
         onToggle={() => toggleSelected(row.item.id)}
-        onSelect={() => {
-          setSelecting(true);
-          toggleSelected(row.item.id);
-        }}
-        onPromote={() => {
-          setPromoting(row.item);
-          shell.openSheet("promote");
-        }}
-        onCopy={() => {
-          void copy(row.item);
-        }}
-        onDelete={() => deleteOne(row.item)}
         onTakeBack={
           takeBackId() === row.item.id
             ? () => {
@@ -488,70 +522,52 @@ export default function Scrawl(): JSX.Element {
               }
             : undefined
         }
-        onOpenNote={openNote}
         onOpenLink={openLink}
-        onUnlinkNote={(note) => {
-          void unlinkNote(note);
-        }}
-      />
+        onFindTag={shell.findTag}
+      >
+        <Show when={open() === row.item}>
+          <ScrawlActions
+            item={row.item}
+            notes={notesFor(row.item)}
+            onCopy={() => {
+              void copy(row.item);
+            }}
+            onPromote={() => {
+              void promote(row.item);
+            }}
+            onSelect={() => {
+              setSelecting(true);
+              toggleSelected(row.item.id);
+            }}
+            onDelete={() => {
+              void deleteEntries([row.item]);
+            }}
+            onOpenNote={openNote}
+            onUnlinkNote={(note) => {
+              void unlinkNote(note);
+            }}
+            onClose={shell.closeSheet}
+          />
+        </Show>
+      </ScrawlEntry>
     ) : (
-      <RecordRow kind={row.note.kind} onOpen={() => openNote(row.note)}>
+      <RecordRow side={kindWord(row.note.kind)} onOpen={() => openNote(row.note)}>
         {row.note.title}
       </RecordRow>
     );
 
-  // An opened record folds on Esc, and when select mode takes over the rows
-  createEffect(
-    selecting,
-    () => {
-      setOpenId(null);
-    },
-    { defer: true },
-  );
-
-  // The select bar stands where the foot's line is, so the line steps away meanwhile
+  // Choosing is a level over the records: whatever takes one step back leaves it. Its bar stands
+  // where the foot's line is, so the line steps away meanwhile
   createEffect(selecting, (choosing) => {
     if (!choosing) {
       return;
     }
     shell.setPlacesAway(true);
-    return () => shell.setPlacesAway(false);
-  });
-  createEffect(
-    () => openId() !== null,
-    (opened) => {
-      if (!opened) {
-        return;
-      }
-      const onKey = (e: KeyboardEvent): void => {
-        if (e.key === "Escape") {
-          // The focused action goes with the fold, so the focus steps back to its record first
-          document.activeElement
-            ?.closest(".entry")
-            ?.querySelector<HTMLElement>(".entry-opener")
-            ?.focus();
-          setOpenId(null);
-        }
-      };
-      globalThis.addEventListener("keydown", onKey);
-      return () => globalThis.removeEventListener("keydown", onKey);
-    },
-  );
-
-  // Esc leaves select mode
-  createEffect(selecting, (on) => {
-    if (!on) {
-      return;
-    }
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.key !== "Escape") {
-        return;
-      }
-      e.preventDefault();
-      exitSelecting();
+    shell.setLevel(exitSelecting);
+    return () => {
+      shell.setPlacesAway(false);
+      shell.setLevel(null);
     };
-    globalThis.addEventListener("keydown", onKey);
-    return () => globalThis.removeEventListener("keydown", onKey);
   });
 
   return (
@@ -559,12 +575,12 @@ export default function Scrawl(): JSX.Element {
       {/* Newest first, as a feed reads: today at the top under the page's name, older days
           below. The field stays at the foot under the thumb, so a line just sent appears at
           the top and the list goes up to meet it (capture) */}
-      <div class="scrawl-scroll" ref={scrollRef}>
+      <div class="scrawl-scroll" ref={scrollRef} role="presentation" onClick={pressPage}>
         <div class="scrawl-column">
           <section class="day-group day-group--current" data-day={currentDay()}>
             {/* A day with nothing under it says nothing: today is named once it holds a line */}
             <Show when={currentRows().length > 0}>
-              <DayHeading date={currentDay()} today={today} />
+              <RecordHeading words={formatDayLine(currentDay(), today)} />
             </Show>
             {/* Not yet read is not empty: until then the page says nothing */}
             <Show when={read() && days().length === 0}>
@@ -576,7 +592,7 @@ export default function Scrawl(): JSX.Element {
           <For each={pastDates()}>
             {(date) => (
               <section class="day-group" data-day={date}>
-                <DayHeading date={date} today={today} />
+                <RecordHeading words={formatDayLine(date, today)} />
                 <For each={rowsOf(date)}>{renderRow}</For>
               </section>
             )}
@@ -610,25 +626,39 @@ export default function Scrawl(): JSX.Element {
 
       <Show when={selecting()}>
         <div class="foot-line foot-row" role="toolbar" aria-label={t().scrawl.bulkDelete}>
-          <button type="button" class="foot-word foot-word--first" onClick={exitSelecting}>
-            {t().common.close}
-          </button>
+          <FootMark
+            icon="x"
+            class="foot-mark--out"
+            label={t().common.close}
+            onClick={exitSelecting}
+          />
           {/* Counting means nothing while nothing is selected: what to do is said instead */}
           <Show
             when={selected().size > 0}
-            fallback={<span class="foot-said">{t().scrawl.selectHint}</span>}
+            fallback={
+              <>
+                <FootSplit />
+                <span class="foot-said">{t().scrawl.selectHint}</span>
+              </>
+            }
           >
             {/* Held, not confirmed (96): a delete of several that cannot be taken back is
                 a press that lasts, in the same spot, not a second bar asking */}
-            <HoldButton
-              class="foot-word"
-              label={t().scrawl.deleteCount(selected().size)}
-              hint={t().palm.holdDelete}
-              danger
-              disabled={deleting()}
-              onConfirm={() => {
-                void runDelete();
-              }}
+            <FootActions
+              rows={[
+                {
+                  id: "delete",
+                  label: t().scrawl.deleteCount(selected().size),
+                  aside: t().scrawl.count(selected().size),
+                  icon: "trash",
+                  tone: "danger",
+                  hold: t().palm.holdDelete,
+                  disabled: deleting(),
+                  run: () => {
+                    void runDelete();
+                  },
+                },
+              ]}
             />
           </Show>
         </div>
@@ -648,30 +678,6 @@ export default function Scrawl(): JSX.Element {
               onClose={shell.closeSheet}
             />
           </Loading>
-        )}
-      </Show>
-
-      {/* Every other press on a record is undone from a toast. This one makes a new file and moves
-          you to it, so it says so and waits for one more */}
-      <Show when={shell.sheet() === "promote" && promoting()}>
-        {(item) => (
-          <FootSheet
-            label={t().scrawl.promote}
-            words={[
-              {
-                id: "promote",
-                label: t().scrawl.promote,
-                run: () => {
-                  const from = item();
-                  shell.closeSheet();
-                  void promote(from);
-                },
-              },
-            ]}
-            onClose={shell.closeSheet}
-          >
-            <p class="sheet-line">{t().scrawl.promoteConfirm}</p>
-          </FootSheet>
         )}
       </Show>
     </div>

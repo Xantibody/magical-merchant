@@ -2,6 +2,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
 import RecordDays from "./RecordDays";
 import type { SearchHit } from "../lib/commands";
+import { formatDayLine } from "../lib/day-labels";
 
 function hit(change: Partial<SearchHit>): SearchHit {
   return {
@@ -24,6 +25,9 @@ const HITS: SearchHit[] = [
 
 const NO_TITLES = new Map<string, string>();
 
+/** How a day is written today: once its year is over, it says the year too. */
+const dayLine = (iso: string): string => formatDayLine(iso, new Date());
+
 describe("RecordDays", () => {
   afterEach(cleanup);
 
@@ -39,6 +43,24 @@ describe("RecordDays", () => {
     expect(document.querySelector(".record")?.textContent).toBe("続きは 買い物メモ に");
   });
 
+  // Scrawl draws a record as it was typed, and so does its row here
+  it("reads the marks in a Note's title, and leaves a record as it was typed", () => {
+    render(() => (
+      <RecordDays
+        hits={[
+          hit({ kind: "note", title: "**同期** の `log`", filename: "20260903_130000.md" }),
+          hit({ title: "**同期**", index: 1 }),
+        ]}
+        noteTitles={NO_TITLES}
+        onOpen={vi.fn<(hit: SearchHit) => void>()}
+      />
+    ));
+
+    expect(
+      [...document.querySelectorAll(".record")].map((record) => record.textContent),
+    ).toStrictEqual(["同期 の log Note", "**同期**"]);
+  });
+
   it("puts records under the day they were written on, in the order they came", () => {
     render(() => (
       <RecordDays hits={HITS} noteTitles={NO_TITLES} onOpen={vi.fn<(hit: SearchHit) => void>()} />
@@ -46,38 +68,11 @@ describe("RecordDays", () => {
 
     expect(
       [...document.querySelectorAll(".record-day")].map((day) =>
-        [...day.querySelectorAll(".day-heading-label, .record")].map((one) => one.textContent),
+        [...day.querySelectorAll(".record-heading-label, .record")].map((one) => one.textContent),
       ),
     ).toStrictEqual([
-      ["9/3 木", "買い物メモ Note", "昼に書いた一行"],
-      ["9/1 火", "朝に書いた一行"],
-    ]);
-  });
-
-  // Found further down in it, the row would otherwise not say why it is there
-  it("underlines the word a record was found by, and quotes it where the title has none", () => {
-    render(() => (
-      <RecordDays
-        hits={[
-          hit({ title: "カレーの日", snippet: "カレーの日", match_start: 0, match_len: 3 }),
-          hit({ title: "献立", snippet: "金曜はカレー", match_start: 3, match_len: 3, index: 1 }),
-          hit({ title: "旅行", snippet: "荷物は前の日に", index: 2 }),
-        ]}
-        noteTitles={NO_TITLES}
-        word="カレー"
-        onOpen={vi.fn<(hit: SearchHit) => void>()}
-      />
-    ));
-
-    expect(
-      [...document.querySelectorAll(".record")].map((row) => [
-        row.querySelector("mark")?.textContent,
-        row.querySelector(".record-below")?.textContent,
-      ]),
-    ).toStrictEqual([
-      ["カレー", undefined],
-      ["カレー", "金曜はカレー"],
-      [undefined, undefined],
+      [dayLine("2026-09-03"), "買い物メモ Note", "昼に書いた一行"],
+      [dayLine("2026-09-01"), "朝に書いた一行"],
     ]);
   });
 

@@ -102,24 +102,32 @@ describe("helper text", () => {
 });
 
 // Some words began at the left and some at the right, and that read as two apps. What is left
-// here is a mark in the middle of its own hit area, and a column that ends at its foot
+// here is a mark in the middle of its own hit area, a column that ends at its foot, the one
+// column at the right that what is said of a row stands in (on a board as in a list), and the one
+// mark kept apart (the settings: on the sheet of the keys, and under the column at the left)
 describe("where words start", () => {
   it("is the left edge", () => {
     expect(caught(startsElsewhere)).toStrictEqual([
       "./foot-sheet.css .foot-sheet-layer",
+      "./foot-sheet.css .board .pick-row > .pick-row-aside",
+      "./foot.css .foot-apart",
       "./markdown-preview.css .markdown-preview .diff-sign",
       "./markdown-toolbar.css .markdown-toolbar-tool",
-      "./palm.css .swipe-action, .swipe-actions .hold-button",
+      "./records.css .row-side",
       "./scrawl.css .scrubber-thumb",
+      "./side-column.css .side-foot",
+      "./under.css .under-grown > .sheet-own-remove",
     ]);
   });
 });
 
 describe("elevation", () => {
-  // What is called up is parted from the page by a line, not lifted off it. These are lifted: a
-  // page a finger slides, the thumb it holds, and the window over someone else's
-  it("is cast by what a hand moves, and by the window of its own", () => {
+  // The page and the column beside it are flat. What lies over them is lifted: the one board
+  // everything called up stands on, a page a finger slides, the thumb it holds, and the window over
+  // someone else's
+  it("is cast by what is called up, by what a hand moves, and by the window of its own", () => {
     expect(caught(casts)).toStrictEqual([
+      "./foot-sheet.css .board",
       "./foot.css :is(html.capture-page, .capture-stand-in-window) .capture-line",
       "./palm.css .palm-lifted",
       "./scrawl.css .scrubber--awake .scrubber-thumb",

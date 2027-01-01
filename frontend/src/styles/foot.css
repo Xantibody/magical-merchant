@@ -1,33 +1,38 @@
 /* The row at the foot of every screen, on either width: the word that says where you are
-   (FootLine.tsx) and, after it, the few words or the one field this screen is for. Everything
-   starts at the left edge and nothing is set at the right. No box, no mark and no shadow: the tone
-   says these are not the writing, and one line parts them from it.
+   (FootLine.tsx) and, after it, the few marks and words or the one field this screen is for.
+   Everything starts at the left edge and nothing is set at the right. No box, no line and no
+   shadow: the tone says these are not the writing.
 
-   A sheet raised from it (foot-sheet.css) ends on the same row, so "close" lands on the word that
+   A sheet raised from it (foot-sheet.css) ends on the same row, so its × lands on the word that
    called it */
 .foot-row {
   position: relative;
   box-sizing: border-box;
   display: flex;
   align-items: flex-end;
-  gap: 20px;
+  gap: 22px;
   min-height: 58px;
   padding: 7px var(--gutter);
   font-size: 15px;
 }
 
-/* It stands under the page rather than over it: the page ends where the line is */
+/* It stands under the page rather than over it: the page ends where the row begins */
 .foot-line {
   flex: none;
   /* Over an on-screen keyboard that leaves the page its height (lib/keyboard-inset.ts) */
   margin-bottom: var(--keyboard-lift, 0px);
-  border-top: 1px solid var(--app-rule);
   background: var(--app-surface);
 }
 
-/* The page alone keeps the row's height, so the text does not move, and drops its line */
-.foot-line--paper {
-  border-color: transparent;
+/* The words that run on under it fade there, as they do at a phone's top (palm.css), rather than be
+   cut through */
+.foot-line::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 14px;
+  background: linear-gradient(to top, var(--app-surface), transparent);
+  pointer-events: none;
 }
 
 .foot-word {
@@ -51,12 +56,115 @@
   font-weight: 600;
 }
 
+/* The ‹ before the word, by its stroke rather than its box: that one stands on the edge, and as
+   far from the word as the words are drawn from their marks */
+.foot-place > .icon {
+  margin-inline: -5px -6px;
+}
+
 .foot-word:hover:not(:disabled) {
   color: var(--app-text);
 }
 
-.foot-word:disabled {
+.foot-word:disabled,
+.foot-mark:disabled {
   cursor: default;
+}
+
+/* A picture where a word would be (FootMark.tsx). It is as wide as a finger and stands half of
+   that into the gap on either side, so the pictures are as far apart as the words are */
+.foot-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 44px;
+  height: 44px;
+  margin-inline: -11px;
+  padding: 0 11px;
+  border: none;
+  background: none;
+  color: var(--app-text-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+/* At the start of a row its strokes, not its box, stand on the edge the words start from */
+.foot-row > .foot-mark:first-child {
+  margin-left: -14px;
+}
+
+.foot-mark:not(.hold-button--danger):hover:not(:disabled) {
+  color: var(--app-text);
+}
+
+.foot-mark:disabled {
+  opacity: 0.4;
+}
+
+/* What was called up is about to be pressed, so its marks are as bright as its words. The way
+   out stays a step back, and a bin keeps its red */
+.foot-sheet .foot-mark:not(.foot-mark--out, .hold-button--danger) {
+  color: var(--app-text);
+}
+
+/* On a board they are as high as its rows, and stand on a ground of their own as those do */
+@media (min-width: 768px) {
+  .foot-sheet > .foot-row > :is(.foot-mark, .foot-word),
+  .foot-sheet > .foot-row > .foot-apart > .foot-mark {
+    min-width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0 8px;
+    border-radius: 8px;
+  }
+
+  .foot-sheet > .foot-row > .foot-mark,
+  .foot-sheet > .foot-row > .foot-apart > .foot-mark {
+    padding: 0 5px;
+  }
+
+  .foot-sheet > .foot-row > .foot-word {
+    color: var(--app-text);
+  }
+
+  .foot-sheet > .foot-row button:is(.foot-mark, .foot-word):hover:not(:disabled) {
+    background: var(--app-board-here);
+  }
+
+  .foot-sheet > .foot-row > .foot-split:first-child {
+    display: none;
+  }
+
+  .foot-sheet > .foot-row > .foot-apart {
+    margin-right: 0;
+  }
+}
+
+/* Pressed too short, a bin says how it works after its picture */
+.foot-mark .hold-button-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Between the way out and what is done here, and between what cannot hurt and what can */
+.foot-split {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 18px;
+  margin: 0 -3px;
+  background: var(--app-border);
+}
+
+/* What is not asked for with the others: at the far end, its strokes on that edge as the first
+   mark's are on this one */
+.foot-apart {
+  display: flex;
+  margin-left: auto;
+  margin-right: -3px;
 }
 
 /* One of the words, but nothing happens to it when it is pressed */
@@ -87,7 +195,7 @@
   display: flex;
   flex: 1;
   align-items: flex-end;
-  gap: 20px;
+  gap: 22px;
   min-width: 0;
 }
 
@@ -105,15 +213,9 @@
   }
 
   .foot-line:hover .foot-near,
-  .foot-line:focus-within .foot-near {
+  .foot-line:focus-within .foot-near,
+  .foot-near[aria-expanded="true"] {
     opacity: 1;
-  }
-}
-
-/* A sheet is as wide as the list, and the rest of a longer row would show past its edge */
-@media (min-width: 768px) {
-  body:has(.foot-sheet-layer) .foot-line .foot-near {
-    opacity: 0;
   }
 }
 
@@ -146,7 +248,7 @@
   display: flex;
   flex: 1;
   align-items: flex-end;
-  gap: 20px;
+  gap: 22px;
   min-width: 0;
 }
 
@@ -154,12 +256,16 @@
   display: flex;
   flex: 1;
   align-items: flex-end;
-  gap: 20px;
+  gap: 22px;
   min-width: 0;
 }
 
-.capture-input,
-.search-input {
+.capture-field {
+  flex: 1;
+  min-width: 0;
+}
+
+.capture-input {
   flex: 1;
   box-sizing: border-box;
   /* normalize gives a textarea two lines of height, and field-sizing a width of its placeholder */
@@ -182,19 +288,9 @@
   max-height: calc(5lh + 20px);
 }
 
-/* The browser's own frame and its clear button, which would be a mark at the right edge */
-.search-input {
-  appearance: none;
-}
-
-.search-input::-webkit-search-cancel-button {
-  display: none;
-}
-
 /* The question stays one line even where the field is narrow: wrapped, it would make the resting
    field two lines tall */
-.capture-input::placeholder,
-.search-input::placeholder {
+.capture-input::placeholder {
   color: var(--app-text-faint);
   white-space: nowrap;
   overflow: hidden;
@@ -235,6 +331,19 @@ html.capture-page #root {
 
 :is(html.capture-page, .capture-stand-in-window) .capture-line:has(.capture-send) .foot-place {
   display: none;
+}
+
+/* The line is at the top of its window, so what a word could be hangs under it. It is read with a
+   pointer at hand, however narrow the window is */
+:is(html.capture-page, .capture-stand-in-window) .over-field {
+  top: calc(100% + 11px);
+  bottom: auto;
+  max-height: calc(100dvh - 82px);
+  font-size: 14px;
+}
+
+:is(html.capture-page, .capture-stand-in-window) .over-field .pick-row {
+  min-height: 32px;
 }
 
 /* The harness's stand-in for it: the page dims as another app would sit under the window,

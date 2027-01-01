@@ -15,7 +15,7 @@ function pressOn(target: Element, key: string): KeyboardEvent {
 
 function table(isCodex = true) {
   const deps = {
-    toggleSheet: vi.fn<() => void>(),
+    toggleActions: vi.fn<() => void>(),
     toggleMap: vi.fn<(item: NoteItem) => void>(),
     revertEdit: vi.fn<(item: NoteItem) => void>(),
     openDetails: vi.fn<() => void>(),
@@ -73,7 +73,7 @@ describe("noteKeys", () => {
     expect(deps.toggleMap).toHaveBeenCalledWith(item);
     expect(deps.revertEdit).toHaveBeenCalledWith(item);
     expect(deps.commitVersion).toHaveBeenCalledWith(item);
-    expect(deps.toggleSheet).toHaveBeenCalledTimes(1);
+    expect(deps.toggleActions).toHaveBeenCalledTimes(1);
     expect(deps.openDetails).toHaveBeenCalledTimes(1);
     expect(deps.toggleHistory).toHaveBeenCalledTimes(1);
   });

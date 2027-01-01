@@ -1,14 +1,25 @@
-/* What is pressed while writing (MarkdownToolbar.tsx): the word that ends it, then the notation.
-   Where a pointer is, it stands on the row at the foot like that row's other words (foot.css);
-   under a thumb it is a bar over the keyboard */
+/* What a thumb presses while writing (MarkdownToolbar.tsx), over the keyboard: the check that ends
+   it, then the notation */
 .markdown-toolbar {
   display: flex;
   align-items: center;
-  min-width: 0;
-}
-
-.markdown-toolbar .foot-word {
-  margin-inline-end: 12px;
+  box-sizing: border-box;
+  block-size: var(--markdown-toolbar-h);
+  position: fixed;
+  /* position: fixed ignores the padding on html, so at 0 it goes behind Android's navigation
+     bar. While the keyboard is open JS sets top, so this value is not used */
+  bottom: var(--safe-bottom, 0px);
+  left: 0;
+  right: 0;
+  /* Under a sheet: what the bar called up rises over it, from the same edge */
+  z-index: 100;
+  padding-inline-end: 8px;
+  background: var(--app-surface);
+  border-top: 1px solid var(--app-rule);
+  /* Ten 44px buttons do not fit on a narrow device (eleven inside a code block). Rather than
+     packing them tighter, they scroll */
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .markdown-toolbar-tool {
@@ -30,6 +41,16 @@
   color: var(--app-text);
 }
 
+/* What the selected words already are is drawn bold, as the word for "this one" is */
+.markdown-toolbar-tool[aria-pressed="true"] {
+  color: var(--app-text);
+}
+
+.markdown-toolbar-tool[aria-pressed="true"] svg {
+  stroke: currentColor;
+  stroke-width: 10;
+}
+
 .markdown-toolbar-tool:disabled {
   color: var(--app-text-faint);
   opacity: 0.5;
@@ -45,50 +66,19 @@
   line-height: 1;
 }
 
-@media (hover: hover) {
-  /* There is no keyboard to fold where a pointer is */
-  .markdown-toolbar-release {
-    display: none;
-  }
-
-  /* Eight side by side on the row are read as a set, so they stand closer than words do */
-  .markdown-toolbar:not(.markdown-toolbar--bar) .markdown-toolbar-tool {
-    inline-size: 36px;
-  }
-}
-
 :root {
   /* One row of 44px buttons and the 1px rule above it */
   --markdown-toolbar-h: 45px;
 }
 
-.markdown-toolbar--bar {
-  box-sizing: border-box;
-  block-size: var(--markdown-toolbar-h);
-  position: fixed;
-  /* position: fixed ignores the padding on html, so at 0 it goes behind Android's navigation
-     bar. While the keyboard is open JS sets top, so this value is not used */
-  bottom: var(--safe-bottom, 0px);
-  left: 0;
-  right: 0;
-  /* Under a sheet: what the bar called up rises over it, from the same edge */
-  z-index: 100;
-  padding-inline-end: 8px;
-  background: var(--app-surface);
-  border-top: 1px solid var(--app-rule);
-  /* Ten 44px buttons do not fit on a narrow device (eleven inside a code block). Rather than
-     packing them tighter, they scroll */
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-/* The word stays at the left edge however far the notation is scrolled under it */
-.markdown-toolbar--bar .foot-word {
+/* The check stays at the left edge however far the notation is scrolled under it, its strokes on
+   the edge every word starts from */
+.markdown-toolbar > .foot-mark {
   position: sticky;
   left: 0;
   z-index: 1;
-  margin-inline-end: 0;
-  padding-inline: var(--gutter) 12px;
+  margin-inline: 0;
+  padding-inline: calc(var(--gutter) - 3px) 11px;
   background: var(--app-surface);
 }
 

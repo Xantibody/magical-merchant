@@ -1,0 +1,99 @@
+/* What a press on a row brings out right under it (Under.tsx): the marks and words of the foot, on
+   the page itself. It is the row's, so it stands closer to it than to the next one */
+.under {
+  padding-bottom: 6px;
+  animation: mm-rise 180ms var(--app-ease);
+}
+
+/* It takes the keys only so that Tab goes on from it: nothing there is pressed by them */
+.under:focus-visible {
+  outline: none;
+}
+
+/* The keyboard's way to it. It paints its ring and nothing else, a step outside the words and what
+   stands under them, and a press goes through it to them */
+.under-opener {
+  position: absolute;
+  inset: 0 -6px;
+  padding: 0;
+  border: none;
+  background: none;
+  pointer-events: none;
+}
+
+.under-opener:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Pressed too short, a bin says how it works, and what no longer fits goes on below. It reaches a
+   little into the row over it, and a finger there means the mark */
+.under-row {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 22px;
+  margin-top: -4px;
+  font-size: 15px;
+}
+
+/* When it was, a step quieter than what can be done */
+.under-row > .foot-word:first-child {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* About to be pressed, as what is on a sheet is */
+.under-row > .foot-mark:not(.hold-button--danger),
+.under-row > .foot-word:not(:first-child),
+.under-words > .foot-word {
+  color: var(--app-text);
+}
+
+/* The words after the marks. Where the line is too short for them they go on below it, together */
+.under-words {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 22px;
+}
+
+.under-words > .foot-word[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+/* The few words a row is set to one of. They are what belongs to it, so they are a step quieter,
+   and the one in use alone is as dark as a row: in one size and one tone they read as the next */
+.under > .sheet-words {
+  --word-h: 44px;
+
+  padding-bottom: 8px;
+  font-size: 15px;
+}
+
+.under > .sheet-words > .sheet-word[aria-pressed="false"] {
+  color: var(--app-text-muted);
+}
+
+.under > .sheet-line {
+  padding: 0 0 8px;
+}
+
+/* A Note grown from the record: its row as anywhere, and the × that lets the two go, clear of
+   both the title and the column that says what it is */
+.under-grown {
+  position: relative;
+}
+
+.under-grown .record-words {
+  padding-right: 34px;
+}
+
+.under-grown > .sheet-own-remove {
+  --word-h: 43px;
+
+  position: absolute;
+  top: 0;
+  right: 62px;
+  justify-content: center;
+  margin: 0;
+}

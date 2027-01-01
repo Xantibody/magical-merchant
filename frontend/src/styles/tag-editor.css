@@ -1,4 +1,4 @@
-/* ---- An open note's tags, on its sheet (TagEditor.tsx) ----
+/* ---- An open note's tags, under its line (TagEditor.tsx) ----
    The words themselves are `.sheet-words` (foot-sheet.css). */
 
 /* Its words run on to the next line. They never make a wide window's sheet wider */
@@ -6,11 +6,25 @@
   contain: inline-size;
 }
 
-/* A field with no box: the caret says where to type, as on the line at the foot */
-.tag-editor-input {
+/* It belongs to the + after it: nearer than one tag is to the next */
+.tag-editor-hash {
+  margin-right: -12px;
+  color: var(--app-text-muted);
+}
+
+/* A field with no box: the # it follows and the caret say what to type and where */
+.tag-editor-field {
+  display: flex;
   flex: 1 0 9em;
+  align-items: center;
   min-width: 0;
-  height: 47px;
+  color: var(--app-text-muted);
+}
+
+.tag-editor-input {
+  flex: 1;
+  min-width: 0;
+  height: var(--word-h, 47px);
   padding: 0;
   border: none;
   outline: none;
