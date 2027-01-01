@@ -108,7 +108,7 @@ export default function ScrawlEntry(props: ScrawlEntryProps): JSX.Element {
             so the button the keyboard opens it by lies over it, unseen */}
         <button
           type="button"
-          class="entry-opener"
+          class="under-opener"
           aria-label={t().scrawl.panel}
           aria-describedby={wordsId()}
           aria-expanded={props.open ? "true" : "false"}

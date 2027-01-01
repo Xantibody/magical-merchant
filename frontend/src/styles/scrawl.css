@@ -62,21 +62,6 @@
   }
 }
 
-/* The keyboard's way into a record. It paints its ring and nothing else, a step outside the words
-   and what stands under them, and a press goes through it to them */
-.entry-opener {
-  position: absolute;
-  inset: 0 -6px;
-  padding: 0;
-  border: none;
-  background: none;
-  pointer-events: none;
-}
-
-.entry-opener:focus-visible {
-  outline-offset: -2px;
-}
-
 /* The line just sent says on itself how to take it back (36), for a few seconds */
 .entry-take-back {
   display: block;

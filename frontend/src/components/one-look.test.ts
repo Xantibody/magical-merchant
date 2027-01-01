@@ -29,8 +29,8 @@ const PRESSED = {
   single: [
     // The press that has to be held
     "hold-button",
-    // The keyboard's way into a record. It draws nothing but its ring, over words that are read
-    "entry-opener",
+    // The keyboard's way to what can be done with the words it lies over. It draws only its ring
+    "under-opener",
     // Takes back the words just sent, and undoes what a toast tells of
     "entry-take-back",
     "undo-toast-action",

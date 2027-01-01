@@ -724,7 +724,7 @@ describe("Scrawl › 記録を開く", () => {
   // It is the next thing on the page, so Tab goes to it and Esc back to the record
   it("is next on the keyboard's way, and gives the keys back to the record", async () => {
     await openScrawl();
-    const opener = entryOf("朝ラン 5km")?.querySelector<HTMLElement>(".entry-opener");
+    const opener = entryOf("朝ラン 5km")?.querySelector<HTMLElement>(".under-opener");
     await userEvent.tab();
     opener?.focus();
 

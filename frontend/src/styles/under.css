@@ -5,6 +5,21 @@
   animation: mm-rise 180ms var(--app-ease);
 }
 
+/* The keyboard's way to it. It paints its ring and nothing else, a step outside the words and what
+   stands under them, and a press goes through it to them */
+.under-opener {
+  position: absolute;
+  inset: 0 -6px;
+  padding: 0;
+  border: none;
+  background: none;
+  pointer-events: none;
+}
+
+.under-opener:focus-visible {
+  outline-offset: -2px;
+}
+
 /* Pressed too short, a bin says how it works, and what no longer fits goes on below */
 .under-row {
   display: flex;
