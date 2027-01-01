@@ -580,6 +580,9 @@ describe("Scrawl › Note among the rows", () => {
 
 describe("Scrawl › a link to a Note in a record", () => {
   beforeEach(async () => {
+    // The sheet is a chunk of its own, and fetching it takes most of a second while the whole
+    // suite runs. What is waited for below is the press, not the dev server
+    await import("../components/LinkPeek");
     await setupScrawl();
     days[TODAY]?.push("- [22:10:00] 続きは [[20260101_090000]] に");
     notes = [noteOf("Weekly review")];
