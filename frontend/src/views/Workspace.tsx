@@ -1340,7 +1340,9 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         when={versionRows().length > 0}
         fallback={<p class="sheet-line">{t().codex.noVersionsHint}</p>}
       >
-        <PickRows rows={versionPicks()} />
+        <div class="versions">
+          <PickRows rows={versionPicks()} />
+        </div>
       </Show>
     </FootSheet>
   );

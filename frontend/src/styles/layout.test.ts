@@ -153,6 +153,13 @@ describe("the row at the foot", () => {
   });
 });
 
+/** Where the words of `el` start. A row's own ground stands out past them, so its box does not say. */
+function wordsLeft(el: Element): number {
+  const words = document.createRange();
+  words.selectNodeContents(el);
+  return Math.round(words.getBoundingClientRect().left);
+}
+
 /** The sheet a word raises, over the page it was raised from. */
 function mountSheet(rows: string, route?: string): void {
   mountShell(route);
@@ -160,7 +167,7 @@ function mountSheet(rows: string, route?: string): void {
     "beforeend",
     `<div class="foot-sheet-layer">
       <div class="foot-sheet-veil"></div>
-      <section class="foot-sheet">
+      <section class="foot-sheet board">
         <div class="foot-sheet-body"><div class="pick-rows">${rows}</div></div>
         <div class="foot-row"><button class="foot-word foot-word--first" id="close">閉じる</button></div>
       </section>
@@ -186,17 +193,26 @@ describe("what is raised from the foot", () => {
   });
 
   // The thumb that called it finds "close" where the word was, and the rows on the same edge
-  it.each(WIDTHS)("stands on the word that raised it on %s", async (_name, width, left) => {
-    await page.viewport(width, 800);
+  it("stands on the word that raised it on a phone", async () => {
+    await page.viewport(390, 800);
     mountSheet(PLACES);
     const place = element(".foot-place").getBoundingClientRect();
     const close = element("#close").getBoundingClientRect();
-    const rows = [...document.querySelectorAll(".pick-row")].map(
-      (row) => row.getBoundingClientRect().left,
-    );
+    const rows = [...document.querySelectorAll(".pick-row")].map((row) => wordsLeft(row));
 
     expect([close.left, close.top]).toStrictEqual([place.left, place.top]);
-    expect(new Set(rows)).toStrictEqual(new Set([left]));
+    expect(new Set(rows)).toStrictEqual(new Set([place.left]));
+  });
+
+  // The word that raised it says what it is about, so the board may not lie over it
+  it("leaves the word that raised it in sight on a wide window, its own words on that edge", async () => {
+    await page.viewport(1280, 800);
+    mountSheet(PLACES);
+    const place = element(".foot-place").getBoundingClientRect();
+    const rows = [...document.querySelectorAll(".pick-row")].map((row) => wordsLeft(row));
+
+    expect(element(".foot-sheet").getBoundingClientRect().bottom).toBeLessThanOrEqual(place.top);
+    expect(new Set(rows)).toStrictEqual(new Set([place.left]));
   });
 
   it("takes the whole width of a phone, and a column of a wide window", async () => {
@@ -228,13 +244,20 @@ describe("what is raised from the foot", () => {
     );
   });
 
-  // What belongs to a word follows it: a key set at the far end would be read as its own column
-  it("sets what belongs to a word right after it", () => {
-    mountSheet(PLACES);
-    const row = element(".pick-row").getBoundingClientRect();
-    const aside = element(".pick-row-aside").getBoundingClientRect();
+  // Right after words of different lengths they began at a new place on every row. A board is no
+  // wider than its rows, so its far end is near
+  it("sets what belongs to a word in one column at the right", () => {
+    mountSheet(
+      `${PLACES}<button class="pick-row">今すぐ同期 <span class="pick-row-aside">⌘⇧S</span></button>`,
+    );
+    const ends = [...document.querySelectorAll(".pick-row-aside")].map(
+      (aside) => aside.getBoundingClientRect().right,
+    );
 
-    expect(aside.right).toBeLessThan(row.left + 120);
+    expect(ends).toHaveLength(2);
+    expect(new Set(ends)).toStrictEqual(
+      new Set([element(".pick-row").getBoundingClientRect().right - 8]),
+    );
   });
 
   it("holds more rows than the window is high by scrolling them, its foot in sight", async () => {
@@ -259,7 +282,7 @@ const PAGES = {
 /** Where the words of `route` start, measured from the left of the window. */
 function wordsStart(route: string): number {
   mountShell(route);
-  return Math.round(element("[data-line]").getBoundingClientRect().left);
+  return wordsLeft(element("[data-line]"));
 }
 
 describe("the edge the words start from", () => {
@@ -310,16 +333,15 @@ describe("the shell on a wide window", () => {
     await page.viewport(1280, 800);
   });
 
-  // One ground, one line. A shadow, a corner or a second tone would be another thing to read
-  it("parts what is called up from the page beside it by a line and nothing else", () => {
+  // Square and on the page's own ground, it read as a piece of another app beside the column at the
+  // left, which is rounded
+  it("lifts what is called up off the page, rounded, on a ground of its own", () => {
     mountSheet(PLACES, NOTE_PAGE);
     const sheet = getComputedStyle(element(".foot-sheet"));
 
-    // Without it, words the sheet lies over are cut mid-letter and read as broken
-    expect(sheet.borderRightWidth).toBe("1px");
-    expect(sheet.borderRightColor).toBe(token("--app-rule"));
-    expect(sheet.backgroundColor).toBe(token("--app-surface"));
-    expect([sheet.borderRadius, sheet.boxShadow]).toStrictEqual(["0px", "none"]);
+    expect(sheet.borderRadius).toBe("10px");
+    expect(sheet.boxShadow).not.toBe("none");
+    expect(sheet.backgroundColor).toBe(token("--app-board"));
   });
 
   // Whatever is called up lies over it, so it is never pushed aside
@@ -353,16 +375,15 @@ describe("the words of an open note on a wide window", () => {
     await expect.poll(() => opacityOf("#write")).toBe("1");
   });
 
-  // A sheet is as wide as the list, and a row with more words than that would show the rest of
-  // them past its edge
-  it("puts them away while a sheet is up over the row", async () => {
-    mountShell(NOTE_PAGE, `<button class="foot-word foot-near" id="write">書く</button>`);
-    element(".foot-place").focus();
-    await expect.poll(() => opacityOf("#write")).toBe("1");
+  // The board stands at the mark that called it, and would hang from nothing once the pointer left
+  it("keeps the one a board was called from in sight", async () => {
+    mountShell(
+      NOTE_PAGE,
+      `<button class="foot-word foot-near" id="write">書く</button>
+       <button class="foot-word foot-near" id="more" aria-expanded="true">…</button>`,
+    );
 
-    document.body.insertAdjacentHTML("beforeend", `<div class="foot-sheet-layer"></div>`);
-
-    await expect.poll(() => opacityOf("#write")).toBe("0");
+    await expect.poll(() => [opacityOf("#more"), opacityOf("#write")]).toStrictEqual(["1", "0"]);
   });
 });
 

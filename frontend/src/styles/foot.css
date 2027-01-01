@@ -109,6 +109,39 @@
   color: var(--app-text);
 }
 
+/* On a board they are as high as its rows, and stand on a ground of their own as those do */
+@media (min-width: 768px) {
+  .foot-sheet > .foot-row > :is(.foot-mark, .foot-word),
+  .foot-sheet > .foot-row > .foot-apart > .foot-mark {
+    min-width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0 8px;
+    border-radius: 8px;
+  }
+
+  .foot-sheet > .foot-row > .foot-mark,
+  .foot-sheet > .foot-row > .foot-apart > .foot-mark {
+    padding: 0 5px;
+  }
+
+  .foot-sheet > .foot-row > .foot-word {
+    color: var(--app-text);
+  }
+
+  .foot-sheet > .foot-row button:is(.foot-mark, .foot-word):hover:not(:disabled) {
+    background: var(--app-board-here);
+  }
+
+  .foot-sheet > .foot-row > .foot-split:first-child {
+    display: none;
+  }
+
+  .foot-sheet > .foot-row > .foot-apart {
+    margin-right: 0;
+  }
+}
+
 /* Pressed too short, a bin says how it works after its picture */
 .foot-mark .hold-button-label {
   display: flex;
@@ -180,15 +213,9 @@
   }
 
   .foot-line:hover .foot-near,
-  .foot-line:focus-within .foot-near {
+  .foot-line:focus-within .foot-near,
+  .foot-near[aria-expanded="true"] {
     opacity: 1;
-  }
-}
-
-/* A sheet is a column, and the rest of a longer row would show past its edge */
-@media (min-width: 768px) {
-  body:has(.foot-sheet-layer) .foot-line .foot-near {
-    opacity: 0;
   }
 }
 
@@ -230,6 +257,11 @@
   flex: 1;
   align-items: flex-end;
   gap: 22px;
+  min-width: 0;
+}
+
+.capture-field {
+  flex: 1;
   min-width: 0;
 }
 

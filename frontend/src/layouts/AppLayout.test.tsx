@@ -880,7 +880,7 @@ describe("AppLayout › 作る", () => {
     await choose(t().make.word);
     const called = await screen.findByRole("dialog", { name: t().make.word });
     expect(wordsOn(called).rows).toStrictEqual(MADE);
-    fireEvent.click(within(called).getByRole("button", { name: t().common.close }));
+    fireEvent.click(document.querySelector(".foot-sheet-veil") as Element);
     theShell().closeSheet();
     flush();
 
@@ -1071,7 +1071,7 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
         "Note ⌘2",
         "Scrawl ⌘1",
       ],
-      foot: ["閉じる", "作る ⌘N", "探す ⌘K", "設定 ⌘,"],
+      foot: ["作る ⌘N", "探す ⌘K", "設定 ⌘,"],
     });
 
     releaseCommand();

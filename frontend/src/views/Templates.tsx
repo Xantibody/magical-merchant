@@ -743,15 +743,26 @@ export default function Templates(): JSX.Element {
                   {t().common.save}
                 </button>
               </Show>
-              <button
-                type="button"
-                class="foot-word foot-near"
-                aria-expanded={varMenu.opened() ? "true" : "false"}
-                onMouseDown={keepCaret}
-                onClick={varMenu.toggle}
-              >
-                {t().templates.vars}
-              </button>
+              <span class="under-board">
+                <Show when={varMenu.opened()}>
+                  <div class="over-field board">
+                    <FieldRows
+                      label={t().templates.vars}
+                      rows={varMenu.rows()}
+                      at={varMenu.index()}
+                    />
+                  </div>
+                </Show>
+                <button
+                  type="button"
+                  class="foot-word foot-near"
+                  aria-expanded={varMenu.opened() ? "true" : "false"}
+                  onMouseDown={keepCaret}
+                  onClick={varMenu.toggle}
+                >
+                  {t().templates.vars}
+                </button>
+              </span>
               <FootMark
                 icon="dots-three"
                 label={t().templates.panel}
@@ -759,9 +770,6 @@ export default function Templates(): JSX.Element {
                 aria-expanded={shell.sheet() === "note" ? "true" : "false"}
                 onClick={openSheet}
               />
-              <Show when={varMenu.opened()}>
-                <FieldRows label={t().templates.vars} rows={varMenu.rows()} at={varMenu.index()} />
-              </Show>
             </Show>
           </Portal>
         )}

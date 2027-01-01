@@ -82,7 +82,7 @@ describe("reduced motion in the browser", () => {
     const sheet = await screen.findByRole("dialog", { name: "Places" });
     expect(getComputedStyle(sheet).animationDuration).toBe("0s");
 
-    await userEvent.click(screen.getByRole("button", { name: "閉じる" }));
+    await userEvent.click(document.querySelector(".foot-sheet-veil") as Element);
 
     await waitFor(() => expect(screen.queryByRole("dialog", { hidden: true })).toBeNull());
   });

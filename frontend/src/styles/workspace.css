@@ -326,3 +326,12 @@
   max-width: none;
   margin: -16px 0 12px;
 }
+
+/* When a version was made and what was said of it, which is as long as it is: after its number, and
+   cut where the sheet ends */
+.versions .pick-row > .pick-row-aside {
+  flex: 0 999 auto;
+  margin-left: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

@@ -301,14 +301,6 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
 
   return (
     <div class="capture-bar">
-      <Show when={rows().length > 0}>
-        <FieldRows
-          label={menu().length > 0 ? t().capture.menuLabel : t().capture.suggestLabel}
-          rows={rows()}
-          at={cursor()}
-        />
-      </Show>
-
       {/* It stands where the word at the foot does, for as long as there is a line to send
           (foot.css): the thumb learns one place, and nothing is drawn at the right */}
       <Show when={text().trim() !== ""}>
@@ -331,24 +323,35 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
         {sendPress.view()}
       </Show>
 
-      <textarea
-        ref={textareaRef}
-        rows={1}
-        class="capture-input"
-        aria-label={t().capture.label}
-        placeholder={t().capture.placeholder}
-        value={text()}
-        onInput={(e) => {
-          setText(e.currentTarget.value);
-          rememberDraft(e.currentTarget.value);
-          setDismissed(false);
-          trackCaret(e.currentTarget);
-          autoGrow();
-        }}
-        onClick={(e) => trackCaret(e.currentTarget)}
-        onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
-        onKeyDown={onKeyDown}
-      />
+      <div class="capture-field under-board">
+        <Show when={rows().length > 0}>
+          <div class="over-field board">
+            <FieldRows
+              label={menu().length > 0 ? t().capture.menuLabel : t().capture.suggestLabel}
+              rows={rows()}
+              at={cursor()}
+            />
+          </div>
+        </Show>
+        <textarea
+          ref={textareaRef}
+          rows={1}
+          class="capture-input"
+          aria-label={t().capture.label}
+          placeholder={t().capture.placeholder}
+          value={text()}
+          onInput={(e) => {
+            setText(e.currentTarget.value);
+            rememberDraft(e.currentTarget.value);
+            setDismissed(false);
+            trackCaret(e.currentTarget);
+            autoGrow();
+          }}
+          onClick={(e) => trackCaret(e.currentTarget)}
+          onKeyUp={(e) => setCaret(e.currentTarget.selectionStart)}
+          onKeyDown={onKeyDown}
+        />
+      </div>
     </div>
   );
 }

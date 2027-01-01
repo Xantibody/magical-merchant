@@ -14,9 +14,9 @@ interface PickRowsProps {
 }
 
 /**
- * The rows of a sheet: a word at the left edge each. What belongs to a word (its key, its date)
- * follows it, a step quieter; that a switch is on stands in the column at the right, where a list
- * says which kind a record is. The few words a row is set to one of come out under it.
+ * The rows of a sheet: a word at the left edge each. What belongs to a word (its key, its date) and
+ * that a switch is on stand in the column at the right, a step quieter, where a list says which
+ * kind a record is. The few words a row is set to one of come out under it.
  *
  * The rows are made anew whenever a word among them changes (a save landing), so each is followed
  * by its id: a press begun on one still ends on it.

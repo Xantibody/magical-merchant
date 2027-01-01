@@ -2,6 +2,7 @@ import {
   createEffect,
   createMemo,
   flush,
+  For,
   Match,
   onCleanup,
   onSettled,
@@ -32,6 +33,7 @@ import FootLine from "../components/FootLine";
 import { foldSheet, sheetStanding } from "../components/SheetPress";
 import { createKeyboardInset } from "../lib/keyboard-inset";
 import { ShellProvider, useShell } from "../lib/shell";
+import { followHand } from "../lib/called-from";
 import { watchLeave } from "../lib/leave";
 import { watchReturn } from "../lib/return";
 import { createSyncState, syncAlertText } from "../lib/sync";
@@ -402,6 +404,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     void applyStartFullscreen();
 
     stops.push(
+      followHand(),
       watching(() => watchWidgetLaunch(runWidgetAction)),
       // A line written from outside the app (the OS key's window, a Spotlight link): whatever is
       // on screen rereads, and the app says where the line came from
@@ -736,8 +739,13 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             words={keyWords()}
             onClose={shell.closeSheet}
           >
-            <PickRows rows={pageKeys()} />
-            <PickRows rows={keyPlaces()} />
+            <For each={[pageKeys(), keyPlaces()].filter((rows) => rows.length > 0)} keyed={false}>
+              {(rows) => (
+                <div class="sheet-part">
+                  <PickRows rows={rows()} />
+                </div>
+              )}
+            </For>
           </FootSheet>
         </Match>
       </Switch>

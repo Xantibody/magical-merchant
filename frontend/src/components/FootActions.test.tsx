@@ -24,8 +24,8 @@ function mount(words: PickRow[]): void {
 const drawn = (name: string): DOMRect =>
   (screen.getByRole("button", { name }).querySelector(".icon") as Element).getBoundingClientRect();
 
-const sheetRight = (): number =>
-  (document.querySelector(".foot-sheet") as Element).getBoundingClientRect().right;
+const sheetBox = (): DOMRect =>
+  (document.querySelector(".foot-sheet") as Element).getBoundingClientRect();
 
 describe("FootActions", () => {
   beforeAll(async () => {
@@ -37,17 +37,32 @@ describe("FootActions", () => {
   });
 
   // The complaint: Settings, asked for once in a while, stood among what is asked for all day
-  it.each([390, 1280])("sets what is seldom asked for at the far end, on %ipx", async (width) => {
+  it.each([
+    [390, "閉じる"],
+    [1280, "探す"],
+  ])("sets what is seldom asked for at the far end, on %ipx", async (width, first) => {
     await page.viewport(width, 844);
     mount([SETTINGS, SEARCH]);
 
-    // As far in as the × is on the other side, give or take the sheet's own line
-    const gap = sheetRight() - drawn("設定").right;
-    expect(Math.abs(gap - drawn("閉じる").left)).toBeLessThanOrEqual(1);
+    // As far in as the first of them is on the other side
+    const gap = sheetBox().right - drawn("設定").right;
+    expect(Math.abs(gap - (drawn(first).left - sheetBox().left))).toBeLessThanOrEqual(1);
     expect(drawn("設定").left - drawn("探す").right).toBeGreaterThan(80);
   });
 
-  it("leaves the others where they stand without it", () => {
+  // A menu has none: the page is all round a board to press. A phone's page is half covered
+  it.each([
+    [390, 1],
+    [1280, 0],
+  ])("closes by a mark of its own only on a phone, on %ipx", async (width, marks) => {
+    await page.viewport(width, 844);
+    mount([SEARCH]);
+
+    expect(screen.queryAllByRole("button", { name: "閉じる" })).toHaveLength(marks);
+  });
+
+  it("leaves the others where they stand without it", async () => {
+    await page.viewport(390, 844);
     mount([SEARCH]);
     const alone = drawn("探す").left;
     cleanup();

@@ -35,7 +35,7 @@ describe("PickRows", () => {
   it("stands what a switch is set to in the column at the right", async () => {
     await import("../index.css");
     render(() => (
-      <div style={{ width: "350px" }}>
+      <div data-testid="column" style={{ width: "350px" }}>
         <PickRows
           rows={[
             { id: "map", label: "マップ", on: true, run: nothing },
@@ -44,11 +44,11 @@ describe("PickRows", () => {
         />
       </div>
     ));
-    const row = screen.getByRole("button", { name: /^マップ/u }).getBoundingClientRect();
+    const column = screen.getByTestId("column").getBoundingClientRect();
     const sides = [...document.querySelectorAll(".row-side")];
 
     expect(sides.map((side) => side.textContent)).toStrictEqual(["オン"]);
-    expect(sides[0].getBoundingClientRect().left).toBe(row.right - 48);
+    expect(sides[0].getBoundingClientRect().left).toBe(column.right - 48);
   });
 
   // The hold is not explained until it is needed: a press too short to count says it
