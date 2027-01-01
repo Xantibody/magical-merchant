@@ -18,19 +18,50 @@ describe("A `/` typed at the start of a line", () => {
     await mountEditor();
     await userEvent.keyboard("/");
 
-    await expect.poll(() => options()[0]).toBe("表");
+    await expect.poll(() => options()[0]).toBe("表 table");
     expect(options()).toStrictEqual([
-      "表",
-      "コードブロック ```",
-      "図 mermaid",
-      "チェックリスト - [ ]",
-      "箇条書き -",
-      "番号付きリスト 1.",
-      "見出し ##",
-      "小見出し ###",
-      "引用 >",
-      "区切り線 ---",
+      "表 table",
+      "コードブロック code",
+      "図 diagram",
+      "チェックリスト checklist",
+      "箇条書き bullet",
+      "番号付きリスト number",
+      "見出し heading",
+      "小見出し subheading",
+      "引用 quote",
+      "区切り線 divider",
     ]);
+  });
+
+  // The word beside a name is the one to type, and each letter of it leaves fewer rows
+  it("narrows with every letter that follows", async () => {
+    await mountEditor();
+    await userEvent.keyboard("/c");
+    await expect.poll(options).toStrictEqual(["コードブロック code", "チェックリスト checklist"]);
+    await userEvent.keyboard("h");
+
+    await expect.poll(options).toStrictEqual(["チェックリスト checklist"]);
+  });
+
+  it("says no other word where the name is the one to type", async () => {
+    setLocale("en");
+    await mountEditor();
+    await userEvent.keyboard("/");
+
+    await expect
+      .poll(options)
+      .toStrictEqual([
+        "Table",
+        "Code block",
+        "Diagram",
+        "Checklist",
+        "Bulleted list",
+        "Numbered list",
+        "Heading",
+        "Subheading",
+        "Quote",
+        "Divider",
+      ]);
   });
 
   it.each([
@@ -57,15 +88,15 @@ describe("A `/` typed at the start of a line", () => {
   // What it is called on the screen is one language's word, and the hand may know the other's. With
   // the IME off a Japanese word is typed in the letters the IME would have taken
   it.each([
-    ["ja", "bulleted", "箇条書き -"],
-    ["ja", "divider", "区切り線 ---"],
-    ["ja", "ｔａｂｌｅ", "表"],
-    ["ja", "hyou", "表"],
-    ["ja", "komidasi", "小見出し ###"],
-    ["ja", "komidashi", "小見出し ###"],
+    ["ja", "bulleted", "箇条書き bullet"],
+    ["ja", "divider", "区切り線 divider"],
+    ["ja", "ｔａｂｌｅ", "表 table"],
+    ["ja", "hyou", "表 table"],
+    ["ja", "komidasi", "小見出し subheading"],
+    ["ja", "komidashi", "小見出し subheading"],
     ["en", "表", "Table"],
     ["en", "ひょう", "Table"],
-    ["en", "tyekku", "Checklist - [ ]"],
+    ["en", "tyekku", "Checklist"],
   ] as const)("finds a shape by its name in either language: %s, /%s", async (now, word, row) => {
     setLocale(now);
     const h = await mountEditor();
@@ -88,7 +119,7 @@ describe("A `/` typed at the start of a line", () => {
     const h = await mountEditor();
     h.view.dispatch(h.view.state.tr.insertText(typed));
 
-    await expect.poll(options).toStrictEqual(["表"]);
+    await expect.poll(options).toStrictEqual(["表 table"]);
   });
 
   it("chooses with the arrows, and a press on a row chooses it too", async () => {
@@ -106,7 +137,7 @@ describe("A `/` typed at the start of a line", () => {
     expect(again.markdown()).toBe("> a\n");
   });
 
-  it.each(["text /", "/tmp", "/ a"])("lists nothing for %s", async (typed) => {
+  it.each(["text /", "/tmp", "/2", "/ a"])("lists nothing for %s", async (typed) => {
     const h = await mountEditor();
     await userEvent.keyboard(typed);
 
@@ -133,11 +164,11 @@ describe("A `/` typed at the start of a line", () => {
     await expect.poll(() => options().length).toBeGreaterThan(0);
 
     expect(options()).toStrictEqual([
-      "コードブロック ```",
-      "図 mermaid",
-      "チェックリスト - [ ]",
-      "箇条書き -",
-      "番号付きリスト 1.",
+      "コードブロック code",
+      "図 diagram",
+      "チェックリスト checklist",
+      "箇条書き bullet",
+      "番号付きリスト number",
     ]);
   });
 

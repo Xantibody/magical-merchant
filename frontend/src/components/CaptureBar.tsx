@@ -5,7 +5,7 @@ import { createSheetPress } from "./SheetPress";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import type { PickRow } from "../lib/pick";
-import { answers, calledIn, slashWord } from "../lib/slash";
+import { answers, calledIn, slashWord, wordFor } from "../lib/slash";
 import { matchTagPrefix, sameTag, tagDraftAt } from "../lib/tags";
 import type { TagCount } from "../lib/tags";
 
@@ -153,7 +153,10 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
           calledIn((table) => table.capture.menu[id]),
         ),
       )
-      .map(({ id, act }) => ({ id, label: t().capture.menu[id].name, run: instead(act) }));
+      .map(({ id, act }) => {
+        const { name } = t().capture.menu[id];
+        return { id, label: name, aside: wordFor(id, name), run: instead(act) };
+      });
   });
 
   const complete = (tag: string): void => {

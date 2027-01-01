@@ -38,3 +38,14 @@ export function answers(word: string, called: readonly Called[]): boolean {
       (!ascii && name.includes(word)),
   );
 }
+
+/**
+ * The word that finds a row, where the name drawn is not the one a hand would type after a `/`: in
+ * Japanese a table is found by `table`. Typing it on is what narrows the list.
+ *
+ * AIDEV-NOTE: the rows were numbered once, and a digit picked one. Nobody reads ten numbers to
+ * save three letters, and a row's number changed with what was typed.
+ */
+export function wordFor(id: string, name: string): string | undefined {
+  return answers(id, [{ name, typed: [] }]) ? undefined : id;
+}

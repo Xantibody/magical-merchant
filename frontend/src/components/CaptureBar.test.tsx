@@ -280,7 +280,7 @@ describe("CaptureBar", () => {
       fireEvent.input(textarea, { target: { value: slash } });
 
       expect(screen.getAllByRole("option").map((row) => row.textContent)).toStrictEqual([
-        "探す",
+        "探す search",
         "Note を作る",
       ]);
     });
@@ -290,13 +290,15 @@ describe("CaptureBar", () => {
 
       fireEvent.input(textarea, { target: { value: "/探" } });
 
-      expect(screen.getAllByRole("option").map((row) => row.textContent)).toStrictEqual(["探す"]);
+      expect(screen.getAllByRole("option").map((row) => row.textContent)).toStrictEqual([
+        "探す search",
+      ]);
     });
 
     // The screen is in one language, and the hand may know the other's word
     it.each([
-      ["ja", "/search", "探す"],
-      ["ja", "/sagasu", "探す"],
+      ["ja", "/search", "探す search"],
+      ["ja", "/sagasu", "探す search"],
       ["ja", "/new", "Note を作る"],
       ["en", "/探", "Search"],
       ["en", "／つくる", "New Note"],
@@ -379,9 +381,9 @@ describe("CaptureBar", () => {
       fireEvent.keyDown(textarea, { key: "Tab", ...ime });
 
       expect(onSearch).not.toHaveBeenCalled();
-      expect(screen.getByRole("option", { name: "探す" }).getAttribute("aria-selected")).toBe(
-        "true",
-      );
+      expect(
+        screen.getByRole("option", { name: "探す search" }).getAttribute("aria-selected"),
+      ).toBe("true");
     });
 
     it("picks a tag with Tab too", () => {

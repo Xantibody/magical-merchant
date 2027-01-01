@@ -8,16 +8,14 @@ import { setCodeBlock } from "./code-fence-plugin";
 import { t } from "./i18n";
 import type { ReadLine } from "./line-rows-plugin";
 import { toggleBulletList, toggleOrderedList, toggleTaskItem } from "./list-commands";
-import { answers, calledIn, slashWord } from "./slash";
+import { answers, calledIn, slashWord, wordFor } from "./slash";
 
 /** One thing a line can become. */
 interface Shape {
-  /** Its name in the string tables, and what a `/` finds it by first. */
+  /** Its name in the string tables, and the word a `/` finds it by, which its row says. */
   id: keyof ReturnType<typeof t>["shapes"];
   /** What else it is typed as. The tables' own words are per language; these are Markdown's. */
   words: string[];
-  /** What makes it without the `/`. */
-  typed?: string;
   /** Declines, asked without a dispatch, where the line stands in something that cannot hold it. */
   make: Command;
 }
@@ -68,21 +66,18 @@ const table =
 
 const shapes = (ctx: Ctx): Shape[] => [
   { id: "table", words: [], make: table(ctx) },
-  { id: "code", words: [], typed: "```", make: code("") },
-  { id: "diagram", words: ["mermaid"], typed: "mermaid", make: code("mermaid") },
-  { id: "checklist", words: ["todo", "task"], typed: "- [ ]", make: toggleTaskItem },
-  { id: "bullets", words: ["list"], typed: "-", make: toggleBulletList },
-  { id: "numbers", words: ["ordered"], typed: "1.", make: toggleOrderedList },
-  { id: "heading", words: ["h2"], typed: "##", make: heading(2) },
-  { id: "subheading", words: ["h3"], typed: "###", make: heading(3) },
-  { id: "quote", words: [], typed: ">", make: quote },
-  { id: "rule", words: ["hr", "divider"], typed: "---", make: rule },
+  { id: "code", words: [], make: code("") },
+  { id: "diagram", words: ["mermaid"], make: code("mermaid") },
+  { id: "checklist", words: ["todo", "task"], make: toggleTaskItem },
+  { id: "bullet", words: ["list"], make: toggleBulletList },
+  { id: "number", words: ["ordered"], make: toggleOrderedList },
+  { id: "heading", words: ["h2"], make: heading(2) },
+  { id: "subheading", words: ["h3"], make: heading(3) },
+  { id: "quote", words: [], make: quote },
+  { id: "divider", words: ["hr", "rule"], make: rule },
 ];
 
-/**
- * What a `/` at the start of a line can make of it. Every shape has its own way to be typed, said
- * after its name; the list is for the ones no hand remembers, a table first.
- */
+/** What a `/` at the start of a line can make of it, a table first: no hand remembers that one. */
 export function slashRows(ctx: Ctx): ReadLine {
   const all = shapes(ctx);
   return (before, view) => {
@@ -97,14 +92,15 @@ export function slashRows(ctx: Ctx): ReadLine {
     ) {
       return null;
     }
-    const finds = ({ id, words }: Shape): boolean =>
-      answers(word, [...calledIn(({ shapes: named }) => named[id]), { name: id, typed: words }]);
     const rows = all
-      .filter((shape) => finds(shape) && shape.make(state))
-      .map(({ id, typed, make }) => ({
+      .filter(({ id, words, make }) => {
+        const called = calledIn(({ shapes: named }) => named[id]);
+        return answers(word, [...called, { name: id, typed: words }]) && make(state);
+      })
+      .map(({ id, make }) => ({
         id,
         label: t().shapes[id].name,
-        aside: typed,
+        aside: wordFor(id, t().shapes[id].name),
         run: () => {
           const to = view.state.selection.from;
           view.dispatch(view.state.tr.delete(to - before.length, to));
