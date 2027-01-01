@@ -302,14 +302,21 @@ describe("Settings › the language and the theme", () => {
     delete document.documentElement.dataset.theme;
   });
 
+  /** The few words a row brings out under it. */
+  function bringOut(word: string): Promise<HTMLElement> {
+    fireEvent.click(row(word));
+    return screen.findByRole("group", { name: word });
+  }
+
   it("offers the themes in one line, the one in use marked", async () => {
     await renderSettings();
 
-    const sheet = await raise("テーマ");
+    const themes = await bringOut("テーマ");
 
-    const offered = within(within(sheet).getByRole("group", { name: "テーマ" }));
     expect(
-      offered.getAllByRole("button").map((one) => [one.textContent, one.ariaPressed]),
+      within(themes)
+        .getAllByRole("button")
+        .map((one) => [one.textContent, one.ariaPressed]),
     ).toStrictEqual([
       ["システム", "true"],
       ["ライト", "false"],
@@ -317,32 +324,63 @@ describe("Settings › the language and the theme", () => {
     ]);
   });
 
-  // The sheet stays: what a theme looks like is seen on the page, and the next is one press away
-  it("paints the app, remembers the choice and stays up", async () => {
+  // Three words are chosen from where the press was, and the page they change is not covered
+  it("brings them out right under the row, and puts them away at a second press", async () => {
     await renderSettings();
-    const sheet = await raise("テーマ");
+    expect(row("テーマ").ariaExpanded).toBe("false");
 
-    fireEvent.click(within(sheet).getByRole("button", { name: "ダーク" }));
+    const themes = await bringOut("テーマ");
+
+    expect(row("テーマ").nextElementSibling?.contains(themes)).toBe(true);
+    expect([row("テーマ").ariaExpanded, screen.queryByRole("dialog")]).toStrictEqual([
+      "true",
+      null,
+    ]);
+    fireEvent.click(row("テーマ"));
+    await waitFor(() => expect(screen.queryByRole("group", { name: "テーマ" })).toBeNull());
+  });
+
+  // Under the row the one in use is among them already, in bold
+  it("says what a row is set to once, open or not", async () => {
+    await renderSettings();
+    expect(row("テーマ").textContent).toBe("テーマ システム");
+
+    await bringOut("テーマ");
+
+    expect(row("テーマ").textContent).toBe("テーマ");
+  });
+
+  it("has one row open at a time", async () => {
+    await renderSettings();
+    await bringOut("テーマ");
+
+    await bringOut("言語");
+
+    expect(screen.queryByRole("group", { name: "テーマ" })).toBeNull();
+  });
+
+  // They stay: what a theme looks like is seen on the page, and the next is one press away
+  it("paints the app, remembers the choice and stays open", async () => {
+    await renderSettings();
+    const themes = await bringOut("テーマ");
+
+    fireEvent.click(within(themes).getByRole("button", { name: "ダーク" }));
 
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem("theme")).toBe("dark");
     await waitFor(() =>
-      expect(within(sheet).getByRole("button", { name: "ダーク" }).ariaPressed).toBe("true"),
+      expect(within(themes).getByRole("button", { name: "ダーク" }).ariaPressed).toBe("true"),
     );
-    expect(row("テーマ").textContent).toBe("テーマ ダーク");
+    fireEvent.click(row("テーマ"));
+    await waitFor(() => expect(row("テーマ").textContent).toBe("テーマ ダーク"));
   });
 
   it("writes the languages in themselves", async () => {
     await renderSettings();
 
-    const sheet = await raise("言語");
+    const offered = within(await bringOut("言語")).getAllByRole("button");
 
-    const offered = within(within(sheet).getByRole("group", { name: "言語" }));
-    expect(offered.getAllByRole("button").map((one) => one.textContent)).toStrictEqual([
-      "システム",
-      "日本語",
-      "English",
-    ]);
+    expect(offered.map((one) => one.textContent)).toStrictEqual(["システム", "日本語", "English"]);
   });
 });
 

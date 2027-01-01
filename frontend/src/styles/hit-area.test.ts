@@ -182,11 +182,26 @@ const SEARCH = `
     </div>
   </div>`;
 
+/** What a setting is one of, brought out under its row. */
+const SETTING_OPEN = shell(
+  `<div class="settings"><div class="settings-column">
+    <button class="pick-row">テーマ</button>
+    <div class="under"><div class="sheet-words">
+      <button class="sheet-word" aria-pressed="true">システム</button>
+      <button class="sheet-word" aria-pressed="false">ライト</button>
+      <button class="sheet-word" aria-pressed="false">ダーク</button>
+    </div></div>
+    <button class="pick-row">テンプレート</button>
+  </div></div>`,
+  "設定",
+);
+
 describe("the small controls on a phone", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./workspace.css");
     await import("./tag-editor.css");
+    await import("./settings.css");
     await page.viewport(390, 844);
   });
 
@@ -203,6 +218,7 @@ describe("the small controls on a phone", () => {
     ["a tag's × and the tags in use", TAGS_CHANGED, ".sheet-own-remove, .tag-editor-offered *"],
     ["the rows of an open note's sheet, and its marks", NOTE_SHEET, ".pick-row, .foot-mark"],
     ["what a search is narrowed by, and its field", SEARCH, ".sheet-word, .foot-mark, input"],
+    ["what a setting is one of, and the rows around it", SETTING_OPEN, ".sheet-word, .pick-row"],
   ])("takes a tap anywhere within 44px of %s", async (_place, html, selector) => {
     document.body.innerHTML = html;
     // A page still rising is a layer of its own, under the foot's line until it lands

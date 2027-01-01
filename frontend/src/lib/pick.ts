@@ -1,5 +1,15 @@
 import type { IconName } from "./icons";
 
+/** One of a few words on a line: one to choose among, or something to do. */
+export interface Choice {
+  id: string;
+  label: string;
+  /** Chosen or not. What is only done is neither. */
+  on?: boolean;
+  disabled?: boolean;
+  run: () => void;
+}
+
 /**
  * One row to choose from (`components/PickRows.tsx`): a place, something to make, a template, what
  * an open note can be asked. Whatever is listed is listed with the same row, so what can be
@@ -23,6 +33,12 @@ export interface PickRow {
   here?: boolean;
   /** A switch: said in the column at the right only while it is on. */
   on?: boolean;
+  /**
+   * The few words it is set to one of. They come out right under it, and only while it is `open`:
+   * what `run` does is open it and put it away.
+   */
+  choices?: Choice[];
+  open?: boolean;
   /** Something that failed, or that cannot be taken back. */
   tone?: "danger";
   /**

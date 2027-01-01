@@ -1,7 +1,7 @@
 import { createMemo, createSignal, onSettled, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Choices from "./Choices";
-import type { Choice } from "./Choices";
+import type { Choice } from "../lib/pick";
 import FootMark, { FootSplit, MARK_PX } from "./FootMark";
 import FootSheet from "./FootSheet";
 import Icon from "./Icon";

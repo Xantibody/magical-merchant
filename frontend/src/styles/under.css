@@ -27,6 +27,19 @@
   color: var(--app-text);
 }
 
+/* The few words a row is set to one of. They are what belongs to it, so they are a step quieter,
+   and the one in use alone is as dark as a row: in one size and one tone they read as the next */
+.under > .sheet-words {
+  --word-h: 44px;
+
+  padding-bottom: 8px;
+  font-size: 15px;
+}
+
+.under > .sheet-words > .sheet-word[aria-pressed="false"] {
+  color: var(--app-text-muted);
+}
+
 .under > .sheet-line {
   padding: 0 0 8px;
 }

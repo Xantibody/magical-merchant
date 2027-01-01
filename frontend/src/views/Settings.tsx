@@ -2,8 +2,6 @@ import { createEffect, createMemo, createSignal, Match, Show, Switch } from "sol
 import type { JSX } from "@solidjs/web";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import { getVersion } from "@tauri-apps/api/app";
-import Choices from "../components/Choices";
-import FootSheet from "../components/FootSheet";
 import PickRows from "../components/PickRows";
 import { createAside } from "../lib/aside";
 import { enterFullscreen, readStartFullscreen, writeStartFullscreen } from "../lib/fullscreen";
@@ -32,7 +30,8 @@ function languages(): readonly (readonly [LocalePreference, string])[] {
 
 /**
  * What can be set, one word to a line, and what it is set to right after it. The words are all
- * there is on the page: a press on one raises what it is about from the foot, as everywhere else.
+ * there is on the page. A few words to choose from come out under the one pressed, and what is
+ * longer than that, or typed, rises from the foot.
  */
 export default function Settings(): JSX.Element {
   const shell = useShell();
@@ -83,20 +82,36 @@ export default function Settings(): JSX.Element {
     }
   };
 
+  /** A row whose few words come out under it at a press, and go at the next. */
+  const opening = (name: "language" | "theme"): Pick<PickRow, "id" | "open" | "run"> => {
+    const open = shell.sheet() === name;
+    return { id: name, open, run: () => (open ? shell.closeSheet() : shell.openSheet(name)) };
+  };
+
   const rows = createMemo((): PickRow[] => [
     {
-      id: "language",
+      ...opening("language"),
       label: t().settings.language,
       aside: languages().find(([id]) => id === language())?.[1],
-      run: () => shell.openSheet("language"),
+      choices: languages().map(([id, label]) => ({
+        id,
+        label,
+        on: language() === id,
+        run: () => chooseLanguage(id),
+      })),
     },
     // The one place the theme is chosen. Something touched a few times a year does not belong
     // where it is seen every time
     {
-      id: "theme",
+      ...opening("theme"),
       label: t().settings.theme,
       aside: t().theme[theme()],
-      run: () => shell.openSheet("theme"),
+      choices: THEMES.map((id) => ({
+        id,
+        label: t().theme[id],
+        on: theme() === id,
+        run: () => chooseTheme(id),
+      })),
     },
     // Only macOS has a window that can go fullscreen. On Android a press would do nothing
     ...(isMacDesktop()
@@ -131,32 +146,6 @@ export default function Settings(): JSX.Element {
       </section>
 
       <Switch>
-        <Match when={shell.sheet() === "language"}>
-          <FootSheet label={t().settings.language} onClose={shell.closeSheet}>
-            <Choices
-              label={t().settings.language}
-              choices={languages().map(([id, label]) => ({
-                id,
-                label,
-                on: language() === id,
-                run: () => chooseLanguage(id),
-              }))}
-            />
-          </FootSheet>
-        </Match>
-        <Match when={shell.sheet() === "theme"}>
-          <FootSheet label={t().settings.theme} onClose={shell.closeSheet}>
-            <Choices
-              label={t().settings.theme}
-              choices={THEMES.map((id) => ({
-                id,
-                label: t().theme[id],
-                on: theme() === id,
-                run: () => chooseTheme(id),
-              }))}
-            />
-          </FootSheet>
-        </Match>
         <Match when={shell.sheet() === "glyphs"}>
           <GlyphSheet glyphs={glyphs} lift={keyboard()} onClose={shell.closeSheet} />
         </Match>

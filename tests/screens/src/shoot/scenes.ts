@@ -98,14 +98,14 @@ async function openDaily(browser: WebdriverIO.Browser): Promise<void> {
   await clickOn(browser, daily);
 }
 
-/** A sheet one of the settings raises. */
-function setting(name: string, id: string): Scene {
+/** What one of the settings brings out: a sheet, or a few words under its row. */
+function setting(name: string, id: string, ready = ".foot-sheet"): Scene {
   return {
     name: `settings-${name}`,
     widths: both,
     url: "/settings",
     act: (browser) => click(browser, `.settings [data-pick="${id}"]`),
-    ready: ".foot-sheet",
+    ready,
   };
 }
 
@@ -119,12 +119,12 @@ export const scenes: Scene[] = [
   },
   { name: "scrawl", widths: both, url: "/", ready: '.day-group[data-day="2026-08-01"]' },
   {
-    name: "scrawl-entry-sheet",
+    name: "scrawl-entry",
     widths: both,
     url: "/",
     // The newest line, so that nothing is scrolled to reach it
     act: (browser) => click(browser, "[data-entry] .entry-text", { strict: false }),
-    ready: ".foot-sheet .sheet-title",
+    ready: ".under",
   },
   { name: "places", widths: both, url: "/", act: places, ready: row("/codex") },
   {
@@ -251,8 +251,8 @@ export const scenes: Scene[] = [
     ready: ".markdown-preview--marked",
   },
   { name: "settings", widths: both, url: "/settings", ready: ".settings .pick-row" },
-  setting("language", "language"),
-  setting("theme", "theme"),
+  setting("language", "language", ".settings .under"),
+  setting("theme", "theme", ".settings .under"),
   setting("glyphs", "glyphs"),
   setting("outside", "outside"),
   setting("connection", "sync"),

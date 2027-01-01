@@ -2,8 +2,8 @@ import { onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 
 interface UnderProps {
-  /** Its name for a screen reader: what it is about is the row over it. */
-  label: string;
+  /** Its name for a screen reader, the row over it. Left out where what is in it has its own. */
+  label?: string;
   children: JSX.Element;
 }
 
@@ -35,7 +35,7 @@ export default function Under(props: UnderProps): JSX.Element {
   });
 
   return (
-    <div class="under" role="group" aria-label={props.label} ref={root}>
+    <div class="under" role={props.label ? "group" : undefined} aria-label={props.label} ref={root}>
       {props.children}
     </div>
   );
