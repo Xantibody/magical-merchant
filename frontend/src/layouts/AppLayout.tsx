@@ -65,7 +65,7 @@ import { loadGlyphs } from "../lib/glyphs";
 import { createWide } from "../lib/media";
 import { attachGestures } from "../lib/palm-gestures";
 import { watchScrolled } from "../lib/scrolled";
-import { systemBackStep } from "../lib/system-back";
+import { topLayer } from "../lib/top-layer";
 
 /** A screen set to system switches the moment the device setting changes. */
 function onSchemeChange(): void {
@@ -312,16 +312,15 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const fault = (): string | undefined =>
     faultWords(shell.saveState().status, sync.status()) || undefined;
 
-  /** One press of the system's back: the topmost layer goes, as a stroke to the right does. */
-  const runSystemBack = (historyLeft: boolean, leave: () => void): void => {
-    const step = systemBackStep({
-      sheetOpen: sheetStanding() || shell.sheet() !== null,
-      jotOpen: shell.quickJot(),
+  /** Takes the topmost layer away. False when there was none: the press is the system's then. */
+  const peel = (): boolean => {
+    const layer = topLayer({
+      sheet: sheetStanding() || shell.sheet() !== null,
+      jot: shell.quickJot(),
       paper: shell.paper(),
       level: shell.level() !== null,
-      canGoBack: historyLeft,
     });
-    switch (step) {
+    switch (layer) {
       case "sheet": {
         foldSheet();
         shell.closeSheet();
@@ -339,14 +338,11 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         shell.level()?.();
         break;
       }
-      case "history": {
-        globalThis.history.back();
-        break;
-      }
       default: {
-        leave();
+        return false;
       }
     }
+    return true;
   };
 
   let appRef: HTMLDivElement | undefined;
@@ -373,18 +369,24 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       ),
     );
 
-    // Android's own back peels the same layers as the stroke to the right, not the browser
-    // history (lib/system-back.ts). The app module loads on demand: it is Android's alone, and
-    // an eager import would carry it into every platform's startup
+    // Android's own back (the key, or the system's edge gesture). Left to the WebView it walks the
+    // browser history, which knows nothing of a sheet or a note opened over its list: one back
+    // could leave a whole surface. The app module loads on demand: it is Android's alone, and an
+    // eager import would carry it into every platform's startup
     if (navigator.userAgent.includes("Android")) {
       stops.push(
         watching(async () => {
           try {
             const { onBackButtonPress, exit } = await import("@tauri-apps/api/app");
             const listener = await onBackButtonPress((press) => {
-              runSystemBack(press.canGoBack, () => {
+              if (peel()) {
+                return;
+              }
+              if (press.canGoBack) {
+                globalThis.history.back();
+              } else {
                 void exit(0);
-              });
+              }
             });
             return () => {
               void listener.unregister();
