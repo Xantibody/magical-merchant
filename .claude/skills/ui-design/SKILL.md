@@ -42,8 +42,24 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
 ## Structural conventions
 
 - One CSS file per surface in `styles/` (scrawl.css, workspace.css,
-  settings.css…); what every sheet is made of is foot-sheet.css, and the row at
-  the foot foot.css
+  settings.css…); what every sheet is made of is foot-sheet.css, the row at the
+  foot foot.css, and the column at the left side-column.css
+- **Take a component that is already good before drawing one.** Look in Solid UI
+  first (solid-ui.com, MIT, its "nova" style): `components/ui/sidebar.tsx` is one
+  of theirs. To take another:
+  1. Copy its file to `components/ui/<name>.tsx`, beside the `LICENSE` they all
+     came under. Keep its parts' names and its `data-slot`s; leave out the
+     parts nothing here draws
+  2. Write its classes out in `class={[…]}` instead of `cn` / `cva`. Tailwind reads
+     that directory and no other; a colour it names is given one of the app's
+     tokens in `styles/ui.css`. The reset is off, so a `<button>` or a list says
+     its own `border-none`, `p-0`
+  3. Take out `@ui-sdk/solid` where the page can do what it did. gzip, on
+     2026-12-31: a button and a field 20 KB, a command list 40 KB, a dialog 62 KB,
+     a drawer 64 KB, over a startup of 38 KB. Where it is worth it, behind a `lazy`
+  4. Wrap it once, in a component named for what it is here (`SideButton`,
+     `SideColumn`); screens draw that, not the parts
+- The app's own CSS stays plain: no utility class outside `components/ui/`
 - **A mark only for what everybody knows as one** (×, a glass, ＋, a gear, a
   pencil, a copy, a check, a bin, ‹, …): `MARKS` in `lib/icons.ts`, Phosphor
   regular. A mark stands on the row at the foot with others of its kind
@@ -66,9 +82,8 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
   only when it is in `MARKS`, and it moves to the foot by itself
 - A second look for something that has one fails `one-look.test.ts` by name: a
   button in a class of its own, a `<dialog>`, a listbox, another icon. Add to
-  its lists only what no row can be
-- **No component library.** A select, a switch or a dialog has nothing left to
-  do. Kobalte's first component cost ~27 KB gzip and went with the last select
+  its lists only what no row can be. A better component takes the place of the old
+  one everywhere, or it is a second look
 - **This is Solid 2**, and what is known of Solid 1 is wrong in places:
   - A signal reads as its **old value until the flush** after the event. What is
     set and then decided on in the same breath goes in a plain variable

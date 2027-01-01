@@ -27,7 +27,9 @@ ready to record the moment it opens (widgets exist for exactly this).
 | ---------- | --------------------------------------------------------- |
 | Core logic | Rust (`core/` crate, framework-independent)               |
 | App        | Tauri 2 + SolidJS 2 (`frontend/`)                         |
-| Styling    | Open Props via `--app-*` tokens (`styles/base.css`)       |
+| Components | Solid UI, copied into `components/ui/` and restyled there |
+| Styling    | Open Props via `--app-*` tokens (`styles/base.css`);      |
+|            | Tailwind for `components/ui/` alone (`styles/ui.css`)     |
 | Icons      | Phosphor Icons (SVG files, `components/Icon.tsx`)         |
 | Editor     | Milkdown (headless) + custom plugins                      |
 | Markdown   | markdown-it + Shiki; Mermaid / markmap lazy               |
@@ -162,11 +164,14 @@ What follows from them:
 - Every **body write goes through core `update_note` with the revision the
   writer read**; a mismatch is refused (`Stale`), never resolved by overwriting
 - Every new Tauri command gets a handler in `frontend/dev/ipc-mock.js`
-- **No component library.** What is called up is one sheet and its rows
-  (`FootSheet`, `PickRows`, `SheetField`), so a menu, a dialog or a select has nothing
-  left to do; Kobalte's first component alone cost ~27 KB gzip. Measure the
-  gzipped `assets/index-*.js` after `pnpm build` (37 KB on 2026-12-30) before
-  adding anything to what the app loads at startup
+- **Take a component that is already good before drawing one**: from Solid UI
+  (solid-ui.com, MIT), its code and its classes copied into `components/ui/` and
+  given the app's tokens (`styles/ui.css`). How to is in the `ui-design` skill
+- **What the app loads at startup stays small.** Measure the gzipped
+  `assets/index-*.js` and `.css` after `pnpm build` (38 KB and 12 KB on
+  2026-12-31) before adding to it. `@ui-sdk/solid`, which Solid UI's own parts
+  stand on, is 20 KB for a button and 64 KB for a drawer: copy without it, or
+  load it lazily where it does what nothing here does
 - **The frontend is Solid 2**: a signal reads as its old value until the flush,
   and `onCleanup` must not write one. The rules that differ from Solid 1 are in
   the `ui-design` skill
