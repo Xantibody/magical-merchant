@@ -18,11 +18,11 @@ import type { JSX } from "@solidjs/web";
 import { Portal } from "@solidjs/web";
 import { useNavigate, useSearchParams } from "@solidjs/router";
 import type { Editor } from "@milkdown/kit/core";
+import EmptyPage from "../components/EmptyPage";
 import FootMark, { FootSplit } from "../components/FootMark";
 import FootSheet from "../components/FootSheet";
 import LinkPeek from "../components/LinkPeek";
 import MarkdownPreview from "../components/MarkdownPreview";
-import NoteList, { EmptyNotes } from "../components/NoteList";
 import NoteSheet from "../components/NoteSheet";
 import PickRows from "../components/PickRows";
 import RecordDays from "../components/RecordDays";
@@ -50,8 +50,8 @@ import { sameEntries } from "../lib/same-entries";
 import { examplesShown, extractExamples, setExamplesShown } from "../lib/template-examples";
 import { useShell } from "../lib/shell";
 import type { NoteState } from "../lib/shell";
-import { groupNotesByMonth, neighborOf, stepNote, toNoteItems } from "../lib/items";
-import type { ItemGroup, NoteItem } from "../lib/items";
+import { neighborOf, stepNote, toNoteItems } from "../lib/items";
+import type { NoteItem } from "../lib/items";
 import { readNoteContent, viewToFrontmatter } from "../lib/note-view";
 import type { NoteView } from "../lib/note-view";
 import { splitTitle } from "../lib/note-title";
@@ -75,10 +75,12 @@ import type { NoteLinkTarget } from "../lib/note-link-plugin";
 import type { NoteKind, SearchHit } from "../lib/commands";
 import { noteRoute } from "../lib/note-route";
 import { ROUTES } from "../lib/routes";
+import { inSideColumn } from "../lib/side-list";
+import type { SideList } from "../lib/side-list";
 import "../styles/workspace.css";
 
-// Milkdown + ProseMirror is not needed until the detail opens. A screen that only shows the list
-// stays clear of that weight (on a narrow device list and detail swap, so it waits for an open)
+// Milkdown + ProseMirror is not needed until a note is written in. A note that is only read stays
+// clear of that weight
 const MilkdownEditor = lazy(() => import("../components/MilkdownEditor"));
 const MarkdownToolbar = lazy(() => import("../components/MarkdownToolbar"));
 const TableMark = lazy(() => import("../components/TableMark"));
@@ -137,7 +139,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const [searchParams, setSearchParams] = useSearchParams();
   const today = new Date();
 
-  const [detailOpen, setDetailOpen] = createSignal(false);
   const [saveStatus, setSaveStatus] = createSignal<SaveStatus>("idle");
   /** The time of the last save that succeeded. The number in "saved at 21:40". */
   const [savedAt, setSavedAt] = createSignal("");
@@ -174,7 +175,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const [markdownEditor, setMarkdownEditor] = createSignal<Editor | undefined>();
   let reportTyped: (() => void) | undefined;
 
-  /** The list as another screen left it, unless the note asked for is too new to be on it. */
+  /** The notes as another screen left them, unless the one asked for is too new to be among them. */
   const keptNotes = (): NoteItem[] | undefined => {
     const file = untrack(() => searchParams.file);
     const kept = shell.kept.notes;
@@ -193,7 +194,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   // menu once. There are only a few of them, so fetching them with the list costs nothing visible
 
   let detailBodyRef: HTMLDivElement | undefined;
-  let workspaceRef: HTMLDivElement | undefined;
   let detailPaneRef: HTMLDivElement | undefined;
   let peekRef: HTMLDivElement | undefined;
   /** The reading page drawn under the writing one while a finger slides writing away (61). */
@@ -216,12 +216,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
 
   const wide = createWide();
 
-  /**
-   * Whether the body is actually on screen. On a phone's list it is not, and starting Milkdown
-   * there would make someone who is only looking at the list load the whole of ProseMirror.
-   */
-  const bodyVisible = createMemo<boolean>(() => wide() || detailOpen());
-
   // The list brings both stores in at once. Narrowing by surface happens here: rather than one IPC
   // call per surface, it is better to hold all of them so `?file=` knows where to send you
   const allItems = createMemo<NoteItem[]>(() => {
@@ -239,13 +233,15 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const kindOf = (filename: string): NoteKind | undefined =>
     notes()?.find((item) => item.filename === filename)?.kind;
 
-  // A row says no date of its own, so the headings name the month
-  const groups = createMemo<ItemGroup[]>(() => groupNotesByMonth(visibleItems(), today));
-
+  /** What this surface opens on: the note asked for, or else the one it was left on. */
+  const first = untrack(() =>
+    typeof searchParams.file === "string" ? searchParams.file : shell.kept.read[kind()],
+  );
   /** The note being looked at, and whether the body on screen is its (`lib/note-selection.ts`). */
   const { setSelectedId, selected, selectedKey, loaded } = createNoteSelection(
     visibleItems,
     loadedId,
+    first,
   );
 
   /** The open Codex's versions and compare mode (`lib/codex-history.ts`). */
@@ -416,8 +412,9 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   // ---- read the selected note's body and view mode ----
   // What is followed is only "which note is being looked at". Following the item itself would
   // reread the body on every refetch of the list, swapping the body under an open editor
-  createEffect(selectedKey, () => {
+  createEffect(selectedKey, (key) => {
     const item = untrack(selected);
+    shell.kept.read[kind()] = key;
     // Moving to another note folds the edit session. If the place to return to stayed the
     // previous note's body, the next save would crush another note's backup
     session.drop();
@@ -438,19 +435,10 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   });
 
   /**
-   * What a row of the note's sheet does is seen on its page. The sheet also comes up over a
-   * phone's list, by a stroke on the note's row, and then the page has to come up with it.
-   */
-  const showPage = (): void => {
-    setDetailOpen(true);
-  };
-
-  /**
    * Remembers the view mode. `view` is a single key, so read-only and the map are never both
    * up: whichever was pressed later stays.
    */
   const setView = async (item: NoteItem, next: NoteView): Promise<void> => {
-    showPage();
     const previous = noteView();
     // Switch without waiting for the write. The write can fail on a note with broken frontmatter,
     // and in that case only the display is put back
@@ -470,7 +458,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   /** Viewer → writing. Replaces the entry, so back leaves the note rather than the mode. */
   const startWriting = (): void => {
     if (selected() && !comparing()) {
-      showPage();
       shell.closeSheet();
       setSearchParams({ edit: "1" }, { replace: true });
     }
@@ -482,7 +469,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     setSearchParams({ edit: undefined }, { replace: true });
   };
 
-  /** A record chosen from the list opens in the viewer, whichever note was being written. */
+  /** A note chosen in the column opens in the viewer, whichever note was being written. */
   const openInViewer = (): void => {
     if (writing()) {
       stopWriting();
@@ -529,15 +516,25 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   );
 
   /**
-   * The one entry that replaces the selection. A tap in the list, a widget's `?file=`, creating a
+   * Looks at another note. The URL lets go of the one it named: that one asked for again (by a
+   * search, by a widget) would otherwise be no change of it, and open nothing.
+   */
+  const lookAt = (id: string | null): void => {
+    setSelectedId(id);
+    if (searchParams.file !== undefined && searchParams.file !== id) {
+      setSearchParams({ file: undefined }, { replace: true });
+    }
+  };
+
+  /**
+   * The one entry that replaces the selection. A tap in the column, a widget's `?file=`, creating a
    * new note, a template and a backlink all come through here. Writing "what to do if an edit is
    * under way" at each entry would let the one entry it was forgotten at carry the previous note's
    * body into the next note. However many entries appear, it stays written in one place.
    */
   async function switchTo(id: string): Promise<void> {
     await session.settleEdit();
-    setSelectedId(id);
-    setDetailOpen(true);
+    lookAt(id);
   }
 
   const select = (item: NoteItem): void => {
@@ -750,7 +747,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       shell.showToast(t().notes.revertFailed);
       return;
     }
-    showPage();
     // Drop the pending save. The body now on screen is about to become the backup, so there is no
     // point going to disk to write the same thing again
     session.cancelPending();
@@ -832,7 +828,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
    */
   const compareVersion = async (id: string): Promise<void> => {
     shell.closeSheet();
-    showPage();
     await session.settleWrites();
     compareWith(id);
   };
@@ -846,14 +841,10 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     shell.openSheet("note");
   };
 
-  /**
-   * A stroke to the left on a row (25): the note is taken up as a press on it would, but a phone
-   * stays on its list, with the sheet over it.
-   */
+  /** A stroke to the left on a row (25): the note is taken up as a press on it would, and asked. */
   const askRow = async (item: NoteItem): Promise<void> => {
     openInViewer();
-    await session.settleEdit();
-    setSelectedId(item.id);
+    await switchTo(item.id);
     openNoteSheet();
   };
 
@@ -953,7 +944,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       if (editor && dropped !== undefined) {
         // A drop asked for a line of its own there (7). The editor's module is already loaded (it
         // is on screen), so this import costs nothing; static, it would pull ProseMirror into the
-        // list's chunk
+        // chunk a note is only read with
         placeCaretAfter(editor, dropped);
         void (async () => {
           const { openLineAtCaret } = await import("../lib/open-line");
@@ -1046,7 +1037,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         void toggleMap(item);
       },
       toggleExamples: () => {
-        showPage();
         setExamplesShown(!examplesShown());
       },
       toggleSheet: toggleNoteSheet,
@@ -1082,11 +1072,9 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     });
     const onKeyDown = (e: KeyboardEvent): void => {
       const item = selected();
-      if (!item) {
-        return;
-      }
-      // The search over the note has keys of its own
-      if (e.defaultPrevented || shell.sheet() === "search") {
+      // The column over the note has keys of its own
+      const listed = shell.sheet() === "list" || shell.sheet() === "search";
+      if (!item || e.defaultPrevented || listed || inSideColumn(e.target)) {
         return;
       }
       if (isWriteKey(e, writing())) {
@@ -1095,7 +1083,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         return;
       }
       const typing = isTypingTarget(e.target);
-      // The list reads newest first from the top (NoteList): ⌘↓ is the next one, drawn below
+      // The column reads newest first from the top: ⌘↓ is the next one, drawn below
       const step = matchesShortcut(e, "notePrev") ? -1 : Number(matchesShortcut(e, "noteNext"));
       if (step !== 0) {
         if (typing) {
@@ -1120,51 +1108,40 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     return () => globalThis.removeEventListener("keydown", onKeyDown);
   });
 
-  /**
-   * A phone's note is one level in from its list, so one level out (the word at the foot, the
-   * stroke to the right) goes back there. What is compared or written is a level further in and
-   * peels first; on a wide window, which has no list to go back to, those two are all there is.
-   */
-  const backToList = (): void => {
+  /** One step out: what is compared, or the writing. A note that is only read is not a step in. */
+  const back = (): void => {
     if (comparing()) {
       stopComparing();
-      return;
-    }
-    // Writing is a level over reading: one back gives the page back to be read
-    if (writing()) {
+    } else {
       stopWriting();
-      return;
     }
-    void session.settleEdit();
-    setDetailOpen(false);
   };
-  const overList = createMemo(() => detailOpen() && !wide());
   createEffect(
-    () => overList() || comparing() || writing(),
+    () => comparing() || writing(),
     (within) => {
       if (!within) {
         return;
       }
-      shell.setLevel(backToList);
+      shell.setLevel(back);
       return () => shell.setLevel(null);
     },
   );
 
   /**
-   * What a stroke to the right slides on a phone (60, 61): the note, with its list showing
-   * through under it, or the writing page with the same note to be read under it. Let go
-   * short of a third and both spring back; nothing has moved.
+   * What a stroke to the right slides on a phone (61): the writing page, with the same note to be
+   * read under it. Let go short of a third and it springs back; nothing has moved.
    */
-  createEffect(overList, (over) => {
-    if (!over) {
-      return;
-    }
-    shell.setBackStage(() => {
-      const page = detailPaneRef;
-      if (!page || comparing()) {
-        return null;
+  createEffect(
+    () => writing() && !wide(),
+    (slides) => {
+      if (!slides) {
+        return;
       }
-      if (writing()) {
+      shell.setBackStage(() => {
+        const page = detailPaneRef;
+        if (!page) {
+          return null;
+        }
         setPeekReading(true);
         // The page to slide away from has to stand before it is handed over
         flush();
@@ -1178,38 +1155,39 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
             }
           },
         };
-      }
-      workspaceRef?.classList.add("workspace--peek");
-      return {
-        page,
-        under: workspaceRef?.querySelector<HTMLElement>(".list-pane") ?? undefined,
-        done: (commit) => {
-          workspaceRef?.classList.remove("workspace--peek");
-          if (commit) {
-            backToList();
-          }
-        },
-      };
-    });
-    return () => shell.setBackStage(null);
+      });
+      return () => shell.setBackStage(null);
+    },
+  );
+
+  /** What the column at the left lists here (`lib/side-list.ts`). */
+  const sideList = (): SideList => ({
+    rows: visibleItems().map((item) => ({
+      id: item.id,
+      label: item.title,
+      here: item.id === selected()?.id,
+      open: () => select(item),
+      ask: () => {
+        void askRow(item);
+      },
+      append: () => {
+        void appendTo(item);
+      },
+    })),
+  });
+  onSettled(() => {
+    shell.setList(sideList);
+    return () => shell.setList(null);
   });
 
-  /** Up or Down in the list already moved the focus to `id`; the viewer follows it there. */
-  const stepTo = (id: string): void => {
-    openInViewer();
-    void switchTo(id);
-  };
-
   /**
-   * Moves a Note into Codex's store. Neither the ID nor the body changes, only the surface.
-   * There is no way back, so it is not an Undo; the held press takes that role (96).
-   * The note it leaves gives its place to the next one (91): it stays on this list, so the
-   * work carries on with the neighbour rather than an empty body.
+   * Moves a Note into Codex's store. Neither the ID nor the body changes, only the surface, and
+   * the page goes there with it. There is no way back, so it is not an Undo; the held press takes
+   * that role (96).
    */
   const promoteToCodex = async (item: NoteItem): Promise<void> => {
     shell.closeSheet();
     await session.settleWrites();
-    const neighbor = neighborOf(visibleItems(), item.id);
     try {
       await typedInvoke("promote_note_to_codex", { filename: item.filename });
     } catch {
@@ -1217,28 +1195,32 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       shell.showToast(t().codex.promoteFailed);
       return;
     }
-    if (selected()?.id === item.id) {
-      setSelectedId(neighbor);
-    }
-    await refetchNotes();
+    const wasOpen = selected()?.id === item.id;
     // Scrawl's origin chips are derived from the list too. The link survives the change of
     // surface, so make that side reread as well
     shell.refreshData();
     shell.showToast(t().codex.promoted);
+    if (wasOpen) {
+      // Read there from what is kept, it must not still be a Note: it would be sent back here
+      shell.kept.notes = shell.kept.notes?.map((one) =>
+        one.id === item.id ? { ...one, kind: "codex" } : one,
+      );
+      navigate(noteRoute("codex", item.filename), { replace: true });
+    }
   };
 
   // ---- delete + Undo (a tombstone for 5 s, the real delete after that) ----
   const remove = async (item: NoteItem): Promise<void> => {
-    // Fold the edit before choosing the neighbor. Same reasoning as switchTo, but a delete does
-    // not open the detail pane (on a narrow device the neighbor stays open), so it skips switchTo
+    // Fold the edit before choosing the neighbor. Same reasoning as switchTo
     await session.settleEdit();
     // Decide the neighbor before hiding. selected falls back to the first for an id gone from the
-    // list, so doing nothing would throw you to the top row on every delete. A neighbor keeps the
-    // eye still. detailOpen is left alone: as before, a narrow device keeps the neighbor open
+    // list, so doing nothing would throw you to the newest on every delete. A neighbor is where
+    // you already were
     const neighbor = neighborOf(visibleItems(), item.id);
     shell.closeSheet();
+    openInViewer();
     setHidden((ids) => [...ids, item.id]);
-    setSelectedId(neighbor);
+    lookAt(neighbor);
 
     const commit = setTimeout(() => {
       void (async () => {
@@ -1266,9 +1248,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     shell.showToast(t().notes.deleted, () => {
       clearTimeout(commit);
       setHidden((ids) => ids.filter((id) => id !== item.id));
-      // An undo is the move back to "before the delete". Left on the neighbor, it would show a
-      // different note even though it came back
-      setSelectedId(item.id);
+      // An undo is the move back to "before the delete": the note is on the page again
+      lookAt(item.id);
     });
   };
 
@@ -1300,10 +1281,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       rows={noteRows({
         note: note(),
         backlinks: backlinks()?.length ? () => shell.openSheet("backlinks") : undefined,
-        paper: () => {
-          showPage();
-          shell.setPaper(true);
-        },
+        paper: () => shell.setPaper(true),
         promote: () => {
           void promoteToCodex(item());
         },
@@ -1370,36 +1348,13 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   /** The note's own name for its sheet: "this Note" or "this Codex". */
   const sheetLabel = (): string => (kind() === "codex" ? t().codex.panel : t().notes.panel);
 
-  const list = (): JSX.Element => (
-    <NoteList
-      kind={kind()}
-      groups={groups()}
-      items={visibleItems()}
-      selectedId={selected()?.id}
-      called={wide()}
-      asked={shell.sheet() === "note"}
-      onSelect={select}
-      onStep={stepTo}
-      onAsk={(row) => {
-        void askRow(row);
-      }}
-      onAppendRow={(row) => {
-        void appendTo(row);
-      }}
-    />
-  );
-
   return (
-    <div class={["workspace", { "workspace--detail": detailOpen() }]} ref={workspaceRef}>
-      {/* A phone's list is a page of its own. A wide window shows the note alone, and its list
-          only once it is called, over the places (AppLayout hands over where) */}
-      <Show
-        when={!wide()}
-        fallback={
-          <Show when={shell.listSlot()}>{(slot) => <Portal mount={slot()}>{list()}</Portal>}</Show>
-        }
-      >
-        {list()}
+    <div class="workspace">
+      <Show when={notes() && visibleItems().length === 0}>
+        <EmptyPage
+          words={kind() === "codex" ? t().codex.empty : t().notes.empty}
+          hint={kind() === "codex" ? t().codex.emptyHint : t().notes.emptyHint}
+        />
       </Show>
 
       {/* The page to be read, under the one being written while a finger slides it away (61) */}
@@ -1421,15 +1376,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
         ]}
         ref={detailPaneRef}
       >
-        {/* With no note there is no page either, and a wide window has no list to say so */}
-        <Show
-          when={selected()}
-          fallback={
-            <Show when={wide() && notes()}>
-              <EmptyNotes kind={kind()} />
-            </Show>
-          }
-        >
+        <Show when={selected()}>
           {(item) => {
             /** The title, and a wide window's meta line: one block drawn in one of two places. */
             const head = (): JSX.Element => (
@@ -1468,8 +1415,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
             );
             return (
               <>
-                {/* The body stays under the phone's sheet as it does beside the wide window's
-                  panel: the sheet rises over it and stops part way (29) */}
                 {/* A phone reading a note scrolls the head away with the body (4): the large
                     title opens the page and then gives the screen to the text. Writing, or on a
                     wide window, it stands over the body */}
@@ -1523,7 +1468,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                         the body is replaced. Inserting destroys the cursor and the IME.
                         It is not stood up until the body arrives: characters typed into an
                         editor stood up with the previous note's body go to the next note */}
-                        <Show when={bodyVisible() && loaded() && bodyEpoch()} keyed>
+                        <Show when={loaded() && bodyEpoch()} keyed>
                           {(epoch) => (
                             <Loading>
                               <MilkdownEditor
@@ -1576,7 +1521,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                 {/* What the open note can be asked, after the word that says where you are
                     (FootLine). A wide window says them once the pointer comes to that row. A
                     version compared is a state, so it stays in sight there with its way out */}
-                <Show when={bodyVisible() && !writing() && shell.placesSlot()}>
+                <Show when={!writing() && shell.placesSlot()}>
                   {(slot) => (
                     <Portal mount={slot()}>
                       <Show
@@ -1693,7 +1638,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       {/* Under a finger the notation is a bar over the keyboard. With a keyboard of keys it is
           typed (`/` lists what no hand remembers), so the foot has only the way out of the writing,
           and the table the caret is in. Both are lazy: drawn unconditionally they would load the
-          whole editor just from looking at the list */}
+          whole editor just from reading a note */}
       <Show when={hasPointer() && writing() && shell.placesSlot()}>
         {(slot) => (
           <Portal mount={slot()}>

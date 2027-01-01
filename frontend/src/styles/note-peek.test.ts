@@ -13,7 +13,7 @@ const NOTE_WITH_PEEK = `
   <div class="app">
     <div class="app-column">
       <main class="app-main">
-        <div class="workspace workspace--detail">
+        <div class="workspace">
           <div class="detail-pane">
             <div class="detail-panes">
               <div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div>

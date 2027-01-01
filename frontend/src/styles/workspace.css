@@ -6,80 +6,26 @@
   position: relative;
 }
 
-/* The titles around a note are not text to take away. The viewer's select-all is the
-   page's own (⌘A, Android's "Select all"), and with these left out it highlights and
-   copies only the note: its title and its body.
-   AIDEV-NOTE: the viewer's ⌘A is not answered with a script-made range from the title to
-   the body. In Chromium such a range is cut short at the first of these it crosses, so only
-   the title came out; the page's own select-all skips them instead */
-.list-pane {
-  user-select: none;
-}
+/* ---------------- nothing yet ---------------- */
 
-/* ---------------- list pane ---------------- */
-
-/* The titles under the months they were made in, and nothing else. A phone's page of its own; on a
-   wide window it is called over the note (foot-sheet.css) and goes once one is chosen */
-.list-pane {
-  background: var(--app-surface);
-  flex-shrink: 0;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  min-height: 0;
-}
-
-/* The same column as Scrawl's days, so nothing moves from one list to the next. What is in it looks
-   as it does there (records.css) */
-.list-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 28px var(--gutter) 24px;
-}
-
-.list-group + .list-group {
-  margin-top: 22px;
-}
-
-/* A list is gone down by its titles, one line each. The whole of one is on its page */
-.list-scroll .record-words {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-/* While stepping with the arrow keys the rows stand flush, so the ring (base.css) is drawn inside
-   the row, a step outside its words */
-.list-scroll .record {
-  width: calc(100% + 12px);
-  margin-inline: -6px;
-  padding-inline: 6px;
-}
-
-.list-scroll .record:focus-visible {
-  outline-offset: -2px;
-}
-
-.notes-empty {
+/* In the page's own column, where the first words of one would be */
+.page-empty {
+  --col-left: max(0px, (100% - 2 * var(--gutter) - var(--page-w)) / 2);
+  position: absolute;
+  inset: 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-top: 8px;
+  padding: 90px calc(var(--gutter) + var(--col-left)) 0;
 }
 
-/* Said on the page itself, with no list to stand in */
-.detail-pane > .notes-empty {
-  padding: 36px var(--gutter) 0;
-}
-
-.notes-empty-title {
+.page-empty-title {
   margin: 0;
   font-size: 15px;
   color: var(--app-text-muted);
 }
 
-.notes-empty-body {
+.page-empty-body {
   margin: 0;
   font-size: 13px;
   color: var(--app-text-muted);
@@ -261,49 +207,9 @@
   margin-inline: auto;
 }
 
-/* ---------------- mobile: one pane at a time ---------------- */
+/* ---------------- a phone's page ---------------- */
 
 @media (max-width: 767px) {
-  .workspace {
-    flex-direction: column;
-  }
-
-  .list-pane {
-    width: 100%;
-    flex: 1;
-  }
-
-  /* The list alone: the detail folds */
-  .detail-pane {
-    flex: 0 0 auto;
-  }
-
-  .detail-head,
-  .detail-panes {
-    display: none;
-  }
-
-  .workspace--detail .list-pane {
-    display: none;
-  }
-
-  /* The list and the body are single pages that swap in the same place. The body rises
-     at the same 180ms as the history page: without motion in the swap, you cannot tell
-     whether the row you pressed opened or you jumped somewhere else. Folding does not
-     animate (the list comes straight back) */
-  .workspace--detail .detail-pane {
-    flex: 1;
-    animation: mm-rise 180ms var(--app-ease);
-  }
-
-  .workspace--detail .detail-head {
-    display: block;
-  }
-
-  .workspace--detail .detail-panes {
-    display: flex;
-  }
-
   /* The title's field is 44px high for the finger where the heading is 38, so 3px less stands
      over it and under it: the letters do not move when the pencil is pressed */
   .detail-head {
@@ -375,7 +281,7 @@
 }
 
 @media (max-width: 767px) {
-  .workspace--detail .detail-body {
+  .detail-body {
     padding-bottom: 24px;
   }
 

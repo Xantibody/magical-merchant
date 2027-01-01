@@ -14,7 +14,7 @@
 import { commitsSlide, decideGesture, DOUBLE_TAP_MS, DOUBLE_TAP_PX, slideFollow } from "./gesture";
 import type { GestureContext, GestureIntent } from "./gesture";
 
-/** A screen that can be slid away to show the one below it (Workspace's note over its list). */
+/** A screen that can be slid away to show the one below it (Workspace's writing over reading). */
 export interface BackStage {
   /** The screen the finger moves. */
   page: HTMLElement;
@@ -26,16 +26,18 @@ export interface BackStage {
 
 export interface GestureHooks {
   /** What the shell knows about the screen right now. */
-  screen: () => { canGoBack: boolean; sheet: boolean };
+  screen: () => { canGoBack: boolean; canList: boolean; sheet: boolean };
   /** The screen with a level below it hands over what slides. Null: nothing to slide. */
   back: () => BackStage | null;
+  /** The column at the left is called, by either kind of stroke. */
+  list: () => void;
   /** The bar was pushed up: the note's sheet rises. */
   sheet: () => void;
   /** Two fingers tapped twice: the page alone, or the chrome back (85). */
   paper: () => void;
   /**
    * A wide window's two-finger trackpad strokes, read by the same rule: what one level out would
-   * do right now (null: nothing), and the page that leans with the fingers.
+   * do right now (null: there is none), and the page that leans with the fingers.
    */
   wide: {
     active: () => boolean;
@@ -172,6 +174,7 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
     return {
       startX: x,
       canGoBack: screen.canGoBack,
+      canList: screen.canList,
       onRow: target.closest("[data-swipe]") !== null,
       sideScroll: sideScroller(target, root),
       inText: target.closest(TEXT) !== null,
@@ -227,6 +230,9 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
     }
     if (s.intent === "row") {
       ask(s.row);
+    }
+    if (s.intent === "list") {
+      hooks.list();
     }
     if (s.intent === "sheet") {
       hooks.sheet();
@@ -412,6 +418,7 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
           // The edge is a finger's; two fingers can start anywhere
           startX: Number.POSITIVE_INFINITY,
           canGoBack: out !== null,
+          canList: hooks.screen().canList,
           onRow: s.row !== undefined,
           sideScroll: sideScroller(s.target, root),
           inText: s.target.closest(TEXT) !== null,
@@ -424,7 +431,7 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
         s.page = hooks.wide.page();
       }
     }
-    if (s.intent !== "back" && s.intent !== "row") {
+    if (s.intent !== "back" && s.intent !== "row" && s.intent !== "list") {
       return;
     }
     // Ours: neither the page's own scroll nor the browser's history swipe takes it
@@ -440,6 +447,8 @@ export function attachGestures(root: HTMLElement, hooks: GestureHooks): () => vo
       s.done = true;
       if (s.intent === "row") {
         ask(s.row);
+      } else if (s.intent === "list") {
+        hooks.list();
       } else {
         hooks.wide.out()?.();
       }

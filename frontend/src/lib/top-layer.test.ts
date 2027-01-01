@@ -18,7 +18,7 @@ describe("topLayer", () => {
     expect(topLayer({ ...bare, paper: true, level: true })).toBe("paper");
   });
 
-  // The same as a stroke to the right: a note goes back to its list, not off the surface
+  // The same as a stroke to the right: the writing gives way to the note read, not to another
   it("is the screen's own level once nothing is over it", () => {
     expect(topLayer({ ...bare, level: true })).toBe("level");
   });

@@ -1,5 +1,4 @@
-/* A record and what it stands under, wherever records are listed: the days of Scrawl, the months
-   of Notes, what a search found */
+/* A record and what it stands under: the days of Scrawl, what points at an open note */
 
 /* As quiet as what is under it, so a line after it is what parts one from the next. On the name's
    own row: it adds no height */
@@ -61,29 +60,6 @@ button.record {
 .record-words {
   flex: 1;
   min-width: 0;
-}
-
-/* The one that is open. Bold is "this one", on a sheet as in a list */
-.record[aria-current="page"] {
-  font-weight: 700;
-}
-
-/* The word it was found by. Bold is what is chosen, so a line under it says it */
-.record mark {
-  padding: 0;
-  background: none;
-  color: inherit;
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 5px;
-}
-
-/* The words around a match that the row's own do not hold */
-.record-below {
-  display: block;
-  color: var(--app-text-muted);
-  font-size: 14px;
-  line-height: 24px;
 }
 
 /* What is said of a row, always at one place: which kind it is in a list of several, "on" beside a

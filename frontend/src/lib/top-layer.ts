@@ -4,13 +4,13 @@
  */
 
 export interface OpenLayers {
-  /** A sheet risen from the foot (`FootSheet.tsx`): the topmost of all. */
+  /** What was called up, a sheet or the column at the left: the topmost of all. */
   sheet: boolean;
   /** The one line called up at the foot. */
   jot: boolean;
   /** The page alone, its chrome put away. */
   paper: boolean;
-  /** The screen has a level under it (a note over its list, writing over reading). */
+  /** The screen is in the middle of something: writing over reading, a version compared. */
   level: boolean;
 }
 

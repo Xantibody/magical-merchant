@@ -1,6 +1,6 @@
 /**
  * What can be made, in its one order. Every control that makes something lists these: the word at
- * the foot held, a list's own word, the sheet of places. The line is the lowest, nearest the
+ * the foot held, the ＋ of the column at the left, its key. The line is the lowest, nearest the
  * thumb, because it is what the app is opened for.
  */
 

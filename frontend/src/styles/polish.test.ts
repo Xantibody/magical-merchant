@@ -103,7 +103,8 @@ describe("helper text", () => {
 
 // Some words began at the left and some at the right, and that read as two apps. What is left
 // here is a mark in the middle of its own hit area, a column that ends at its foot, the one
-// column at the right that what is said of a row stands in, and the one mark kept apart (Settings)
+// column at the right that what is said of a row stands in, and the one mark kept apart (the
+// settings: on the sheet of the keys, and under the column at the left)
 describe("where words start", () => {
   it("is the left edge", () => {
     expect(caught(startsElsewhere)).toStrictEqual([
@@ -111,9 +112,9 @@ describe("where words start", () => {
       "./foot.css .foot-apart",
       "./markdown-preview.css .markdown-preview .diff-sign",
       "./markdown-toolbar.css .markdown-toolbar-tool",
-
       "./records.css .row-side",
       "./scrawl.css .scrubber-thumb",
+      "./side-column.css .side-foot",
       "./under.css .under-grown > .sheet-own-remove",
     ]);
   });

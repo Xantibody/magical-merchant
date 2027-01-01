@@ -57,17 +57,15 @@ const icon = (px: number): string =>
 const mark = (more = ""): string => `<button class="foot-mark ${more}">${icon(22)}</button>`;
 const SPLIT = `<span class="foot-split"></span>`;
 
-/** The app's frame around one screen, as AppLayout draws it on a phone. With no word, a ‹. */
-function shell(screen: string, word: string | null, slot = ""): string {
+/** The app's frame around one screen, as AppLayout draws it on a phone. */
+function shell(screen: string, word: string, slot = ""): string {
   return `
     <div class="app">
       <div class="app-column">
         <main class="app-main">
           ${screen}
           <div class="foot-line foot-row">
-            <button class="foot-place ${word ? "foot-word foot-word--first" : "foot-mark"}">
-              ${word ?? icon(22)}
-            </button>
+            <button class="foot-place foot-word foot-word--first">${word}</button>
             <div class="foot-slot">${slot}</div>
           </div>
         </main>
@@ -125,35 +123,31 @@ const TAGS_CHANGED = noteSheet(`
     <button class="sheet-word">#perf</button>
   </div>`);
 
-const NOTE_LIST = shell(
-  `
-  <div class="workspace">
-    <div class="list-pane">
-      <div class="list-scroll">
+/** The records an open note was linked from, on a sheet of their own. */
+const RECORDS = `
+  <div class="foot-sheet-layer">
+    <div class="foot-sheet">
+      <div class="foot-sheet-body">
         <header class="record-heading"><h2 class="record-heading-label">9月</h2></header>
         <button class="record"><span class="record-words">短いメモ</span></button>
       </div>
     </div>
-  </div>`,
-  "Note",
-  SPLIT + mark(),
-);
+  </div>`;
 
 /** A note being read: what can be done with it after the way back. */
 const NOTE = shell(
   `
-  <div class="workspace workspace--detail">
+  <div class="workspace">
     <div class="detail-pane"></div>
   </div>`,
-  null,
+  `${icon(18)}Note`,
   SPLIT + mark() + mark(),
 );
 
-/** The search before anything is asked: the narrowest words stand side by side. */
+/** The column at the left before anything is asked: the narrowest words stand side by side. */
 const SEARCH = `
-  <div class="foot-sheet-layer">
-    <div class="foot-sheet foot-sheet--full" role="dialog">
-      <div class="foot-sheet-body">
+  <nav class="side-column" style="width: 318px">
+      <div class="side-choices">
         <div class="sheet-words">
           <button class="sheet-word" aria-pressed="true">すべて</button>
           <button class="sheet-word">Scrawl</button>
@@ -175,12 +169,8 @@ const SEARCH = `
           <button class="sheet-word">#design</button>
         </div>
       </div>
-      <div class="foot-row">
-        ${mark("foot-mark--out")}${SPLIT}
-        <label class="search-field">${icon(22)}<input type="search" class="search-input" /></label>
-      </div>
-    </div>
-  </div>`;
+      <div class="p-2"><div class="side-foot">${mark()}${mark()}</div></div>
+  </nav>`;
 
 /** What a setting is one of, brought out under its row. */
 const SETTING_OPEN = shell(
@@ -211,13 +201,12 @@ describe("the small controls on a phone", () => {
 
   it.each([
     ["the word that sends, where the place was", SCRAWL, ".capture-send"],
-    ["the word at the foot, and what makes one", NOTE_LIST, ".foot-word, .foot-mark"],
-    ["the rows of the note list", NOTE_LIST, ".record"],
-    ["the way back and what can be done with a note", NOTE, ".foot-mark"],
+    ["the rows of a list on a sheet", RECORDS, ".record"],
+    ["the way back and what can be done with a note", NOTE, ".foot-word, .foot-mark"],
     ["a tag, and what adds one", NOTE_SHEET, ".sheet-word"],
     ["a tag's × and the tags in use", TAGS_CHANGED, ".sheet-own-remove, .tag-editor-offered *"],
     ["the rows of an open note's sheet, and its marks", NOTE_SHEET, ".pick-row, .foot-mark"],
-    ["what a search is narrowed by, and its field", SEARCH, ".sheet-word, .foot-mark, input"],
+    ["what a search is narrowed by, and what makes one", SEARCH, ".sheet-word, .foot-mark"],
     ["what a setting is one of, and the rows around it", SETTING_OPEN, ".sheet-word, .pick-row"],
   ])("takes a tap anywhere within 44px of %s", async (_place, html, selector) => {
     document.body.innerHTML = html;

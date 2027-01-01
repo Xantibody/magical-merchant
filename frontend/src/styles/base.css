@@ -102,11 +102,11 @@
 }
 
 /* The measures more than one sheet has to agree on: the edge every word starts from, on the page
-   and on what rises over it, and a wide window's columns for a list and for a page. A page is as
+   and on what rises over it, and a wide window's columns for a sheet and for a page. A page is as
    wide on every screen, or its words would start a step to the side of where they just did */
 :root {
   --gutter: 20px;
-  --list-w: 300px;
+  --sheet-w: 300px;
   --page-w: 640px;
 }
 

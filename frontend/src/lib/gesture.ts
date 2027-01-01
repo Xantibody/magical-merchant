@@ -6,9 +6,9 @@
  * first; here the landing spot and the first few pixels of travel settle it once, and the
  * stroke keeps that meaning until the finger lifts.
  *
- * The rule, in words: a stroke to the right goes one level out. From a note that is its list,
- * from writing it is reading, and at the top of a surface there is nothing further out, so the
- * stroke is left alone (the word at the foot lists the places). A stroke to the left asks what can
+ * The rule, in words: a stroke to the right goes one step out. From writing that is reading, and
+ * where there is no such step it brings the column at the left, which is where every way out of a
+ * page starts (the word at the foot calls the same one). A stroke to the left asks what can
  * be done with the row under the finger. Something that scrolls sideways keeps the strokes it can
  * still answer, and where text is being written the middle belongs to the caret, so only the left
  * edge goes out. Up on the bar raises the sheet. A list at its foot only scrolls:
@@ -28,8 +28,10 @@
 
 /** What a stroke turned out to mean. */
 export type GestureIntent =
-  /** The screen slides right and the one below it shows through (60, 61). */
+  /** The screen slides right and the one below it shows through (61). */
   | "back"
+  /** The column at the left comes. */
+  | "list"
   /** The row's own sheet comes up: what can be done with it (25). */
   | "row"
   /** The bar is pushed up and the note's sheet rises from it (29). */
@@ -45,6 +47,8 @@ export interface GestureContext {
   startX: number;
   /** Whether the screen has a level below it to go back to. */
   canGoBack: boolean;
+  /** Whether the column at the left can come: not while it, or a sheet, is up. */
+  canList: boolean;
   /** Whether the finger landed on a row that has a sheet of its own. */
   onRow: boolean;
   /**
@@ -113,13 +117,15 @@ export function decideGesture(
     if (!edge && context.inText) {
       return "none";
     }
-    // Out is one level back; at the top of a surface nothing lies further out
-    if (!context.canGoBack) {
+    if (!context.canGoBack && !context.canList) {
       return "none";
     }
-    // From the middle the page waits for a longer run, so a short sideways flick on the way
-    // to a tap or a scroll stays what it was
-    return !edge && ax < MIDDLE_TRAVEL_PX ? "pending" : "back";
+    // From the middle it waits for a longer run, so a short sideways flick on the way to a tap
+    // or a scroll stays what it was
+    if (!edge && ax < MIDDLE_TRAVEL_PX) {
+      return "pending";
+    }
+    return context.canGoBack ? "back" : "list";
   }
   if (context.sideScroll?.on) {
     return "scroll";

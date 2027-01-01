@@ -1,6 +1,6 @@
 /* What is called up (FootSheet.tsx): the row at the foot, risen as far as what was asked for
-   needs. The places, what can be made, the templates, the state, what an open note can be asked
-   and the search are all this one sheet with the same rows on it */
+   needs. What can be made, the templates, the state and what an open note can be asked are all this
+   one sheet with the same rows on it */
 
 /* Over everything but the toasts, which say what became of a press here */
 .foot-sheet-layer {
@@ -41,8 +41,8 @@
   animation: mm-rise 180ms var(--app-ease);
 }
 
-/* The same line the row at the foot has under a page, at the same height. More words than a narrow
-   phone is wide go on a line over the first, so the × stays put */
+/* At the height of the row at the foot under a page. More words than a narrow phone is wide go on a
+   line over the first, so the × stays put */
 .foot-sheet > .foot-row {
   flex-wrap: wrap-reverse;
   row-gap: 0;
@@ -107,12 +107,12 @@
   padding-bottom: 0;
 }
 
-/* A wide window's sheet is as wide as the list it stands under, and wider only for its keys. The
-   page goes on beside it, so the line over it runs down that side too */
+/* A wide window's sheet is a column, and wider than it only for its keys. The page goes on beside
+   it, so the line over it runs down that side too */
 @media (min-width: 768px) {
   .foot-sheet:not(.foot-sheet--full) {
     width: max-content;
-    min-width: var(--list-w);
+    min-width: var(--sheet-w);
     max-width: 480px;
     border-right: 1px solid var(--app-rule);
   }
@@ -122,37 +122,6 @@
 .foot-sheet--tall {
   height: 100%;
   border-top: none;
-}
-
-/* A wide window's list, over the places: the whole height of the window, parted from the places
-   by a line. What is in it never makes the sheet wider */
-.foot-sheet-list {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  contain: inline-size;
-  border-bottom: 1px solid var(--app-rule);
-}
-
-.foot-sheet-list .list-pane {
-  flex: 1;
-}
-
-/* What a search found, over what it was asked: the days as Scrawl has them, in Scrawl's column */
-.sheet-found {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  /* With the first day's own, its heading stands where Scrawl's does */
-  padding: 14px var(--gutter) 28px;
-  border-bottom: 1px solid var(--app-rule);
-}
-
-.sheet-found-column {
-  max-width: var(--page-w);
-  margin-inline: auto;
 }
 
 /* ---------------- its rows ---------------- */

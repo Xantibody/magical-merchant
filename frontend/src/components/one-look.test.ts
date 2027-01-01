@@ -6,8 +6,9 @@ import { describe, expect, it } from "vitest";
  * components instead, so a second look for something that has one fails by name.
  */
 
+// What is copied into ui/ draws its button once, and is held to where it is used instead
 const sources = Object.entries(
-  import.meta.glob(["../**/*.tsx", "!../**/*.test.tsx"], {
+  import.meta.glob(["../**/*.tsx", "!../**/*.test.tsx", "!./ui/*.tsx"], {
     query: "?raw",
     import: "default",
     eager: true,
@@ -76,6 +77,11 @@ describe("one look for one thing", () => {
     expect(buttons().filter(({ wears }) => !known.has(wears))).toStrictEqual([]);
   });
 
+  // A Note, a place and what a search found are one row
+  it("draws every row of the column at the left in one place", () => {
+    expect(files(/<SidebarMenuButton\b/u)).toStrictEqual(["SideButton.tsx"]);
+  });
+
   it("raises everything called up on the one sheet", () => {
     expect(files(/role="dialog"|<dialog/u)).toStrictEqual(["FootSheet.tsx"]);
     expect(files(/role="(?:menu|tooltip|tablist)"|<select/u)).toStrictEqual([]);
@@ -88,15 +94,16 @@ describe("one look for one thing", () => {
 
   // Side by side at the foot a picture is read at a glance, and only the ones everyone knows are
   // drawn. In a row, on a page, in a list the app speaks in words. What the selected words can be
-  // made is a letter that looks like it. The rest draws a × beside the thing it takes off
-  it("draws an icon only at the foot, over the keyboard, for selected words and as a ×", () => {
+  // made is a letter that looks like it. The rest draws a × beside the thing it takes off, and the
+  // glass a search field is known by
+  it("draws an icon only at the foot, over the keyboard, for selected words, to search and as a ×", () => {
     expect(files(/<Icon\b/u)).toStrictEqual([
       "FootLine.tsx",
       "FootMark.tsx",
       "HoldButton.tsx",
       "MarkdownToolbar.tsx",
       "ScrawlActions.tsx",
-      "SearchField.tsx",
+      "SideColumn.tsx",
       "TagEditor.tsx",
       "TextMarks.tsx",
     ]);

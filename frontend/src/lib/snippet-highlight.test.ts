@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { splitSnippet } from "./snippet-highlight";
+import { leadIn, splitSnippet } from "./snippet-highlight";
 
 describe("splitSnippet", () => {
   it("splits the snippet around the match", () => {
@@ -49,5 +49,28 @@ describe("splitSnippet", () => {
 
   it("returns null when the position runs past the snippet", () => {
     expect(splitSnippet("短い", 10, 4)).toBeNull();
+  });
+});
+
+describe("leadIn", () => {
+  it.each([
+    ["short words stay as they are", "保存と", "保存と"],
+    [
+      "long ones keep what stands nearest",
+      "…設定 - 入力バー - 日付ジャンプ コア - ",
+      "…ンプ コア - ",
+    ],
+    ["an emoji is one character", "😀😀😀😀😀😀😀😀😀😀😀", "…😀😀😀😀😀😀😀😀"],
+    ["a glyph is one too, and is not cut", "対空を取る :623k: で、次は", "…る :623k: で、次は"],
+    // Cut inside, it would be read as `090000|heavy one]]`
+    [
+      "a link the word stands in is kept from its start",
+      "見よ [[20260810_090000|",
+      "…[[20260810_090000|",
+    ],
+    ["and so is one just before it", "見よ [[20260810_090000]] を", "…[[20260810_090000]] を"],
+    ["a colon by itself is a character", "12:30 に決めたことの続き", "…決めたことの続き"],
+  ])("%s", (_, before, near) => {
+    expect(leadIn(before)).toBe(near);
   });
 });

@@ -10,32 +10,18 @@
   /* The scrollers of a phone: only a vertical stroke is the browser's, so a sideways one is
      never half taken by a scroll before the gesture rule has decided (palm-gestures.ts) */
   .scrawl-scroll,
-  .list-scroll,
   .detail-body {
     touch-action: pan-y;
     overscroll-behavior-y: contain;
   }
 
   .scrawl-scroll[data-scrolled],
-  .list-scroll[data-scrolled],
   .detail-body[data-scrolled] {
     mask-image: linear-gradient(to bottom, transparent 0, #000 14px);
   }
 }
 
-/* What a level slides away from (61): the list under a note or a template, drawn back into
-   its place for as long as the finger holds the page, dimmed and set back a quarter by the
-   finger's own transform (palm-gestures.ts). The page itself is lifted above it */
-@media (max-width: 767px) {
-  .workspace--detail.workspace--peek .list-pane {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    display: flex;
-  }
-}
-
-/* ---------------- back from anywhere, with what is below showing (60, 61) ---------------- */
+/* ---------------- back from anywhere, with what is below showing (61) ---------------- */
 
 /* The screen a finger slides: lifted off what is below it, which shows through as it goes */
 .palm-lifted {
@@ -99,13 +85,4 @@
 /* What it says after a press too short to count is not its name */
 .hold-button--told .hold-button-label {
   color: var(--app-text-muted);
-}
-
-/* ---------------- a wide window: one page, parted by one line ---------------- */
-
-/* What is slid over the list carries the page's ground with it */
-@media (min-width: 768px) {
-  .workspace > .detail-pane {
-    background: var(--app-surface);
-  }
 }

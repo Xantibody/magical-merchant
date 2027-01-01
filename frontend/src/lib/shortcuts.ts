@@ -26,8 +26,7 @@ const SHORTCUTS = {
   codex: { key: "3" },
   syncNow: { key: "s", shift: true },
   settings: { key: "," },
-  // Calls up the places, with the list over them on a wide window's Note and Codex, or puts
-  // them away
+  // The word at the foot, pressed: the column at the left, and away again
   list: { key: "\\" },
   // These work on the open note. Workspace takes them, and they can be pressed only
   // while one note is open. ⌘. calls the note's sheet up, or puts it away

@@ -43,7 +43,6 @@ const ja = {
     saving: "保存中…",
     delete: "削除",
     cancel: "やめる",
-    back: "戻る",
     close: "閉じる",
     undo: "元に戻す",
     copy: "コピー",
@@ -60,6 +59,7 @@ const ja = {
   make: {
     word: "作る",
     fromTemplate: "テンプレートから作る",
+    newTemplate: "テンプレートを作る",
     codex: "Codex を作る",
     note: "Note を作る",
     jot: "Scrawl に 1 行",
@@ -80,7 +80,8 @@ const ja = {
     places: "場所",
     /** The same places with the key of each thing the app does, called up by ? */
     keys: "キー",
-    toggle: "一覧をしまう・出す",
+    /** The column at the left, by its name for a reader and beside its key. */
+    list: "一覧",
   },
   scrawl: {
     promote: "Note にする",
@@ -117,7 +118,7 @@ const ja = {
   },
   notes: {
     empty: "Note がありません",
-    emptyHint: "足もとの ＋ から始めると、ここに並びます。",
+    emptyHint: "左の一覧の ＋ から作ると、ここに開きます。",
     /** The name of the sheet an open note's … calls up. */
     panel: "この Note",
     /** The row that calls it up, while ⌘ is held. */
@@ -201,7 +202,7 @@ const ja = {
   },
   codex: {
     empty: "育てる文書がまだありません",
-    emptyHint: "開いた Note を Codex にするか、ここで新しく作ります。",
+    emptyHint: "開いた Note を Codex にするか、左の一覧の ＋ から作ります。",
     panel: "この Codex",
     about: "この Codex のこと",
     promote: "Codex にする",
@@ -241,7 +242,7 @@ const ja = {
     title: "テンプレート",
     manage: "テンプレートを管理",
     empty: "テンプレートがありません",
-    emptyHint: "足もとの ＋ から始めると、ここに並びます。",
+    emptyHint: "足もとの ＋ から作ると、ここに開きます。",
     /** The name of the sheet an open template's … calls up. */
     panel: "このテンプレート",
     name: "名前",
@@ -271,6 +272,8 @@ const ja = {
     /** Calls up the Note this template would make now. */
     today: "今日作ると",
     nameTaken: "同じ名前のテンプレートがあります",
+    /** What one left without a name is kept under. */
+    unnamed: "無題",
     deleted: "テンプレートを削除しました",
     unsaved: "未保存",
     discarded: "保存していない変更を破棄しました",
@@ -507,15 +510,12 @@ const ja = {
   day: {
     today: "今日",
     yesterday: "昨日",
-    noDate: "日付なし",
     weekdays: ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"],
     /** The calendar date shown on a day group's heading. */
     monthDay: (month: number, day: number) => `${month}月${day}日`,
     /** A phone's day heading, `weekday` counted from Sunday. The year only when it is not this one. */
     shortDate: (month: number, day: number, weekday: number, year?: number): string =>
       `${year === undefined ? "" : `${year}/`}${month}/${day} ${"日月火水木金土"[weekday] ?? ""}`,
-    /** A phone's heading over the notes of one month of this year, counted from 0. */
-    month: (month: number) => `${month + 1}月`,
   },
   palm: {
     /** The way into search, wherever it is said. */
@@ -594,7 +594,6 @@ const en: Messages = {
     saving: "Saving…",
     delete: "Delete",
     cancel: "Cancel",
-    back: "Back",
     close: "Close",
     undo: "Undo",
     copy: "Copy",
@@ -609,6 +608,7 @@ const en: Messages = {
   make: {
     word: "New",
     fromTemplate: "New from a template",
+    newTemplate: "New template",
     codex: "New Codex",
     note: "New Note",
     jot: "A line to Scrawl",
@@ -628,7 +628,7 @@ const en: Messages = {
   library: {
     places: "Places",
     keys: "Keys",
-    toggle: "Tuck the list away or bring it back",
+    list: "List",
   },
   scrawl: {
     promote: "Make a Note",
@@ -663,7 +663,7 @@ const en: Messages = {
   },
   notes: {
     empty: "No Notes yet",
-    emptyHint: "Start one with + at the foot and it lands here.",
+    emptyHint: "Make one with + in the list at the left and it opens here.",
     panel: "This Note",
     about: "About this Note",
     map: "Map",
@@ -720,7 +720,7 @@ const en: Messages = {
   },
   codex: {
     empty: "Nothing is growing yet",
-    emptyHint: "Turn an open Note into a Codex, or make one here.",
+    emptyHint: "Turn an open Note into a Codex, or make one with + in the list at the left.",
     panel: "This Codex",
     about: "About this Codex",
     promote: "Make a Codex",
@@ -751,7 +751,7 @@ const en: Messages = {
     title: "Templates",
     manage: "Manage templates",
     empty: "No templates yet",
-    emptyHint: "Start one with + at the foot and it lands here.",
+    emptyHint: "Make one with + at the foot and it opens here.",
     panel: "This template",
     name: "Name",
     namePlaceholder: "e.g. daily",
@@ -780,6 +780,7 @@ const en: Messages = {
     varExampleHint: "never written into the Note",
     today: "Made today",
     nameTaken: "A template with this name already exists",
+    unnamed: "Untitled",
     deleted: "Template deleted",
     unsaved: "Unsaved",
     discarded: "Discarded the unsaved changes",
@@ -997,14 +998,12 @@ const en: Messages = {
   day: {
     today: "Today",
     yesterday: "Yesterday",
-    noDate: "No date",
     weekdays: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
     monthDay: (month: number, day: number) => `${SHORT_MONTHS[month - 1] ?? month} ${day}`,
     shortDate: (month: number, day: number, weekday: number, year?: number): string => {
       const line = `${SHORT_MONTHS[month - 1] ?? month} ${day} ${SHORT_WEEKDAYS[weekday] ?? ""}`;
       return year === undefined ? line : `${line}, ${year}`;
     },
-    month: (month: number) => MONTHS[month] ?? String(month + 1),
   },
   palm: {
     search: "Search",

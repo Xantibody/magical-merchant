@@ -6,6 +6,7 @@ import type { GestureContext } from "./gesture";
 const plain: GestureContext = {
   startX: 180,
   canGoBack: false,
+  canList: false,
   onRow: false,
   sideScroll: null,
   inText: false,
@@ -41,7 +42,13 @@ describe("decideGesture", () => {
       expect(decideGesture(at({ canGoBack: true, startX: 4 }), 30, 4)).toBe("back");
     });
 
-    it("nowhere at the top of a surface: nothing lies further out", () => {
+    it("to the column where no level lies further out", () => {
+      expect(decideGesture(at({ canList: true }), 30, 4)).toBe("list");
+      expect(decideGesture(at({ canList: true, onRow: true }), 30, 0)).toBe("list");
+      expect(decideGesture(at({ canList: true, canGoBack: true }), 30, 4)).toBe("back");
+    });
+
+    it("nowhere while something is up over the page", () => {
       expect(decideGesture(plain, 30, 4)).toBe("none");
       expect(decideGesture(at({ startX: 2 }), 30, 4)).toBe("none");
     });
@@ -69,6 +76,9 @@ describe("decideGesture", () => {
 
     it("leaves the left edge going out even over them", () => {
       expect(decideGesture({ ...onNote, sideScroll: chips, startX: EDGE_PX }, 30, 0)).toBe("back");
+      expect(decideGesture(at({ canList: true, sideScroll: chips, startX: 4 }), 30, 0)).toBe(
+        "list",
+      );
     });
 
     it("lets a row behind them open once they are at their end", () => {

@@ -15,22 +15,29 @@ interface Fakes {
   back: ReturnType<typeof vi.fn<() => BackStage | null>>;
   done: ReturnType<typeof vi.fn<(commit: boolean) => void>>;
   outStep: ReturnType<typeof vi.fn<() => void>>;
+  list: ReturnType<typeof vi.fn<() => void>>;
   page: HTMLElement;
 }
 
 let root: HTMLElement;
 let detach: (() => void) | undefined;
 
-function fakes(options: { canGoBack?: boolean; wide?: boolean } = {}): Fakes {
+function fakes(options: { canGoBack?: boolean; canList?: boolean; wide?: boolean } = {}): Fakes {
   const page = document.createElement("div");
   root.append(page);
   const done = vi.fn<(commit: boolean) => void>();
   const back = vi.fn<() => BackStage | null>(() => ({ page, done }));
   const paper = vi.fn<() => void>();
   const outStep = vi.fn<() => void>();
+  const list = vi.fn<() => void>();
   const hooks: GestureHooks = {
-    screen: () => ({ canGoBack: options.canGoBack ?? false, sheet: false }),
+    screen: () => ({
+      canGoBack: options.canGoBack ?? false,
+      canList: options.canList ?? false,
+      sheet: false,
+    }),
     back,
+    list,
     sheet: vi.fn<() => void>(),
     paper,
     wide: {
@@ -39,7 +46,7 @@ function fakes(options: { canGoBack?: boolean; wide?: boolean } = {}): Fakes {
       page: () => page,
     },
   };
-  return { hooks, paper, back, done, outStep, page };
+  return { hooks, paper, back, done, outStep, list, page };
 }
 
 function attach(f: Fakes): void {
@@ -154,6 +161,34 @@ describe("palm-gestures › 右へ払って戻る", () => {
     stroke(root, 5, [25, 5 + globalThis.innerWidth * 0.6]);
 
     expect(f.back).not.toHaveBeenCalled();
+  });
+});
+
+describe("palm-gestures › 右へ払って左の列を呼ぶ", () => {
+  beforeEach(mountRoot);
+  afterEach(unmountRoot);
+
+  it("calls the column once, as soon as the stroke is plainly meant", () => {
+    const f = fakes({ canList: true });
+    attach(f);
+
+    stroke(root, 180, [200, 215, 300]);
+
+    expect(f.list).toHaveBeenCalledTimes(1);
+    expect(f.back).not.toHaveBeenCalled();
+  });
+
+  it("calls nothing with a short one, or with a scroll", () => {
+    const f = fakes({ canList: true });
+    attach(f);
+
+    stroke(root, 180, [195]);
+    fire(root, "touchstart", [touchAt(root, 180, 200)]);
+    fire(root, "touchmove", [touchAt(root, 200, 260)]);
+    fire(root, "touchmove", [touchAt(root, 300, 270)]);
+    fire(root, "touchend", [], [touchAt(root, 300, 270)]);
+
+    expect(f.list).not.toHaveBeenCalled();
   });
 });
 

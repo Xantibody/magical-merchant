@@ -13,9 +13,9 @@ interface FootSheetProps {
   words?: PickRow[];
   /** The row at the foot, where it is a field instead of words. */
   foot?: JSX.Element;
-  /** What stands over the rows, up to the top of the window: a list, what a search found. */
+  /** What stands over the rows, up to the top of the window: a diagram. */
   over?: JSX.Element;
-  /** The whole width of the window. Without it a wide window's sheet is as wide as its list. */
+  /** The whole width of the window. Without it a wide window's sheet is a column. */
   full?: boolean;
   /** A press still held is choosing from it: the pointer belongs to the control it came from. */
   held?: boolean;

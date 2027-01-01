@@ -57,23 +57,6 @@ describe("RecordRow", () => {
     expect(box(".record").height).toBe(43);
   });
 
-  // Bold is "this one", in a list as on a sheet
-  it("is bold only while it is the one that is open", () => {
-    render(() => (
-      <>
-        <RecordRow here onOpen={nothing}>
-          これ
-        </RecordRow>
-        <RecordRow onOpen={nothing}>ほか</RecordRow>
-      </>
-    ));
-
-    expect(row(/これ/u).getAttribute("aria-current")).toBe("page");
-    expect(getComputedStyle(row(/これ/u)).fontWeight).toBe("700");
-    expect(row(/ほか/u).hasAttribute("aria-current")).toBe(false);
-    expect(getComputedStyle(row(/ほか/u)).fontWeight).toBe("400");
-  });
-
   it("opens when it is pressed", () => {
     const onOpen = vi.fn<() => void>();
     render(() => <RecordRow onOpen={onOpen}>一行</RecordRow>);

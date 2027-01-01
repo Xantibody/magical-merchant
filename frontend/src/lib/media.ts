@@ -1,7 +1,7 @@
 import { createSignal, onCleanup } from "solid-js";
 import type { Accessor } from "solid-js";
 
-/** The width from which a list stands beside its page. */
+/** The width from which a column of text has room beside it: a computer's window, not a phone. */
 const WIDE_QUERY = "(min-width: 768px)";
 
 /** Whether `query` matches, followed as the window is resized. */

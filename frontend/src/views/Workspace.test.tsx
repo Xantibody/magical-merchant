@@ -7,13 +7,13 @@ import { createEffect, flush, onSettled } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import type { Editor } from "@milkdown/kit/core";
 import type { SearchHit, TagUsage } from "../lib/commands";
-import { formatDayLine, formatMonthLine } from "../lib/day-labels";
+import { formatDayLine } from "../lib/day-labels";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
+import type { SideRow } from "../lib/side-list";
 import { setExamplesShown } from "../lib/template-examples";
 import { TestRouter } from "../test-router";
 import FootSlot from "../test/foot-slot";
-import ListSlot from "../test/list-slot";
 import { onTouch } from "../test/touch";
 import Workspace from "./Workspace";
 
@@ -418,20 +418,34 @@ function CodexRoute(): JSX.Element {
   );
 }
 
-/** Renders the list alone. Nothing is opened, so what is visible is the rows themselves. */
+/** Renders the surface as it is come to, with nothing asked for. */
 function renderWorkspace(): void {
   render(() => (
     <ShellProvider>
       <CaptureShell />
-      <ListSlot />
       <FootSlot />
       <TestRouter screens={{ "/": WorkspaceRoute, "/codex": CodexRoute }} />
     </ShellProvider>
   ));
 }
 
-const rowOf = (title: string): Promise<HTMLElement> =>
-  screen.findByRole("button", { name: new RegExp(title, "u") });
+/** What the column at the left would list: the rows this screen hands the shell. */
+const listed = (): SideRow[] => shell?.list()?.().rows ?? [];
+const listedTitles = (): string[] => listed().map((row) => row.label);
+
+/** A note's row, once the list has it. */
+const rowOf = (title: string): Promise<SideRow> =>
+  waitFor(() => {
+    const row = listed().find((one) => one.label === title);
+    expect(row).toBeDefined();
+    return row as SideRow;
+  });
+
+/** Chooses a note as a press on its row does. */
+async function openRow(title: string): Promise<void> {
+  const row = await rowOf(title);
+  row.open();
+}
 
 /** The body editor. It does not become contenteditable until it has fully come up. */
 function editorBody(): HTMLElement {
@@ -446,10 +460,10 @@ async function startWriting(): Promise<void> {
   fireEvent.click(await screen.findByRole("button", { name: /^書く/u }));
 }
 
-/** Gets as far as note A being open. On a narrow screen the body appears only once it is open. */
+/** Gets as far as note A being open. */
 async function openNoteA(): Promise<void> {
   renderWorkspace();
-  fireEvent.click(await rowOf(TITLE_A));
+  await openRow(TITLE_A);
   await startWriting();
   // Until the body arrives and its editor has fully come up. The editor stands up after the
   // body arrives, so wait for the text to be on screen and contenteditable to be set
@@ -467,7 +481,7 @@ function viewerTitle(): string | null | undefined {
 /** Gets as far as note A being open in the viewer, without the editor. */
 async function viewNoteA(): Promise<void> {
   renderWorkspace();
-  fireEvent.click(await rowOf(TITLE_A));
+  await openRow(TITLE_A);
   await screen.findByText(TEXT_A);
 }
 
@@ -669,23 +683,31 @@ describe("Workspace › 一覧の行", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  // A list is what was written: the titles, and the month they were written in. The day, the
-  // tags and a Codex's versions are kept, and said by the note's own sheet
-  it.each([
-    ["a wide window", 1280, 800],
-    ["a phone", 390, 844],
-  ])("lists the titles under their month and nothing else on %s", async (_, width, height) => {
-    await page.viewport(width, height);
+  // A row is what was written: its title. The day, the tags and a Codex's versions are kept, and
+  // said by the note's own sheet
+  it("says a title and nothing else, in list order, and which one is on the page", async () => {
+    disk.set(FILE_B, BODY_B);
     meta.set(FILE_A, { tags: ["sf6", "vega"] });
     renderWorkspace();
     await rowOf(TITLE_A);
 
-    const month = formatMonthLine("2026-09-01", new Date());
-    expect(document.querySelector(".list-scroll")?.textContent).toBe(`${month}${TITLE_A}`);
+    expect(listed().map((row) => [row.label, row.side, row.here])).toStrictEqual([
+      [TITLE_A, undefined, true],
+      [TITLE_B, undefined, false],
+    ]);
+
+    await openRow(TITLE_B);
+
+    await waitFor(() =>
+      expect(listed().map((row) => [row.label, row.here])).toStrictEqual([
+        [TITLE_A, false],
+        [TITLE_B, true],
+      ]),
+    );
   });
 
-  // The page filled up from blank on every visit, so each one looked like another screen
-  it("draws the list as it was last read, before it is read again", async () => {
+  // The list filled up from blank on every visit, so each one looked like another screen
+  it("has the list as it was last read, before it is read again", async () => {
     renderWorkspace();
     await rowOf(TITLE_A);
     const never = Promise.withResolvers<never>();
@@ -696,7 +718,7 @@ describe("Workspace › 一覧の行", () => {
     navigateTo?.("/");
     await waitFor(() => expect(here?.pathname).toBe("/"));
 
-    expect(screen.getByRole("button", { name: new RegExp(TITLE_A, "u") })).toBeDefined();
+    expect(listedTitles()).toStrictEqual([TITLE_A]);
   });
 });
 
@@ -734,7 +756,7 @@ describe("Workspace › ビューアと書く画面", () => {
   // and the title field wait for Write
   it("opens a note in the viewer, with no editor and no title field", async () => {
     renderWorkspace();
-    fireEvent.click(await rowOf(TITLE_A));
+    await openRow(TITLE_A);
     await screen.findByText(TEXT_A);
 
     expect(screen.queryByTestId("editor-body")).toBeNull();
@@ -751,7 +773,7 @@ describe("Workspace › ビューアと書く画面", () => {
 
   it("enters the writing screen on Enter or e in the viewer", async () => {
     renderWorkspace();
-    fireEvent.click(await rowOf(TITLE_A));
+    await openRow(TITLE_A);
     await screen.findByText(TEXT_A);
 
     fireEvent.keyDown(document.body, { key: "e" });
@@ -790,7 +812,7 @@ describe("Workspace › ビューアと書く画面", () => {
   // the note, the strip and the meta line too, and a copy was mostly not the note
   it("leaves the controls around the note out of the page's select-all", async () => {
     renderWorkspace();
-    fireEvent.click(await rowOf(TITLE_A));
+    await openRow(TITLE_A);
     await screen.findByText(TEXT_A);
 
     document.execCommand("selectAll");
@@ -926,7 +948,7 @@ describe("Workspace › ビューアと書く画面", () => {
     await pressRow("マップ");
     await screen.findByTestId("mindmap");
 
-    fireEvent.click(await rowOf(TITLE_B));
+    await openRow(TITLE_B);
 
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
     expect(screen.getByTestId("mindmap").textContent).toContain(TITLE_B);
@@ -939,18 +961,6 @@ describe("Workspace › ノートに効くキー", () => {
 
   // The list reads as Scrawl does, newest first from the top: the next note in list order is
   // the one below
-  it("draws the rows in list order from the top", async () => {
-    disk.set(FILE_B, BODY_B);
-    renderWorkspace();
-    await rowOf(TITLE_B);
-
-    const titles = [...document.querySelectorAll(".list-scroll .record-words")].map(
-      (el) => el.textContent,
-    );
-
-    expect(titles).toStrictEqual([TITLE_A, TITLE_B]);
-  });
-
   it("steps to the next note below on ⌘↓ from outside the text", async () => {
     disk.set(FILE_B, BODY_B);
     await openNoteA();
@@ -960,19 +970,30 @@ describe("Workspace › ノートに効くキー", () => {
     await waitFor(() => expect(titleInput().value).toBe(TITLE_B));
   });
 
-  // While the focus is on a list row, `Up` and `Down` move within that list as it is drawn. The
-  // focus moves to the row they land on: without that, a second press counts again from the
-  // first row
-  it("steps to the next note on ↓ inside the list and moves focus with it", async () => {
+  // Typed over the column, an e is the first letter of a search
+  it.each(["list", "search"] as const)("takes no key while the %s is up over it", async (name) => {
     disk.set(FILE_B, BODY_B);
-    await openNoteA();
-    const rowA = await rowOf(TITLE_A);
-    rowA.focus();
+    await viewNoteA();
+    shell?.openSheet(name);
+    flush();
 
-    fireEvent.keyDown(rowA, { key: "ArrowDown" });
+    fireEvent.keyDown(document.body, { key: "e" });
+    fireEvent.keyDown(document.body, { key: "ArrowDown", metaKey: true });
+    fireEvent.keyDown(document.body, { key: "I", metaKey: true, shiftKey: true });
 
-    await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
-    expect(document.activeElement).toBe(await rowOf(TITLE_B));
+    await sleep(100);
+    expect([viewerTitle(), noteSheet(), here?.search]).toStrictEqual([TITLE_A, null, ""]);
+  });
+
+  // A plain arrow scrolls the page that is read
+  it("takes no ↓ from the note that is read", async () => {
+    disk.set(FILE_B, BODY_B);
+    await viewNoteA();
+
+    const left = fireEvent.keyDown(document.body, { key: "ArrowDown" });
+
+    expect(left).toBe(true);
+    expect(viewerTitle()).toBe(TITLE_A);
   });
 
   // In the body, `Down` moves the caret one line. An arrow pressed outside the list is not
@@ -989,17 +1010,14 @@ describe("Workspace › ノートに効くキー", () => {
   });
 
   // `Up` pressed on the newest, at the top, has nowhere to go. It does not preventDefault
-  // either, so it falls through to scrolling the list
-  it("does nothing on ↑ at the top of the list", async () => {
+  // either, so it falls through to scrolling the page
+  it("does nothing on ⌘↑ from the first in the list", async () => {
     disk.set(FILE_B, BODY_B);
-    await openNoteA();
-    const rowA = await rowOf(TITLE_A);
-    rowA.focus();
+    await viewNoteA();
 
-    const consumed = !fireEvent.keyDown(rowA, { key: "ArrowUp" });
+    const consumed = !fireEvent.keyDown(document.body, { key: "ArrowUp", metaKey: true });
 
-    await sleep(100);
-    expect(titleInput().value).toBe(TITLE_A);
+    expect(viewerTitle()).toBe(TITLE_A);
     expect(consumed).toBe(false);
   });
 
@@ -1140,7 +1158,7 @@ describe("Workspace › 保存の見え方", () => {
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
     await saveReaches("saved");
 
-    fireEvent.click(await rowOf(TITLE_B));
+    await openRow(TITLE_B);
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
 
     await sleep(2500);
@@ -1156,7 +1174,7 @@ describe("Workspace › 保存の見え方", () => {
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
     await saveReaches("saving");
 
-    fireEvent.click(await rowOf(TITLE_B));
+    await openRow(TITLE_B);
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
     releaseWrites();
 
@@ -1184,20 +1202,6 @@ describe("Workspace › 外から書き換わったノートの読み直し", ()
     for (const command of WRITE_COMMANDS) {
       expect(countOf(command)).toBe(0);
     }
-  });
-
-  // The list is reread on every return to the window and every sync. A hand stepping through it
-  // with ↓ stays on its row, and so does a row a stroke has opened
-  it("keeps the list's rows, and the focus on one, when the list is reread", async () => {
-    await viewNoteA();
-    const row = await rowOf(TITLE_A);
-    row.focus();
-
-    shell?.refreshData();
-
-    await waitFor(() => expect(countOf("list_notes")).toBe(2));
-    await sleep(100);
-    expect(document.activeElement).toBe(row);
   });
 
   // dataVersion rises on every return to the window, and the list is reread each time. A
@@ -1231,7 +1235,7 @@ describe("Workspace › 外から書き換わったノートの読み直し", ()
     shell?.refreshData();
 
     // Wait until the list reread arrives, then check that the body alone is not reread
-    await screen.findByText("会議メモ (同期後)");
+    await rowOf("会議メモ (同期後)");
     expect(countOf("read_note")).toBe(readsBefore);
     expect(screen.getByTestId("editor-body").textContent).toBe(TEXT_A);
     for (const command of WRITE_COMMANDS) {
@@ -1332,9 +1336,9 @@ describe("Workspace › 編集中に選択が差し替わる", () => {
     await openNoteA();
     fireEvent.input(titleInput(), { target: { value: "会議メモ 改" } });
     await waitFor(() => expect(shell?.saveState().status).toBe("saved"), { timeout: 3000 });
-    expect(screen.queryByRole("button", { name: /会議メモ 改/u })).toBeNull();
+    expect(listedTitles()).not.toContain("会議メモ 改");
 
-    fireEvent.click(await rowOf(TITLE_B));
+    await openRow(TITLE_B);
 
     await expect(rowOf("会議メモ 改")).resolves.toBeDefined();
   });
@@ -1429,7 +1433,7 @@ describe("Workspace › 編集中に選択が差し替わる", () => {
   it("writes nothing to a note whose body could not be read", async () => {
     readFails = true;
     renderWorkspace();
-    fireEvent.click(await rowOf(TITLE_A));
+    await openRow(TITLE_A);
     await waitFor(() => expect(countOf("read_note")).toBe(1));
     // Until the read has been refused. This is where we see whether an empty editor stands up
     await sleep(50);
@@ -1496,11 +1500,11 @@ describe("Workspace › 編集中に選択が差し替わる", () => {
     blockWrites();
     await waitFor(() => expect(countOf("update_draft")).toBe(1), { timeout: 3000 });
 
-    fireEvent.click(await rowOf(TITLE_B));
+    await openRow(TITLE_B);
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
     // Back to A, but the body does not arrive. Only the selection is A; on screen is B's body
     blockReads();
-    fireEvent.click(await rowOf(TITLE_A));
+    await openRow(TITLE_A);
     await waitFor(() => expect(screen.getByText("牛乳")).toBeDefined());
 
     releaseWrites();
@@ -1574,7 +1578,7 @@ describe("Workspace › 編集中に選択が差し替わる", () => {
     // During the round trip, another screen or device deletes A
     disk.delete(FILE_A);
 
-    fireEvent.click(await rowOf(TITLE_B));
+    await openRow(TITLE_B);
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
     releaseWrites();
 
@@ -1608,7 +1612,7 @@ describe("Workspace › 編集中に選択が差し替わる", () => {
     // During the round trip, another screen or device rewrites A
     disk.set(FILE_A, BODY_A_SYNCED);
 
-    fireEvent.click(await rowOf(TITLE_B));
+    await openRow(TITLE_B);
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
     releaseWrites();
 
@@ -1695,7 +1699,7 @@ describe("Workspace › 編集中に選択が差し替わる", () => {
 
     // Where the reread took off: one on opening plus one after the yield
     await waitFor(() => expect(countOf("read_note")).toBe(2), { timeout: 3000 });
-    fireEvent.click(await rowOf(TITLE_B));
+    await openRow(TITLE_B);
     releaseReads();
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
 
@@ -1856,11 +1860,7 @@ describe("Workspace › Codex の面", () => {
     kinds.set(FILE_C, "codex");
   };
 
-  it.each([
-    ["a wide window", 1280, 800],
-    ["a phone", 390, 844],
-  ])("lists a Codex by its title alone on %s", async (_, width, height) => {
-    await page.viewport(width, height);
+  it("lists a Codex by its title alone", async () => {
     addCodex();
     versions.set(FILE_C, [{ id: "v1", message: null, body: BODY_C }]);
     renderWorkspace();
@@ -1868,7 +1868,7 @@ describe("Workspace › Codex の面", () => {
 
     const row = await rowOf(TITLE_C);
 
-    expect(row.textContent).toBe(TITLE_C);
+    expect(row.side).toBeUndefined();
   });
 
   it("lists only the notes of its own surface", async () => {
@@ -1876,11 +1876,11 @@ describe("Workspace › Codex の面", () => {
     renderWorkspace();
 
     await rowOf(TITLE_A);
-    expect(screen.queryByRole("button", { name: new RegExp(TITLE_C, "u") })).toBeNull();
+    expect(listedTitles()).toStrictEqual([TITLE_A]);
 
     navigateTo?.("/codex");
     await rowOf(TITLE_C);
-    expect(screen.queryByRole("button", { name: new RegExp(TITLE_A, "u") })).toBeNull();
+    expect(listedTitles()).toStrictEqual([TITLE_C]);
   });
 
   // A widget or a `[[link]]` knows only the ID, so it arrives at `/notes`. If the target is a
@@ -1893,20 +1893,24 @@ describe("Workspace › Codex の面", () => {
     navigateTo?.(`/?file=${FILE_C}`);
 
     await rowOf(TITLE_C);
-    expect(screen.queryByRole("button", { name: new RegExp(TITLE_A, "u") })).toBeNull();
+    expect(listedTitles()).toStrictEqual([TITLE_C]);
     await waitFor(() => expect(viewerTitle()).toBe(TITLE_C));
   });
 
-  // 91: the note goes to Codex once the press has been held, and the list carries on with the
-  // next note
-  it("makes a codex once held, and goes on with the next note", async () => {
+  // 91: the note goes to Codex once the press has been held. What was being read stays on the
+  // page, on the surface it is now on
+  it("makes a codex once held, and goes there with it", async () => {
     disk.set(FILE_B, BODY_B);
     await viewNoteA();
 
     await pressRow("Codex にする");
 
     await waitFor(() => expect(kinds.get(FILE_A)).toBe("codex"));
-    await waitFor(() => expect(viewerTitle()).toBe(TITLE_B));
+    await waitFor(() => expect(here?.pathname).toBe("/codex"));
+    await waitFor(() => expect(viewerTitle()).toBe(TITLE_A));
+    await waitFor(() => expect(countOf("list_notes")).toBeGreaterThan(1));
+    await sleep(100);
+    expect([here?.pathname, listedTitles()]).toStrictEqual(["/codex", [TITLE_A]]);
   });
 
   // The action cannot be undone, so a press too short to count moves nothing
@@ -1950,7 +1954,7 @@ describe("Workspace › Codex の面", () => {
     addCodex();
     renderWorkspace();
     navigateTo?.("/codex");
-    fireEvent.click(await rowOf(TITLE_C));
+    await openRow(TITLE_C);
     await waitFor(() => expect(viewerTitle()).toBe(TITLE_C));
 
     const sheet = await raiseSheet();
@@ -1977,7 +1981,7 @@ describe("Workspace › Codex の版", () => {
     kinds.set(FILE_C, "codex");
     renderWorkspace();
     navigateTo?.("/codex");
-    fireEvent.click(await rowOf(TITLE_C));
+    await openRow(TITLE_C);
     await startWriting();
     await waitFor(() => {
       expect(screen.getByText(TEXT_C)).toBeDefined();
@@ -1995,7 +1999,7 @@ describe("Workspace › Codex の版", () => {
     await startEditingBody();
     typeInEditor?.(`# ${TITLE_C}\n\n${TEXT_C}\n\n足した行`);
     await waitFor(() => expect(writesTo(FILE_C)).toHaveLength(1), { timeout: 3000 });
-    fireEvent.click(await rowOf(TITLE_D));
+    await openRow(TITLE_D);
     await waitFor(() => expect(shownTitle()).toBe(TITLE_D));
 
     expect(countOf("commit_note_version")).toBe(0);
@@ -2056,7 +2060,7 @@ describe("Workspace › Codex の版", () => {
     disk.set(FILE_C, BODY_C);
     kinds.set(FILE_C, "codex");
     renderWorkspace();
-    fireEvent.click(await rowOf(TITLE_A));
+    await openRow(TITLE_A);
     await startWriting();
     await waitFor(() => expect(editorBody().isContentEditable).toBe(true));
 
@@ -2299,8 +2303,8 @@ describe("Workspace › Codex の版", () => {
     expect(disk.get(FILE_C)).toBe(BODY_C);
   });
 
-  // What is compared is a level further in than the note: one back leaves it, the next the note
-  it("gives a phone the same words, and one back leaves the comparing first", async () => {
+  // What is compared is a level further in than the note, which is as far out as there is
+  it("gives a phone the same words, and one back leaves the comparing", async () => {
     await page.viewport(390, 844);
     versions.set(FILE_C, [{ id: "v1", message: null, body: `# ${TITLE_C}\n\n最初の一行` }]);
     await openCodexC();
@@ -2310,7 +2314,7 @@ describe("Workspace › Codex の版", () => {
 
     shell?.level()?.();
     await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
-    expect(document.querySelector(".workspace--detail")).not.toBeNull();
+    expect([viewerTitle(), shell?.level()]).toStrictEqual([TITLE_C, null]);
   });
 });
 
@@ -2430,7 +2434,7 @@ describe("Workspace › タグ", () => {
     await waitFor(() => expect(meta.get(FILE_A)?.tags).toStrictEqual(["idea"]));
     expect(shell?.toast()?.message).toContain("work");
 
-    fireEvent.click(await rowOf(TITLE_B));
+    await openRow(TITLE_B);
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
     shell?.toast()?.undo?.();
 
@@ -2454,7 +2458,7 @@ describe("Workspace › タグ", () => {
     disk.set(FILE_B, BODY_B);
     await openNoteA();
 
-    fireEvent.click(await rowOf(TITLE_B));
+    await openRow(TITLE_B);
 
     await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
     expect(screen.queryByPlaceholderText("タイトル")).toBeNull();
@@ -2507,9 +2511,7 @@ describe("Workspace › 通らなかった操作", () => {
     await viewNoteA();
 
     await pressRow("削除");
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: new RegExp(TITLE_A, "u") })).toBeNull(),
-    );
+    await waitFor(() => expect(listedTitles()).toStrictEqual([TITLE_B]));
     await vi.advanceTimersByTimeAsync(5000);
 
     await rowOf(TITLE_A);
@@ -2526,16 +2528,14 @@ describe("Workspace › 通らなかった操作", () => {
     await viewNoteA();
 
     await pressRow("削除");
-    await waitFor(() =>
-      expect(screen.queryByRole("button", { name: new RegExp(TITLE_A, "u") })).toBeNull(),
-    );
+    await waitFor(() => expect(listedTitles()).toStrictEqual([TITLE_B]));
     disk.delete(FILE_A);
     await vi.advanceTimersByTimeAsync(5000);
 
     await waitFor(() =>
       expect(shell?.toast()?.message).toBe(`「${TITLE_A}」を削除できませんでした`),
     );
-    expect(screen.queryByRole("button", { name: new RegExp(TITLE_A, "u") })).toBeNull();
+    expect(listedTitles()).toStrictEqual([TITLE_B]);
   });
 
   // The move cannot be undone, so it lands on Codex only once it went through
@@ -2740,14 +2740,12 @@ async function gapBetweenParagraphs(): Promise<ScreenPoint> {
   return { x: top.left + top.width / 2, y: (top.bottom + bottom.top) / 2 };
 }
 
-/** What the foot's "make" carries onto note B's row, let go there (SheetPress.test.tsx carries it). */
-async function dropOnRowB(): Promise<string | undefined> {
+/** "Make" carried onto note B's row in the column and let go there (SideColumn.test.tsx). */
+async function dropOnRowB(): Promise<void> {
   disk.set(FILE_B, BODY_B);
   renderWorkspace();
-  const at = middleOf(await rowOf(TITLE_B));
-  const target = shell?.dropAt()?.(at.x, at.y);
-  target?.drop();
-  return target?.label;
+  const row = await rowOf(TITLE_B);
+  row.append?.();
 }
 
 describe("Workspace › ドロップして書く", () => {
@@ -2759,7 +2757,7 @@ describe("Workspace › ドロップして書く", () => {
 
   // 7: "make" let go on a row opens that note to write on a fresh last line
   it("opens the note it is let go on, in the writing screen on a fresh line", async () => {
-    await expect(dropOnRowB()).resolves.toBe(`「${TITLE_B}」の末尾に書く`);
+    await dropOnRowB();
 
     await waitFor(() => expect(titleInput().value).toBe(TITLE_B));
     await waitFor(() => expect(openedLines).toBe(1));
@@ -2822,53 +2820,115 @@ describe("Workspace › ドロップして書く", () => {
 
 const writingShown = (): boolean => document.querySelector(".note-title-input") !== null;
 
-/** Whether a phone shows the note rather than the list. */
-const detailShown = (): boolean => document.querySelector(".workspace--detail") !== null;
+const WIDTHS = [
+  ["a phone", 390],
+  ["a wide window", 1280],
+] as const;
+
+// The page is always a note. The list is called over it (SideColumn.test.tsx)
+describe("Workspace › 開いている Note", () => {
+  beforeEach(async () => {
+    await setupWorkspace();
+    disk.set(FILE_B, BODY_B);
+  });
+  afterEach(teardownWorkspace);
+
+  it.each(WIDTHS)("reads the newest with nothing asked for, on %s", async (_, width) => {
+    await page.viewport(width, 844);
+
+    renderWorkspace();
+
+    await expect(screen.findByText(TEXT_A)).resolves.toBeDefined();
+    expect([viewerTitle(), writingShown(), shell?.level()]).toStrictEqual([TITLE_A, false, null]);
+  });
+
+  // Coming back from another surface is coming back to what was being read there
+  it("reads the one it was left on when it is come back to", async () => {
+    renderWorkspace();
+    await openRow(TITLE_B);
+    await waitFor(() => expect(viewerTitle()).toBe(TITLE_B));
+
+    navigateTo?.("/codex");
+    await waitFor(() => expect(here?.pathname).toBe("/codex"));
+    navigateTo?.("/");
+
+    await waitFor(() => expect(viewerTitle()).toBe(TITLE_B));
+  });
+
+  it.each(WIDTHS)("goes one step back, to the note that is read, on %s", async (_, width) => {
+    await page.viewport(width, 844);
+    await viewNoteA();
+    fireEvent.keyDown(document.body, { key: "e" });
+    await waitFor(() => expect(writingShown()).toBe(true));
+
+    shell?.level()?.();
+
+    await waitFor(() => expect(writingShown()).toBe(false));
+    expect([viewerTitle(), shell?.level()]).toStrictEqual([TITLE_A, null]);
+  });
+
+  // The URL still said the note that was left, so asking for it again changed nothing
+  it("opens a note asked for again after another was chosen", async () => {
+    renderWorkspace();
+    await rowOf(TITLE_A);
+    navigateTo?.(`/?file=${FILE_B}`);
+    await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
+
+    await openRow(TITLE_A);
+    await waitFor(() => expect(shownTitle()).toBe(TITLE_A));
+    expect(here?.search).toBe("");
+    navigateTo?.(`/?file=${FILE_B}`);
+
+    await waitFor(() => expect(shownTitle()).toBe(TITLE_B));
+  });
+
+  it("reads the one next to a note that is deleted, and it again once that is undone", async () => {
+    await viewNoteA();
+
+    await pressRow("削除");
+
+    await waitFor(() => expect(viewerTitle()).toBe(TITLE_B));
+    expect(listedTitles()).toStrictEqual([TITLE_B]);
+
+    shell?.toast()?.undo?.();
+
+    await waitFor(() => expect(viewerTitle()).toBe(TITLE_A));
+    expect(listedTitles()).toStrictEqual([TITLE_A, TITLE_B]);
+  });
+
+  // A stroke to the left on a row, or its …
+  it("asks about a note from its row: it is read, with its sheet over it", async () => {
+    await openNoteA();
+
+    const row = await rowOf(TITLE_B);
+    row.ask?.();
+
+    await waitFor(() => expect(noteSheet()).not.toBeNull());
+    await waitFor(() => expect(viewerTitle()).toBe(TITLE_B));
+    expect(writingShown()).toBe(false);
+  });
+
+  it("says that there is none yet, and how the first is made", async () => {
+    disk.clear();
+    renderWorkspace();
+
+    navigateTo?.(`/?file=${FILE_B}`);
+
+    await expect(screen.findByText("Note がありません")).resolves.toBeDefined();
+    expect([listedTitles(), shell?.level()]).toStrictEqual([[], null]);
+  });
+});
 
 describe("Workspace › シェルに渡す段", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  it("hands a phone's note its way back, and none to the list or a wide window", async () => {
-    await page.viewport(390, 844);
-    renderWorkspace();
-    fireEvent.click(await rowOf(TITLE_A));
-    await screen.findByText(TEXT_A);
-
-    expect(shell?.level()).not.toBeNull();
-
-    shell?.level()?.();
-
-    await waitFor(() => expect(detailShown()).toBe(false));
-    expect(shell?.level()).toBeNull();
-
-    teardownWorkspace();
-    await setupWorkspace();
-    await viewNoteA();
-    expect(shell?.level()).toBeNull();
-  });
-
-  // 60: the stroke to the right slides the note away with its list showing through under it
-  it("slides the read note over its list, and only a full stroke goes back", async () => {
+  // A note that is read is as far out as there is: the stroke calls the column (AppLayout)
+  it("has nothing to slide while a note is read", async () => {
     await page.viewport(390, 844);
     await viewNoteA();
 
-    const stage = shell?.backStage()?.();
-
-    expect(stage?.page).toBe(document.querySelector(".detail-pane"));
-    expect(stage?.under).toBe(document.querySelector(".list-pane"));
-    expect(document.querySelector(".workspace--peek")).not.toBeNull();
-
-    stage?.done(false);
-
-    expect(document.querySelector(".workspace--peek")).toBeNull();
-    await sleep(50);
-    expect(detailShown()).toBe(true);
-    expect(viewerTitle()).toBe(TITLE_A);
-
-    shell?.backStage()?.()?.done(true);
-
-    await waitFor(() => expect(detailShown()).toBe(false));
+    expect([shell?.level(), shell?.backStage()]).toStrictEqual([null, null]);
   });
 
   // 61: writing slides away with the same note, to be read, under it
@@ -2894,78 +2954,15 @@ describe("Workspace › シェルに渡す段", () => {
     shell?.backStage()?.()?.done(true);
 
     await waitFor(() => expect(writingShown()).toBe(false));
-    expect(detailShown()).toBe(true);
+    expect(viewerTitle()).toBe(TITLE_A);
   });
 
-  // One level out at a time: the writing, then the list
-  it("peels a phone's levels one back at a time", async () => {
-    await page.viewport(390, 844);
-    await viewNoteA();
-    fireEvent.keyDown(document.body, { key: "e" });
-    await waitFor(() => expect(writingShown()).toBe(true));
+  // A mouse has no page to slide: its strokes take the step at once (AppLayout)
+  it("hands a wide window nothing to slide", async () => {
+    await openNoteA();
 
-    shell?.level()?.();
-
-    await waitFor(() => expect(writingShown()).toBe(false));
-    expect(detailShown()).toBe(true);
-
-    shell?.level()?.();
-
-    await waitFor(() => expect(detailShown()).toBe(false));
-  });
-});
-
-// "Only the note" on a wide window: the list is on the page's own sheet, and only once called
-describe("Workspace › 呼んだ一覧", () => {
-  beforeEach(setupWorkspace);
-  afterEach(teardownWorkspace);
-
-  it("draws no list on the page itself", async () => {
-    await viewNoteA();
-
-    expect(document.querySelector(".workspace .list-pane")).toBeNull();
-  });
-
-  it("opens on the note being read, with the keys on it", async () => {
-    await viewNoteA();
-    // Called again: AppLayout hands over a new place each time
-    shell?.setListSlot();
-    flush();
-    const place = document.createElement("div");
-    document.body.append(place);
-
-    shell?.setListSlot(place);
-    await waitFor(() => expect(place.querySelector(".list-pane")).not.toBeNull());
-
-    expect(document.activeElement).toBe(place.querySelector(`[aria-current="page"]`));
-    place.remove();
-  });
-
-  it("gives the keys back to what had them when it goes", async () => {
-    await viewNoteA();
-    shell?.setListSlot();
-    flush();
-    const word = footButton("書く");
-    word.focus();
-    const place = document.createElement("div");
-    document.body.append(place);
-    shell?.setListSlot(place);
-    await waitFor(() => expect(document.activeElement?.closest(".list-pane")).not.toBeNull());
-
-    shell?.setListSlot();
-
-    await waitFor(() => expect(document.activeElement).toBe(word));
-    place.remove();
-  });
-
-  it("puts its sheet away once a note is chosen", async () => {
-    disk.set(FILE_B, BODY_B);
-    await viewNoteA();
-    shell?.openSheet("places");
-
-    fireEvent.click(await rowOf(TITLE_B));
-
-    await waitFor(() => expect(shell?.sheet()).toBeNull());
+    expect(shell?.level()).not.toBeNull();
+    expect(shell?.backStage()).toBeNull();
   });
 });
 
@@ -3076,16 +3073,20 @@ describe("Workspace › スマホの読む手", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  it("has a pencil and a … at the foot while a phone reads a note, and nothing over a list", async () => {
+  it("has a pencil and a … at the foot while a phone reads a note", async () => {
     await page.viewport(390, 844);
-    renderWorkspace();
-    const row = await rowOf(TITLE_A);
-    expect(footWords()).toStrictEqual([]);
-
-    fireEvent.click(row);
-    await screen.findByText(TEXT_A);
+    await viewNoteA();
 
     expect(footWords()).toStrictEqual(["書く", "この Note"]);
+  });
+
+  it("has nothing there while there is no note", async () => {
+    await page.viewport(390, 844);
+    disk.clear();
+    renderWorkspace();
+    await screen.findByText("Note がありません");
+
+    expect(footWords()).toStrictEqual([]);
   });
 
   it("calls the sheet up from the …", async () => {
@@ -3136,7 +3137,7 @@ describe("Workspace › シェルに渡す状態", () => {
     versions.set(FILE_C, own);
     renderWorkspace();
     navigateTo?.("/codex");
-    fireEvent.click(await rowOf(TITLE_C));
+    await openRow(TITLE_C);
     await screen.findByText(TEXT_C);
   }
 

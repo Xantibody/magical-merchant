@@ -12,8 +12,8 @@ import { shortcutLabel } from "./shortcuts";
 export interface PageRowDeps {
   /** The open note, or null while there is none. */
   note: NoteState | null;
-  /** Calls up the list the page is on, or null where it is on none. */
-  list: (() => void) | null;
+  /** Calls the column at the left. */
+  list: () => void;
   syncNow: () => void;
 }
 
@@ -56,12 +56,7 @@ function noteRows(note: NoteState): (PickRow | false)[] {
 export function pageRows({ note, list, syncNow }: PageRowDeps): PickRow[] {
   const rows: (PickRow | false)[] = [
     ...(note ? noteRows(note) : []),
-    list !== null && {
-      id: "list",
-      label: t().library.toggle,
-      aside: shortcutLabel("list"),
-      run: list,
-    },
+    { id: "list", label: t().library.list, aside: shortcutLabel("list"), run: list },
     { id: "sync", label: t().sync.now, aside: shortcutLabel("syncNow"), run: syncNow },
   ];
   return rows.filter((row) => row !== false);

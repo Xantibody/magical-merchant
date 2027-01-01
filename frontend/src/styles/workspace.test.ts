@@ -73,7 +73,7 @@ function mountDetail(body: string, view: "editor" | "mindmap" | "preview" = "edi
   document.body.innerHTML = `
     <div class="app">
       <main class="app-main">
-        <div class="workspace workspace--detail">
+        <div class="workspace">
           <div class="detail-pane">
             <div class="detail-title-row" data-title="タイトル"><textarea rows="1" class="note-title-input">タイトル</textarea></div>
             <div class="detail-body" data-view="${view}">${body}</div>
@@ -393,7 +393,6 @@ describe("note head: the title column follows the body", () => {
       <div class="app">
         <main class="app-main">
           <div class="workspace">
-            <div class="list-pane"></div>
             <div class="detail-pane detail-pane${flag}">
               <div class="detail-head"><div class="detail-title-row" data-title="題"><textarea rows="1" class="note-title-input">題</textarea></div></div>
               <div class="detail-panes detail-panes${flag}">
@@ -444,58 +443,6 @@ describe("note head: the title column follows the body", () => {
     const alone = leftOf(mountHead(false).title);
 
     expect(leftOf(mountHead(true).title)).toBe(alone);
-  });
-});
-
-/** A phone's surface as Workspace draws it: the list a page, the note another in its place. */
-function mountList(detail = false): HTMLElement {
-  document.body.innerHTML = `
-    <div class="app">
-      <div class="app-column">
-        <main class="app-main">
-          <div class="workspace ${detail ? "workspace--detail" : ""}">
-            <div class="list-pane">
-              <div class="list-scroll"></div>
-            </div>
-            <div class="detail-pane"></div>
-          </div>
-        </main>
-      </div>
-    </div>`;
-  return element(".list-pane");
-}
-
-describe("a phone's list", () => {
-  beforeAll(async () => {
-    await import("../index.css");
-    await import("./workspace.css");
-  });
-
-  afterEach(async () => {
-    document.body.innerHTML = "";
-    await page.viewport(1280, 800);
-  });
-
-  it("is the whole page on a phone", async () => {
-    await page.viewport(390, 800);
-    const pane = mountList();
-
-    expect(pane.getBoundingClientRect().width).toBeCloseTo(390, 0);
-  });
-
-  /**
-   * On a phone the list and the body are one page each and swap in the same place. Without
-   * motion in the swap it cannot be read whether the row that was tapped opened or the
-   * screen jumped somewhere else. It rises over 180ms, as everything that enters does.
-   */
-  it("rises when the note takes the page on a phone", async () => {
-    await page.viewport(390, 800);
-    mountList(true);
-
-    const style = getComputedStyle(element(".detail-pane"));
-
-    expect(style.animationName).toBe("mm-rise");
-    expect(style.animationDuration).toBe("0.18s");
   });
 });
 
@@ -555,16 +502,11 @@ describe("the viewer on a wide window: a title, then its words", () => {
   });
 });
 
-function mountPhone(detail: string): void {
+/** Read on a phone, the title is the top of the page that scrolls. */
+function mountPhone(): void {
   document.body.innerHTML = `
     <div class="app"><main class="app-main">
-      <div class="workspace ${detail}">
-        <div class="list-pane"><div class="list-scroll">
-          <section class="list-group">
-            <header class="record-heading"><h2 class="record-heading-label">8月</h2></header>
-            <button class="record"><span class="record-words">題</span></button>
-          </section>
-        </div></div>
+      <div class="workspace">
         <div class="detail-pane"><div class="detail-panes"><div class="detail-body">
           <div class="detail-head"><h1 class="note-title-view">題</h1></div>
           <div class="markdown-preview"><p>本文</p></div>
@@ -573,7 +515,7 @@ function mountPhone(detail: string): void {
     </main></div>`;
 }
 
-describe("a phone's Note: titles under months, then a title over its words", () => {
+describe("a phone's Note: a title over its words", () => {
   beforeAll(async () => {
     await import("../index.css");
     await import("./palm.css");
@@ -584,35 +526,14 @@ describe("a phone's Note: titles under months, then a title over its words", () 
     document.body.innerHTML = "";
   });
 
-  // Going from Scrawl to Note, the first name and the first row stay where they were
-  it("lines the months and the titles up as Scrawl does its days and lines", async () => {
-    await page.viewport(390, 844);
-    mountPhone("");
-    const words = element(".record-words").getBoundingClientRect();
-    const month = element(".record-heading-label").getBoundingClientRect();
-
-    expect([month.left, words.left]).toStrictEqual([20, 20]);
-    expect(element(".record-heading").getBoundingClientRect().top).toBe(28);
-    expect(getComputedStyle(element(".record")).fontSize).toBe("16px");
-    expect(element(".record").getBoundingClientRect().height).toBe(43);
-  });
-
-  it("keeps a title to one line, however long it is", async () => {
-    await page.viewport(390, 844);
-    mountPhone("");
-    element(".record-words").textContent = "とても長い題".repeat(12);
-
-    expect(element(".record").getBoundingClientRect().height).toBe(43);
-  });
-
   it("keeps the title and the words in place when the pencil is pressed", async () => {
     await page.viewport(390, 844);
-    mountPhone("workspace--detail");
+    mountPhone();
     const title = middle(element(".note-title-view"));
     const words = element(".markdown-preview").getBoundingClientRect().top;
 
     document.body.innerHTML = `
-      <div class="app"><main class="app-main"><div class="workspace workspace--detail">
+      <div class="app"><main class="app-main"><div class="workspace">
         <div class="detail-pane">
           <div class="detail-head"><div class="detail-title-row" data-title="題"><textarea rows="1" class="note-title-input">題</textarea></div></div>
           <div class="detail-panes"><div class="detail-body"><div class="markdown-preview"><p>本文</p></div></div></div>
@@ -627,7 +548,7 @@ describe("a phone's Note: titles under months, then a title over its words", () 
 
   it("reads a note as a 28px title over 16px words", async () => {
     await page.viewport(390, 844);
-    mountPhone("workspace--detail");
+    mountPhone();
     const title = getComputedStyle(element(".note-title-view"));
     const text = getComputedStyle(element(".markdown-preview"));
 

@@ -7,7 +7,7 @@ import { createLeaveHandlers } from "./leave";
 import type { LeaveHandlers } from "./leave";
 import type { SaveStatus } from "./note-session";
 import type { BackStage } from "./palm-gestures";
-import type { DropAt } from "./pick";
+import type { SideList } from "./side-list";
 
 /** The save state, for the mark and the details, and the time of the last successful save. */
 interface SaveState {
@@ -60,19 +60,23 @@ export interface NoteState {
 interface Kept {
   scrawl?: ScrawlDays;
   notes?: NoteItem[];
+  /** The Note and the Codex read last: what their surface opens on. */
+  read: Partial<Record<NoteKind, string>>;
 }
 
 /**
- * What is called up, one at a time, on the sheet at the foot (`components/FootSheet.tsx`) or right
- * under the row that was pressed (`components/Under.tsx`). The first seven are the app's
- * (AppLayout); the rest belong to one screen, and its view draws them.
+ * What is called up, one at a time: the column at the left (`components/SideColumn.tsx`), as "list"
+ * or, with the keys in its field, as "search"; or a sheet, at the foot
+ * (`components/FootSheet.tsx`) or right under the row that was pressed (`components/Under.tsx`).
+ * The first seven are the app's (AppLayout); the rest belong to one screen, and its view draws
+ * them.
  */
 type SheetName =
-  | "places"
+  | "list"
+  | "search"
   | "make"
   | "templates"
   | "sync"
-  | "search"
   | "keys"
   | "first-run"
   | "note"
@@ -99,7 +103,7 @@ interface Toast {
 const TOAST_MS = 5000;
 
 export interface Shell {
-  /** The sheet risen from the foot, whoever called it. */
+  /** What is called up, whoever called it. */
   sheet: Accessor<SheetName | null>;
   openSheet: (name: SheetName) => void;
   closeSheet: () => void;
@@ -107,10 +111,12 @@ export interface Shell {
   findTag: (tag: string) => void;
   /** The tag the search was opened by. Undefined when it was asked for in any other way. */
   searchTag: Accessor<string | undefined>;
+  /** What the screen on show has in the column. Null where it has no files of its own. */
+  list: Accessor<(() => SideList) | null>;
+  setList: (list: (() => SideList) | null) => void;
   /**
-   * What a screen has open under its route (a note opened from the list, a template), as the one
-   * step out of it: the word at a phone's foot, the stroke to the right and Android's back all
-   * take the same one. Null at the top of a surface, where there is nothing further out.
+   * One step out of what a screen is in the middle of: a version compared, the writing. A stroke,
+   * Esc and Android's back take it. Null while there is nothing to leave.
    */
   level: Accessor<(() => void) | null>;
   setLevel: (back: (() => void) | null) => void;
@@ -122,12 +128,6 @@ export interface Shell {
    */
   placesSlot: Accessor<HTMLElement | undefined>;
   setPlacesSlot: (slot?: HTMLElement) => void;
-  /**
-   * Where the foot's "make", carried off its sheet, lands on this screen (a list's rows). The
-   * word is the shell's and the rows are the surface's.
-   */
-  dropAt: Accessor<DropAt | null>;
-  setDropAt: (at: DropAt | null) => void;
   /** A surface sends the line away while a bar of its own stands there (Scrawl's select mode). */
   placesAway: Accessor<boolean>;
   setPlacesAway: (away: boolean) => void;
@@ -135,19 +135,11 @@ export interface Shell {
   paper: Accessor<boolean>;
   setPaper: (paper: boolean) => void;
   /**
-   * What a stroke to the right slides away on a screen with a level below it. The screen hands
-   * it over (Workspace: the note over its list, writing over reading); null at the top of a
-   * surface, where the stroke does nothing.
+   * What a stroke to the right slides away on a screen in the middle of something. The screen hands
+   * it over (Workspace: the writing over the same note read); null where nothing slides.
    */
   backStage: Accessor<(() => BackStage | null) | null>;
   setBackStage: (stage: (() => BackStage | null) | null) => void;
-  /**
-   * Where a wide window's list is drawn: over the places, on the sheet they rise on, and there
-   * only while that sheet is up. The list itself is the page's (Workspace, Templates), which
-   * fills it.
-   */
-  listSlot: Accessor<HTMLElement | undefined>;
-  setListSlot: (el?: HTMLElement) => void;
   /** Whether the one-line window at the foot is up (68): a Scrawl line from anywhere. */
   quickJot: Accessor<boolean>;
   setQuickJot: (open: boolean) => void;
@@ -186,13 +178,12 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const leaveHandlers = createLeaveHandlers();
   const [sheet, setSheet] = createSignal<SheetName | null>(null);
   const [searchTag, setSearchTag] = createSignal<string | undefined>();
+  const [list, setList] = createSignal<(() => SideList) | null>(null);
   const [level, setLevel] = createSignal<(() => void) | null>(null);
   const [placesSlot, setPlacesSlot] = createSignal<HTMLElement | undefined>();
-  const [dropAt, setDropAt] = createSignal<DropAt | null>(null);
   const [placesAway, setPlacesAway] = createSignal(false);
   const [paper, setPaper] = createSignal(false);
   const [backStage, setBackStage] = createSignal<(() => BackStage | null) | null>(null);
-  const [listSlot, setListSlot] = createSignal<HTMLElement | undefined>();
   const [quickJot, setQuickJot] = createSignal(false);
   const [noteState, setNoteState] = createSignal<NoteState | null>(null);
   const [saveState, setSaveState] = createSignal<SaveState>(IDLE_SAVE);
@@ -221,23 +212,19 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
       setSheet("search");
     },
     searchTag,
-    level,
+    list,
     // A function is a valid signal value only when wrapped: the setter would call it otherwise
+    setList: (own) => setList(() => own),
+    level,
     setLevel: (back) => setLevel(() => back),
     placesSlot,
     setPlacesSlot,
-    dropAt,
-    // Wrapped, like `level`
-    setDropAt: (at) => setDropAt(() => at),
     placesAway,
     setPlacesAway,
     paper,
     setPaper,
     backStage,
-    // Wrapped, like `level`
     setBackStage: (stage) => setBackStage(() => stage),
-    listSlot,
-    setListSlot,
     quickJot,
     setQuickJot,
     noteState,
@@ -254,7 +241,7 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
       clearToastTimer();
       setToast(null);
     },
-    kept: {},
+    kept: { read: {} },
     dataVersion,
     refreshData: () => setDataVersion((v) => v + 1),
     onLeave: leaveHandlers.register,

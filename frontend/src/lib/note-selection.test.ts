@@ -6,12 +6,12 @@ import { createNoteSelection } from "./note-selection";
 const A = { id: "a" };
 const B = { id: "b" };
 
-function setup() {
+function setup(first?: string) {
   return landing(
     createRoot((dispose) => {
       const [items, setItems] = createSignal([A, B]);
       const [loadedId, setLoadedId] = createSignal<string | null>(null);
-      return { ...createNoteSelection(items, loadedId), setItems, setLoadedId, dispose };
+      return { ...createNoteSelection(items, loadedId, first), setItems, setLoadedId, dispose };
     }),
   );
 }
@@ -23,6 +23,15 @@ describe("createNoteSelection", () => {
 
     s.setSelectedId("b");
     expect(s.selected()).toBe(B);
+    s.dispose();
+  });
+
+  it("starts on the one the surface was left on, while it is still listed", () => {
+    const s = setup("b");
+    expect(s.selected()).toBe(B);
+
+    s.setItems([A]);
+    expect(s.selected()).toBe(A);
     s.dispose();
   });
 

@@ -59,43 +59,37 @@ function row(id: string): string {
   return `.foot-sheet [data-pick="${id}"]`;
 }
 
-/** The places, called up by the word at the foot. */
-async function places(browser: WebdriverIO.Browser): Promise<void> {
+/** A file's row in the column at the left, whichever is there. */
+const listed = ".side-column [data-id]";
+/** A row there of what a search found: it alone says at its right which surface it is on. */
+const found = ".side-column [data-slot='sidebar-menu-badge']";
+
+/** The column, called up by the word at the foot. */
+async function column(browser: WebdriverIO.Browser): Promise<void> {
   await click(browser, ".foot-line .foot-place");
-  await browser.$(row("/codex")).waitForExist({ timeout: 10_000 });
+  await browser.$(listed, { strict: false }).waitForExist({ timeout: 10_000 });
 }
 
-/** What can be made, called up by the first mark after the × and its line on the places. */
+/** What can be made, called up by the ＋ at the column's foot. */
 async function make(browser: WebdriverIO.Browser): Promise<void> {
-  await places(browser);
-  await click(browser, ".foot-sheet > .foot-row > .foot-mark:nth-child(3)");
+  await column(browser);
+  await click(browser, ".side-foot .foot-mark:first-child");
   await browser.$(row("jot")).waitForExist({ timeout: 10_000 });
 }
 
 /** The search with something typed: a word, or a day in figures. */
 async function search(browser: WebdriverIO.Browser, words: string): Promise<void> {
   await press(browser, "k");
-  const field = await browser.$(".search-input");
+  const field = await browser.$(".side-field input");
   await field.waitForExist({ timeout: 10_000 });
   await field.setValue(words);
 }
 
-/** The template the fixtures write a day with. A wide window's list is called up first. */
+/** The template the fixtures write a day with. */
 async function openDaily(browser: WebdriverIO.Browser): Promise<void> {
   await browser.$(".templates").waitForExist({ timeout: 10_000 });
-  const listed = await browser.$(".templates .list-pane").isExisting();
-  if (!listed) {
-    await places(browser);
-  }
-  await browser.$(".list-pane .record", { strict: false }).waitForExist({ timeout: 10_000 });
-  // webdriverio's own map on $$ answers a promise; a plain array maps as usual
-  const rows = [...(await browser.$$(".list-pane .record"))];
-  const titles = await Promise.all(rows.map((one) => one.getText()));
-  const daily = rows[titles.findIndex((title) => title.includes("daily"))];
-  if (daily === undefined) {
-    throw new Error(`no template row reads "daily": ${titles.join(" / ")}`);
-  }
-  await clickOn(browser, daily);
+  await column(browser);
+  await click(browser, '.side-column [data-id="daily.md"]');
 }
 
 /** What one of the settings brings out: a sheet, or a few words under its row. */
@@ -126,15 +120,9 @@ export const scenes: Scene[] = [
     act: (browser) => click(browser, "[data-entry] .entry-text", { strict: false }),
     ready: ".under",
   },
-  { name: "places", widths: both, url: "/", act: places, ready: row("/codex") },
-  {
-    // A wide window's list stands over the places, and nowhere else
-    name: "places-list",
-    widths: ["wide"],
-    url: note,
-    act: places,
-    ready: ".foot-sheet .record",
-  },
+  { name: "column", widths: both, url: note, act: column, ready: listed },
+  { name: "column-codex", widths: both, url: codex, act: column, ready: listed },
+  { name: "column-templates", widths: both, url: "/templates", act: column, ready: listed },
   { name: "make", widths: both, url: "/notes", act: make, ready: row("jot") },
   {
     name: "quick-jot",
@@ -161,28 +149,28 @@ export const scenes: Scene[] = [
     widths: both,
     url: "/notes",
     act: (browser) => press(browser, "k"),
-    ready: ".foot-sheet .search-input",
+    ready: ".side-choices button",
   },
   {
     name: "search-word",
     widths: both,
     url: "/notes",
     act: (browser) => search(browser, "flyout"),
-    ready: ".sheet-found .record",
+    ready: found,
   },
   {
     name: "search-day",
     widths: both,
     url: "/notes",
     act: (browser) => search(browser, "8/1"),
-    ready: ".sheet-found .record",
+    ready: found,
   },
   {
     name: "search-tag",
     widths: both,
     url: "/",
     act: (browser) => click(browser, ".entry-text .tag-inline", { strict: false }),
-    ready: ".sheet-found .record",
+    ready: found,
   },
   {
     name: "keys",
@@ -191,7 +179,6 @@ export const scenes: Scene[] = [
     act: (browser) => browser.keys(["?"]),
     ready: ".foot-sheet .pick-row-aside",
   },
-  { name: "notes-list", widths: ["phone"], url: "/notes", ready: ".list-pane .record" },
   { name: "note-viewer", widths: both, url: note, ready: ".note-title-view" },
   {
     name: "note-code-mermaid",
@@ -230,7 +217,6 @@ export const scenes: Scene[] = [
     act: (browser) => press(browser, "Shift", "I"),
     ready: ".foot-sheet .sheet-details",
   },
-  { name: "codex-list", widths: ["phone"], url: "/codex", ready: ".list-pane .record" },
   { name: "codex-viewer", widths: both, url: codex, ready: ".note-title-view" },
   {
     name: "codex-versions",
@@ -256,7 +242,6 @@ export const scenes: Scene[] = [
   setting("glyphs", "glyphs"),
   setting("outside", "outside"),
   setting("connection", "sync"),
-  { name: "templates", widths: ["phone"], url: "/templates", ready: ".templates .record" },
   {
     name: "template-editor",
     widths: both,

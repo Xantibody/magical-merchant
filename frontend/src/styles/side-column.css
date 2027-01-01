@@ -1,0 +1,130 @@
+/* The column at the left (SideColumn.tsx): what the screen has, a search over it, and the
+   surfaces. Its rows are Solid UI's sidebar (components/ui/sidebar.tsx); here is where it stands
+   and what the app adds to it */
+
+/* Over the page, which does not move for it, and under what is called up from it. No line and no
+   shadow parts them: its ground is a step darker, to the window's own edges */
+.side-column {
+  --sidebar-width: 240px;
+
+  position: fixed;
+  inset-block: 0;
+  left: 0;
+  z-index: 110;
+  padding-top: var(--safe-top);
+  padding-bottom: max(var(--safe-bottom), var(--keyboard-lift, 0px));
+  user-select: none;
+  transition: transform 200ms var(--app-ease);
+
+  @starting-style {
+    transform: translateX(-100%);
+  }
+}
+
+/* The page under it stays as it was read. It is there for the press that puts the column away */
+.side-veil {
+  position: fixed;
+  inset: 0;
+  z-index: 110;
+}
+
+/* The glass stands on the field, so pressed that is the field too. The step of a line of text is
+   between it and the word */
+.side-field {
+  position: relative;
+}
+
+.side-field .icon {
+  position: absolute;
+  top: calc(50% - 8px);
+  left: 8px;
+  color: var(--app-text-muted);
+  pointer-events: none;
+}
+
+.side-field input {
+  padding: 0 8px 0 32px;
+}
+
+/* The browser's own clear button, a mark in a look of its own */
+.side-field input::-webkit-search-cancel-button {
+  display: none;
+}
+
+/* The words a search is narrowed by, as they stand on a sheet, at the size of the rows here */
+.side-choices {
+  --word-h: 32px;
+
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.side-choices > :last-child {
+  margin-bottom: 8px;
+}
+
+.side-words {
+  flex: 1;
+  min-width: 0;
+}
+
+.side-name,
+.side-below {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The words around what was found, where the row's own do not hold it */
+.side-below {
+  color: var(--app-text-muted);
+  font-size: 12px;
+}
+
+.side-column [data-tone="danger"] {
+  color: var(--app-danger);
+}
+
+/* The word it was found by. A line under it says it, as in every list */
+.side-column mark {
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.side-line {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--app-text-muted);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* What is made, and at the far end what is seldom asked for */
+.side-foot {
+  display: flex;
+  justify-content: space-between;
+  padding-inline: 8px;
+}
+
+@media (max-width: 767px) {
+  .side-column {
+    /* A strip of the page is left, to say what it came over and to be pressed */
+    --sidebar-width: min(318px, 100vw - 56px);
+  }
+
+  .side-veil {
+    background: color-mix(in oklab, var(--app-surface) 64%, transparent);
+  }
+
+  .side-choices {
+    --word-h: 44px;
+
+    font-size: 15px;
+  }
+}

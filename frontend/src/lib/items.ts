@@ -1,6 +1,5 @@
 import { untrack } from "solid-js";
 import type { Note, NoteKind } from "./commands";
-import { formatMonthLine } from "./day-labels";
 import { t } from "./i18n";
 import { linksAsTitles, noteTitlesOf } from "./note-link";
 import { parseScrawlEntry } from "./parse-scrawl";
@@ -40,13 +39,6 @@ export interface ScrawlDays {
   items: ScrawlItem[];
   /** Newest first. */
   dates: string[];
-}
-
-export type Item = ScrawlItem | NoteItem;
-
-export interface ItemGroup {
-  label: string;
-  items: Item[];
 }
 
 /** What a record without a title is called. Exists only so a list row is not left blank. */
@@ -122,21 +114,6 @@ export function notesByOrigin(items: NoteItem[]): Map<string, NoteItem[]> {
   return map;
 }
 
-/** Groups only consecutive items with the same label. The date order is whatever the caller passed. */
-function groupBy(items: Item[], labelOf: (item: Item) => string): ItemGroup[] {
-  const groups: ItemGroup[] = [];
-  for (const item of items) {
-    const label = labelOf(item);
-    const last = groups.at(-1);
-    if (last?.label === label) {
-      last.items.push(item);
-    } else {
-      groups.push({ label, items: [item] });
-    }
-  }
-  return groups;
-}
-
 /**
  * Replaces one day's items in a Scrawl list sorted newest first.
  * Re-reading every day on each record would cost one IPC per day for a single save,
@@ -208,11 +185,6 @@ export function neighborOf(items: readonly { id: string }[], id: string): string
   return items[at - 1]?.id ?? items[at + 1]?.id ?? null;
 }
 
-/** The groups of a list, where the heading is the only date said: a month each. */
-export function groupNotesByMonth(items: NoteItem[], today: Date): ItemGroup[] {
-  return groupBy(items, (item) => formatMonthLine(item.date, today));
-}
-
 /**
  * The note one before (-1) or after (+1) in list order. Stops at the ends:
  * wrapping around to an unknown note while stepping by key is more confusing.
@@ -224,8 +196,4 @@ export function stepNote(
 ): string | undefined {
   const index = items.findIndex((item) => item.id === id);
   return index === -1 ? undefined : items[index + step]?.id;
-}
-
-export function itemTitle(item: Item): string {
-  return item.kind === "scrawl" ? titleLine(item.text) || untitled() : item.title;
 }

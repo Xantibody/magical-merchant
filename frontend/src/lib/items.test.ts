@@ -2,8 +2,6 @@ import { describe, it, expect } from "vitest";
 import {
   toScrawlItems,
   toNoteItems,
-  groupNotesByMonth,
-  itemTitle,
   keepUnchangedItems,
   notesByOrigin,
   originKeyOf,
@@ -12,8 +10,6 @@ import {
   neighborOf,
 } from "./items";
 import type { Note } from "./commands";
-
-const TODAY = new Date(2026, 7, 4);
 
 function note(overrides: Partial<Note> = {}): Note {
   return {
@@ -142,34 +138,6 @@ describe("notesByOrigin", () => {
     const [item] = toScrawlItems("2026-08-03", ["- [09:00:00] 別の記録"]);
     const map = notesByOrigin(toNoteItems([note({ origin: "2026-08-03T08:30:00" })]));
     expect(map.get(originKeyOf(item))).toBeUndefined();
-  });
-});
-
-describe("groupNotesByMonth", () => {
-  it("puts the notes of one month under one heading, the year said only when it is another", () => {
-    const items = toNoteItems([
-      note({ filename: "a.md", time: "2026-08-04T10:00:00+09:00" }),
-      note({ filename: "b.md", time: "2026-08-01T10:00:00+09:00" }),
-      note({ filename: "c.md", time: "2026-07-25T10:00:00+09:00" }),
-      note({ filename: "d.md", time: "2025-12-31T10:00:00+09:00" }),
-    ]);
-
-    const groups = groupNotesByMonth(items, TODAY);
-
-    expect(groups.map((g) => g.label)).toStrictEqual(["8月", "7月", "2025年12月"]);
-    expect(groups.map((g) => g.items.length)).toStrictEqual([2, 1, 1]);
-  });
-});
-
-describe("itemTitle", () => {
-  it("uses the first line of a scrawl entry", () => {
-    const [item] = toScrawlItems("2026-08-04", ["- [09:00:00] one\ntwo"]);
-    expect(itemTitle(item)).toBe("one");
-  });
-
-  it("labels an entry with no text", () => {
-    const [item] = toScrawlItems("2026-08-04", ["- [09:00:00] "]);
-    expect(itemTitle(item)).toBe("(空の Note)");
   });
 });
 

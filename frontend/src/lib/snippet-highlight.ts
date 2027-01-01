@@ -41,6 +41,30 @@ export function splitSnippet(
   };
 }
 
+/** How many characters of what stands before a word are quoted with it. */
+const LEAD = 8;
+
+/**
+ * What is read as one thing: a link (also the half of it before a word that stands inside), a
+ * glyph, or a character. Half a link or half a glyph would be read as it is stored.
+ */
+const READ_AS_ONE = /\[\[[^\]]*\]{0,2}|:[^\s:]+:|./gsu;
+
+/**
+ * The end of what stands before a word, so that one line of a narrow column reaches the word. What
+ * is short enough to be seen with it comes back as it is.
+ */
+export function leadIn(before: string): string {
+  const pieces = before.match(READ_AS_ONE) ?? [];
+  let start = pieces.length;
+  for (let room = LEAD; start > 0 && room > 0; start -= 1) {
+    // A link is read as a title, which fills the line by itself
+    room -= pieces[start - 1].startsWith("[[") ? LEAD : 1;
+  }
+  // The "…" would take the place of what it left out
+  return start <= 2 ? before : `…${pieces.slice(start).join("").trimStart()}`;
+}
+
 /**
  * Split the matched word inside the title into "before, match, after".
  *

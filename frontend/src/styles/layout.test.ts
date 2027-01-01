@@ -22,18 +22,7 @@ function element(selector: string): HTMLElement {
   return found;
 }
 
-const LIST = `
-  <div class="list-pane">
-    <div class="list-scroll">
-      <section class="list-group">
-        <header class="record-heading"><h2 class="record-heading-label">8月</h2></header>
-        <button class="record" aria-current="page"><span class="record-words">開いた Note</span></button>
-        <button class="record" id="other"><span class="record-words">ほかの Note の、列の幅にはとても収まらないくらいに長い長い題</span></button>
-      </section>
-    </div>
-  </div>`;
-
-/** A note as a wide window shows it: the page alone. Its list is called (LIST, on a sheet). */
+/** An open note, as Workspace builds it. */
 const NOTE_PAGE = `<div class="workspace"><div class="detail-pane"></div></div>`;
 
 /** The shell as AppLayout builds it, on either width: the page, and the row at its foot. */
@@ -158,15 +147,14 @@ describe("the row at the foot", () => {
   });
 });
 
-/** The sheet a word raises, over the page it was raised from, with a list over its rows or not. */
-function mountSheet(rows: string, list = "", route?: string): void {
+/** The sheet a word raises, over the page it was raised from. */
+function mountSheet(rows: string, route?: string): void {
   mountShell(route);
   document.body.insertAdjacentHTML(
     "beforeend",
     `<div class="foot-sheet-layer">
       <div class="foot-sheet-veil"></div>
-      <section class="foot-sheet ${list && "foot-sheet--tall"}">
-        ${list && `<div class="foot-sheet-list">${list}</div>`}
+      <section class="foot-sheet">
         <div class="foot-sheet-body"><div class="pick-rows">${rows}</div></div>
         <div class="foot-row"><button class="foot-word foot-word--first" id="close">閉じる</button></div>
       </section>
@@ -257,7 +245,8 @@ describe("what is raised from the foot", () => {
 /** Each page with one line of its words, in the boxes its screen draws them in. */
 const PAGES = {
   Scrawl: `<div class="scrawl"><div class="scrawl-scroll"><div class="scrawl-column"><p data-line>行</p></div></div></div>`,
-  Note: `<div class="workspace workspace--detail"><div class="detail-pane"><div class="detail-panes"><div class="detail-body"><p data-line>行</p></div></div></div></div>`,
+  Note: `<div class="workspace"><div class="detail-pane"><div class="detail-panes"><div class="detail-body"><p data-line>行</p></div></div></div></div>`,
+  "a place with nothing in it": `<div class="workspace"><div class="page-empty"><p class="page-empty-title" data-line>行</p></div></div>`,
   Settings: `<div class="settings"><div class="settings-column"><button class="pick-row" data-line>行</button></div></div>`,
 };
 
@@ -291,6 +280,7 @@ describe("the edge the words start from", () => {
       left,
       left,
       left,
+      left,
     ]);
   });
 
@@ -315,11 +305,8 @@ describe("the shell on a wide window", () => {
   });
 
   // One ground, one line. A shadow, a corner or a second tone would be another thing to read
-  it.each([
-    ["the list", LIST],
-    ["the places alone", ""],
-  ])("parts %s from the page beside it by a line and nothing else", (_, list) => {
-    mountSheet(PLACES, list, NOTE_PAGE);
+  it("parts what is called up from the page beside it by a line and nothing else", () => {
+    mountSheet(PLACES, NOTE_PAGE);
     const sheet = getComputedStyle(element(".foot-sheet"));
 
     // Without it, words the sheet lies over are cut mid-letter and read as broken
@@ -329,50 +316,12 @@ describe("the shell on a wide window", () => {
     expect([sheet.borderRadius, sheet.boxShadow]).toStrictEqual(["0px", "none"]);
   });
 
-  it("draws that line once where the list is", () => {
-    mountSheet(PLACES, LIST, NOTE_PAGE);
-
-    expect(getComputedStyle(element(".foot-sheet-list")).borderRightWidth).toBe("0px");
-  });
-
-  it("lines the word up with the titles over it", () => {
-    mountSheet(PLACES, LIST, NOTE_PAGE);
-
-    expect(element("#close").getBoundingClientRect().left).toBeCloseTo(
-      element("#other .record-words").getBoundingClientRect().left,
-      0,
-    );
-  });
-
-  // Bold is "this one", as on the places. A ground or a tone of its own would be a second mark
-  it("tells the open note from the others by its weight alone", () => {
-    mountSheet(PLACES, LIST, NOTE_PAGE);
-    const look = (selector: string): string[] => {
-      const { backgroundColor, color, fontSize, fontWeight } = getComputedStyle(element(selector));
-      return [backgroundColor, color, fontSize, fontWeight];
-    };
-    const [ground, words, size] = look("#other");
-
-    expect(look("#other")).toStrictEqual([ground, token("--app-text"), "16px", "400"]);
-    expect(look('.record[aria-current="page"]')).toStrictEqual([ground, words, size, "700"]);
-  });
-
-  // The page is not pushed aside for the list: the line being read stays under the eye
-  it("lays a called list over the page, from the top of the window to the places", () => {
+  // Whatever is called up lies over it, so it is never pushed aside
+  it("gives the whole page to the note", () => {
     mountShell(NOTE_PAGE);
-    const before = element(".detail-pane").getBoundingClientRect();
-    mountSheet(PLACES, LIST, NOTE_PAGE);
-    const list = element(".foot-sheet-list").getBoundingClientRect();
+    const { left, right } = element(".detail-pane").getBoundingClientRect();
 
-    expect(element(".detail-pane").getBoundingClientRect()).toStrictEqual(before);
-    expect([before.left, before.right]).toStrictEqual([0, 1280]);
-    expect([list.left, list.top]).toStrictEqual([0, 0]);
-    // However long a title is, it is cut: the column is as wide as every other list
-    expect(element(".foot-sheet").getBoundingClientRect().right).toBe(300);
-    expect(list.bottom).toBe(element(".foot-sheet-body").getBoundingClientRect().top);
-    expect(element(".foot-sheet-list .list-pane").getBoundingClientRect().height).toBeGreaterThan(
-      400,
-    );
+    expect([left, right]).toStrictEqual([0, 1280]);
   });
 });
 

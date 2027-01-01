@@ -51,6 +51,12 @@
   font-weight: 600;
 }
 
+/* The ‹ before the word, by its stroke rather than its box: that one stands on the edge, and as
+   far from the word as the words are drawn from their marks */
+.foot-place > .icon {
+  margin-inline: -5px -6px;
+}
+
 .foot-word:hover:not(:disabled) {
   color: var(--app-text);
 }
@@ -174,7 +180,7 @@
   }
 }
 
-/* A sheet is as wide as the list, and the rest of a longer row would show past its edge */
+/* A sheet is a column, and the rest of a longer row would show past its edge */
 @media (min-width: 768px) {
   body:has(.foot-sheet-layer) .foot-line .foot-near {
     opacity: 0;
@@ -222,8 +228,7 @@
   min-width: 0;
 }
 
-.capture-input,
-.search-input {
+.capture-input {
   flex: 1;
   box-sizing: border-box;
   /* normalize gives a textarea two lines of height, and field-sizing a width of its placeholder */
@@ -244,25 +249,6 @@
      stops measuring the field wherever the browser has it */
   field-sizing: content;
   max-height: calc(5lh + 20px);
-}
-
-/* What it is for is drawn before it, and pressed that is the field too */
-.search-field {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  color: var(--app-text-muted);
-}
-
-/* The browser's own frame and its clear button, which would be a mark at the right edge */
-.search-input {
-  appearance: none;
-}
-
-.search-input::-webkit-search-cancel-button {
-  display: none;
 }
 
 /* The question stays one line even where the field is narrow: wrapped, it would make the resting
