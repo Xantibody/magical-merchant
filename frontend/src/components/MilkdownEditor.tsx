@@ -11,6 +11,7 @@ import {
 import { Selection, TextSelection } from "@milkdown/kit/prose/state";
 import {
   commonmark,
+  createCodeBlockInputRule,
   wrapInBulletListInputRule,
   wrapInHeadingInputRule,
 } from "@milkdown/kit/preset/commonmark";
@@ -25,6 +26,11 @@ import { createParser } from "@milkdown/plugin-highlight/shiki";
 import { getHighlighter } from "../lib/highlighter";
 import { withKnownLanguages } from "../lib/highlight-parser";
 import { buildLanguageSuggestions, ensureLanguageDatalist } from "../lib/language-suggestions";
+import {
+  closedFenceEnterPlugin,
+  closeFenceInputRule,
+  openFenceInputRule,
+} from "../lib/code-fence-plugin";
 import { exitCodeBlockPlugin } from "../lib/exit-code-block-plugin";
 import { codeBlockViewPlugin } from "../lib/code-block-view-plugin";
 import { codeBlockActivePlugin } from "../lib/code-block-active-plugin";
@@ -232,13 +238,17 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
           });
         }
       })
-      // The heading and bullet list rules are replaced by ours (heading-plugin, bullet-list-input-rule)
+      // The heading, bullet list and code block rules are replaced by ours (heading-plugin,
+      // bullet-list-input-rule, code-fence-plugin)
       .use(
         commonmark.filter(
-          (plugin) => plugin !== wrapInHeadingInputRule && plugin !== wrapInBulletListInputRule,
+          (plugin) =>
+            plugin !== wrapInHeadingInputRule &&
+            plugin !== wrapInBulletListInputRule &&
+            plugin !== createCodeBlockInputRule,
         ),
       )
-      .use([headingInputRule, bulletListInputRule])
+      .use([headingInputRule, bulletListInputRule, openFenceInputRule, closeFenceInputRule])
       .use(hardbreakLiveDomSchema)
       // The preview (markdown-it) draws tables and strikethrough by default. Now
       // that the editor is always open, without them here a note collapses into
@@ -253,6 +263,7 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       .use(clipboard)
       .use(trailing)
       .use(inputRuleUndoPlugin)
+      .use(closedFenceEnterPlugin)
       .use(exitCodeBlockPlugin)
       .use(codeBlockViewPlugin)
       .use(codeBlockActivePlugin)
