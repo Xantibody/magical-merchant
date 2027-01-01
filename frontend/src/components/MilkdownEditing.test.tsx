@@ -1,5 +1,5 @@
 import "../index.css";
-import { render, cleanup, fireEvent, screen } from "@solidjs/testing-library";
+import { render, cleanup, fireEvent, screen, within } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { editorViewCtx, parserCtx, serializerCtx } from "@milkdown/kit/core";
@@ -518,6 +518,30 @@ describe("Note heading keys", () => {
     expect(h.view.state.doc.child(0).type.name).toBe("heading");
     expect(h.view.state.doc.child(0).attrs.level).toBe(level);
     expect(h.view.state.doc.child(0).textContent).toBe("Title");
+  });
+
+  // A finger has no key for them, and the phone's own menu over the selection has only copy and cut
+  it("puts what the selected words can be made first on the bar, only while there are some", async () => {
+    const h = await mount("a word here");
+    const bar = screen.getByRole("toolbar", { name: "書式" });
+    const names = () =>
+      within(bar)
+        .getAllByRole("button")
+        .slice(1, 3)
+        .map((button) => button.getAttribute("aria-label"));
+    expect(names()).toStrictEqual(["箇条書き", "番号付きリスト"]);
+
+    h.view.focus();
+    h.view.dispatch(h.view.state.tr.setSelection(TextSelection.create(h.view.state.doc, 3, 7)));
+    await expect.poll(names).toStrictEqual(["太字", "斜体"]);
+    await userEvent.click(within(bar).getByRole("button", { name: "太字" }));
+    expect(h.markdown()).toBe("a **word** here\n");
+    await expect
+      .poll(() => within(bar).getByRole("button", { name: "太字" }).getAttribute("aria-pressed"))
+      .toBe("true");
+
+    h.view.dispatch(h.view.state.tr.setSelection(TextSelection.create(h.view.state.doc, 1)));
+    await expect.poll(names).toStrictEqual(["箇条書き", "番号付きリスト"]);
   });
 
   // Milkdown stepped the level down one per press, so an H3 took four to reach the line above

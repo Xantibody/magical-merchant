@@ -461,6 +461,12 @@ const ja = {
     toolbar: "書式",
     /** The rows a `/` at the start of a line lists, as a screen reader announces them */
     shape: "この行を何にするか",
+    /** What the selected words can be made, as a screen reader announces the row of them */
+    marks: "選んだ文字",
+    bold: "太字",
+    italic: "斜体",
+    strikethrough: "取り消し線",
+    inlineCode: "コード",
   },
   /** What a line can become. A name is written with the IME, so its reading finds it as well */
   shapes: {
@@ -945,6 +951,11 @@ const en: Messages = {
     closeKeyboard: "Close the keyboard",
     toolbar: "Markdown formatting",
     shape: "What this line becomes",
+    marks: "Selected text",
+    bold: "Bold",
+    italic: "Italic",
+    strikethrough: "Strikethrough",
+    inlineCode: "Code",
   },
   shapes: {
     table: { name: "Table", reading: "" },

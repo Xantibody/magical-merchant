@@ -425,12 +425,26 @@
   border-radius: 3px;
 }
 
-/* What a `[[` being typed could be, at its line: the rows start where the text does, and cover it */
-.line-rows {
+/* What a `[[` or a `/` being typed could be, at its line, and what the selected words can be made,
+   at theirs: both start where the text does, and cover it */
+.line-rows,
+.text-marks {
   position: absolute;
   inset-inline: 0;
   z-index: 3;
-  overflow-y: auto;
   border-block: 1px solid var(--app-rule);
   background: var(--app-surface);
+}
+
+.line-rows {
+  overflow-y: auto;
+}
+
+.text-marks {
+  display: flex;
+}
+
+/* Its strokes, not its box, stand on the edge the text starts from */
+.text-marks > .markdown-toolbar-tool:first-child {
+  margin-inline-start: -13px;
 }

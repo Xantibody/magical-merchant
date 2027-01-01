@@ -17,7 +17,9 @@ import { toggleBulletList, toggleOrderedList, toggleTaskItem } from "../lib/list
 import { startNoteLink } from "../lib/note-link-plugin";
 import { t } from "../lib/i18n";
 import { createKeyboardTop, keyboardTopStyle } from "../lib/keyboard";
+import { marksOn } from "../lib/text-marks";
 import Icon from "./Icon";
+import TextMarks from "./TextMarks";
 import type { IconName } from "../lib/icons";
 import "../styles/markdown-toolbar.css";
 
@@ -98,6 +100,7 @@ function closeKeyboard(editor: Editor): void {
  * block deletion via select and delete) is not placed here.
  */
 export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Element {
+  let bar: HTMLDivElement | undefined;
   const toolbarTop = createKeyboardTop();
   // Whether to show "exit block". It only means something inside a code block
   const [inCodeBlock, setInCodeBlock] = createSignal(false);
@@ -105,9 +108,12 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
   // into a code fragment, never into another table
   const [canInsertTable, setCanInsertTable] = createSignal(false);
   const [inTable, setInTable] = createSignal(false);
+  // What the selected words are made; null while none are selected
+  const [marked, setMarked] = createSignal<ReadonlySet<string> | null>(null);
   const readCaret = (state: EditorState): void => {
     const { selection } = state;
     const { $from, $to } = selection;
+    setMarked(marksOn(state));
     setInCodeBlock(isInCodeBlock(selection));
     const inside = isInTable(state);
     setInTable(inside);
@@ -140,6 +146,7 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
         setInCodeBlock(false);
         setCanInsertTable(false);
         setInTable(false);
+        setMarked(null);
         return;
       }
       let live = true;
@@ -154,6 +161,16 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
       return () => {
         live = false;
       };
+    },
+  );
+
+  // They come in at the start of the bar, which may have been scrolled past
+  createEffect(
+    () => marked() !== null,
+    (selected) => {
+      if (selected) {
+        bar?.scrollTo({ left: 0 });
+      }
     },
   );
 
@@ -215,6 +232,7 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
     <Show when={props.editor}>
       <Portal mount={props.row}>
         <div
+          ref={bar}
           class={["markdown-toolbar", props.row ? "foot-near" : "markdown-toolbar--bar"]}
           role="toolbar"
           aria-label={t().editor.toolbar}
@@ -223,6 +241,9 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
           <button type="button" class="foot-word" onClick={() => props.onDone()}>
             {t().viewer.done}
           </button>
+          <Show when={props.row ? null : marked()}>
+            {(on) => <TextMarks editor={props.editor} on={on()} />}
+          </Show>
           {buttons.map((button) => (
             <Show when={button.when?.() ?? true}>
               <button

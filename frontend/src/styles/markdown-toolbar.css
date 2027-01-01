@@ -30,6 +30,16 @@
   color: var(--app-text);
 }
 
+/* What the selected words already are is drawn bold, as the word for "this one" is */
+.markdown-toolbar-tool[aria-pressed="true"] {
+  color: var(--app-text);
+}
+
+.markdown-toolbar-tool[aria-pressed="true"] svg {
+  stroke: currentColor;
+  stroke-width: 10;
+}
+
 .markdown-toolbar-tool:disabled {
   color: var(--app-text-faint);
   opacity: 0.5;

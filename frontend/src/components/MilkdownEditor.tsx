@@ -54,11 +54,15 @@ import type { NoteLinkTarget } from "../lib/note-link-plugin";
 import { createLineRowsPlugin } from "../lib/line-rows-plugin";
 import type { LineOffer } from "../lib/line-rows-plugin";
 import { slashRows } from "../lib/slash-rows";
+import { createTextMarksPlugin } from "../lib/text-marks-plugin";
+import type { MarksOffer } from "../lib/text-marks-plugin";
 import { lineRoom, seenThrough } from "../lib/line-room";
 import { createGlyphPlugin } from "../lib/glyph-plugin";
 import { createExamplePlugin } from "../lib/example-plugin";
 import { getShikiTheme } from "../lib/theme";
 import FieldRows from "./FieldRows";
+import TextMarks from "./TextMarks";
+import { t } from "../lib/i18n";
 import "../styles/editor.css";
 
 /** The spot pressed in the preview. Once the editor is up, the caret goes here. */
@@ -87,15 +91,18 @@ interface MilkdownEditorProps {
   examples?: () => ReadonlyMap<string, string[]>;
 }
 
+/** How tall one row of a list of words is (foot-sheet.css). */
+const ROW_H = 47;
+
+/** How tall the row of marks is, its two lines included (markdown-toolbar.css). */
+const MARKS_H = 46;
+
 /**
  * The element that actually scrolls. The editor only grows with its content;
  * scrolling belongs to the same parent as the preview (Workspace's .detail-body).
  * Looking at overflow instead of binding to a class name keeps this component
  * free of the structure it is placed in.
  */
-/** How tall one row of a list of words is (foot-sheet.css). */
-const ROW_H = 47;
-
 function closestScroller(el: HTMLElement): HTMLElement | undefined {
   for (let node: HTMLElement | null = el; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node);
@@ -116,6 +123,8 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
   let report: (() => void) | undefined;
   /** What the word being typed could be. */
   const [offered, setOffered] = createSignal<LineOffer | null>(null);
+  /** The words selected, while they can be made something. */
+  const [marking, setMarking] = createSignal<MarksOffer | null>(null);
 
   /** Restore the view the preview had, then put the caret on the character at the pressed point. */
   const placeCaret = (created: Editor): void => {
@@ -295,6 +304,8 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
           setOffered,
         ),
       )
+      // Where a finger selects, its own menu stands beside the words: the bar has these instead
+      .use(matchMedia("(hover: hover)").matches ? createTextMarksPlugin(setMarking) : [])
       .use(props.glyphs ? createGlyphPlugin(props.glyphs) : [])
       .use(props.examples ? createExamplePlugin(props.examples) : [])
       .create();
@@ -354,6 +365,18 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
     };
   };
 
+  /** The marks hang under the last selected line, or stand on the first where the page ends. */
+  const byWords = ({ lines }: MarksOffer): JSX.CSSProperties => {
+    if (!host) {
+      return {};
+    }
+    const seen = seenThrough(closestScroller(host));
+    const top = lineRoom(lines, seen, MARKS_H).up ? lines.top - MARKS_H - 4 : lines.bottom + 4;
+    // More is selected than is seen: the marks stay at the edge the selection runs out of
+    const inSight = Math.max(seen.top, Math.min(top, seen.bottom - MARKS_H));
+    return { top: `${inSight - host.getBoundingClientRect().top}px` };
+  };
+
   const handleClick = (e: MouseEvent) => {
     if (!ref) {
       return;
@@ -372,6 +395,18 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
         {(offer) => (
           <div class="line-rows" style={beside(offer())}>
             <FieldRows label={offer().label} rows={offer().rows} at={offer().at} />
+          </div>
+        )}
+      </Show>
+      <Show when={marking()}>
+        {(offer) => (
+          <div
+            class="text-marks"
+            role="toolbar"
+            aria-label={t().editor.marks}
+            style={byWords(offer())}
+          >
+            <TextMarks editor={editor} on={offer().on} />
           </div>
         )}
       </Show>
