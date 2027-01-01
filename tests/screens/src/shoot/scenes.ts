@@ -1,5 +1,5 @@
 // Every scene shoot takes: where it starts, what is done to reach it, and what shows once it is
-// there. The surfaces and states are CLAUDE.md's UI Architecture, over the records in fixtures/.
+// there. The surfaces and states are AGENTS.md's UI Architecture, over the records in fixtures/.
 
 import type { ChainablePromiseElement } from "webdriverio";
 
