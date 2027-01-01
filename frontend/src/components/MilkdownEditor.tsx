@@ -41,6 +41,7 @@ import { imeKeyPlugin } from "../lib/ime-key-plugin";
 import { listKeymapPlugin } from "../lib/list-keymap-plugin";
 import { headingInputRule, headingKeymapPlugin } from "../lib/heading-plugin";
 import { bulletListInputRule } from "../lib/bullet-list-input-rule";
+import { linkInputRule } from "../lib/link-input-rule";
 import { inputRuleUndoPlugin } from "../lib/input-rule-undo-plugin";
 import { tabKeymapPlugin } from "../lib/tab-keymap-plugin";
 import { hrSelectionPlugin } from "../lib/hr-selection-plugin";
@@ -252,7 +253,13 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
             plugin !== createCodeBlockInputRule,
         ),
       )
-      .use([headingInputRule, bulletListInputRule, openFenceInputRule, closeFenceInputRule])
+      .use([
+        headingInputRule,
+        bulletListInputRule,
+        linkInputRule,
+        openFenceInputRule,
+        closeFenceInputRule,
+      ])
       .use(hardbreakLiveDomSchema)
       // The preview (markdown-it) draws tables and strikethrough by default. Now
       // that the editor is always open, without them here a note collapses into
