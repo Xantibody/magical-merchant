@@ -3,7 +3,6 @@ import { Portal } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
 import type { CmdKey, Editor } from "@milkdown/kit/core";
 import { commandsCtx, editorViewCtx, rootCtx } from "@milkdown/kit/core";
-import { listenerCtx } from "@milkdown/kit/plugin/listener";
 import {
   sinkListItemCommand,
   liftListItemCommand,
@@ -11,8 +10,9 @@ import {
 } from "@milkdown/kit/preset/commonmark";
 import { insertTableCommand } from "@milkdown/kit/preset/gfm";
 import { isInTable } from "@milkdown/kit/prose/tables";
-import type { Command, EditorState } from "@milkdown/kit/prose/state";
+import type { Command } from "@milkdown/kit/prose/state";
 import { exitCodeBlock, isInCodeBlock } from "../lib/block-commands";
+import { followState } from "../lib/follow-state";
 import { toggleBulletList, toggleOrderedList, toggleTaskItem } from "../lib/list-commands";
 import { startNoteLink } from "../lib/note-link-plugin";
 import { t } from "../lib/i18n";
@@ -110,17 +110,30 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
   const [inTable, setInTable] = createSignal(false);
   // What the selected words are made; null while none are selected
   const [marked, setMarked] = createSignal<ReadonlySet<string> | null>(null);
-  const readCaret = (state: EditorState): void => {
-    const { selection } = state;
-    const { $from, $to } = selection;
-    setMarked(marksOn(state));
-    setInCodeBlock(isInCodeBlock(selection));
-    const inside = isInTable(state);
-    setInTable(inside);
-    setCanInsertTable(
-      selection.empty && $from.sameParent($to) && $from.parent.type.name === "paragraph" && !inside,
-    );
-  };
+  followState(
+    () => props.editor,
+    (state) => {
+      if (!state) {
+        setInCodeBlock(false);
+        setCanInsertTable(false);
+        setInTable(false);
+        setMarked(null);
+        return;
+      }
+      const { selection } = state;
+      const { $from, $to } = selection;
+      setMarked(marksOn(state));
+      setInCodeBlock(isInCodeBlock(selection));
+      const inside = isInTable(state);
+      setInTable(inside);
+      setCanInsertTable(
+        selection.empty &&
+          $from.sameParent($to) &&
+          $from.parent.type.name === "paragraph" &&
+          !inside,
+      );
+    },
+  );
 
   // Mark the body while the bar floats: the column gives up its height, so the lines being typed
   // never sit behind the buttons. On the row at the foot it lies over nothing
@@ -132,35 +145,6 @@ export default function MarkdownToolbar(props: MarkdownToolbarProps): JSX.Elemen
       }
       document.body.classList.add("md-toolbar-open");
       return () => document.body.classList.remove("md-toolbar-open");
-    },
-  );
-
-  // Track where the caret is. `selectionUpdated` is told while the transaction is still being
-  // applied, and hears nothing when a press turns a paragraph into a code block. A listener subscription cannot be removed, but it
-  // attaches to an instance discarded with the editor, so it does not pile up.
-  // live shuts it so nothing is written after teardown
-  createEffect(
-    () => props.editor,
-    (editor) => {
-      if (!editor) {
-        setInCodeBlock(false);
-        setCanInsertTable(false);
-        setInTable(false);
-        setMarked(null);
-        return;
-      }
-      let live = true;
-      editor.action((ctx) => {
-        readCaret(ctx.get(editorViewCtx).state);
-        ctx.get(listenerCtx).stateUpdated((_ctx, state) => {
-          if (live) {
-            readCaret(state);
-          }
-        });
-      });
-      return () => {
-        live = false;
-      };
     },
   );
 
