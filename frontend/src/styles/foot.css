@@ -1,7 +1,7 @@
 /* The row at the foot of every screen, on either width: the word that says where you are
    (FootLine.tsx) and, after it, the few marks and words or the one field this screen is for.
-   Everything starts at the left edge and nothing is set at the right. No box and no shadow: the
-   tone says these are not the writing, and one line parts them from it.
+   Everything starts at the left edge and nothing is set at the right. No box, no line and no
+   shadow: the tone says these are not the writing.
 
    A sheet raised from it (foot-sheet.css) ends on the same row, so its × lands on the word that
    called it */
@@ -16,18 +16,23 @@
   font-size: 15px;
 }
 
-/* It stands under the page rather than over it: the page ends where the line is */
+/* It stands under the page rather than over it: the page ends where the row begins */
 .foot-line {
   flex: none;
   /* Over an on-screen keyboard that leaves the page its height (lib/keyboard-inset.ts) */
   margin-bottom: var(--keyboard-lift, 0px);
-  border-top: 1px solid var(--app-rule);
   background: var(--app-surface);
 }
 
-/* The page alone keeps the row's height, so the text does not move, and drops its line */
-.foot-line--paper {
-  border-color: transparent;
+/* The words that run on under it fade there, as they do at a phone's top (palm.css), rather than be
+   cut through */
+.foot-line::before {
+  content: "";
+  position: absolute;
+  inset: auto 0 100%;
+  height: 14px;
+  background: linear-gradient(to top, var(--app-surface), transparent);
+  pointer-events: none;
 }
 
 .foot-word {

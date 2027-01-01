@@ -132,13 +132,19 @@ describe("the row at the foot", () => {
     },
   );
 
-  // The words are told from the writing by their tone and one line, so they wear no box
-  it("draws one line over it, and no box, shadow or ground behind its words", () => {
+  // The words are told from the writing by their tone alone. A line across the window was one more
+  // thing on a page that is only its note: what runs on under the row fades instead of being cut
+  it("draws no line over it, and no box, shadow or ground behind its words", () => {
     mountShell();
     const line = getComputedStyle(element(".foot-line"));
+    const fade = getComputedStyle(element(".foot-line"), "::before");
     const word = getComputedStyle(element(".foot-word"));
 
-    expect([line.borderTopWidth, line.borderTopColor]).toStrictEqual(["1px", token("--app-rule")]);
+    expect([line.borderTopWidth, line.boxShadow, fade.height]).toStrictEqual([
+      "0px",
+      "none",
+      "14px",
+    ]);
     expect([word.borderTopWidth, word.boxShadow, word.backgroundColor]).toStrictEqual([
       "0px",
       "none",

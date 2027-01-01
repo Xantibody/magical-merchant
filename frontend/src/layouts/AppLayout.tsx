@@ -650,7 +650,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             {/* The page alone (85). The way back is the same two fingers, or this one word where
                 the foot's stood, for a hand that has only one finger free */}
             <Show when={shell.paper()}>
-              <div class="foot-row foot-line foot-line--paper">
+              <div class="foot-row foot-line">
                 <button
                   type="button"
                   class="foot-word"
