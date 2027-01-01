@@ -44,6 +44,7 @@ import { inputRuleUndoPlugin } from "../lib/input-rule-undo-plugin";
 import { tabKeymapPlugin } from "../lib/tab-keymap-plugin";
 import { hrSelectionPlugin } from "../lib/hr-selection-plugin";
 import { DIAGRAM_SETTLED_EVENT, hasPendingDiagram } from "../lib/diagram-pending";
+import { markdownPastePlugin } from "../lib/markdown-paste-plugin";
 import { createPlaceholderPlugin } from "../lib/placeholder-plugin";
 import { createNoteLinkPlugin } from "../lib/note-link-plugin";
 import { noteLinkText } from "../lib/note-link-serializer";
@@ -260,6 +261,8 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       .use(highlight)
       .use(cursor)
       .use(history)
+      // Ahead of the clipboard, which goes by the HTML whenever there is any
+      .use(markdownPastePlugin)
       .use(clipboard)
       .use(trailing)
       .use(inputRuleUndoPlugin)
