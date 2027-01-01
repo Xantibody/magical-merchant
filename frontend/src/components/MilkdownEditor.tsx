@@ -31,6 +31,7 @@ import {
   closeFenceInputRule,
   openFenceInputRule,
 } from "../lib/code-fence-plugin";
+import { cjkEmphasisPlugins } from "../lib/cjk-emphasis-plugin";
 import { exitCodeBlockPlugin } from "../lib/exit-code-block-plugin";
 import { codeBlockViewPlugin } from "../lib/code-block-view-plugin";
 import { codeBlockActivePlugin } from "../lib/code-block-active-plugin";
@@ -258,6 +259,7 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       // paragraphs of pipes the moment it opens. Column resizing
       // (columnResizingPlugin) is not part of gfm and not in Markdown, so it stays out
       .use(gfm)
+      .use(cjkEmphasisPlugins)
       .use(tableTargetPlugin)
       .use(listener)
       .use(highlight)

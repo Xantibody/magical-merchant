@@ -1,5 +1,6 @@
 import MarkdownIt from "markdown-it";
 import type { Env, MarkdownIt as MarkdownItInstance } from "markdown-it";
+import { cjkEmphasisPlugin } from "./cjk-emphasis-markdown";
 import { extractCaption } from "./diagram-caption";
 import { renderDiffBlock } from "./diff-block";
 import { glyphPlugin } from "./glyph-markdown";
@@ -43,6 +44,7 @@ function createRenderer(): MarkdownItInstance {
     linkify: true,
     typographer: true,
   });
+  renderer.use(cjkEmphasisPlugin);
   renderer.use(taskListPlugin);
   renderer.use(tagPlugin);
   renderer.use(preservedEmptyLinePlugin);
