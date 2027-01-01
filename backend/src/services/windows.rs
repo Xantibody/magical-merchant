@@ -36,7 +36,8 @@ pub(crate) fn create_capture_window(app: &AppHandle) -> tauri::Result<()> {
         tauri::WebviewUrl::App("capture.html".into()),
     )
     .title("Scrawl")
-    .inner_size(640.0, 132.0)
+    // Tall enough for the rows a `/` or a tag hangs under the line; they are cut off at its edge
+    .inner_size(640.0, 288.0)
     .resizable(false)
     .decorations(false)
     .transparent(true)

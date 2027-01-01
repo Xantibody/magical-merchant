@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterEach } from "vitest";
+import { describe, it, expect, afterAll, beforeAll, afterEach } from "vitest";
 import { page } from "vitest/browser";
 
 /**
@@ -384,6 +384,39 @@ describe("the words of an open note on a wide window", () => {
     );
 
     await expect.poll(() => [opacityOf("#more"), opacityOf("#write")]).toStrictEqual(["1", "0"]);
+  });
+});
+
+// It has the size backend/src/services/windows.rs gives it, and what is past that is not seen: over
+// the line, as they stand in the app, the rows were outside it
+describe("the window over another app", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+    await page.viewport(640, 288);
+    document.documentElement.classList.add("capture-page");
+  });
+
+  afterAll(async () => {
+    document.documentElement.classList.remove("capture-page");
+    document.body.innerHTML = "";
+    await page.viewport(1280, 800);
+  });
+
+  it("holds what a word could be, under its line", () => {
+    const rows = `<button class="pick-row">#tag</button>`.repeat(7);
+    document.body.innerHTML = `
+      <div id="root"><div class="capture-line"><div class="capture-bar">
+        <div class="capture-field under-board">
+          <div class="over-field board"><div class="field-rows">${rows}</div></div>
+          <textarea class="capture-input" rows="1"></textarea>
+        </div>
+      </div></div></div>`;
+    const line = element(".capture-line").getBoundingClientRect();
+    const board = element(".over-field").getBoundingClientRect();
+
+    expect(board.top).toBeGreaterThan(line.bottom);
+    expect(board.bottom).toBeLessThanOrEqual(288);
+    expect(board.height).toBeGreaterThan(6 * 32);
   });
 });
 

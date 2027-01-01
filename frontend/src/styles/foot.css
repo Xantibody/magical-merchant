@@ -333,6 +333,19 @@ html.capture-page #root {
   display: none;
 }
 
+/* The line is at the top of its window, so what a word could be hangs under it. It is read with a
+   pointer at hand, however narrow the window is */
+:is(html.capture-page, .capture-stand-in-window) .over-field {
+  top: calc(100% + 11px);
+  bottom: auto;
+  max-height: calc(100dvh - 82px);
+  font-size: 14px;
+}
+
+:is(html.capture-page, .capture-stand-in-window) .over-field .pick-row {
+  min-height: 32px;
+}
+
 /* The harness's stand-in for it: the page dims as another app would sit under the window,
    and a label says what this stands in for */
 .capture-stand-in {
