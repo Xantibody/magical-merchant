@@ -579,6 +579,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         id: "settings",
         label: t().header.settings,
         icon: "gear-six",
+        apart: true,
         aside: key("settings"),
         run: go(ROUTES.SETTINGS),
       },

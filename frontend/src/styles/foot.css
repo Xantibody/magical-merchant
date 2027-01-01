@@ -115,6 +115,14 @@
   background: var(--app-border);
 }
 
+/* What is not asked for with the others: at the far end, its strokes on that edge as the first
+   mark's are on this one */
+.foot-apart {
+  display: flex;
+  margin-left: auto;
+  margin-right: -3px;
+}
+
 /* One of the words, but nothing happens to it when it is pressed */
 .foot-word--said {
   pointer-events: none;

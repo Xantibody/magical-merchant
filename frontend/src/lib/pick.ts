@@ -15,6 +15,8 @@ export interface PickRow {
   icon?: IconName;
   /** What it does to the thing its sheet is about. Rows about no one thing leave it out. */
   does?: Effect;
+  /** At the far end of the row at the foot, by itself: what is not asked for with the others. */
+  apart?: boolean;
   /** Said right after the label, a step quieter: its key, a tag. */
   aside?: string;
   /** The place you are on. */

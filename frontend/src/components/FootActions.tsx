@@ -60,19 +60,33 @@ function Action(props: { row: PickRow }): JSX.Element {
 
 /**
  * What the row at the foot does, after what stands first on it. A short line comes before each
- * part (`byEffect`), so a bin never stands among what cannot hurt.
+ * part (`byEffect`), so a bin never stands among what cannot hurt. What is seldom asked for
+ * (`PickRow.apart`) is alone at the far end, so it is always at one place and never between two
+ * that are asked for all day.
  */
 export default function FootActions(props: { rows: PickRow[] }): JSX.Element {
   return (
-    <For each={byEffect(props.rows)} keyed={(part) => part[0]?.does ?? "keeps"}>
-      {(part) => (
-        <>
-          <FootSplit />
-          <For each={part()} keyed={(row) => row.id}>
-            {(row) => <Action row={row()} />}
-          </For>
-        </>
-      )}
-    </For>
+    <>
+      <For
+        each={byEffect(props.rows.filter((row) => !row.apart))}
+        keyed={(part) => part[0]?.does ?? "keeps"}
+      >
+        {(part) => (
+          <>
+            <FootSplit />
+            <For each={part()} keyed={(row) => row.id}>
+              {(row) => <Action row={row()} />}
+            </For>
+          </>
+        )}
+      </For>
+      <Show when={props.rows.find((row) => row.apart)}>
+        {(row) => (
+          <span class="foot-apart">
+            <Action row={row()} />
+          </span>
+        )}
+      </Show>
+    </>
   );
 }
