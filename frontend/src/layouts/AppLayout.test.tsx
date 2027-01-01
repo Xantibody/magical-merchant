@@ -578,7 +578,7 @@ describe("AppLayout › スマホの足元", () => {
     const headerBack = vi.fn<() => void>();
     await renderApp("/notes");
 
-    theShell().setHeaderBack(headerBack);
+    theShell().setLevel(headerBack);
     await waitFor(() => expect(footWord()?.getAttribute("aria-label")).toBe("戻る · Note"));
     // A ‹ is drawn, and nothing beside it
     expect(footWord()?.textContent).toBe("");
@@ -607,7 +607,7 @@ describe("AppLayout › スマホの足元", () => {
     await renderApp("/templates");
     expect(footWord()?.textContent).toBe("テンプレート");
 
-    theShell().setHeaderBack(nothing);
+    theShell().setLevel(nothing);
 
     await waitFor(() => expect(footWord()?.getAttribute("aria-label")).toBe("戻る · テンプレート"));
   });
@@ -810,7 +810,7 @@ describe("AppLayout › Android の戻る", () => {
     const headerBack = vi.fn<() => void>();
     await renderApp("/notes");
     await waitFor(() => expect(android.press).toBeDefined());
-    theShell().setHeaderBack(headerBack);
+    theShell().setLevel(headerBack);
     theShell().setQuickJot(true);
     await holdWord();
 
@@ -836,7 +836,7 @@ describe("AppLayout › Android の戻る", () => {
     pressBack();
     expect(headerBack).toHaveBeenCalledTimes(1);
 
-    theShell().setHeaderBack(null);
+    theShell().setLevel(null);
     pressBack(true);
     expect(historyBack).toHaveBeenCalledTimes(1);
     expect(android.exit).not.toHaveBeenCalled();

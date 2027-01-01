@@ -2275,7 +2275,7 @@ describe("Workspace › Codex の版", () => {
     await compareWith(1);
     await waitFor(() => expect(footWords()).toStrictEqual(["版 1 と比較中", "戻す", "やめる"]));
 
-    shell?.headerBack()?.();
+    shell?.level()?.();
     await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
     expect(document.querySelector(".workspace--detail")).not.toBeNull();
   });
@@ -2802,17 +2802,17 @@ describe("Workspace › シェルに渡す段", () => {
     fireEvent.click(await rowOf(TITLE_A));
     await screen.findByText(TEXT_A);
 
-    expect(shell?.headerBack()).toBeTypeOf("function");
+    expect(shell?.level()).not.toBeNull();
 
-    shell?.headerBack()?.();
+    shell?.level()?.();
 
     await waitFor(() => expect(detailShown()).toBe(false));
-    expect(shell?.headerBack()).toBeNull();
+    expect(shell?.level()).toBeNull();
 
     teardownWorkspace();
     await setupWorkspace();
     await viewNoteA();
-    expect(shell?.headerBack()).toBeNull();
+    expect(shell?.level()).toBeNull();
   });
 
   // 60: the stroke to the right slides the note away with its list showing through under it
@@ -2871,12 +2871,12 @@ describe("Workspace › シェルに渡す段", () => {
     fireEvent.keyDown(document.body, { key: "e" });
     await waitFor(() => expect(writingShown()).toBe(true));
 
-    shell?.headerBack()?.();
+    shell?.level()?.();
 
     await waitFor(() => expect(writingShown()).toBe(false));
     expect(detailShown()).toBe(true);
 
-    shell?.headerBack()?.();
+    shell?.level()?.();
 
     await waitFor(() => expect(detailShown()).toBe(false));
   });
@@ -3073,7 +3073,7 @@ describe("Workspace › スマホの読む手", () => {
     await waitFor(() => expect(writingShown()).toBe(true));
     expect(footWords()).toStrictEqual([]);
 
-    shell?.headerBack()?.();
+    shell?.level()?.();
 
     await waitFor(() => expect(footWords()).toHaveLength(2));
   });

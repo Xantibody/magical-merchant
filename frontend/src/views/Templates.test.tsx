@@ -799,7 +799,7 @@ describe("Templates › 新しいテンプレート", () => {
     capturedShell().closeSheet();
     fireEvent.input(titleInput(), { target: { value: "週次" } });
 
-    capturedShell().headerBack()?.();
+    capturedShell().level()?.();
     await waitFor(() => expect(discardedToast()).not.toBeNull());
     fireEvent.click(screen.getByText("元に戻す"));
 
@@ -1054,7 +1054,7 @@ describe("Templates on a wide window", () => {
   it("hands the shell no way back", async () => {
     await openFirst();
 
-    expect(capturedShell().headerBack()).toBeNull();
+    expect(capturedShell().level()).toBeNull();
     expect(capturedShell().backStage()).toBeNull();
   });
 });
@@ -1077,12 +1077,12 @@ describe("Templates on a phone", () => {
   it("hands the shell a way back once a template is open", async () => {
     renderTemplates();
     await waitFor(() => row("daily"));
-    expect(capturedShell().headerBack()).toBeNull();
+    expect(capturedShell().level()).toBeNull();
     expect(capturedShell().backStage()).toBeNull();
 
     fireEvent.click(row("daily"));
 
-    await waitFor(() => expect(capturedShell().headerBack()).not.toBeNull());
+    await waitFor(() => expect(capturedShell().level()).not.toBeNull());
     expect(capturedShell().backStage()).not.toBeNull();
   });
 
@@ -1093,10 +1093,10 @@ describe("Templates on a phone", () => {
     expect(root.classList.contains("workspace--detail")).toBe(true);
     fireEvent.input(bodyInput(), { target: { value: "書きかけ" } });
 
-    capturedShell().headerBack()?.();
+    capturedShell().level()?.();
 
     await waitFor(() => expect(root.classList.contains("workspace--detail")).toBe(false));
-    expect(capturedShell().headerBack()).toBeNull();
+    expect(capturedShell().level()).toBeNull();
     await waitFor(() => expect(drafts.get("daily.md")?.body).toBe("# Daily {{date}}\n\n書きかけ"));
     await waitFor(() => expect(names()).toStrictEqual(["daily 未保存"]));
     expect(saved).toHaveLength(0);
@@ -1107,7 +1107,7 @@ describe("Templates on a phone", () => {
   it("leaves nothing of the page under the list once it is left", async () => {
     const { container } = await openDaily();
 
-    capturedShell().headerBack()?.();
+    capturedShell().level()?.();
 
     await waitFor(() => expect(container.querySelector(".detail-pane")?.clientHeight).toBe(0));
     expect(screen.getByRole("button", { name: "作る" })).toBeDefined();
@@ -1173,7 +1173,7 @@ describe("Templates on a phone", () => {
 
     await waitFor(() => expect(root.classList.contains("workspace--detail")).toBe(false));
     expect(root.classList.contains("workspace--peek")).toBe(false);
-    expect(capturedShell().headerBack()).toBeNull();
+    expect(capturedShell().level()).toBeNull();
     await waitFor(() => expect(drafts.get("daily.md")?.body).toBe("# Daily {{date}}\n\n書きかけ"));
     expect(saved).toHaveLength(0);
   });
@@ -1187,6 +1187,6 @@ describe("Templates on a phone", () => {
 
     expect(root.classList.contains("workspace--peek")).toBe(false);
     expect(root.classList.contains("workspace--detail")).toBe(true);
-    expect(capturedShell().headerBack()).not.toBeNull();
+    expect(capturedShell().level()).not.toBeNull();
   });
 });

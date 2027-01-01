@@ -108,13 +108,12 @@ export interface Shell {
   /** The tag the search was opened by. Undefined when it was asked for in any other way. */
   searchTag: Accessor<string | undefined>;
   /**
-   * One level out. A screen with a level of its own under the route (a note opened from the
-   * list, a template) hands its "back" here, so the word at a phone's foot, the stroke to
-   * the right and Android's back all take the same step. Null at the top of a surface, where
-   * there is nothing further out.
+   * What a screen has open under its route (a note opened from the list, a template), as the one
+   * step out of it: the word at a phone's foot, the stroke to the right and Android's back all
+   * take the same one. Null at the top of a surface, where there is nothing further out.
    */
-  headerBack: Accessor<(() => void) | null>;
-  setHeaderBack: (back: (() => void) | null) => void;
+  level: Accessor<(() => void) | null>;
+  setLevel: (back: (() => void) | null) => void;
   /**
    * The part of the line at a phone's foot that a surface fills with its own controls (Scrawl's
    * field). The line belongs to the shell so the word on it keeps its place between surfaces;
@@ -187,7 +186,7 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
   const leaveHandlers = createLeaveHandlers();
   const [sheet, setSheet] = createSignal<SheetName | null>(null);
   const [searchTag, setSearchTag] = createSignal<string | undefined>();
-  const [headerBack, setHeaderBack] = createSignal<(() => void) | null>(null);
+  const [level, setLevel] = createSignal<(() => void) | null>(null);
   const [placesSlot, setPlacesSlot] = createSignal<HTMLElement | undefined>();
   const [dropAt, setDropAt] = createSignal<DropAt | null>(null);
   const [placesAway, setPlacesAway] = createSignal(false);
@@ -222,20 +221,20 @@ export function ShellProvider(props: { children: JSX.Element }): JSX.Element {
       setSheet("search");
     },
     searchTag,
-    headerBack,
+    level,
     // A function is a valid signal value only when wrapped: the setter would call it otherwise
-    setHeaderBack: (back) => setHeaderBack(() => back),
+    setLevel: (back) => setLevel(() => back),
     placesSlot,
     setPlacesSlot,
     dropAt,
-    // Wrapped, like `headerBack`
+    // Wrapped, like `level`
     setDropAt: (at) => setDropAt(() => at),
     placesAway,
     setPlacesAway,
     paper,
     setPaper,
     backStage,
-    // Wrapped, like `headerBack`: the setter would call a bare function
+    // Wrapped, like `level`
     setBackStage: (stage) => setBackStage(() => stage),
     listSlot,
     setListSlot,

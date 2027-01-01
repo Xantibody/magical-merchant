@@ -142,7 +142,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         shell.quickJot() ||
         shell.sheet() === "search" ||
         shell.sheet() === "first-run" ||
-        (isActive(ROUTES.TEMPLATES) && shell.headerBack() !== null)),
+        (isActive(ROUTES.TEMPLATES) && shell.level() !== null)),
   );
 
   createEffect(
@@ -297,7 +297,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   // ---- the palm: what a finger does on a phone (lib/palm-gestures.ts) ----
 
   /** A screen with a level below it: a note over its list, writing over reading. */
-  const canGoBack = (): boolean => shell.headerBack() !== null;
+  const canGoBack = (): boolean => shell.level() !== null;
   /**
    * Whether the word at the foot stands. It does on every screen, Settings and Templates
    * included: it is the way out of them as it is the way in (P8). On a phone not while writing,
@@ -318,7 +318,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       sheetOpen: sheetStanding() || shell.sheet() !== null,
       jotOpen: shell.quickJot(),
       paper: shell.paper(),
-      level: shell.headerBack() !== null,
+      level: shell.level() !== null,
       canGoBack: historyLeft,
     });
     switch (step) {
@@ -336,7 +336,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         break;
       }
       case "level": {
-        shell.headerBack()?.();
+        shell.level()?.();
         break;
       }
       case "history": {
@@ -525,7 +525,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
    * the same as a stroke to the right.
    */
   const pressFoot = (): void => {
-    const out = wide() ? null : shell.headerBack();
+    const out = wide() ? null : shell.level();
     if (out) {
       out();
       return;

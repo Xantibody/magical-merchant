@@ -631,7 +631,7 @@ export default function Templates(): JSX.Element {
       if (!level) {
         return;
       }
-      shell.setHeaderBack(backToList);
+      shell.setLevel(backToList);
       shell.setBackStage(() => {
         if (!detailRef) {
           return null;
@@ -649,7 +649,7 @@ export default function Templates(): JSX.Element {
         };
       });
       return () => {
-        shell.setHeaderBack(null);
+        shell.setLevel(null);
         shell.setBackStage(null);
       };
     },

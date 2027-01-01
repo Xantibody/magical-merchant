@@ -1178,8 +1178,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     if (!over) {
       return;
     }
-    shell.setHeaderBack(backToList);
-    return () => shell.setHeaderBack(null);
+    shell.setLevel(backToList);
+    return () => shell.setLevel(null);
   });
 
   /**
