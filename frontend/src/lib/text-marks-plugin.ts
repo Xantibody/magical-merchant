@@ -8,8 +8,13 @@ import { marksOn } from "./text-marks";
 /** The selected words, for what they can be made to stand beside (MilkdownEditor). */
 export interface MarksOffer {
   on: ReadonlySet<string>;
-  /** From the top of the first selected line to the bottom of the last, in the window. */
-  lines: { top: number; bottom: number };
+  /**
+   * The end of them that was let go, in the window, where the hand is: on a long line the other end
+   * is a long way off.
+   */
+  end: { left: number; top: number; bottom: number };
+  /** That end is the first of them, so what is over it is free and what is under it is selected. */
+  upwards: boolean;
 }
 
 type Offer = (offer: MarksOffer | null) => void;
@@ -45,15 +50,11 @@ class MarksSuggest {
       this.withdraw();
       return;
     }
-    const { from, to } = state.selection;
+    const { head, anchor } = state.selection;
+    const upwards = head < anchor;
+    const { left, top, bottom } = this.view.coordsAtPos(head, upwards ? 1 : -1);
     this.offered = true;
-    this.offer({
-      on,
-      lines: {
-        top: this.view.coordsAtPos(from, 1).top,
-        bottom: this.view.coordsAtPos(to, -1).bottom,
-      },
-    });
+    this.offer({ on, end: { left, top, bottom }, upwards });
   }
 
   press(): void {

@@ -43,6 +43,22 @@ describe("A `/` typed at the start of a line", () => {
     await expect.poll(options).toStrictEqual(["チェックリスト checklist"]);
   });
 
+  // The line goes on to the right while the `/` stays where it is, and so do the rows
+  it("hangs the rows from the `/`, and keeps them there", async () => {
+    const h = await mountEditor();
+    await userEvent.keyboard("/");
+    await expect.poll(options).toHaveLength(10);
+    const at = h.view.coordsAtPos(1);
+    const list = screen.getByRole("listbox");
+    const { left, top } = list.getBoundingClientRect();
+    expect(Math.abs(left - at.left)).toBeLessThan(16);
+    expect(top).toBeGreaterThanOrEqual(at.bottom);
+    await userEvent.keyboard("che");
+    await expect.poll(options).toHaveLength(1);
+
+    expect(list.getBoundingClientRect().left).toBe(left);
+  });
+
   it("says no other word where the name is the one to type", async () => {
     setLocale("en");
     await mountEditor();

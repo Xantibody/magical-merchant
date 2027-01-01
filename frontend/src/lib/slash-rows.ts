@@ -108,6 +108,6 @@ export function slashRows(ctx: Ctx): ReadLine {
           view.focus();
         },
       }));
-    return { label: t().editor.shape, rows };
+    return { label: t().editor.shape, rows, typed: before.length };
   };
 }

@@ -87,7 +87,7 @@ export function noteLinkRows(targets: () => NoteLinkTarget[]): ReadLine {
           view.focus();
         },
       }));
-    return { label: t().editor.noteLink, rows };
+    return { label: t().editor.noteLink, rows, typed: query.length + 2 };
   };
 }
 

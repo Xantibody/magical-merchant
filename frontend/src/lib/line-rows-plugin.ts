@@ -10,14 +10,16 @@ interface LineRows {
   /** What is being chosen, for a screen reader. */
   label: string;
   rows: PickRow[];
+  /** How many of the characters before the caret are that word. */
+  typed: number;
 }
 
-/** Those rows at the line they are about. The editor's component lists them (MilkdownEditor). */
+/** Those rows at the word they are about. The editor's component lists them (MilkdownEditor). */
 export interface LineOffer extends LineRows {
   /** The one the arrow keys are on. */
   at: number;
-  /** The top and the bottom of the line being typed, in the window. */
-  line: { top: number; bottom: number };
+  /** Where the word begins, and the top and the bottom of its line, in the window. */
+  word: { left: number; top: number; bottom: number };
 }
 
 /**
@@ -26,13 +28,14 @@ export interface LineOffer extends LineRows {
  */
 export type ReadLine = (before: string, view: EditorView) => LineRows | null;
 
+const NOTHING: LineRows = { label: "", rows: [], typed: 0 };
+
 /** Follows the line being typed: what it could be, and the keys that choose. */
 class LineSuggest {
   private readonly view: EditorView;
   private readonly readers: readonly ReadLine[];
   private readonly offer: (offer: LineOffer | null) => void;
-  private rows: PickRow[] = [];
-  private label = "";
+  private found: LineRows = NOTHING;
   private cursor = 0;
   /** Sent away with Escape. The same word being typed on does not bring them back. */
   private dismissed = false;
@@ -66,9 +69,8 @@ class LineSuggest {
         if (this.dismissed) {
           return;
         }
-        this.rows = found.rows;
-        this.label = found.label;
-        this.cursor = Math.min(this.cursor, this.rows.length - 1);
+        this.found = found;
+        this.cursor = Math.min(this.cursor, found.rows.length - 1);
         this.tell();
         return;
       }
@@ -78,22 +80,23 @@ class LineSuggest {
 
   /** Intercept the arrows and Enter only while something is offered. */
   handleKey(event: KeyboardEvent): boolean {
-    if (this.rows.length === 0) {
+    const { rows } = this.found;
+    if (rows.length === 0) {
       return false;
     }
     if (event.key === "ArrowDown") {
-      this.cursor = (this.cursor + 1) % this.rows.length;
+      this.cursor = (this.cursor + 1) % rows.length;
       this.tell();
       return true;
     }
     if (event.key === "ArrowUp") {
-      this.cursor = (this.cursor - 1 + this.rows.length) % this.rows.length;
+      this.cursor = (this.cursor - 1 + rows.length) % rows.length;
       this.tell();
       return true;
     }
     // The Enter that confirms a conversion belongs to the IME. It does not pick a candidate (#102)
     if (event.key === "Enter" && !isImeComposing(event)) {
-      this.rows[this.cursor].run();
+      rows[this.cursor].run();
       return true;
     }
     if (event.key === "Escape") {
@@ -107,13 +110,15 @@ class LineSuggest {
   }
 
   private tell(): void {
-    const { top, bottom } = this.view.coordsAtPos(this.view.state.selection.from);
-    this.offer({ label: this.label, rows: this.rows, at: this.cursor, line: { top, bottom } });
+    const caret = this.view.state.selection.from;
+    const { top, bottom } = this.view.coordsAtPos(caret);
+    const { left } = this.view.coordsAtPos(caret - this.found.typed, 1);
+    this.offer({ ...this.found, at: this.cursor, word: { left, top, bottom } });
   }
 
   withdraw(): void {
     this.dismissed = false;
-    this.rows = [];
+    this.found = NOTHING;
     this.cursor = 0;
     this.offer(null);
   }

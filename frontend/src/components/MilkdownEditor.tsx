@@ -56,10 +56,10 @@ import type { LineOffer } from "../lib/line-rows-plugin";
 import { slashRows } from "../lib/slash-rows";
 import { createTextMarksPlugin } from "../lib/text-marks-plugin";
 import type { MarksOffer } from "../lib/text-marks-plugin";
-import { lineRoom, seenThrough } from "../lib/line-room";
+import { keepIn, lineRoom, seenThrough } from "../lib/line-room";
 import { createGlyphPlugin } from "../lib/glyph-plugin";
 import { createExamplePlugin } from "../lib/example-plugin";
-import { hasPointer } from "../lib/media";
+import { createWide, hasPointer } from "../lib/media";
 import { getShikiTheme } from "../lib/theme";
 import FieldRows from "./FieldRows";
 import TextMarks from "./TextMarks";
@@ -92,11 +92,17 @@ interface MilkdownEditorProps {
   examples?: () => ReadonlyMap<string, string[]>;
 }
 
-/** How tall one row of a list of words is (foot-sheet.css). */
-const ROW_H = 47;
+/** How tall a row of a board is, for a finger and for a pointer, and its edges (foot-sheet.css). */
+const ROW_H = { finger: 47, pointer: 32 };
+const BOARD_EDGES = 8;
+const ROWS_W = 240;
 
-/** How tall the row of marks is, its two lines included (markdown-toolbar.css). */
-const MARKS_H = 46;
+/** The board of the marks: four of them, and its edges (editor.css). */
+const MARKS_W = 136;
+const MARKS_H = 40;
+
+/** Between a board and what it is about. */
+const GAP = 4;
 
 /**
  * The element that actually scrolls. The editor only grows with its content;
@@ -123,6 +129,7 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
   let cancelCaret: (() => void) | undefined;
   let report: (() => void) | undefined;
   /** What the word being typed could be. */
+  const wide = createWide();
   const [offered, setOffered] = createSignal<LineOffer | null>(null);
   /** The words selected, while they can be made something. */
   const [marking, setMarking] = createSignal<MarksOffer | null>(null);
@@ -351,31 +358,40 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
     }
   });
 
-  /** The rows hang under the line being typed, or stand on it where the page ends below it. */
-  const beside = ({ rows, line }: LineOffer): JSX.CSSProperties => {
+  /** The rows hang from the word being typed, or stand on it where the page ends below it. */
+  const beside = ({ rows, word }: LineOffer): JSX.CSSProperties => {
     if (!host) {
       return {};
     }
     const page = host.getBoundingClientRect();
-    const room = lineRoom(line, seenThrough(closestScroller(host)), rows.length * ROW_H);
+    const seen = seenThrough(closestScroller(host));
+    const tall = rows.length * (wide() ? ROW_H.pointer : ROW_H.finger) + BOARD_EDGES;
+    const room = lineRoom(word, seen, tall + GAP);
     return {
-      "max-height": `${room.height}px`,
+      left: `${keepIn(word.left, ROWS_W, seen) - page.left}px`,
+      width: `${ROWS_W}px`,
+      "max-height": `${room.height - GAP}px`,
       ...(room.up
-        ? { bottom: `${page.bottom - line.top + 4}px` }
-        : { top: `${line.bottom - page.top + 4}px` }),
+        ? { bottom: `${page.bottom - word.top + GAP}px` }
+        : { top: `${word.bottom - page.top + GAP}px` }),
     };
   };
 
-  /** The marks hang under the last selected line, or stand on the first where the page ends. */
-  const byWords = ({ lines }: MarksOffer): JSX.CSSProperties => {
+  /** The marks stand about the end of the selection that was let go, on the side it ran to. */
+  const byWords = ({ end, upwards }: MarksOffer): JSX.CSSProperties => {
     if (!host) {
       return {};
     }
+    const page = host.getBoundingClientRect();
     const seen = seenThrough(closestScroller(host));
-    const top = lineRoom(lines, seen, MARKS_H).up ? lines.top - MARKS_H - 4 : lines.bottom + 4;
-    // More is selected than is seen: the marks stay at the edge the selection runs out of
+    const { up } = lineRoom(end, seen, MARKS_H + GAP, upwards);
+    const top = up ? end.top - MARKS_H - GAP : end.bottom + GAP;
+    // That end can be out of sight, all of a long body selected: they stay at the edge nearest it
     const inSight = Math.max(seen.top, Math.min(top, seen.bottom - MARKS_H));
-    return { top: `${inSight - host.getBoundingClientRect().top}px` };
+    return {
+      left: `${keepIn(end.left - MARKS_W / 2, MARKS_W, seen) - page.left}px`,
+      top: `${inSight - page.top}px`,
+    };
   };
 
   const handleClick = (e: MouseEvent) => {
@@ -394,7 +410,7 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       {/* What a word being typed could be: the rows a tag lists on Scrawl, at its line */}
       <Show when={offered()}>
         {(offer) => (
-          <div class="line-rows" style={beside(offer())}>
+          <div class="line-rows board" style={beside(offer())}>
             <FieldRows label={offer().label} rows={offer().rows} at={offer().at} />
           </div>
         )}
@@ -402,7 +418,7 @@ export default function MilkdownEditor(props: MilkdownEditorProps): JSX.Element 
       <Show when={marking()}>
         {(offer) => (
           <div
-            class="text-marks"
+            class="text-marks board"
             role="toolbar"
             aria-label={t().editor.marks}
             style={byWords(offer())}

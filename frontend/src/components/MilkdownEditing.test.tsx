@@ -316,7 +316,7 @@ describe("Note table editing and inline decorations", () => {
     },
   );
 
-  it("lists what a `[[` could be at its line, and writes the one chosen", async () => {
+  it("lists what a `[[` could be from where it stands, and writes the one chosen", async () => {
     const h = await mount("first");
     h.select("first", true);
     await userEvent.keyboard(" [[[[");
@@ -325,8 +325,8 @@ describe("Note table editing and inline decorations", () => {
       "aria-selected",
       "true",
     );
-    const text = h.container.querySelector(".ProseMirror > p") as HTMLElement;
-    expect(rows.getBoundingClientRect().left).toBeCloseTo(text.getBoundingClientRect().left, 0);
+    const { left } = h.view.coordsAtPos(h.view.state.selection.from - 2);
+    expect(Math.abs(rows.getBoundingClientRect().left - left)).toBeLessThan(8);
 
     await userEvent.keyboard("{Enter}");
 

@@ -2,6 +2,7 @@ import "../index.css";
 import { cleanup, fireEvent, screen } from "@solidjs/testing-library";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { TextSelection } from "@milkdown/kit/prose/state";
 import { mountEditor } from "../test/editor";
 
 const marks = (): HTMLElement | null => screen.queryByRole("toolbar", { name: "選んだ文字" });
@@ -54,6 +55,39 @@ describe("what the selected words can be made", () => {
 
     expect(box?.top).toBeGreaterThanOrEqual(line.bottom);
     expect(box?.top).toBeLessThan(line.bottom + 12);
+  });
+
+  // The pointer is where the selection was let go, and a press at the left edge was a long way off
+  it("stands about the end that was let go, wherever on the line that is", async () => {
+    const h = await mountEditor("one two three four five six seven eight");
+    h.select("seven");
+    await expect.poll(marks).not.toBeNull();
+    const at = h.view.coordsAtPos(h.view.state.selection.head);
+    const { left, right } = screen.getByRole("toolbar").getBoundingClientRect();
+
+    expect((left + right) / 2).toBeCloseTo(at.left, -1);
+  });
+
+  it("stands over the words when they were selected upwards", async () => {
+    const h = await mountEditor("zero\n\none\n\ntwo\n\nthree");
+    const { doc } = h.view.state;
+    const first = doc.child(0).nodeSize + doc.child(1).nodeSize + 1;
+    h.view.dispatch(
+      h.view.state.tr.setSelection(TextSelection.create(doc, doc.content.size - 1, first)),
+    );
+    await expect.poll(marks).not.toBeNull();
+    const box = marks()?.getBoundingClientRect();
+
+    expect(box?.bottom).toBeLessThanOrEqual(h.view.coordsAtPos(first).top);
+    expect(box?.bottom).toBeGreaterThan(h.view.coordsAtPos(first).top - 12);
+  });
+
+  it("keeps to the page at either edge of it", async () => {
+    const h = await mountEditor("one two");
+    h.select("o");
+    await expect.poll(marks).not.toBeNull();
+
+    expect(marks()?.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
   });
 
   it("is not there without words, and not for code", async () => {

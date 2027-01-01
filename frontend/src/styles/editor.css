@@ -425,26 +425,32 @@
   border-radius: 3px;
 }
 
-/* What a `[[` or a `/` being typed could be, at its line, and what the selected words can be made,
-   at theirs: both start where the text does, and cover it */
+/* What a `[[` or a `/` being typed could be, at that word, and what the selected words can be made,
+   at the end of them that was let go (MilkdownEditor.tsx says where) */
 .line-rows,
 .text-marks {
   position: absolute;
-  inset-inline: 0;
   z-index: 3;
-  border-block: 1px solid var(--app-rule);
-  background: var(--app-surface);
+  box-sizing: border-box;
 }
 
 .line-rows {
   overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .text-marks {
   display: flex;
 }
 
-/* Its strokes, not its box, stand on the edge the text starts from */
-.text-marks > .markdown-toolbar-tool:first-child {
-  margin-inline-start: -13px;
+/* Where a pointer is, its own row's size. The ones over a phone's keyboard are a finger's */
+.text-marks > .markdown-toolbar-tool {
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 8px;
+  color: var(--app-text);
+}
+
+.text-marks > .markdown-toolbar-tool:is(:hover, [aria-pressed="true"]) {
+  background: var(--app-board-here);
 }
