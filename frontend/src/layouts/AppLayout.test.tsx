@@ -958,6 +958,17 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
     expect(document.querySelector(".foot-sheet-veil")).toBeNull();
   });
 
+  // macOS keeps the release after ⌘⇧4 to itself, and the sheet would stand on the page for good
+  it("goes with the first move of the pointer when the release never came", async () => {
+    await renderApp("/notes");
+    holdCommand();
+    await screen.findByRole("dialog");
+
+    globalThis.dispatchEvent(new PointerEvent("pointermove"));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
   // A shortcut pressed at the usual speed is not a question
   it("shows nothing for a key pressed with ⌘ at once", async () => {
     await renderApp("/notes");

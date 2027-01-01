@@ -482,11 +482,13 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     const onBlur = (): void => hints.hide();
     globalThis.addEventListener("keyup", onKeyUp);
     globalThis.addEventListener("blur", onBlur);
+    globalThis.addEventListener("pointermove", hints.pointer, { passive: true });
     stops.push(
       () => {
         globalThis.removeEventListener("keydown", onKeyDown);
         globalThis.removeEventListener("keyup", onKeyUp);
         globalThis.removeEventListener("blur", onBlur);
+        globalThis.removeEventListener("pointermove", hints.pointer);
       },
       // Coming back is the signal to reread what the CLI, MCP or another device wrote
       // meanwhile, and to pull the other devices' writes in if the user asked (lib/return.ts)
