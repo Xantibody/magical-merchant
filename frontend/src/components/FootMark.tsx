@@ -15,8 +15,9 @@ interface FootMarkProps extends JSX.ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 /**
- * Something the row at the foot does, as a picture instead of a word: only the ones that mean the
- * same everywhere (a pencil, a bin, a ×). Everything else is a word.
+ * Something that is done, as a picture instead of a word: one that means the same everywhere (a
+ * pencil, a bin, a ×), or one of the few on the line under a title, where each stands for what it
+ * brings out (its tags, what points here, its map). Everything else is a word.
  */
 export default function FootMark(props: FootMarkProps): JSX.Element {
   const rest = omit(props, "icon", "label", "aside", "class");

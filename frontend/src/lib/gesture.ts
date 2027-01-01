@@ -1,6 +1,6 @@
 /**
  * The one rule that decides what a finger moving across a phone means. Several things want a
- * horizontal stroke (back from anywhere, a row's own sheet, a row
+ * horizontal stroke (back from anywhere, what can be done with a row, a row
  * of chips that scrolls sideways) and two want a vertical one (the list's own scroll, the bar
  * pushed up). Each of them deciding for itself would leave the winner to whichever listener ran
  * first; here the landing spot and the first few pixels of travel settle it once, and the
@@ -32,9 +32,9 @@ export type GestureIntent =
   | "back"
   /** The column at the left comes. */
   | "list"
-  /** The row's own sheet comes up: what can be done with it (25). */
+  /** The row opens with what can be done with it (25). */
   | "row"
-  /** The bar is pushed up and the note's sheet rises from it (29). */
+  /** The bar is pushed up: what can be done with the note comes out under its title (29). */
   | "sheet"
   /** The browser's own: a scroll, either way. */
   | "scroll"

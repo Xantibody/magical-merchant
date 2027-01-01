@@ -20,7 +20,7 @@ export function noteState(overrides: Partial<NoteState> = {}): NoteState {
     done: nothing,
     toggleMap: nothing,
     toggleExamples: nothing,
-    toggleSheet: nothing,
+    toggleActions: nothing,
     toggleHistory: nothing,
     ...overrides,
   };

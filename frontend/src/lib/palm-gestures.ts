@@ -31,7 +31,7 @@ export interface GestureHooks {
   back: () => BackStage | null;
   /** The column at the left is called, by either kind of stroke. */
   list: () => void;
-  /** The bar was pushed up: the note's sheet rises. */
+  /** The bar was pushed up: what can be done with the note comes out. */
   sheet: () => void;
   /** Two fingers tapped twice: the page alone, or the chrome back (85). */
   paper: () => void;
@@ -88,7 +88,7 @@ function ask(row: HTMLElement | undefined): void {
   row?.dispatchEvent(new CustomEvent(ASK_EVENT));
 }
 
-/** A row's side of it: the ref that calls its sheet up. */
+/** A row's side of it: the ref that calls up what can be done with it. */
 export function onRowStroke(run: () => void): (row: HTMLElement) => void {
   return (row) => row.addEventListener(ASK_EVENT, () => run());
 }

@@ -194,11 +194,11 @@ export const scenes: Scene[] = [
   },
   { name: "note-writing", widths: both, url: `${note}&edit=1`, ready: ".ProseMirror" },
   {
-    name: "note-sheet",
+    name: "note-line",
     widths: both,
     url: "/notes?file=20260806_120000.md",
     act: (browser) => press(browser, "."),
-    ready: row("map"),
+    ready: ".under",
   },
   {
     name: "note-tags",
@@ -206,6 +206,8 @@ export const scenes: Scene[] = [
     url: note,
     act: async (browser) => {
       await press(browser, ".");
+      // The first of the marks after the time
+      await click(browser, ".under .foot-word + .foot-mark");
       await click(browser, ".tag-editor .sheet-word--ask");
     },
     ready: ".tag-editor-offered",
@@ -215,7 +217,7 @@ export const scenes: Scene[] = [
     widths: both,
     url: note,
     act: (browser) => press(browser, "Shift", "I"),
-    ready: ".foot-sheet .sheet-details",
+    ready: ".under .under-part",
   },
   { name: "codex-viewer", widths: both, url: codex, ready: ".note-title-view" },
   {

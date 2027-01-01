@@ -498,6 +498,8 @@ function shownTitle(): string {
   );
 }
 
+const writingShown = (): boolean => document.querySelector(".note-title-input") !== null;
+
 /** Whether the open Codex has moved on since its newest version, as the shell is told. */
 const canCommit = (): boolean | undefined => shell?.noteState()?.canCommit;
 
@@ -526,28 +528,34 @@ const footWords = (): (string | null)[] =>
 const footButton = (name: string): HTMLElement =>
   within(document.querySelector(".foot-slot") as HTMLElement).getByRole("button", { name });
 
-/** The open note's own sheet, while it is up. */
-function noteSheet(): HTMLElement | null {
-  return screen.queryByRole("dialog", { name: /^この (?:Note|Codex)$/u });
+/** What can be done with the open note, while it stands under its title. */
+function noteLine(): HTMLElement | null {
+  return screen.queryByRole("group", { name: /^この (?:Note|Codex)$/u });
 }
 
-/** The … at the foot: what calls the sheet up. */
-function sheetWord(): HTMLElement {
+/** The title, as the keyboard presses it: what brings that out. */
+function titleButton(): HTMLElement {
   return screen.getByRole("button", { name: /^この (?:Note|Codex)$/u });
 }
 
-/** Calls the note's sheet up from the foot, unless it is up already. The viewer has the way in. */
-async function raiseSheet(): Promise<HTMLElement> {
+/** What the line under the title says, each button by its name. */
+const lineWords = (): (string | null)[] =>
+  within(noteLine() as HTMLElement)
+    .getAllByRole("button")
+    .map((button) => button.getAttribute("aria-label") ?? button.textContent);
+
+/** Brings that line out by the title, unless it is out already. The viewer has the way in. */
+async function callLine(): Promise<HTMLElement> {
   if (document.querySelector(".note-title-input")) {
     // The writing row stands up with the editor
     fireEvent.click(await screen.findByRole("button", { name: "完了" }));
     await screen.findByRole("button", { name: /^この (?:Note|Codex)$/u });
   }
-  if (!noteSheet()) {
-    fireEvent.click(sheetWord());
+  if (!noteLine()) {
+    fireEvent.click(titleButton());
   }
   return waitFor(() => {
-    const sheet = noteSheet();
+    const sheet = noteLine();
     expect(sheet).not.toBeNull();
     return sheet as HTMLElement;
   });
@@ -560,9 +568,9 @@ async function holdDown(button: HTMLElement): Promise<void> {
   fireEvent(button, new PointerEvent("pointerup", { pointerType: "mouse", bubbles: true }));
 }
 
-/** Presses a row of the note's sheet. What follows its word ("on") is not asked about. */
+/** Presses a word or a mark of the note's line. What follows its name is not asked about. */
 async function pressRow(name: string): Promise<void> {
-  const sheet = await raiseSheet();
+  const sheet = await callLine();
   const row = within(sheet).getByRole("button", { name: new RegExp(`^${name}`, "u") });
   // The two that cannot be taken back are held, not clicked (96)
   if (row.classList.contains("hold-button")) {
@@ -575,7 +583,7 @@ async function pressRow(name: string): Promise<void> {
 /** The versions, while they are up to be chosen from. */
 const versionSheet = (): HTMLElement | null => screen.queryByRole("dialog", { name: "履歴" });
 
-/** Calls the versions up from the note's sheet. */
+/** Calls the versions up from the note's line. */
 async function openVersions(): Promise<HTMLElement> {
   await pressRow("履歴");
   return screen.findByRole("dialog", { name: "履歴" });
@@ -589,12 +597,19 @@ async function compareWith(n: number): Promise<void> {
 }
 
 /**
- * Calls the sheet up and presses "add a tag", then waits for the input. Nothing on the page says
- * a note's tags; they are read and edited here.
+ * Brings the tags out under the title and asks for one more, then waits for the input. Nothing on
+ * the page says a note's tags; they are read and edited here.
  */
 async function startTagEditing(): Promise<HTMLInputElement> {
-  const sheet = await raiseSheet();
-  fireEvent.click(await within(sheet).findByRole("button", { name: "タグを足す" }));
+  const sheet = await callLine();
+  fireEvent.click(within(sheet).getByRole("button", { name: "タグ" }));
+  const add = await waitFor(() => {
+    const found = within(sheet).queryByLabelText("タグを足す");
+    expect(found).not.toBeNull();
+    return found as HTMLElement;
+  });
+  // With no tag yet the field is there at once. Otherwise the + brings it
+  fireEvent.click(add);
   const input = await screen.findByRole<HTMLInputElement>("textbox", { name: "タグを足す" });
   // Until the frontmatter is read, an edit could not know the tags it would write back
   await waitFor(() => expect(input.disabled).toBe(false));
@@ -684,7 +699,7 @@ describe("Workspace › 一覧の行", () => {
   afterEach(teardownWorkspace);
 
   // A row is what was written: its title. The day, the tags and a Codex's versions are kept, and
-  // said by the note's own sheet
+  // said by the note's own line
   it("says a title and nothing else, in list order, and which one is on the page", async () => {
     disk.set(FILE_B, BODY_B);
     meta.set(FILE_A, { tags: ["sf6", "vega"] });
@@ -874,32 +889,113 @@ describe("Workspace › ビューアと書く画面", () => {
     await expect(screen.findByText("書き足した本文")).resolves.toBeDefined();
   });
 
-  it("raises the note's sheet and puts it away from the keyboard", async () => {
+  // A press on the title, as a press on a record of Scrawl: what can be done stands right under it
+  it("brings what can be done with the note out under its title, and puts it away again", async () => {
+    meta.set(FILE_A, { tags: ["work"] });
+    await viewNoteA();
+    expect(footWords()).toStrictEqual(["書く"]);
+
+    fireEvent.click(document.querySelector(".note-title-view") as HTMLElement);
+
+    await waitFor(() => expect(noteLine()).not.toBeNull());
+    expect(lineWords()).toStrictEqual([
+      // How a day is written today: once its year is over, it says the year too
+      `${formatDayLine("2026-09-03", new Date())} 12:00 詳細`,
+      "タグ",
+      "マップ",
+      "削除 (押し続けて削除)",
+      "紙だけ",
+      "Codex にする (押し続けて Codex に)",
+    ]);
+    expect(document.querySelector(".detail-head")?.contains(noteLine())).toBe(true);
+
+    fireEvent.click(document.querySelector(".note-title-view") as HTMLElement);
+    await waitFor(() => expect(noteLine()).toBeNull());
+  });
+
+  it("brings the note's line out and puts it away from the keyboard", async () => {
     await viewNoteA();
 
     fireEvent.keyDown(globalThis, { key: ".", metaKey: true });
-    await waitFor(() => expect(noteSheet()).not.toBeNull());
-    expect(sheetWord().getAttribute("aria-expanded")).toBe("true");
+    await waitFor(() => expect(noteLine()).not.toBeNull());
+    expect(titleButton().getAttribute("aria-expanded")).toBe("true");
 
     fireEvent.keyDown(globalThis, { key: ".", metaKey: true });
-    await waitFor(() => expect(noteSheet()).toBeNull());
+    await waitFor(() => expect(noteLine()).toBeNull());
   });
 
-  // Writing is not interrupted (ADR 0012): neither the word at the foot nor the key calls it
-  it("has no way to the sheet from the writing screen", async () => {
+  // Called by a key, nothing on the page holds the keys. Tab has to go on from there, and with the
+  // line away again a plain e writes as before
+  it("goes on from ⌘. into what it brought out, and leaves the keys as they were", async () => {
+    await viewNoteA();
+
+    fireEvent.keyDown(globalThis, { key: ".", metaKey: true });
+    await waitFor(() => expect(noteLine()).not.toBeNull());
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement?.getAttribute("aria-label")).toMatch(/12:00 詳細$/u);
+
+    fireEvent.keyDown(globalThis, { key: ".", metaKey: true });
+    await waitFor(() => expect(noteLine()).toBeNull());
+    fireEvent.keyDown(document.activeElement as Element, { key: "e" });
+    await waitFor(() => expect(writingShown()).toBe(true));
+  });
+
+  // The title is words to be read: a drag over them is a copy in progress
+  it("leaves the title alone when the press selected some of it", async () => {
+    await viewNoteA();
+    const title = document.querySelector(".note-title-view") as HTMLElement;
+    globalThis.getSelection()?.selectAllChildren(title);
+
+    fireEvent.click(title);
+
+    await sleep(50);
+    expect(noteLine()).toBeNull();
+    globalThis.getSelection()?.removeAllRanges();
+  });
+
+  // One at a time: what was out goes in as the next comes
+  it("brings the details and the tags out under the line, one at a time", async () => {
+    meta.set(FILE_A, { tags: ["work"] });
+    await viewNoteA();
+    const line = await callLine();
+
+    fireEvent.click(within(line).getByRole("button", { name: /詳細$/u }));
+    await within(line).findByRole("button", { name: /^作成/u });
+
+    fireEvent.click(within(line).getByRole("button", { name: "タグ" }));
+    await within(line).findByRole("button", { name: "#work" });
+    expect(within(line).queryByRole("button", { name: /^作成/u })).toBeNull();
+
+    fireEvent.click(within(line).getByRole("button", { name: "タグ" }));
+    await waitFor(() => expect(within(line).queryByRole("button", { name: "#work" })).toBeNull());
+  });
+
+  it("is ready for the first tag of a note that has none", async () => {
+    await viewNoteA();
+    const line = await callLine();
+
+    fireEvent.click(within(line).getByRole("button", { name: "タグ" }));
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "タグを足す" })),
+    );
+  });
+
+  // Writing is not interrupted (ADR 0012): neither the title nor the key calls it
+  it("has no way to the line from the writing screen", async () => {
     await openNoteA();
 
     expect(screen.queryByRole("button", { name: "この Note" })).toBeNull();
     fireEvent.keyDown(globalThis, { key: ".", metaKey: true });
     await sleep(50);
-    expect(noteSheet()).toBeNull();
+    expect(noteLine()).toBeNull();
   });
 
   // A row that could not be pressed yet would only have to say why
   it("says nothing of going back before there is an earlier body to go back to", async () => {
     await viewNoteA();
 
-    const sheet = await raiseSheet();
+    const sheet = await callLine();
 
     expect(within(sheet).getByRole("button", { name: "マップ" })).toBeDefined();
     expect(within(sheet).queryByRole("button", { name: /^編集前に戻す/u })).toBeNull();
@@ -985,7 +1081,7 @@ describe("Workspace › ノートに効くキー", () => {
     fireEvent.keyDown(document.body, { key: "I", metaKey: true, shiftKey: true });
 
     await sleep(100);
-    expect([viewerTitle(), noteSheet(), here?.search]).toStrictEqual([TITLE_A, null, ""]);
+    expect([viewerTitle(), noteLine(), here?.search]).toStrictEqual([TITLE_A, null, ""]);
   });
 
   // A plain arrow scrolls the page that is read
@@ -1047,12 +1143,14 @@ describe("Workspace › ノートに効くキー", () => {
 
     fireEvent.keyDown(editorBody(), { key: "I", metaKey: true, shiftKey: true });
 
-    const sheet = await raiseSheet();
+    const sheet = await callLine();
     // The record as written is read only now, when someone wants to see it
     await waitFor(() => expect(within(sheet).getByText("2026/09/03 12:00")).toBeDefined());
-    expect(within(sheet).getByRole("button", { name: "詳細" }).getAttribute("aria-expanded")).toBe(
-      "true",
-    );
+    expect(
+      within(sheet)
+        .getByRole("button", { name: /12:00 詳細$/u })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
   });
 
   // The created time is the one record a person may move. It keeps the offset it was written
@@ -1061,7 +1159,7 @@ describe("Workspace › ノートに効くキー", () => {
     meta.set(FILE_A, { tags: ["work"] });
     await openNoteA();
     fireEvent.keyDown(globalThis, { key: "I", metaKey: true, shiftKey: true });
-    const sheet = await raiseSheet();
+    const sheet = await callLine();
 
     fireEvent.click(await within(sheet).findByRole("button", { name: "作成 2026/09/03 12:00" }));
     const input = await within(sheet).findByLabelText<HTMLInputElement>("作成");
@@ -1095,7 +1193,7 @@ describe("Workspace › ノートに効くキー", () => {
     fireEvent.keyDown(editorBody(), { key: "i", metaKey: true });
 
     await sleep(100);
-    expect(noteSheet()).toBeNull();
+    expect(noteLine()).toBeNull();
   });
 
   // `Cmd Shift R` means nothing else in a text field. Even with the hand on the title,
@@ -1294,7 +1392,7 @@ describe("Workspace › 編集中に選択が差し替わる", () => {
     await startEditingBody();
     typeInEditor?.(`${TEXT_A}\n\nもう一行`);
 
-    // Leaving the writing screen for the note's sheet flushes the waiting save
+    // Leaving the writing screen for the note's line flushes the waiting save
     blockReads();
     await pressRow("削除");
 
@@ -1919,7 +2017,7 @@ describe("Workspace › Codex の面", () => {
   // The action cannot be undone, so a press too short to count moves nothing
   it("moves nothing on a short press", async () => {
     await viewNoteA();
-    const sheet = await raiseSheet();
+    const sheet = await callLine();
     const button = within(sheet).getByRole("button", { name: /^Codex にする/u });
 
     fireEvent(button, new PointerEvent("pointerdown", { pointerType: "mouse", bubbles: true }));
@@ -1960,7 +2058,7 @@ describe("Workspace › Codex の面", () => {
     await openRow(TITLE_C);
     await waitFor(() => expect(viewerTitle()).toBe(TITLE_C));
 
-    const sheet = await raiseSheet();
+    const sheet = await callLine();
 
     within(sheet).getByRole("button", { name: /^マップ/u });
     expect(within(sheet).queryByRole("button", { name: /^Codex にする/u })).toBeNull();
@@ -2137,7 +2235,7 @@ describe("Workspace › Codex の版", () => {
 
     // One step back leaves it, and the viewer's body comes back
     shell?.level()?.();
-    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
+    await waitFor(() => expect(footWords()).toStrictEqual(["書く"]));
     expect(document.querySelector(".diff-mark")).toBeNull();
     expect(screen.queryByText("最初の一行")).toBeNull();
   });
@@ -2177,7 +2275,7 @@ describe("Workspace › Codex の版", () => {
     await screen.findByText("次の一行");
     fireEvent.click(footButton("やめる"));
 
-    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
+    await waitFor(() => expect(footWords()).toStrictEqual(["書く"]));
   });
 
   // Another device may have committed since the list was read
@@ -2212,9 +2310,9 @@ describe("Workspace › Codex の版", () => {
   it("has no history on a Note", async () => {
     await viewNoteA();
 
-    const sheet = await raiseSheet();
+    const sheet = await callLine();
     expect(within(sheet).queryByRole("button", { name: "履歴" })).toBeNull();
-    fireEvent.click(sheetWord());
+    fireEvent.click(titleButton());
 
     fireEvent.keyDown(globalThis, { key: "H", metaKey: true, shiftKey: true });
     await sleep(50);
@@ -2235,7 +2333,7 @@ describe("Workspace › Codex の版", () => {
     // Comparing, the same key is the way out
     await compareWith(1);
     fireEvent.keyDown(globalThis, { key: "H", metaKey: true, shiftKey: true });
-    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
+    await waitFor(() => expect(footWords()).toStrictEqual(["書く"]));
   });
 
   it("restores a version with the revision it read and swaps the body in", async () => {
@@ -2253,7 +2351,7 @@ describe("Workspace › Codex の版", () => {
     // Writes with the revision read at the time. If it was rewritten elsewhere, core refuses
     expect(args?.revision).toBe(revisionOf(BODY_C));
     // The restored body is on screen, and nothing is compared any more
-    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
+    await waitFor(() => expect(footWords()).toStrictEqual(["書く"]));
     await screen.findByText("最初の一行");
     // The pre-restore draft becomes the newest version, and the restored body differs from it
     await waitFor(() => expect(shell?.noteState()?.commitDelta).toMatch(/^−?\+?\d+ B$/u));
@@ -2316,7 +2414,7 @@ describe("Workspace › Codex の版", () => {
     await waitFor(() => expect(footWords()).toStrictEqual(["版 1 と比較中", "戻す", "やめる"]));
 
     shell?.level()?.();
-    await waitFor(() => expect(footWords()).toStrictEqual(["書く", "この Codex"]));
+    await waitFor(() => expect(footWords()).toStrictEqual(["書く"]));
     expect([viewerTitle(), shell?.level()]).toStrictEqual([TITLE_C, null]);
   });
 });
@@ -2359,7 +2457,7 @@ describe("Workspace › タグ", () => {
     // The new tag joins the note's own, and the input stays for the next one
     await waitFor(() =>
       expect(
-        within(noteSheet() as HTMLElement).getByRole("button", { name: "#idea" }),
+        within(noteLine() as HTMLElement).getByRole("button", { name: "#idea" }),
       ).toBeDefined(),
     );
     expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "タグを足す" }));
@@ -2445,7 +2543,7 @@ describe("Workspace › タグ", () => {
     expect(meta.get(FILE_B)?.tags).toStrictEqual(["shop"]);
   });
 
-  // Esc peels one layer: the tag input first. The sheet around it stays up
+  // Esc peels one layer: the tag input first. The line around it stays out
   it("folds only the tag input on the first Escape", async () => {
     await viewNoteA();
     const input = await startTagEditing();
@@ -2453,7 +2551,7 @@ describe("Workspace › タグ", () => {
     fireEvent.keyDown(input, { key: "Escape" });
 
     await waitFor(() => expect(screen.queryByRole("textbox", { name: "タグを足す" })).toBeNull());
-    expect(noteSheet()).not.toBeNull();
+    expect(noteLine()).not.toBeNull();
   });
 
   // Choosing a record is opening it, wherever the hand was (ADR 0003)
@@ -2469,10 +2567,11 @@ describe("Workspace › タグ", () => {
 
   // A press on a tag means one thing wherever it is read: what else carries it. Changing them is
   // the +'s, and the × beside each comes with it
-  it("looks for the tag that is pressed on the sheet, and changes them by the + alone", async () => {
+  it("looks for the tag that is pressed under the title, and changes them by the + alone", async () => {
     meta.set(FILE_A, { tags: ["work"], bodyTags: ["idea"] });
     await viewNoteA();
-    const sheet = await raiseSheet();
+    const sheet = await callLine();
+    fireEvent.click(within(sheet).getByRole("button", { name: "タグ" }));
     const tag = await within(sheet).findByRole("button", { name: "#work" });
     expect(within(sheet).getByRole("button", { name: "#idea" })).toBeDefined();
     expect(screen.queryByRole("button", { name: "タグ work を外す" })).toBeNull();
@@ -2650,14 +2749,15 @@ describe("Workspace › ここを指す記録", () => {
     tags: [],
   };
 
-  /** The records pointing at note A, called up from its sheet. */
+  /** The records pointing at note A, brought out under its title. */
   async function backlinksOfA(hits: SearchHit[]): Promise<HTMLElement> {
     disk.set(FILE_B, BODY_B);
     backlinkHits.set(FILE_A, hits);
     await viewNoteA();
-    const sheet = await raiseSheet();
+    const sheet = await callLine();
     fireEvent.click(await within(sheet).findByRole("button", { name: "ここを指す記録" }));
-    return screen.findByRole("dialog", { name: "ここを指す記録" });
+    await waitFor(() => expect(sheet.querySelector(".record-day")).not.toBeNull());
+    return sheet;
   }
 
   it("lists what points at the note under its days, a title or else its words", async () => {
@@ -2684,7 +2784,7 @@ describe("Workspace › ここを指す記録", () => {
     fireEvent.click(sheet.querySelector(".record") as HTMLElement);
 
     await waitFor(() => expect(viewerTitle()).toBe(TITLE_B));
-    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(noteLine()).toBeNull();
   });
 
   // A Scrawl entry has no note of its own to open: its day on Scrawl is where it lives
@@ -2701,7 +2801,7 @@ describe("Workspace › ここを指す記録", () => {
     await viewNoteA();
     await waitFor(() => expect(countOf("find_backlinks")).toBe(1));
 
-    const sheet = await raiseSheet();
+    const sheet = await callLine();
 
     expect(within(sheet).queryByRole("button", { name: "ここを指す記録" })).toBeNull();
   });
@@ -2821,8 +2921,6 @@ describe("Workspace › ドロップして書く", () => {
   });
 });
 
-const writingShown = (): boolean => document.querySelector(".note-title-input") !== null;
-
 const WIDTHS = [
   ["a phone", 390],
   ["a wide window", 1280],
@@ -2899,14 +2997,14 @@ describe("Workspace › 開いている Note", () => {
     expect(listedTitles()).toStrictEqual([TITLE_A, TITLE_B]);
   });
 
-  // A stroke to the left on a row, or its …
-  it("asks about a note from its row: it is read, with its sheet over it", async () => {
+  // A stroke to the left on a row
+  it("asks about a note from its row: it is read, with its line out", async () => {
     await openNoteA();
 
     const row = await rowOf(TITLE_B);
     row.ask?.();
 
-    await waitFor(() => expect(noteSheet()).not.toBeNull());
+    await waitFor(() => expect(noteLine()).not.toBeNull());
     await waitFor(() => expect(viewerTitle()).toBe(TITLE_B));
     expect(writingShown()).toBe(false);
   });
@@ -2992,7 +3090,7 @@ describe("Workspace › 記入例のスイッチ", () => {
     await waitFor(() => expect(editorBody().isContentEditable).toBe(true));
   }
 
-  it("hands a template's examples to the editor and folds them from the sheet", async () => {
+  it("hands a template's examples to the editor and folds them from the line", async () => {
     meta.set(FILE_A, { template: TITLE_T });
     await openNoteA();
 
@@ -3030,7 +3128,7 @@ describe("Workspace › 記入例のスイッチ", () => {
   // A switch that changes nothing would only ask to be pressed
   it("reads nothing and offers no switch for a note not made from a template", async () => {
     await openNoteA();
-    const sheet = await raiseSheet();
+    const sheet = await callLine();
 
     expect(within(sheet).queryByRole("button", { name: /^記入例/u })).toBeNull();
     expect(readsOfTemplate()).toHaveLength(0);
@@ -3042,7 +3140,7 @@ describe("Workspace › 読む画面", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  // The created time, the tags and a Codex's versions are on the note's sheet
+  // The created time, the tags and a Codex's versions are a press on the title away
   it.each([
     ["phone", 390, 844],
     ["wide window", 1280, 800],
@@ -3067,8 +3165,8 @@ describe("Workspace › 読む画面", () => {
     shell?.noteState()?.done();
     await waitFor(() => expect(shell?.noteState()?.writing).toBe(false));
 
-    shell?.noteState()?.toggleSheet();
-    await waitFor(() => expect(noteSheet()).not.toBeNull());
+    shell?.noteState()?.toggleActions();
+    await waitFor(() => expect(noteLine()).not.toBeNull());
   });
 });
 
@@ -3076,11 +3174,12 @@ describe("Workspace › スマホの読む手", () => {
   beforeEach(setupWorkspace);
   afterEach(teardownWorkspace);
 
-  it("has a pencil and a … at the foot while a phone reads a note", async () => {
+  // What else can be asked of it is a press on its title
+  it("has only a pencil at the foot while a phone reads a note", async () => {
     await page.viewport(390, 844);
     await viewNoteA();
 
-    expect(footWords()).toStrictEqual(["書く", "この Note"]);
+    expect(footWords()).toStrictEqual(["書く"]);
   });
 
   it("has nothing there while there is no note", async () => {
@@ -3092,13 +3191,20 @@ describe("Workspace › スマホの読む手", () => {
     expect(footWords()).toStrictEqual([]);
   });
 
-  it("calls the sheet up from the …", async () => {
-    await page.viewport(390, 844);
+  // Called from the foot, the title may have scrolled away with the text
+  it("goes back up to the title to bring out what can be done with the note", async () => {
+    await page.viewport(390, 300);
+    disk.set(FILE_A, `${BODY_A}\n\n${"長い本文。\n\n".repeat(40)}`);
     await viewNoteA();
+    const body = document.querySelector(".detail-body") as HTMLElement;
+    body.style.cssText = "height: 200px; overflow-y: auto";
+    body.scrollTop = 500;
+    expect(body.scrollTop).toBe(500);
 
-    fireEvent.click(footButton("この Note"));
+    shell?.noteState()?.toggleActions();
 
-    await waitFor(() => expect(noteSheet()).not.toBeNull());
+    await waitFor(() => expect(noteLine()).not.toBeNull());
+    expect(body.scrollTop).toBe(0);
   });
 
   it("enters the writing screen from write, and steps away while writing", async () => {
@@ -3113,14 +3219,14 @@ describe("Workspace › スマホの読む手", () => {
 
     shell?.level()?.();
 
-    await waitFor(() => expect(footWords()).toHaveLength(2));
+    await waitFor(() => expect(footWords()).toHaveLength(1));
   });
 
-  // The same marks on a wide window, unseen until the pointer comes near (layout.test.ts)
+  // The same mark on a wide window, unseen until the pointer comes near (layout.test.ts)
   it("has the same at a wide window's foot", async () => {
     await viewNoteA();
 
-    expect(footWords()).toStrictEqual(["書く", "この Note"]);
+    expect(footWords()).toStrictEqual(["書く"]);
   });
 });
 

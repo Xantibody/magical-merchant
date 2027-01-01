@@ -5,12 +5,24 @@ import HoldButton from "./HoldButton";
 import { byEffect } from "../lib/pick";
 import type { PickRow } from "../lib/pick";
 
-/** A word on the row at the foot, or a mark where a picture says it (`PickRow.icon`). */
+/** A switch says which way it is turned. What is only done says nothing. */
+function pressed(row: PickRow): "true" | "false" | undefined {
+  if (row.on === undefined) {
+    return undefined;
+  }
+  return row.on ? "true" : "false";
+}
+
+/**
+ * A word on the row at the foot, or a mark where a picture says it (`PickRow.icon`). What cannot
+ * be taken back is either of them, held (`PickRow.hold`).
+ */
 export function FootAction(props: { row: PickRow }): JSX.Element {
   const word = (): JSX.Element => (
     <button
       type="button"
       class="foot-word"
+      aria-pressed={pressed(props.row)}
       disabled={props.row.disabled}
       onClick={() => props.row.run()}
     >
@@ -26,33 +38,34 @@ export function FootAction(props: { row: PickRow }): JSX.Element {
     </button>
   );
   return (
-    <Show when={props.row.icon} fallback={word()}>
-      {(icon) => (
-        <Show
-          when={props.row.hold}
-          fallback={
+    <Show
+      when={props.row.hold}
+      fallback={
+        <Show when={props.row.icon} fallback={word()}>
+          {(icon) => (
             <FootMark
               icon={icon()}
               label={props.row.label}
               aside={props.row.aside}
+              aria-pressed={pressed(props.row)}
               disabled={props.row.disabled}
               onClick={() => props.row.run()}
             />
-          }
-        >
-          {(hint) => (
-            <HoldButton
-              class="foot-mark"
-              icon={icon()}
-              label={props.row.label}
-              aside={props.row.aside}
-              hint={hint()}
-              danger={props.row.tone === "danger"}
-              disabled={props.row.disabled}
-              onConfirm={() => props.row.run()}
-            />
           )}
         </Show>
+      }
+    >
+      {(hint) => (
+        <HoldButton
+          class={props.row.icon ? "foot-mark" : "foot-word"}
+          icon={props.row.icon}
+          label={props.row.label}
+          aside={props.row.aside}
+          hint={hint()}
+          danger={props.row.tone === "danger"}
+          disabled={props.row.disabled}
+          onConfirm={() => props.row.run()}
+        />
       )}
     </Show>
   );

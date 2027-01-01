@@ -237,7 +237,7 @@ describe("SideColumn", () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
-    // What can be done with it is on its own sheet, which a stroke to the left on it calls up
+    // What can be done with it stands under its title, which a stroke to the left on it calls up
     it("asks about a row by a stroke on it, where it can be asked", () => {
       const ask = vi.fn<() => void>();
       renderColumn({ rows: [row("一つ目", { ask }), row("二つ目")] });

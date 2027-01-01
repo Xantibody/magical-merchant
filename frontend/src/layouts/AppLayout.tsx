@@ -461,7 +461,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
           }),
           back: () => shell.backStage()?.() ?? null,
           list: () => shell.openSheet("list"),
-          sheet: () => shell.noteState()?.toggleSheet(),
+          sheet: () => shell.noteState()?.toggleActions(),
           paper: () => shell.setPaper(!shell.paper()),
           wide: {
             active: wide,

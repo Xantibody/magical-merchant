@@ -22,9 +22,13 @@ export default function Under(props: UnderProps): JSX.Element {
   onSettled(() => {
     // Under the last row on the screen it would open out of sight
     root?.scrollIntoView({ block: "nearest" });
-    // The row was pressed, and what is under it is next on Tab's way, so the keys stay where they
-    // are. Once it goes, keys left on it go back to the row
+    // Opened by the row's own button, what is under it is next on Tab's way, so the keys stay
+    // where they are. Called by a key of the page, nothing holds them, and Tab from there would
+    // start at the top. Once it goes, keys left on it go back to the row
     const had = document.activeElement;
+    if (had === null || had === document.body) {
+      root?.focus({ preventScroll: true });
+    }
     return () => {
       const lost = document.activeElement;
       const dropped = lost === null || lost === document.body || root?.contains(lost);
@@ -35,7 +39,13 @@ export default function Under(props: UnderProps): JSX.Element {
   });
 
   return (
-    <div class="under" role={props.label ? "group" : undefined} aria-label={props.label} ref={root}>
+    <div
+      class="under"
+      role={props.label ? "group" : undefined}
+      aria-label={props.label}
+      tabindex={-1}
+      ref={root}
+    >
       {props.children}
     </div>
   );

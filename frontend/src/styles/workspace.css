@@ -69,6 +69,13 @@
   --head-right: 28px;
 }
 
+/* Pinned over the page, the title does not scroll away: what comes out under it, however many
+   records point here, leaves most of the room to the text */
+.detail-pane > .detail-head .under-part {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 /* The field and the same words under it, one box: the words give it its height */
 .detail-title-row {
   display: grid;
@@ -79,6 +86,15 @@
   margin: 8px 0 0;
   font-size: 13px;
   color: var(--app-danger);
+}
+
+/* A press on it brings out what can be done with the note, right under it */
+.note-title {
+  position: relative;
+}
+
+.note-title > .note-title-view {
+  cursor: pointer;
 }
 
 /* The viewer's title: the same heading the field writes, read rather than typed */

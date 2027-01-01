@@ -19,7 +19,7 @@ interface SaveState {
 const IDLE_SAVE: SaveState = { status: "idle", at: "" };
 
 /**
- * What is on in the open note, and what it can be asked: the rows on its own sheet
+ * What is on in the open note, and what it can be asked: the line under its title
  * (`lib/note-rows.ts`), and the ones that come up while ⌘ is held (`lib/key-rows.ts`). The note
  * lives in Workspace and the held key in AppLayout, so they meet here the way the save state does.
  * `null` while no note is open.
@@ -46,8 +46,8 @@ export interface NoteState {
   done: () => void;
   toggleMap: () => void;
   toggleExamples: () => void;
-  /** The note's own sheet, up or down. Nothing while it is being written. */
-  toggleSheet: () => void;
+  /** The line under the note's title, out or away. Nothing while it is being written. */
+  toggleActions: () => void;
   /** The versions, or the way out of comparing with one. Does nothing on a Note. */
   toggleHistory: () => void;
 }
@@ -81,7 +81,6 @@ type SheetName =
   | "first-run"
   | "note"
   | "versions"
-  | "backlinks"
   | "link"
   | "table"
   | "today"
@@ -131,7 +130,7 @@ export interface Shell {
   /** A surface sends the line away while a bar of its own stands there (Scrawl's select mode). */
   placesAway: Accessor<boolean>;
   setPlacesAway: (away: boolean) => void;
-  /** The page alone, every bar gone (85). Two fingers tapped twice, or a row on the note's sheet. */
+  /** The page alone, every bar gone (85). Two fingers tapped twice, or a word on the note's line. */
   paper: Accessor<boolean>;
   setPaper: (paper: boolean) => void;
   /**

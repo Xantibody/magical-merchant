@@ -502,6 +502,27 @@ describe("the viewer on a wide window: a title, then its words", () => {
   });
 });
 
+describe("what comes out under a title that stays", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+    await import("./workspace.css");
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  it("leaves most of the page to the text, however long it is", async () => {
+    await page.viewport(1280, 800);
+    mountNote(`<div class="note-title">${READ_TITLE}</div>
+      <div class="under"><div class="under-row"></div>
+        <div class="under-part"><div style="height: 3000px"></div></div>
+      </div>`);
+
+    expect(element(".under-part").getBoundingClientRect().height).toBe(320);
+  });
+});
+
 /** Read on a phone, the title is the top of the page that scrolls. */
 function mountPhone(): void {
   document.body.innerHTML = `

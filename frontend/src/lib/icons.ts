@@ -1,3 +1,4 @@
+import arrowBendUpLeft from "@phosphor-icons/core/assets/regular/arrow-bend-up-left.svg?raw";
 import caretLeft from "@phosphor-icons/core/assets/regular/caret-left.svg?raw";
 import check from "@phosphor-icons/core/assets/regular/check.svg?raw";
 import checkCircle from "@phosphor-icons/core/assets/regular/check-circle.svg?raw";
@@ -7,14 +8,17 @@ import gearSix from "@phosphor-icons/core/assets/regular/gear-six.svg?raw";
 import magnifyingGlass from "@phosphor-icons/core/assets/regular/magnifying-glass.svg?raw";
 import pencilSimple from "@phosphor-icons/core/assets/regular/pencil-simple.svg?raw";
 import plus from "@phosphor-icons/core/assets/regular/plus.svg?raw";
+import tag from "@phosphor-icons/core/assets/regular/tag.svg?raw";
 import trash from "@phosphor-icons/core/assets/regular/trash.svg?raw";
+import treeStructure from "@phosphor-icons/core/assets/regular/tree-structure.svg?raw";
 import x from "@phosphor-icons/core/assets/regular/x.svg?raw";
 
 /**
- * The marks at the foot, on the first screen and on every sheet. They come with the app: a sheet
- * that rose with its marks still on their way would fill in after it.
+ * The marks at the foot, on every sheet and under what was pressed. They come with the app: a
+ * sheet that rose with its marks still on their way would fill in after it.
  */
 const MARKS = {
+  "arrow-bend-up-left": arrowBendUpLeft,
   "caret-left": caretLeft,
   check,
   "check-circle": checkCircle,
@@ -24,7 +28,9 @@ const MARKS = {
   "magnifying-glass": magnifyingGlass,
   "pencil-simple": pencilSimple,
   plus,
+  tag,
   trash,
+  "tree-structure": treeStructure,
   x,
 } as const;
 

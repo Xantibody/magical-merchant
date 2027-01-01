@@ -25,12 +25,12 @@ function noteRows(note: NoteState): (PickRow | false)[] {
     !note.writing &&
       !note.comparing && { id: "write", label: t().viewer.write, aside: "E", run: note.write },
     { id: "map", label: t().notes.map, aside: shortcutLabel("noteMap"), run: note.toggleMap },
-    // The note's sheet does not come up over writing
+    // Nothing comes out over writing
     !note.writing && {
       id: "about",
       label: codex ? t().codex.about : t().notes.about,
       aside: shortcutLabel("noteActions"),
-      run: note.toggleSheet,
+      run: note.toggleActions,
     },
     codex && {
       id: "history",

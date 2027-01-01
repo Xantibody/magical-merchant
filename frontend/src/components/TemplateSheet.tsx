@@ -33,8 +33,9 @@ interface TemplateSheetProps {
 
 /**
  * What a template is besides its words: its name, the tags the notes made from it start with, what
- * it would make today, and the ways to be rid of it. Called up as a note's own sheet is, by the …
- * at the foot, ⌘. or a stroke to the left on its row, and nothing of it is on the page otherwise.
+ * it would make today, and the ways to be rid of it. Called up by the … at the foot, ⌘. or a stroke
+ * to the left on its row, and nothing of it is on the page otherwise. What a note can be asked comes
+ * out under its title instead: here the title is a field, and a press on it writes there.
  */
 export default function TemplateSheet(props: TemplateSheetProps): JSX.Element {
   /** The new name being typed, or null while it is only read. */

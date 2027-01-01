@@ -5,6 +5,11 @@
   animation: mm-rise 180ms var(--app-ease);
 }
 
+/* It takes the keys only so that Tab goes on from it: nothing there is pressed by them */
+.under:focus-visible {
+  outline: none;
+}
+
 /* The keyboard's way to it. It paints its ring and nothing else, a step outside the words and what
    stands under them, and a press goes through it to them */
 .under-opener {
@@ -20,8 +25,10 @@
   outline-offset: -2px;
 }
 
-/* Pressed too short, a bin says how it works, and what no longer fits goes on below */
+/* Pressed too short, a bin says how it works, and what no longer fits goes on below. It reaches a
+   little into the row over it, and a finger there means the mark */
 .under-row {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -38,8 +45,20 @@
 
 /* About to be pressed, as what is on a sheet is */
 .under-row > .foot-mark:not(.hold-button--danger),
-.under-row > .foot-word:not(:first-child) {
+.under-row > .foot-word:not(:first-child),
+.under-words > .foot-word {
   color: var(--app-text);
+}
+
+/* The words after the marks. Where the line is too short for them they go on below it, together */
+.under-words {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 22px;
+}
+
+.under-words > .foot-word[aria-pressed="true"] {
+  font-weight: 700;
 }
 
 /* The few words a row is set to one of. They are what belongs to it, so they are a step quieter,

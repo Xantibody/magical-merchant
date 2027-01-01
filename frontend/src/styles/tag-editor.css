@@ -1,4 +1,4 @@
-/* ---- An open note's tags, on its sheet (TagEditor.tsx) ----
+/* ---- An open note's tags, under its line (TagEditor.tsx) ----
    The words themselves are `.sheet-words` (foot-sheet.css). */
 
 /* Its words run on to the next line. They never make a wide window's sheet wider */

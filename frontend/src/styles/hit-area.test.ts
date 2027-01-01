@@ -83,32 +83,62 @@ const SCRAWL = shell(
   </div>`,
 );
 
-/** An open note's sheet, `tags` under its title. */
-const noteSheet = (tags: string): string => `
+const BIN = `
+  <button class="hold-button long-press foot-mark hold-button--danger">
+    <span class="hold-button-label">${icon(22)}</span>
+  </button>`;
+
+/** A template's sheet, `tags` under its title. */
+const templateSheet = (tags: string): string => `
   <div class="foot-sheet-layer">
     <div class="foot-sheet">
       <div class="foot-sheet-body">
         <div class="sheet-head">
-          <h2 class="sheet-title">短いメモ</h2>
+          <h2 class="sheet-title">日報</h2>
           <div class="sheet-words tag-editor">${tags}</div>
         </div>
-        <div class="sheet-part"><button class="pick-row">マップ</button></div>
+        <div class="sheet-part"><button class="pick-row">今日つくると</button></div>
       </div>
-      <div class="foot-row">
-        ${mark("foot-mark--out")}${SPLIT}${mark()}
-        <button class="hold-button long-press foot-mark hold-button--danger">
-          <span class="hold-button-label">${icon(22)}</span>
-        </button>
-      </div>
+      <div class="foot-row">${mark("foot-mark--out")}${SPLIT}${mark()}${BIN}</div>
     </div>
   </div>`;
 
-const NOTE_SHEET = noteSheet(`
-  <span class="sheet-own"><button class="sheet-word">#daily</button></span>
-  <button class="sheet-word sheet-word--ask">${icon(20)}</button>`);
+/** A note read on a phone: what can be done with it under its title, and `out` under that. */
+const noteAsked = (out: string): string =>
+  shell(
+    `<div class="workspace"><div class="detail-pane"><div class="detail-panes">
+      <div class="detail-body">
+        <div class="detail-head">
+          <div class="note-title">
+            <button class="under-opener"></button>
+            <h1 class="note-title-view">短いメモ</h1>
+          </div>
+          <div class="under">
+            <div class="under-row">
+              <button class="foot-word">昨日 08:30</button>${mark()}${mark()}${mark()}${BIN}
+              <div class="under-words">
+                <button class="foot-word">紙だけ</button>
+                <button class="hold-button long-press foot-word">
+                  <span class="hold-button-label">Codex にする</span>
+                </button>
+              </div>
+            </div>
+            ${out}
+          </div>
+        </div>
+        <div class="markdown-preview"><p>本文</p></div>
+      </div>
+    </div></div></div>`,
+    `${icon(18)}Note`,
+    SPLIT + mark(),
+  );
 
-/** Its tags being changed: a tag, its ×, and the ones in use. */
-const TAGS_CHANGED = noteSheet(`
+const TAGS = `
+  <span class="sheet-own"><button class="sheet-word">#daily</button></span>
+  <button class="sheet-word sheet-word--ask">${icon(20)}</button>`;
+
+/** The tags being changed: a tag, its ×, and the ones in use. */
+const TAGS_CHANGED = `
   <span class="sheet-own">
     <button class="sheet-word">#daily</button>
     <button class="sheet-own-remove">${icon(14)}</button>
@@ -121,18 +151,18 @@ const TAGS_CHANGED = noteSheet(`
   <div class="sheet-words tag-editor-offered">
     <button class="sheet-word">#design</button>
     <button class="sheet-word">#perf</button>
-  </div>`);
-
-/** The records an open note was linked from, on a sheet of their own. */
-const RECORDS = `
-  <div class="foot-sheet-layer">
-    <div class="foot-sheet">
-      <div class="foot-sheet-body">
-        <header class="record-heading"><h2 class="record-heading-label">9月</h2></header>
-        <button class="record"><span class="record-words">短いメモ</span></button>
-      </div>
-    </div>
   </div>`;
+
+/** A note's tags where they come out, under its line. */
+const noteTags = (tags: string): string =>
+  noteAsked(`<div class="sheet-words tag-editor">${tags}</div>`);
+
+/** The records an open note was linked from. */
+const RECORDS = noteAsked(`
+  <div class="under-part">
+    <header class="record-heading"><h2 class="record-heading-label">9月</h2></header>
+    <button class="record"><span class="record-words">短いメモ</span></button>
+  </div>`);
 
 /** A note being read: what can be done with it after the way back. */
 const NOTE = shell(
@@ -141,7 +171,7 @@ const NOTE = shell(
     <div class="detail-pane"></div>
   </div>`,
   `${icon(18)}Note`,
-  SPLIT + mark() + mark(),
+  SPLIT + mark(),
 );
 
 /** The column at the left before anything is asked: the narrowest words stand side by side. */
@@ -201,11 +231,22 @@ describe("the small controls on a phone", () => {
 
   it.each([
     ["the word that sends, where the place was", SCRAWL, ".capture-send"],
-    ["the rows of a list on a sheet", RECORDS, ".record"],
-    ["the way back and what can be done with a note", NOTE, ".foot-word, .foot-mark"],
-    ["a tag, and what adds one", NOTE_SHEET, ".sheet-word"],
-    ["a tag's × and the tags in use", TAGS_CHANGED, ".sheet-own-remove, .tag-editor-offered *"],
-    ["the rows of an open note's sheet, and its marks", NOTE_SHEET, ".pick-row, .foot-mark"],
+    ["the records that point at a note", RECORDS, ".record"],
+    ["the way back from a note, and its pencil", NOTE, ".foot-word, .foot-mark"],
+    ["what can be done with a note", noteAsked(""), ".under .foot-word, .under .foot-mark"],
+    ["a note's tag, and what adds one", noteTags(TAGS), ".sheet-word"],
+    [
+      "a note's tag, its × and the tags in use",
+      noteTags(TAGS_CHANGED),
+      ".sheet-own-remove, .tag-editor-offered *",
+    ],
+    ["a template's tag, and what adds one", templateSheet(TAGS), ".sheet-word"],
+    [
+      "a template's tag, its × and the tags in use",
+      templateSheet(TAGS_CHANGED),
+      ".sheet-own-remove, .tag-editor-offered *",
+    ],
+    ["the rows of a template's sheet, and its marks", templateSheet(TAGS), ".pick-row, .foot-mark"],
     ["what a search is narrowed by, and what makes one", SEARCH, ".sheet-word, .foot-mark"],
     ["what a setting is one of, and the rows around it", SETTING_OPEN, ".sheet-word, .pick-row"],
   ])("takes a tap anywhere within 44px of %s", async (_place, html, selector) => {

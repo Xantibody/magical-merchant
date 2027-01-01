@@ -90,7 +90,7 @@ const ja = {
     unlinkFailed: "Note との関係を解除できませんでした",
     relinkFailed: "Note との関係を戻せませんでした",
     emptyToday: "今日はまだ何も記録していません。",
-    /** The name of the sheet a pressed record calls up. */
+    /** The name of the line a pressed record brings out under it. */
     panel: "この記録",
     deleted: (count: number) => `${count}件のエントリを削除しました`,
     /** The ones left, not the ones done: the reread list shows what went. */
@@ -119,7 +119,7 @@ const ja = {
   notes: {
     empty: "Note がありません",
     emptyHint: "左の一覧の ＋ から作ると、ここに開きます。",
-    /** The name of the sheet an open note's … calls up. */
+    /** The name of the line the title of an open note brings out, and of that press. */
     panel: "この Note",
     /** The row that calls it up, while ⌘ is held. */
     about: "この Note のこと",

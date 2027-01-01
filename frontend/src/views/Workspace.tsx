@@ -23,7 +23,9 @@ import FootMark, { FootSplit } from "../components/FootMark";
 import FootSheet from "../components/FootSheet";
 import LinkPeek from "../components/LinkPeek";
 import MarkdownPreview from "../components/MarkdownPreview";
-import NoteSheet from "../components/NoteSheet";
+import NoteActions from "../components/NoteActions";
+import type { NotePart } from "../components/NoteActions";
+import NoteTitle from "../components/NoteTitle";
 import PickRows from "../components/PickRows";
 import RecordDays from "../components/RecordDays";
 import TagEditor from "../components/TagEditor";
@@ -326,14 +328,12 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     return filename === undefined ? undefined : typedInvoke("find_backlinks", { filename });
   });
 
-  /** Whether the note's sheet has its details (created, updated, surroundings) unfolded. */
-  const [detailsOpen, setDetailsOpen] = createSignal(false);
-  /** Lifts a sheet over the keyboard: the note's tags are typed on it, a table is being written. */
-  const keyboard = createKeyboardInset(
-    () => shell.sheet() === "table" || (!wide() && shell.sheet() === "note"),
-  );
+  /** What is out under the line of the note: its details, its tags, what points here. */
+  const [part, setPart] = createSignal<NotePart | null>(null);
+  /** Lifts the sheet of a table over the keyboard it is being written with. */
+  const keyboard = createKeyboardInset(() => shell.sheet() === "table");
 
-  /** The frontmatter the sheet edits: own tags, created time (`lib/note-meta-editor.ts`). */
+  /** The frontmatter the line edits: own tags, created time (`lib/note-meta-editor.ts`). */
   const {
     meta: currentMeta,
     failed: metaFailed,
@@ -800,7 +800,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   };
 
   /**
-   * ⌘⇧H, and the row on the note's sheet: the versions to compare with, or the way out of
+   * ⌘⇧H, and the word on the note's line: the versions to compare with, or the way out of
    * comparing with one. Versions are committed on other devices too, so they are read again each
    * time they are asked for.
    */
@@ -832,28 +832,40 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     compareWith(id);
   };
 
-  /** Raises the note's sheet. ⌘⇧I raises it with the details unfolded. */
-  const openNoteSheet = (details = false): void => {
+  /**
+   * Brings out what can be done with the note, under its title. ⌘⇧I brings the details with it. A
+   * phone scrolls the title away with the text, so the page goes back up to it.
+   */
+  const openActions = (out: NotePart | null = null): void => {
     openInViewer();
     stopComparing();
     setTagEditing(false);
-    setDetailsOpen(details);
+    setPart(out);
     shell.openSheet("note");
+    if (headInBody()) {
+      detailBodyRef?.scrollTo({ top: 0 });
+    }
+  };
+
+  /** With no tag yet there is nothing to read among them, only one to add. */
+  const showPart = (next: NotePart | null): void => {
+    setPart(next);
+    setTagEditing(next === "tags" && selected()?.tags.length === 0);
   };
 
   /** A stroke to the left on a row (25): the note is taken up as a press on it would, and asked. */
   const askRow = async (item: NoteItem): Promise<void> => {
     openInViewer();
     await switchTo(item.id);
-    openNoteSheet();
+    openActions();
   };
 
-  /** ⌘., the … at the foot and a push up on it. Nothing interrupts the writing hand. */
-  const toggleNoteSheet = (): void => {
+  /** A press on the title, ⌘. and a push up on the foot. Nothing interrupts the writing hand. */
+  const toggleActions = (): void => {
     if (shell.sheet() === "note") {
       shell.closeSheet();
     } else if (!writing()) {
-      openNoteSheet();
+      openActions();
     }
   };
 
@@ -1009,8 +1021,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       : undefined;
   };
 
-  // Said and asked outside the page (its own sheet, the rows under a held ⌘), so the page itself
-  // carries none of it. Leaving the surface clears it, the way the save state is cleared
+  // Said and asked outside the page too (the rows under a held ⌘). Leaving the surface clears it,
+  // the way the save state is cleared
   const noteState = createMemo((): NoteState | null => {
     const item = selected();
     if (!item || !loaded()) {
@@ -1039,7 +1051,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       toggleExamples: () => {
         setExamplesShown(!examplesShown());
       },
-      toggleSheet: toggleNoteSheet,
+      toggleActions,
       toggleHistory,
     };
   });
@@ -1062,10 +1074,10 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   onSettled(() => {
     // The rows tried in order (lib/note-keys.ts)
     const keys = noteKeys({
-      toggleSheet: toggleNoteSheet,
+      toggleActions,
       toggleMap,
       revertEdit,
-      openDetails: () => openNoteSheet(true),
+      openDetails: () => openActions("details"),
       commitVersion,
       toggleHistory,
       isCodex: () => kind() === "codex",
@@ -1253,7 +1265,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     });
   };
 
-  /** The note's tags, on its sheet: nothing on the page says them. */
+  /** The note's tags, from the mark that stands for them: nothing on the page says them. */
   const tagEditor = (item: () => NoteItem): JSX.Element => (
     <TagEditor
       tags={item().tags}
@@ -1274,13 +1286,27 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
     />
   );
 
-  const noteSheet = (item: () => NoteItem, note: () => NoteState): JSX.Element => (
-    <NoteSheet
-      kind={kind()}
-      title={titleWords()}
+  /** The note's own name for what can be done with it: "this Note" or "this Codex". */
+  const noteLabel = (): string => (kind() === "codex" ? t().codex.panel : t().notes.panel);
+
+  /** The records that point here, from the mark that stands for them. */
+  const pointing = (): JSX.Element => (
+    <RecordDays
+      hits={newestFirst(backlinks() ?? [])}
+      noteTitles={noteTitles()}
+      onOpen={(hit) => {
+        shell.closeSheet();
+        openBacklink(hit);
+      }}
+    />
+  );
+
+  const noteActions = (item: () => NoteItem, note: () => NoteState): JSX.Element => (
+    <NoteActions
+      label={noteLabel()}
+      item={item()}
       rows={noteRows({
         note: note(),
-        backlinks: backlinks()?.length ? () => shell.openSheet("backlinks") : undefined,
         paper: () => shell.setPaper(true),
         promote: () => {
           void promoteToCodex(item());
@@ -1289,9 +1315,10 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
           void remove(item());
         },
       })}
+      part={part()}
+      onPart={showPart}
       tags={() => tagEditor(item)}
-      detailsOpen={detailsOpen()}
-      onToggleDetails={() => setDetailsOpen((open) => !open)}
+      pointing={backlinks()?.length ? pointing : undefined}
       meta={currentMeta()}
       metaError={metaFailed()}
       onEditTime={(value) => {
@@ -1301,7 +1328,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
           void saveMeta(item(), { time });
         }
       }}
-      lift={keyboard()}
       onClose={shell.closeSheet}
     />
   );
@@ -1346,9 +1372,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       </Show>
     </FootSheet>
   );
-
-  /** The note's own name for its sheet: "this Note" or "this Codex". */
-  const sheetLabel = (): string => (kind() === "codex" ? t().codex.panel : t().notes.panel);
 
   return (
     <div class="workspace">
@@ -1402,7 +1425,15 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                 </Show>
 
                 <Show when={!writing()}>
-                  <h1 class="note-title-view">{titleWords()}</h1>
+                  <NoteTitle
+                    words={titleWords()}
+                    label={noteLabel()}
+                    open={shell.sheet() === "note"}
+                    onPress={toggleActions}
+                  />
+                  <Show when={shell.sheet() === "note" && noteState()}>
+                    {(note) => noteActions(item, note)}
+                  </Show>
                 </Show>
 
                 {/* A save that went well is not said on a phone. One that failed is, here, since
@@ -1543,13 +1574,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                                 }
                               }}
                             />
-                            <FootMark
-                              icon="dots-three"
-                              label={sheetLabel()}
-                              class="foot-near"
-                              aria-expanded={shell.sheet() === "note" ? "true" : "false"}
-                              onClick={toggleNoteSheet}
-                            />
                           </>
                         }
                       >
@@ -1601,23 +1625,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       <Show when={selected()}>
         {(item) => (
           <Switch>
-            <Match when={shell.sheet() === "note" && noteState()}>
-              {(note) => noteSheet(item, note)}
-            </Match>
             <Match when={shell.sheet() === "versions" && kind() === "codex"}>
               {versionSheet(item)}
-            </Match>
-            <Match when={shell.sheet() === "backlinks"}>
-              <FootSheet label={t().viewer.pointedFrom} onClose={shell.closeSheet}>
-                <RecordDays
-                  hits={newestFirst(backlinks() ?? [])}
-                  noteTitles={noteTitles()}
-                  onOpen={(hit) => {
-                    shell.closeSheet();
-                    openBacklink(hit);
-                  }}
-                />
-              </FootSheet>
             </Match>
             <Match when={shell.sheet() === "link" && peekFile()} keyed>
               {(file) => (

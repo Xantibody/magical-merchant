@@ -29,7 +29,7 @@ const SHORTCUTS = {
   // The word at the foot, pressed: the column at the left, and away again
   list: { key: "\\" },
   // These work on the open note. Workspace takes them, and they can be pressed only
-  // while one note is open. ⌘. calls the note's sheet up, or puts it away
+  // while one note is open. ⌘. brings out what can be done with it, or puts it away
   noteActions: { key: "." },
   noteMap: { key: "m", shift: true },
   // ⌘⇧ plus the initial. ⌘Z / ⌘⇧Z (redo) and ⌘I (italic) belong to Milkdown and cannot be

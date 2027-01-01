@@ -334,18 +334,6 @@
   color: var(--app-text-faint);
 }
 
-/* What an unfolded row says stands in from it, so it is read as that row's */
-.sheet-details {
-  padding-left: 14px;
-}
-
-.sheet-details > * {
-  min-height: 32px;
-  padding-block: 4px;
-  color: var(--app-text-muted);
-  font-size: 14px;
-}
-
 /* Words that stand side by side and run on to the next line: a note's tags, what a search is
    narrowed to. Each is as high as a row, and the chosen one is bold as a row is. A short one is
    narrower than a finger, so each takes half the gap on either side, and is never less than one */
