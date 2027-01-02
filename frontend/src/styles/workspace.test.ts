@@ -71,17 +71,26 @@ function element(selector: string, root: ParentNode = document): HTMLElement {
   return found;
 }
 
+/**
+ * The body in the boxes the app nests it in (AppLayout, Workspace). Each of them is a flex item
+ * that may be narrower than what it holds: leave one out, and a long word widens the whole page
+ * here where the app would have had to wrap it.
+ */
 function mountDetail(body: string, view: "editor" | "mindmap" | "preview" = "editor"): HTMLElement {
   document.body.innerHTML = `
     <div class="app">
-      <main class="app-main">
-        <div class="workspace">
-          <div class="detail-pane">
-            <div class="detail-title-row" data-title="タイトル"><textarea rows="1" class="note-title-input">タイトル</textarea></div>
-            <div class="detail-body" data-view="${view}">${body}</div>
+      <div class="app-column">
+        <main class="app-main">
+          <div class="workspace">
+            <div class="detail-pane">
+              <div class="detail-title-row" data-title="タイトル"><textarea rows="1" class="note-title-input">タイトル</textarea></div>
+              <div class="detail-panes">
+                <div class="detail-body" data-view="${view}">${body}</div>
+              </div>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>`;
   return element(".detail-body");
 }
