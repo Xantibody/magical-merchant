@@ -143,6 +143,24 @@
   position: relative;
 }
 
+/* The Markdown in a card's words (lib/mindmap.ts) reads as it does in a note's body
+   (markdown-preview.css). A card is not under that sheet, so it says the same here
+   (mindmap.test.ts holds the two together) */
+.mindmap-card code {
+  font-family: var(--font-mono);
+  background: var(--app-surface-2);
+  padding: 0.1em 0.3em;
+  border-radius: var(--radius-1);
+  font-size: 0.9em;
+}
+
+/* A link out of the app. One to a Note is a title, drawn the same wherever it is (note-link.css) */
+.mindmap-card a:not(.note-link) {
+  color: var(--app-accent);
+  text-decoration: underline;
+  word-break: break-all;
+}
+
 /* Where a line comes in, and where one goes out */
 .mindmap-card--from::before,
 .mindmap-card--to::after {
