@@ -217,9 +217,11 @@
   letter-spacing: inherit;
 }
 
+/* What a field asks before anything is typed, in one colour at full strength: a sheet that names
+   another is drawn in exactly that one */
 ::placeholder {
-  color: var(--gray-7);
-  opacity: 0.75;
+  color: var(--app-text-faint);
+  opacity: 1;
 }
 
 :where(input:not([type="range"]), textarea) {
@@ -242,9 +244,5 @@
 @media (prefers-color-scheme: dark) {
   :where(textarea, input:not([type="button"], [type="submit"], [type="reset"])) {
     background-color: #171a1c;
-  }
-
-  ::placeholder {
-    color: var(--gray-6);
   }
 }

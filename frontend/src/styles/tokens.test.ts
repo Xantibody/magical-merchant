@@ -88,6 +88,48 @@ describe("the colour scheme", () => {
   });
 });
 
+function element(selector: string): Element {
+  const found = document.querySelector(selector);
+  if (!found) {
+    throw new Error(`expected ${selector} to be mounted`);
+  }
+  return found;
+}
+
+describe("what a field asks before anything is typed", () => {
+  beforeAll(async () => {
+    await import("../index.css");
+    // These are not in index.css (they load with the lazy view), so import them explicitly
+    await import("./workspace.css");
+    await import("./editor.css");
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = "";
+  });
+
+  // Every placeholder started out at three quarters of whatever colour its sheet gave it, so
+  // none was drawn in the token it names. The one in a code block had no sheet, and took a gray
+  // from the OS's scheme: dark on the dark theme's code, where the OS was light
+  it.each([
+    ["Scrawl's field", '<textarea class="capture-input" placeholder="?"></textarea>', "faint"],
+    ["a title", '<textarea class="note-title-input" placeholder="?"></textarea>', "faint"],
+    ["a field on a sheet", '<input class="sheet-field" placeholder="?">', "faint"],
+    [
+      "a code block's language",
+      '<div class="milkdown-editor"><input class="code-language-input" placeholder="?"></div>',
+      "faint",
+    ],
+    ["the search", '<input class="placeholder:text-muted-foreground" placeholder="?">', "muted"],
+  ])("draws the words in %s in the token its sheet names", (_name, field, token) => {
+    document.body.innerHTML = `${field}<i style="color: var(--app-text-${token})"></i>`;
+    const asked = getComputedStyle(element("[placeholder]"), "::placeholder");
+
+    expect(asked.opacity).toBe("1");
+    expect(asked.color).toBe(getComputedStyle(element("i")).color);
+  });
+});
+
 /** A rule that fills with accent or danger and writes words over it. */
 function writesOnAFill(rule: Rule): boolean {
   return (
