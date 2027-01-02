@@ -437,20 +437,6 @@ async function makeOne(name: string): Promise<void> {
   fireEvent.click(within(sheet).getByRole("button", { name }));
 }
 
-/** Holds the word at the foot until what can be made stands over it, and lets go in place. */
-async function holdWord(): Promise<HTMLElement> {
-  const word = footWord();
-  if (!word) {
-    throw new Error("the foot's word is not mounted");
-  }
-  const box = word.getBoundingClientRect();
-  const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
-  fireEvent.pointerDown(word, { button: 0, pointerId: 1, ...at });
-  const sheet = await screen.findByRole("dialog", { name: t().make.word });
-  fireEvent.pointerUp(word, { button: 0, pointerId: 1, ...at });
-  return sheet;
-}
-
 /** The two widths, and the page they are read at. The foot is the same row on both. */
 const WIDTHS = [
   ["a phone", 390],
@@ -944,7 +930,7 @@ describe("AppLayout › 作る", () => {
   const MADE = ["テンプレートから作る", "Codex を作る", "Note を作る", "Scrawl に 1 行"];
 
   // One order and one look, whichever way it was asked for
-  it("lists the same four from the column and from the word held", async () => {
+  it("lists the same four from the column and from the sheet of the keys", async () => {
     await renderApp("/notes");
 
     await choose(t().make.word);
@@ -954,7 +940,11 @@ describe("AppLayout › 作る", () => {
     theShell().closeSheet();
     flush();
 
-    expect(wordsOn(await holdWord()).rows).toStrictEqual(MADE);
+    press("?");
+    const keys = await screen.findByRole("dialog", { name: "キー" });
+    fireEvent.click(within(keys).getByRole("button", { name: /^作る/u }));
+    const again = await screen.findByRole("dialog", { name: t().make.word });
+    expect(wordsOn(again).rows).toStrictEqual(MADE);
   });
 
   it.each([
@@ -1068,12 +1058,18 @@ describe("AppLayout › Android の戻る", () => {
     await waitFor(() => expect(android.press).toBeDefined());
     theShell().setLevel(back);
     theShell().setQuickJot(true);
-    await holdWord();
+    await choose(t().make.word);
+    await screen.findByRole("dialog", { name: t().make.word });
 
+    // The sheet of the ＋ goes first, and leaves the column it rose from
     pressBack();
     expect(screen.queryByRole("dialog", { name: t().make.word })).toBeNull();
+    expect(theShell().sheet()).toBe("list");
+
+    pressBack();
+    expect(theShell().sheet()).toBeNull();
     expect(theShell().quickJot()).toBe(true);
-    // The page alone takes the word away, so its sheet can only have stood before
+    // The page alone takes the word away, so the column can only have stood before
     theShell().setPaper(true);
 
     pressBack();

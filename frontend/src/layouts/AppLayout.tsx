@@ -640,7 +640,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
                 onPress={pressFoot}
                 slot={shell.setPlacesSlot}
                 lift={keyboard()}
-                make={make()}
               />
             </Show>
             {/* The page alone (85). The way back is the same two fingers, or this one word where

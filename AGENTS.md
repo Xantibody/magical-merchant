@@ -107,9 +107,12 @@ What follows from them:
 - **The foot** (`components/FootLine.tsx`, `styles/foot.css`): "‹ Note", the word saying where you
   are, then what this screen is for — Scrawl's field; the pencil on an open note (a template has a …
   as well), which a wide window shows only while the pointer or the keyboard is on the row
-  (`.foot-near`). Pressed, it
-  calls the column; held, it lists what can be made. A screen's own bar takes its place (choosing
-  records, `shell.setPlacesAway`)
+  (`.foot-near`). Pressed, it calls the column. With a line in Scrawl's field the word becomes
+  記録する, and a wide window keeps the ‹ before it, which calls the column still. A screen's own bar
+  takes its place (choosing records, `shell.setPlacesAway`)
+- **Nothing comes up unasked**: not for a key or a press that is held, nor for a pointer that rests.
+  A sheet of the keys under a held ⌘ and a list of what can be made under the held word were tried
+  and dropped
 - **One step back** (`lib/top-layer.ts`): Esc and Android's back take the topmost thing away, one at
   a press: what is called up, the one line, the page alone, then what the screen is in the middle of
   (`shell.setLevel(back)`: the comparison, the writing, choosing records). What takes an Escape for

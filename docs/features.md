@@ -52,9 +52,8 @@ it is `…` at the foot that calls what can be done, and a glyph has the same sh
 ### Making something
 
 ＋ lists what can be made: テンプレートから作る, Codex を作る, Note を作る and
-Scrawl に 1 行. Holding the word at the foot lists the same from any screen. Slide
-onto one and let go, or let go first and tap. Carried onto a Note in the column,
-the ＋ writes on a new line at the end of that one.
+Scrawl に 1 行. Slide onto one and let go, or let go first and tap. Carried onto a
+Note in the column, the ＋ writes on a new line at the end of that one.
 
 ![What can be made](images/make.png)
 

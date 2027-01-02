@@ -46,9 +46,9 @@
   that point at it, and a link pressed while reading shows the record it
   points to before going there
 - **One list makes everything** — a line to Scrawl, a Note, a Codex or one from
-  a template; holding the word at the foot calls it from any screen. On a phone
-  a stroke also goes back or calls the sheet of the row or the note under it,
-  each with a visible control that does the same
+  a template, from the ＋ of the column at the left. On a phone a stroke also
+  goes back or calls the sheet of the row or the note under it, each with a
+  visible control that does the same
 - **A line from outside the app** — on the desktop `⌘⇧Space` floats a small
   field over whatever app is in front, and a `magical-merchant://scrawl?text=…`
   link writes a line with no window at all; on Android the launcher icon's

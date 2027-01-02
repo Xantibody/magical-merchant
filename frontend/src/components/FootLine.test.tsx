@@ -3,21 +3,15 @@ import { render, screen, fireEvent, cleanup } from "@solidjs/testing-library";
 import { createSignal, flush, Show } from "solid-js";
 import FootLine from "./FootLine";
 import type { FootLineProps } from "./FootLine";
-import { makeRows } from "../lib/make-rows";
-import type { PickRow } from "../lib/pick";
 
 /** Work that is not under test. */
 function none(): void {
   // What the app wires to it (AppLayout) is tested there
 }
 
-function rows(jot: () => void): PickRow[] {
-  return makeRows({ jot, note: none, codex: none, template: none });
-}
-
 function mount(change: Partial<FootLineProps> = {}): { onPress: () => void } {
   const onPress = vi.fn<() => void>();
-  render(() => <FootLine word="Note" called={false} make={[]} onPress={onPress} {...change} />);
+  render(() => <FootLine word="Note" called={false} onPress={onPress} {...change} />);
   return { onPress };
 }
 
@@ -46,13 +40,6 @@ async function press(el: HTMLElement, ms: number): Promise<void> {
   fireEvent.click(el);
 }
 
-/** A row of the sheet, pressed anew as a finger would. */
-function pick(name: string): void {
-  const row = screen.getByRole("button", { name });
-  fireEvent.pointerDown(row);
-  fireEvent.click(row);
-}
-
 describe("FootLine", () => {
   afterEach(cleanup);
 
@@ -63,7 +50,7 @@ describe("FootLine", () => {
     render(() => (
       <div class="app">
         <main class="app-main">
-          <FootLine word="Note" called={false} make={[]} onPress={none} />
+          <FootLine word="Note" called={false} onPress={none} />
         </main>
       </div>
     ));
@@ -88,7 +75,7 @@ describe("FootLine", () => {
   // The ‹ points at the side the column comes from
   it("says whether what it calls is up", () => {
     const [called, setCalled] = createSignal(false);
-    render(() => <FootLine word="Note" called={called()} make={[]} onPress={none} />);
+    render(() => <FootLine word="Note" called={called()} onPress={none} />);
     expect(word().querySelector(".icon")).not.toBeNull();
     expect(word().ariaExpanded).toBe("false");
 
@@ -110,16 +97,14 @@ describe("FootLine", () => {
     expect(word().getAttribute("aria-label")).toContain("同期できていません");
   });
 
-  // The cheapest thing a thumb can do anywhere still starts a record (68)
-  it("lists what can be made when the word is held, and the press is not also a tap", async () => {
-    const jot = vi.fn<() => void>();
-    const { onPress } = mount({ make: rows(jot) });
+  // A slow press is still a press: what came up for a held one was in the way of the column
+  it("does for a press that is held what it does for a tap", async () => {
+    const { onPress } = mount();
 
     await press(word(), 420);
-    pick("Scrawl に 1 行");
 
-    expect(jot).toHaveBeenCalledTimes(1);
-    expect(onPress).not.toHaveBeenCalled();
+    expect(onPress).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   // Scrawl's field is carried into the slot; one left behind would take it to a line gone
@@ -128,13 +113,7 @@ describe("FootLine", () => {
     const [shown, setShown] = createSignal(true);
     render(() => (
       <Show when={shown()}>
-        <FootLine
-          word="Scrawl"
-          called={false}
-          make={[]}
-          onPress={none}
-          slot={(slot) => slots.push(slot)}
-        />
+        <FootLine word="Scrawl" called={false} onPress={none} slot={(slot) => slots.push(slot)} />
       </Show>
     ));
     flush();
