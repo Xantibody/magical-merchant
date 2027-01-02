@@ -24,20 +24,6 @@ interface SheetPressOptions {
   rows: () => PickRow[];
   /** The sheet's name for a screen reader. */
   label: () => string;
-  /**
-   * 0: the sheet rises on the press itself (a word whose only job is to list). Otherwise the
-   * press must be held still this long (a word whose tap leads elsewhere).
-   */
-  holdMs: number;
-  /** A slide up off the control raises the sheet at once, without waiting for the hold. */
-  slideOpens?: boolean;
-  /**
-   * The control's own tap, for one whose tap must never be lost to the sheet (send): a release
-   * back over the control runs it, however long the press, instead of leaving the sheet standing.
-   */
-  tap?: () => void;
-  /** The sheet's foot, where what stood on the line must stay in sight. */
-  foot?: () => JSX.Element;
   /** What the press carries past the sheet. With no rows it is carried from the first move. */
   carry?: () => Carry | null;
 }
@@ -64,8 +50,6 @@ interface SheetPress {
 
 /** A finger may wander this far and still be holding still (Chrome's own slop is 8px). */
 const SLOP_PX = 10;
-/** A release this near the control still counts as on it: a thumb's pad, not a pointer's tip. */
-const ON_CONTROL_PX = 8;
 /** A slide this far off the sheet has left it, and carries what it pressed. */
 const PAST_PX = 24;
 
@@ -115,9 +99,10 @@ function Carried(props: { label: string; target: DropTarget | null }): JSX.Eleme
 }
 
 /**
- * A press that chooses: it raises the sheet its rows stand on, and the thumb slides onto one and
- * lets go. Let go where it was pressed, the sheet stays up for a tap. Sliding on past the sheet
- * carries what was pressed into the page, to be dropped where it should land.
+ * A press that chooses: it raises the sheet its rows stand on at once, for a control whose only job
+ * is to list them, and the thumb slides onto one and lets go. Let go where it was pressed, the
+ * sheet stays up for a tap. Sliding on past the sheet carries what was pressed into the page, to be
+ * dropped where it should land.
  *
  * Pointer events with capture, not the palm's touch rule: the slide is the trigger's own drag,
  * and the mouse uses the same one on a wide window. The moment the sheet is up it claims the
@@ -135,7 +120,6 @@ export function createSheetPress(options: SheetPressOptions): SheetPress {
   /** Let go where it was pressed: the sheet stays for a second, tapped choice. */
   const [standing, setStanding] = createSignal(false);
   let press: { id: number; start: Point; moved: boolean } | null = null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let took = false;
   /** The press that raised the sheet has not been followed by another: its click is not a choice. */
   let spent = false;
@@ -144,17 +128,6 @@ export function createSheetPress(options: SheetPressOptions): SheetPress {
 
   const open = (): boolean => lift() !== null;
   const rowless = (): boolean => options.rows().length === 0;
-
-  const onControl = (at: Point): boolean => {
-    const box = trigger?.getBoundingClientRect();
-    return (
-      box !== undefined &&
-      at.x >= box.left - ON_CONTROL_PX &&
-      at.x <= box.right + ON_CONTROL_PX &&
-      at.y >= box.top - ON_CONTROL_PX &&
-      at.y <= box.bottom + ON_CONTROL_PX
-    );
-  };
 
   const close = (): void => {
     standingSheets.delete(close);
@@ -171,7 +144,7 @@ export function createSheetPress(options: SheetPressOptions): SheetPress {
     standingSheets.add(close);
     took = true;
     claimStroke();
-    // A tick where the device has a motor: the hold has turned into the sheet
+    // A tick where the device has a motor: the press has turned into the sheet
     globalThis.navigator?.vibrate?.(8);
     // The same move that raised it goes on to ask what is under the finger
     flush();
@@ -241,7 +214,6 @@ export function createSheetPress(options: SheetPressOptions): SheetPress {
   onCleanup(() => {
     globalThis.removeEventListener("keydown", onKey, true);
     globalThis.removeEventListener("pointerdown", onPress, true);
-    clearTimeout(timer);
     standingSheets.delete(close);
   });
 
@@ -265,19 +237,9 @@ export function createSheetPress(options: SheetPressOptions): SheetPress {
       } catch {
         // A pointer already gone cannot be captured; the moves over the trigger still arrive
       }
-      if (rowless()) {
-        return;
-      }
-      if (options.holdMs <= 0) {
+      if (!rowless()) {
         raise();
-        return;
       }
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        if (press && !press.moved) {
-          raise();
-        }
-      }, options.holdMs);
     },
     onPointerMove: (e) => {
       if (!press || e.pointerId !== press.id) {
@@ -286,21 +248,16 @@ export function createSheetPress(options: SheetPressOptions): SheetPress {
       const at = { x: e.clientX, y: e.clientY };
       if (!press.moved && Math.hypot(at.x - press.start.x, at.y - press.start.y) > SLOP_PX) {
         press.moved = true;
-        clearTimeout(timer);
         // Nothing to pick from: the press is a carry from its first real move
         if (rowless() && !open()) {
           raise();
           carryFrom(at);
           return;
         }
-        if (options.slideOpens && !open() && at.y < press.start.y) {
-          raise();
-        }
       }
       track(at);
     },
-    onPointerUp: (e) => {
-      clearTimeout(timer);
+    onPointerUp: () => {
       const ended = press;
       press = null;
       if (!ended || !open()) {
@@ -317,13 +274,6 @@ export function createSheetPress(options: SheetPressOptions): SheetPress {
         choose(row);
         return;
       }
-      // A control whose tap is never lost: let go back on it, it does what a tap does. The
-      // click after this press is still swallowed (took), so it runs once
-      if (options.tap && (!ended.moved || onControl({ x: e.clientX, y: e.clientY }))) {
-        close();
-        options.tap();
-        return;
-      }
       // Let go where it was pressed: the sheet stays for a tapped choice
       if (!ended.moved) {
         spent = true;
@@ -333,7 +283,6 @@ export function createSheetPress(options: SheetPressOptions): SheetPress {
       close();
     },
     onPointerCancel: () => {
-      clearTimeout(timer);
       press = null;
       if (!standing()) {
         close();
@@ -354,7 +303,6 @@ export function createSheetPress(options: SheetPressOptions): SheetPress {
                 label={options.label()}
                 held={!standing()}
                 lift={lift() ?? 0}
-                foot={options.foot?.()}
                 onClose={pressed(close)}
               >
                 <PickRows

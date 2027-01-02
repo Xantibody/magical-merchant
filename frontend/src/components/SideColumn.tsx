@@ -39,8 +39,6 @@ import type { SideRow } from "../lib/side-list";
 const GLASS_PX = 16;
 
 export interface SideColumnProps {
-  /** Asked for, rather than only looked at by a pointer at the edge: it stands until it is put away. */
-  asked: boolean;
   /** Asked for to search: the keys are its field's. */
   searching: boolean;
   /** The surfaces, and over them what failed. */
@@ -135,11 +133,11 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
   // The keys go to what was asked for. Inside the keydown that asked, so its character lands in the
   // field. A tag has asked already: a phone's keyboard would only cover what it found
   createEffect(
-    () => ({ asked: props.asked, field: props.searching && (wide() || !shell.searchTag()) }),
-    ({ asked, field }) => {
+    () => props.searching && (wide() || !shell.searchTag()),
+    (field) => {
       if (field) {
         inputRef?.focus();
-      } else if (asked && !rootRef?.contains(document.activeElement)) {
+      } else if (!rootRef?.contains(document.activeElement)) {
         rootRef?.focus({ preventScroll: true });
       }
     },
@@ -207,7 +205,6 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
   const make = createSheetPress({
     rows: making,
     label: () => t().make.word,
-    holdMs: 0,
     carry: () => ({ label: t().reach.carryMake, targetAt: rowAt }),
   });
 
@@ -248,15 +245,13 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
 
   return (
     <>
-      <Show when={props.asked}>
-        {/* A press beside it only puts it away */}
-        <div
-          class="side-veil"
-          aria-hidden="true"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => props.onClose()}
-        />
-      </Show>
+      {/* A press beside it only puts it away */}
+      <div
+        class="side-veil"
+        aria-hidden="true"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => props.onClose()}
+      />
       <Sidebar
         class="side-column"
         style={{ "--keyboard-lift": `${props.lift ?? 0}px` }}

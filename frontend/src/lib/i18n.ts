@@ -121,7 +121,7 @@ const ja = {
     emptyHint: "左の一覧の ＋ から作ると、ここに開きます。",
     /** The name of the line the title of an open note brings out, and of that press. */
     panel: "この Note",
-    /** The row that calls it up, while ⌘ is held. */
+    /** The row that calls it up, on the sheet of the keys. */
     about: "この Note のこと",
     map: "マップ",
     saveMap: "マップを画像で保存",
@@ -550,8 +550,6 @@ const ja = {
     dropOnNote: (title: string) => `「${title}」の末尾に書く`,
     carryWrite: "本文の上で離すと、その場所から書く",
     dropInPage: "ここから書く",
-    /** 5: send slid up or held. Letting go on send still sends; the row over it makes a Note. */
-    asNote: "Note にする",
     /** 38, 67: the window the OS key floats over any app. */
     captureStandIn: "OS の入力窓（ブラウザではここに浮かべて見せています）",
     /** A line that came in from outside the window, said by the window. */
@@ -1033,7 +1031,6 @@ const en: Messages = {
     dropOnNote: (title: string) => `Add to the end of “${title}”`,
     carryWrite: "Let go in the page to write from that spot",
     dropInPage: "Write from here",
-    asNote: "Make it a Note",
     captureStandIn: "The OS window (the browser floats it here instead)",
     capturedWindow: "A line came in from the floating window",
     capturedLink: "A line came in from a link",

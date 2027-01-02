@@ -169,6 +169,31 @@ describe("the field at the foot", () => {
     expect(element(".capture-input").getBoundingClientRect().left).toBe(field.left);
   });
 
+  // A mouse has no stroke that brings the column, and a draft may wait here for days: the ‹ that
+  // calls it stays, and only the word after it becomes "record"
+  it("keeps the way to the column beside record on a wide window", async () => {
+    await page.viewport(1280, 800);
+    mountScrawl(3);
+    const place = element(".foot-place");
+    place.innerHTML = `<span class="icon" style="display: inline-flex; width: 18px; height: 18px"></span>Scrawl`;
+    const before = element(".foot-place .icon").getBoundingClientRect();
+    const field = element(".capture-input").getBoundingClientRect();
+
+    element(".capture-bar").insertAdjacentHTML(
+      "afterbegin",
+      `<button class="foot-word foot-word--first capture-send">記録する</button>`,
+    );
+
+    const mark = element(".foot-place .icon").getBoundingClientRect();
+    const send = element(".capture-send").getBoundingClientRect();
+    expect(mark.left).toBe(before.left);
+    expect(document.elementFromPoint(mark.left + 9, mark.top + 9)?.closest("button")).toBe(place);
+    expect(document.elementFromPoint(send.left + 1, send.top + 22)).toBe(element(".capture-send"));
+    // As far from the mark as the name was, with nothing of the name left between them
+    expect(send.left - mark.right).toBeCloseTo(8 - 6, 0);
+    expect(element(".capture-input").getBoundingClientRect().left).toBe(field.left);
+  });
+
   // A wrapped question would make the resting field two lines tall beside the word
   it("keeps the question on one line at rest", () => {
     mountScrawl(3);

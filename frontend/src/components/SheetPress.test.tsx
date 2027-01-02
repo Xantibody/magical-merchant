@@ -15,7 +15,6 @@ function Trigger(props: TriggerProps): JSX.Element {
   const press = createSheetPress({
     rows: () => props.rows,
     label: () => "作る",
-    holdMs: 0,
     carry: () => (props.targetAt ? { label: "行の上で離す", targetAt: props.targetAt } : null),
   });
   return (

@@ -101,15 +101,17 @@ What follows from them:
   them over, `shell.setList`, `lib/side-list.ts`; Scrawl and Settings have none, so there it is the
   Notes), then Codex · Note · Scrawl (`lib/foot-places.ts`), ＋ and the settings. It stands over the
   page, which does not move for it: 240px of a wide window, 318px of a phone, no line and no
-  shadow, a darker ground alone. The word at the foot calls it, ⌘\, a stroke to the right on a
-  phone, and a pointer that rests at the window's left edge (`lib/side-peek.ts`; that one goes when
-  the pointer does). A press on a surface that lists something else leaves it up to choose from
+  shadow, a darker ground alone. The word at the foot calls it, ⌘\, and a stroke to the right on a
+  phone. A press on a surface that lists something else leaves it up to choose from
 - **The foot** (`components/FootLine.tsx`, `styles/foot.css`): "‹ Note", the word saying where you
   are, then what this screen is for — Scrawl's field; the pencil on an open note (a template has a …
   as well), which a wide window shows only while the pointer or the keyboard is on the row
-  (`.foot-near`). Pressed, it
-  calls the column; held, it lists what can be made. A screen's own bar takes its place (choosing
-  records, `shell.setPlacesAway`)
+  (`.foot-near`). Pressed, it calls the column. With a line in Scrawl's field the word becomes
+  記録する, and a wide window keeps the ‹ before it, which calls the column still. A screen's own bar
+  takes its place (choosing records, `shell.setPlacesAway`)
+- **Nothing comes up unasked**: not for a key or a press that is held, nor for a pointer that rests.
+  A sheet of the keys under a held ⌘, a list of what can be made under the held word, "make it a
+  Note" under the held 記録する and the column for a pointer at the left edge were tried and dropped
 - **One step back** (`lib/top-layer.ts`): Esc and Android's back take the topmost thing away, one at
   a press: what is called up, the one line, the page alone, then what the screen is in the middle of
   (`shell.setLevel(back)`: the comparison, the writing, choosing records). What takes an Escape for
@@ -142,11 +144,10 @@ What follows from them:
   tag gathers can be seen together as well: マップで見る, over the rows, lays the Notes and the Codexes
   found on one map as wide as the window, a tree each (`components/TagMap.tsx`); a press on the first
   card of one opens it, and マップを画像で保存 at its foot saves all of it as a picture
-- **Keys**: one table in `lib/shortcuts.ts`. ⌘ (Ctrl) held alone for 300ms (`lib/hints.ts`), or
-  `?`, raises a sheet of the surfaces with every key printed after its name, and over them what the
-  open page can be asked (`lib/key-rows.ts`). Another modifier before that is a shortcut on its way
-  (⌘⇧4), and a pointer that moves with nothing held takes the sheet down. ⌘\ is the word at the
-  foot, pressed. In the column ↑ and ↓ go through the rows, Enter opens, and a letter searches
+- **Keys**: one table in `lib/shortcuts.ts`. `?` raises a sheet of the surfaces with every key
+  printed after its name, and over them what the open page can be asked (`lib/key-rows.ts`). ⌘\ is
+  the word at the foot, pressed. In the column ↑ and ↓ go through the rows, Enter opens, and a
+  letter searches
 - **Gestures** (`lib/gesture.ts` decides, `lib/palm-gestures.ts` acts): a stroke to the right
   leaves what the screen is in the middle of, and where that is nothing it brings the column; a
   stroke to the left on a row opens it with what can be done with it, up on the foot brings that out

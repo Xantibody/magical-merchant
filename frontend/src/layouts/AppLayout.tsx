@@ -42,7 +42,6 @@ import { watchReturn } from "../lib/return";
 import { createSyncState, syncAlertText } from "../lib/sync";
 import { applyTheme, theme } from "../lib/theme";
 import { locale, t } from "../lib/i18n";
-import { createHints } from "../lib/hints";
 import {
   isTypingTarget,
   matchesShortcut,
@@ -57,8 +56,6 @@ import { footPlaces } from "../lib/foot-places";
 import { pageRows } from "../lib/key-rows";
 import { makeRows } from "../lib/make-rows";
 import type { PickRow } from "../lib/pick";
-import { inSideColumn } from "../lib/side-list";
-import { createSidePeek } from "../lib/side-peek";
 import { faultWords, saveLine } from "../lib/state-words";
 import { toTop } from "../lib/to-top";
 import type { RoutePath } from "../lib/routes";
@@ -112,7 +109,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   let appRef: HTMLDivElement | undefined;
 
   const sync = createSyncState(() => shell.refreshData());
-  const hints = createHints();
 
   const media = globalThis.matchMedia("(prefers-color-scheme: dark)");
   media.addEventListener("change", onSchemeChange);
@@ -141,32 +137,13 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   const writing = (): boolean => new URLSearchParams(location.search).get("edit") === "1";
   const wide = createWide();
 
-  /** The column at the left was asked for: by the word at the foot, a key, a stroke, a tag. */
-  const listAsked = (): boolean => shell.sheet() === "list" || shell.sheet() === "search";
-  /** The same column, only looked at by a pointer at the window's edge (`lib/side-peek.ts`). */
-  const peek = createSidePeek({
-    may: () => shell.sheet() === null && !shell.quickJot() && !shell.paper() && !standIn(),
-    inside: inSideColumn,
-    // Typed in, or with a sheet of its own up, it does not go for the pointer having left it
-    held: () =>
-      sheetStanding() ||
-      (inSideColumn(document.activeElement) && isTypingTarget(document.activeElement)),
-  });
-  const listShown = (): boolean => listAsked() || peek.shown();
-  const closeList = (): void => {
-    peek.close();
-    if (listAsked()) {
-      shell.closeSheet();
-    }
-  };
-  createEffect(
-    () => shell.sheet() !== null || shell.quickJot(),
-    (called) => {
-      if (called) {
-        peek.close();
-      }
-    },
-  );
+  /**
+   * The column at the left is up: called by the word at the foot, a key, a stroke, a tag.
+   *
+   * AIDEV-NOTE: a pointer rested at the window's left edge brought it too, and was dropped: it came
+   * for a pointer that was only put out of the way, or on its way to another window.
+   */
+  const listShown = (): boolean => shell.sheet() === "list" || shell.sheet() === "search";
 
   /**
    * Lifts the foot over the keyboard where it is wanted while typing: the line holding Scrawl's
@@ -296,7 +273,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
   /** A place, by its key. The one you are on is open already: what is left of it is its top. */
   const go = (path: RoutePath): void => {
-    peek.close();
     shell.closeSheet();
     if (isActive(path)) {
       toTop(appRef?.querySelector(".scrawl-scroll"));
@@ -314,16 +290,14 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
       go(path);
       return;
     }
-    if (listAsked()) {
-      shell.openSheet("list");
-    }
+    shell.openSheet("list");
     navigate(path);
   };
 
   /** The word at the foot, pressed or by its key: the column comes, and goes. */
   const pressFoot = (): void => {
-    if (listAsked()) {
-      closeList();
+    if (listShown()) {
+      shell.closeSheet();
     } else {
       shell.openSheet("list");
     }
@@ -377,7 +351,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   /** Takes the topmost layer away. False when there was none: the press is the system's then. */
   const peel = (): boolean => {
     const layer = topLayer({
-      sheet: sheetStanding() || shell.sheet() !== null || peek.shown(),
+      sheet: sheetStanding() || shell.sheet() !== null,
       jot: shell.quickJot(),
       paper: shell.paper(),
       level: shell.level() !== null,
@@ -388,7 +362,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         if (sheetStanding()) {
           foldSheet();
         } else {
-          peek.close();
           shell.closeSheet();
         }
         break;
@@ -482,7 +455,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
           paper: () => shell.setPaper(!shell.paper()),
           wide: {
             active: wide,
-            out: () => (shell.sheet() || peek.shown() ? null : shell.level()),
+            out: () => (shell.sheet() ? null : shell.level()),
             page: () => root.querySelector<HTMLElement>(".workspace .detail-pane"),
           },
         }),
@@ -491,8 +464,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     }
 
     const onKeyDown = (e: KeyboardEvent): void => {
-      hints.keyDown(e);
-
       // The OS key (38, 67) belongs to the OS in the app; the harness has no OS, so the page
       // answers it itself with the stand-in: up, then the same key sends (or puts it away)
       if (isBrowserMock() && isCaptureKey(e)) {
@@ -538,25 +509,9 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     };
     globalThis.addEventListener("keydown", onKeyDown);
 
-    // Hide the moment the key is released. Leaving the window (Cmd+Tab) sends no keyup, so blur is watched too
-    const onKeyUp = (e: KeyboardEvent): void => hints.keyUp(e);
-    const onBlur = (): void => {
-      hints.hide();
-      peek.close();
-    };
-    globalThis.addEventListener("keyup", onKeyUp);
-    globalThis.addEventListener("blur", onBlur);
-    globalThis.addEventListener("pointermove", hints.pointer, { passive: true });
-    globalThis.addEventListener("pointermove", peek.move, { passive: true });
-    document.documentElement.addEventListener("pointerleave", peek.leave);
     stops.push(
       () => {
         globalThis.removeEventListener("keydown", onKeyDown);
-        globalThis.removeEventListener("keyup", onKeyUp);
-        globalThis.removeEventListener("blur", onBlur);
-        globalThis.removeEventListener("pointermove", hints.pointer);
-        globalThis.removeEventListener("pointermove", peek.move);
-        document.documentElement.removeEventListener("pointerleave", peek.leave);
       },
       // Coming back is the signal to reread what the CLI, MCP or another device wrote
       // meanwhile, and to pull the other devices' writes in if the user asked (lib/return.ts)
@@ -586,16 +541,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     };
   });
 
-  /** ⌘ held is the question the keys answer. Whatever is already open has been asked for first. */
-  const keysHeld = (): boolean =>
-    hints.visible() &&
-    !shell.sheet() &&
-    !peek.shown() &&
-    !shell.quickJot() &&
-    !shell.paper() &&
-    !standIn();
-  /** The same answer, asked for with ? and left standing. */
-  const keysShown = (): boolean => keysHeld() || shell.sheet() === "keys";
   /** The surfaces, and over them what failed: in the column, and with their keys on a sheet. */
   const places = (goTo: (path: RoutePath) => void, withKeys: boolean): PickRow[] =>
     footPlaces({
@@ -664,7 +609,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
                 onPress={pressFoot}
                 slot={shell.setPlacesSlot}
                 lift={keyboard()}
-                make={make()}
               />
             </Show>
             {/* The page alone (85). The way back is the same two fingers, or this one word where
@@ -689,7 +633,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
 
       <Show when={listShown()}>
         <SideColumn
-          asked={listAsked()}
           searching={shell.sheet() === "search"}
           places={listPlaces()}
           make={make()}
@@ -697,7 +640,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
           onNote={navigate}
           onHit={openHit}
           onMap={openMap}
-          onClose={closeList}
+          onClose={shell.closeSheet}
           lift={keyboard()}
         />
       </Show>
@@ -762,15 +705,9 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             />
           </Loading>
         </Match>
-        {/* The places with every key on them, what the page itself can be asked first. While ⌘ is
-            held it is read, so nothing takes the keys or the pointer from the page */}
-        <Match when={keysShown()}>
-          <FootSheet
-            label={t().library.keys}
-            glance={shell.sheet() !== "keys"}
-            words={keyWords()}
-            onClose={shell.closeSheet}
-          >
+        {/* The places with every key on them, what the page itself can be asked first */}
+        <Match when={shell.sheet() === "keys"}>
+          <FootSheet label={t().library.keys} words={keyWords()} onClose={shell.closeSheet}>
             <For each={[pageKeys(), keyPlaces()].filter((rows) => rows.length > 0)} keyed={false}>
               {(rows) => (
                 <div class="sheet-part">

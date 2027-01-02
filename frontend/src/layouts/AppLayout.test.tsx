@@ -11,7 +11,6 @@ import type { Shell } from "../lib/shell";
 import { t } from "../lib/i18n";
 import { landing } from "../test-landing";
 import { TestRouter } from "../test-router";
-import { HINT_HOLD_MS } from "../lib/hints";
 import { onTouch } from "../test/touch";
 import { noteState } from "../test/note-state";
 import AppLayout from "./AppLayout";
@@ -438,20 +437,6 @@ async function makeOne(name: string): Promise<void> {
   fireEvent.click(within(sheet).getByRole("button", { name }));
 }
 
-/** Holds the word at the foot until what can be made stands over it, and lets go in place. */
-async function holdWord(): Promise<HTMLElement> {
-  const word = footWord();
-  if (!word) {
-    throw new Error("the foot's word is not mounted");
-  }
-  const box = word.getBoundingClientRect();
-  const at = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
-  fireEvent.pointerDown(word, { button: 0, pointerId: 1, ...at });
-  const sheet = await screen.findByRole("dialog", { name: t().make.word });
-  fireEvent.pointerUp(word, { button: 0, pointerId: 1, ...at });
-  return sheet;
-}
-
 /** The two widths, and the page they are read at. The foot is the same row on both. */
 const WIDTHS = [
   ["a phone", 390],
@@ -861,77 +846,22 @@ describe("AppLayout › 場所のキー", () => {
   });
 });
 
-/** The mouse at `x`, over `over`. */
-function pointAt(x: number, over: Element = document.body): void {
-  over.dispatchEvent(
-    new PointerEvent("pointermove", {
-      bubbles: true,
-      clientX: x,
-      clientY: 400,
-      pointerType: "mouse",
-    }),
-  );
-}
-
 describe("AppLayout › 左端に寄せたマウス", () => {
   beforeEach(setupApp);
   afterEach(teardownApp);
 
-  /** The mouse rested at the window's edge until the column has come. */
-  function restAtEdge(): Promise<HTMLElement> {
-    pointAt(2);
-    return screen.findByRole("navigation", { name: t().library.list });
-  }
-
-  it("brings the column, and lets it go again once the mouse has left it", async () => {
+  // A pointer is put at the edge to be out of the way, or is crossing to another window
+  it("brings nothing", async () => {
     await renderApp("/notes");
 
-    await restAtEdge();
-    pointAt(600);
-
-    await waitFor(() => expect(column()).toBeNull());
-  });
-
-  // It is only looked at: a press on the page is the page's
-  it("lays nothing over the page, and takes no keys from it", async () => {
-    await renderApp("/notes");
-    const before = document.activeElement;
-
-    await restAtEdge();
-
-    expect(document.querySelector(".side-veil")).toBeNull();
-    expect(document.activeElement).toBe(before);
-  });
-
-  it("keeps it while the mouse is on it", async () => {
-    await renderApp("/notes");
-
-    pointAt(100, await restAtEdge());
-    await sleep(400);
-
-    expect(column()).not.toBeNull();
-  });
-
-  it("puts it away on Esc, and asks for it on the word at the foot", async () => {
-    await renderApp("/notes");
-    await restAtEdge();
-
-    press("Escape", {}, globalThis);
-    await waitFor(() => expect(column()).toBeNull());
-
-    await callList();
-    pointAt(600);
-    await sleep(400);
-    expect(column()).not.toBeNull();
-  });
-
-  // Something was called up: what comes over it would hide what was asked for
-  it("brings nothing over a sheet", async () => {
-    await renderApp("/notes");
-    theShell().openSheet("sync");
-    flush();
-
-    pointAt(2);
+    document.body.dispatchEvent(
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        clientX: 2,
+        clientY: 400,
+        pointerType: "mouse",
+      }),
+    );
     await sleep(350);
 
     expect(column()).toBeNull();
@@ -945,7 +875,7 @@ describe("AppLayout › 作る", () => {
   const MADE = ["テンプレートから作る", "Codex を作る", "Note を作る", "Scrawl に 1 行"];
 
   // One order and one look, whichever way it was asked for
-  it("lists the same four from the column and from the word held", async () => {
+  it("lists the same four from the column and from the sheet of the keys", async () => {
     await renderApp("/notes");
 
     await choose(t().make.word);
@@ -955,7 +885,11 @@ describe("AppLayout › 作る", () => {
     theShell().closeSheet();
     flush();
 
-    expect(wordsOn(await holdWord()).rows).toStrictEqual(MADE);
+    press("?");
+    const keys = await screen.findByRole("dialog", { name: "キー" });
+    fireEvent.click(within(keys).getByRole("button", { name: /^作る/u }));
+    const again = await screen.findByRole("dialog", { name: t().make.word });
+    expect(wordsOn(again).rows).toStrictEqual(MADE);
   });
 
   it.each([
@@ -1069,12 +1003,18 @@ describe("AppLayout › Android の戻る", () => {
     await waitFor(() => expect(android.press).toBeDefined());
     theShell().setLevel(back);
     theShell().setQuickJot(true);
-    await holdWord();
+    await choose(t().make.word);
+    await screen.findByRole("dialog", { name: t().make.word });
 
+    // The sheet of the ＋ goes first, and leaves the column it rose from
     pressBack();
     expect(screen.queryByRole("dialog", { name: t().make.word })).toBeNull();
+    expect(theShell().sheet()).toBe("list");
+
+    pressBack();
+    expect(theShell().sheet()).toBeNull();
     expect(theShell().quickJot()).toBe(true);
-    // The page alone takes the word away, so its sheet can only have stood before
+    // The page alone takes the word away, so the column can only have stood before
     theShell().setPaper(true);
 
     pressBack();
@@ -1103,15 +1043,11 @@ describe("AppLayout › Android の戻る", () => {
   });
 });
 
-const releaseCommand = (): void => {
-  document.body.dispatchEvent(new KeyboardEvent("keyup", { key: "Meta", bubbles: true }));
-};
-
 const MAC_UA =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)";
 
-// The one time the keys are drawn: on the same sheet the word raises, for as long as ⌘ is held
-describe("AppLayout › ⌘ を押しているあいだ", () => {
+// The one time the keys are drawn: on the sheet that ? raises
+describe("AppLayout › キーの一覧", () => {
   // The keys are printed as this machine names them, and CI is not a Mac
   beforeEach(async () => {
     await setupApp();
@@ -1122,16 +1058,14 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
     Reflect.deleteProperty(navigator, "userAgent");
   });
 
-  const holdCommand = (): void => press("Meta", { metaKey: true });
-
-  it("says what the open note can be asked and the places, each with its key, until let go", async () => {
+  it("says what the open note can be asked and the places, each with its key", async () => {
     await renderApp("/notes");
     // What Workspace hands over for an open note
     theShell().setNoteState(noteState({}));
 
-    holdCommand();
+    press("?");
 
-    expect(wordsOn(await screen.findByRole("dialog"))).toStrictEqual({
+    expect(wordsOn(await screen.findByRole("dialog", { name: "キー" }))).toStrictEqual({
       rows: [
         "書く E",
         "マップ ⌘⇧M",
@@ -1144,70 +1078,9 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
       ],
       foot: ["作る ⌘N", "探す ⌘K", "設定 ⌘,"],
     });
-
-    releaseCommand();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  // It is read while the page goes on: a press beside its rows is the page's
-  it("lays nothing over the page while it is up", async () => {
-    await renderApp("/notes");
-
-    holdCommand();
-    await screen.findByRole("dialog");
-
-    expect(document.querySelector(".foot-sheet-veil")).toBeNull();
-  });
-
-  // macOS keeps the release after ⌘⇧4 to itself, and the sheet would stand on the page for good
-  it("goes with the first move of the pointer when the release never came", async () => {
-    await renderApp("/notes");
-    holdCommand();
-    await screen.findByRole("dialog");
-
-    globalThis.dispatchEvent(new PointerEvent("pointermove"));
-
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  });
-
-  // A shortcut pressed at the usual speed is not a question
-  it("shows nothing for a key pressed with ⌘ at once", async () => {
-    await renderApp("/notes");
-
-    holdCommand();
-    press("b", { metaKey: true });
-    await sleep(HINT_HOLD_MS + 100);
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("says the places alone where no note is open", async () => {
-    await renderApp("/settings");
-
-    holdCommand();
-
-    expect(wordsOn(await screen.findByRole("dialog")).rows).toStrictEqual([
-      "一覧 ⌘\\",
-      "今すぐ同期 ⌘⇧S",
-      "Codex ⌘3",
-      "Note ⌘2",
-      "Scrawl ⌘1",
-    ]);
-  });
-
-  it("does not come up over the search", async () => {
-    await renderApp("/notes");
-    theShell().openSheet("search");
-
-    holdCommand();
-    await sleep(HINT_HOLD_MS + 100);
-
-    expect(screen.queryByRole("dialog")).toBeNull();
-    expect(screen.queryByRole("searchbox")).not.toBeNull();
-  });
-
-  // The same rows, for a hand that would rather press one than hold a key to read them
-  it("stays up on ?, and does what is pressed on it", async () => {
+  it("says the places alone where no note is open, and does what is pressed on it", async () => {
     await renderApp("/notes");
     press("?");
     const sheet = await screen.findByRole("dialog", { name: "キー" });
@@ -1222,6 +1095,16 @@ describe("AppLayout › ⌘ を押しているあいだ", () => {
     fireEvent.click(within(sheet).getByRole("button", { name: /Codex/u }));
 
     await waitFor(() => expect(here()).toBe("/codex"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  // ⌘ rests under a thumb on its way to a shortcut, and nobody asked for anything yet
+  it("does not come for ⌘ held down", async () => {
+    await renderApp("/notes");
+
+    press("Meta", { metaKey: true });
+    await sleep(400);
+
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });

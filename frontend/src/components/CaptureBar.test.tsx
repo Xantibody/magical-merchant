@@ -36,12 +36,6 @@ function renderCaptureBar() {
   return { onSend, onPromote, onError, onSearch, onNewNote, textarea };
 }
 
-/** The middle of the row that makes the line a Note. */
-function noteRow(): { clientX: number; clientY: number } {
-  const box = screen.getByRole("button", { name: "Note にする" }).getBoundingClientRect();
-  return { clientX: box.left + 20, clientY: box.top + box.height / 2 };
-}
-
 describe("CaptureBar", () => {
   afterEach(() => {
     cleanup();
@@ -121,83 +115,19 @@ describe("CaptureBar", () => {
     },
   );
 
-  // 5: a phone has no ⌘Enter, so the same choice is send slid up (or held) onto the row it
-  // raises. A press let go on send records, however long it was held
-  describe("the slid send", () => {
-    const base = { pointerType: "touch", bubbles: true, pointerId: 5, button: 0 };
+  // Recording is the app's most frequent act, and a firm tap is one too
+  it("records on a press that is held, and brings nothing up over the line", async () => {
+    const { onSend, textarea } = renderCaptureBar();
+    fireEvent.input(textarea, { target: { value: "牛乳" } });
+    const send = screen.getByRole("button", { name: "記録する" });
 
-    beforeAll(async () => {
-      await import("../index.css");
-    });
+    fireEvent.pointerDown(send, { pointerType: "touch", pointerId: 5, button: 0 });
+    await pause(420);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.pointerUp(send, { pointerType: "touch", pointerId: 5, button: 0 });
+    fireEvent.click(send);
 
-    /** Pressed on send at the foot, where the line sits; the row rises above it. */
-    function pressSend(): { send: HTMLElement; start: { clientX: number; clientY: number } } {
-      const bar = document.querySelector<HTMLElement>(".capture-bar");
-      bar?.style.setProperty("position", "fixed");
-      bar?.style.setProperty("inset", "auto 16px 16px 16px");
-      bar?.style.setProperty("display", "flex");
-      const send = screen.getByRole("button", { name: "記録する" });
-      const box = send.getBoundingClientRect();
-      const start = { clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 };
-      fireEvent(send, new PointerEvent("pointerdown", { ...base, ...start }));
-      return { send, start };
-    }
-
-    /** Lets go at `end`, and the click a real release on the button would follow with. */
-    function release(send: HTMLElement, end: { clientX: number; clientY: number }): void {
-      fireEvent(send, new PointerEvent("pointermove", { ...base, ...end }));
-      fireEvent(send, new PointerEvent("pointerup", { ...base, ...end }));
-      fireEvent.click(send);
-    }
-
-    it("makes a Note of the line when slid up onto the row", async () => {
-      const { onSend, onPromote, textarea } = renderCaptureBar();
-      fireEvent.input(textarea, { target: { value: "週次の振り返り" } });
-
-      const { send, start } = pressSend();
-      // A slide up opens it at once, with no hold to wait for
-      fireEvent(
-        send,
-        new PointerEvent("pointermove", { ...base, ...start, clientY: start.clientY - 24 }),
-      );
-      release(send, noteRow());
-
-      await expect.poll(() => onPromote.mock.calls).toStrictEqual([["週次の振り返り"]]);
-      expect(onSend).not.toHaveBeenCalled();
-    });
-
-    it("records a slow press let go on send, once", async () => {
-      const { onSend, onPromote, textarea } = renderCaptureBar();
-      fireEvent.input(textarea, { target: { value: "牛乳" } });
-
-      const { send, start } = pressSend();
-      await pause(420);
-      // The hold has raised the row, but letting go in place is still a send
-      expect(screen.getByRole("button", { name: "Note にする" })).toBeDefined();
-      release(send, start);
-
-      await expect.poll(() => onSend.mock.calls).toStrictEqual([["牛乳"]]);
-      expect(onPromote).not.toHaveBeenCalled();
-      expect(screen.queryByRole("dialog")).toBeNull();
-    });
-
-    it("keeps the line when let go off both send and the row", async () => {
-      const { onSend, onPromote, textarea } = renderCaptureBar();
-      fireEvent.input(textarea, { target: { value: "あとで書く" } });
-
-      const { send, start } = pressSend();
-      fireEvent(
-        send,
-        new PointerEvent("pointermove", { ...base, ...start, clientY: start.clientY - 24 }),
-      );
-      // Beside send, on the row the line itself is on
-      release(send, { clientX: start.clientX + 120, clientY: start.clientY });
-      await pause(20);
-
-      expect(onSend).not.toHaveBeenCalled();
-      expect(onPromote).not.toHaveBeenCalled();
-      expect(textarea.value).toBe("あとで書く");
-    });
+    await expect.poll(() => onSend.mock.calls).toStrictEqual([["牛乳"]]);
   });
 
   it("leaves the Enter that ends a conversion to the IME even with the modifier", () => {

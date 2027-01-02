@@ -19,11 +19,11 @@ The page stays where it was under it.
 
 ![The column at the left, called up over a Note](images/places.png)
 
-On a wide window (768px and up) the pointer calls it too: rested at the window's
-left edge the column comes, and once the pointer has left it, it goes. On a phone
-it is a stroke to the right, and a strip of the page stays in sight beside it.
-`⌘\` is the word at the foot, wherever you are. `↑` and `↓` go through the
-column, Enter opens, and a letter typed there searches.
+On a phone a stroke to the right calls it too, and a strip of the page stays in
+sight beside it. `⌘\` is the word at the foot, wherever you are. `↑` and `↓` go
+through the column, Enter opens, and a letter typed there searches. Nothing
+comes up by itself: not for a key or a press that is held, nor for a pointer
+that rests somewhere.
 
 What can be done with a thing comes out right under it when it is pressed, and the
 page makes room for it: one line under a record or under the title of a note, or
@@ -52,9 +52,8 @@ it is `…` at the foot that calls what can be done, and a glyph has the same sh
 ### Making something
 
 ＋ lists what can be made: テンプレートから作る, Codex を作る, Note を作る and
-Scrawl に 1 行. Holding the word at the foot lists the same from any screen. Slide
-onto one and let go, or let go first and tap. Carried onto a Note in the column,
-the ＋ writes on a new line at the end of that one.
+Scrawl に 1 行. Slide onto one and let go, or let go first and tap. Carried onto a
+Note in the column, the ＋ writes on a new line at the end of that one.
 
 ![What can be made](images/make.png)
 
@@ -387,11 +386,9 @@ foot saves it as a picture named after the tags, as it does a note's own. Esc or
 
 ## Keyboard
 
-There is no cheat sheet to look up, because the app shows you the keys when you
-reach for one. Hold ⌘ (Ctrl on anything that is not a Mac) for a moment and the
-places come up with their keys, and over them what the open page can be asked,
-each a name with its key. Let go, or move the pointer, and they are gone. `?`,
-pressed anywhere you are not typing, raises the same sheet and leaves it up.
+`?`, pressed anywhere you are not typing, raises the keys: the places, and over
+them what the open page can be asked, each a name with its key. A press on a name
+does it, and Esc puts the sheet away.
 
 ![The keys, called up over a note](images/keys.png)
 

@@ -1,9 +1,6 @@
 import { createEffect, onSettled, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import Icon from "./Icon";
-import { createSheetPress } from "./SheetPress";
-import { t } from "../lib/i18n";
-import type { PickRow } from "../lib/pick";
 
 /** It stands beside a word, so it is drawn as high as one. */
 const CARET_PX = 18;
@@ -21,8 +18,6 @@ export interface FootLineProps {
   slot?: (slot?: HTMLElement) => void;
   /** How far an on-screen keyboard reaches into the window (`lib/keyboard-inset.ts`). */
   lift?: number;
-  /** Everything that can be made from here (`lib/make-rows.ts`): what a held word lists. */
-  make: PickRow[];
 }
 
 /**
@@ -31,21 +26,16 @@ export interface FootLineProps {
  * today's count, the search, the state) is behind a press on it, so what is on the screen is what
  * was written.
  *
- * A tap calls the column at the left (`SideColumn`), and the ‹ before the word says from where. A
- * held press lists what can be made, so a record is started from anywhere.
+ * A press calls the column at the left (`SideColumn`), and the ‹ before the word says from where.
  * Scrawl's field stands after the word, because writing there is what the app is opened for.
+ *
+ * AIDEV-NOTE: a held press listed what can be made, and was dropped: a slow press for the column
+ * brought that list instead. The ＋ of the column is the one way to it.
  *
  * The shell mounts it (AppLayout), not each surface, so the word keeps its place from one
  * screen to the next.
  */
 export default function FootLine(props: FootLineProps): JSX.Element {
-  // A tap is still a tap, so the sheet waits for the press to stay still a moment
-  const held = createSheetPress({
-    rows: () => props.make,
-    label: () => t().make.word,
-    holdMs: 320,
-  });
-
   const label = (): string => [props.word, props.fault].filter(Boolean).join(" · ");
 
   onSettled(() => () => props.slot?.());
@@ -91,15 +81,10 @@ export default function FootLine(props: FootLineProps): JSX.Element {
     >
       <button
         type="button"
-        class="foot-place sheet-trigger foot-word foot-word--first"
+        class="foot-place foot-word foot-word--first"
         aria-label={label()}
         aria-expanded={props.called ? "true" : "false"}
-        {...held.handlers}
-        onClick={() => {
-          if (held.shouldClick()) {
-            props.onPress();
-          }
-        }}
+        onClick={() => props.onPress()}
       >
         <Show when={props.fault}>
           <span class="foot-fault" aria-hidden="true" />
@@ -108,7 +93,6 @@ export default function FootLine(props: FootLineProps): JSX.Element {
         {props.word}
       </button>
       <div class="foot-slot" ref={(el) => props.slot?.(el)} />
-      {held.view()}
     </div>
   );
 }

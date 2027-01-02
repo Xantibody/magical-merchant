@@ -1,6 +1,6 @@
 /**
  * The three surfaces, by name alone, the first of them lowest, where the thumb is: at the foot of
- * the column at the left (`components/SideColumn.tsx`), and with their keys while ⌘ is held.
+ * the column at the left (`components/SideColumn.tsx`), and with their keys on the sheet ? raises.
  * Settings, the search and what can be made are not places; they are marks beside them.
  */
 
@@ -14,7 +14,7 @@ export interface FootPlaceDeps {
   /** The route's path. */
   at: string;
   go: (path: RoutePath) => void;
-  /** Whether each says its key: only while ⌘ is held (`lib/hints.ts`). */
+  /** Whether each says its key: only on the sheet of the keys. */
   keys: boolean;
   /** What failed, in words. Absent while all is well: a state that needs nothing says nothing. */
   fault?: string;

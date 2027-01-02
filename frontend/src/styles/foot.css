@@ -309,6 +309,29 @@
   display: none;
 }
 
+/* On a wide window only the name gives way: the ‹ stays before "record", because a mouse has no
+   stroke that would bring the column instead. The room it needs is kept from the start */
+@media (min-width: 768px) {
+  .foot-line:has(.capture-input) > .foot-place {
+    min-width: 79px;
+  }
+
+  .foot-line:has(.capture-send) > .foot-place {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    margin-right: -22px;
+    font-size: 0;
+  }
+
+  /* The mark alone is narrower than a pointer is steady. The rest is a box that paints nothing */
+  .foot-line:has(.capture-send) > .foot-place::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 0 calc(-1 * var(--gutter));
+  }
+}
+
 /* ---------------- the window over another app ---------------- */
 
 /* The same line and nothing else, on a page that is otherwise seen through. It floats over

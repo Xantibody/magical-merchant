@@ -20,8 +20,8 @@ const IDLE_SAVE: SaveState = { status: "idle", at: "" };
 
 /**
  * What is on in the open note, and what it can be asked: the line under its title
- * (`lib/note-rows.ts`), and the ones that come up while ⌘ is held (`lib/key-rows.ts`). The note
- * lives in Workspace and the held key in AppLayout, so they meet here the way the save state does.
+ * (`lib/note-rows.ts`), and the ones on the sheet of the keys (`lib/key-rows.ts`). The note
+ * lives in Workspace and that sheet in AppLayout, so they meet here the way the save state does.
  * `null` while no note is open.
  */
 export interface NoteState {

@@ -17,8 +17,7 @@
 - **What is open, and one word** — the page has the whole window, and the name
   of the place you are in stands at its foot. Pressing it brings a column at the
   left: the search, your Notes by title, the three places, what can be made and
-  the settings. Rest the pointer at the window's left edge, or stroke to the
-  right on a phone, and it comes too; leave it and it is gone
+  the settings. On a phone a stroke to the right brings it too
 - **A thing, then what can be done with it** — press a row to open what it
   names; what can be done with a record, a note, a Codex or a template is on
   that thing's own sheet and nowhere else: what it is, then the words, then the
@@ -46,9 +45,9 @@
   that point at it, and a link pressed while reading shows the record it
   points to before going there
 - **One list makes everything** — a line to Scrawl, a Note, a Codex or one from
-  a template; holding the word at the foot calls it from any screen. On a phone
-  a stroke also goes back or calls the sheet of the row or the note under it,
-  each with a visible control that does the same
+  a template, from the ＋ of the column at the left. On a phone a stroke also
+  goes back or calls the sheet of the row or the note under it, each with a
+  visible control that does the same
 - **A line from outside the app** — on the desktop `⌘⇧Space` floats a small
   field over whatever app is in front, and a `magical-merchant://scrawl?text=…`
   link writes a line with no window at all; on Android the launcher icon's
@@ -57,9 +56,9 @@
   the full text of all three surfaces and lands on the note or the day. Kind, period and tag
   narrow it, for the record whose words you cannot recall, and a date typed as
   numbers (`8/3`, `0803`) brings that day's records
-- **Keys you are shown, not told** — hold ⌘, or press `?`, and the sheet names
-  what can be done from here, each with its key: the places, and over them what
-  the open note can be asked
+- **Keys you are shown, not told** — press `?`, and a sheet names what can be
+  done from here, each with its key: the places, and over them what the open
+  note can be asked
 - **Optional sync** — through a storage bucket of your own (Cloudflare R2 or
   anything else that speaks S3), with no server to run. Edits made on two
   devices are merged, and where they cannot be, both versions are kept
