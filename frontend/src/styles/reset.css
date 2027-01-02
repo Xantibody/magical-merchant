@@ -1,0 +1,287 @@
+/* What every element starts from, before a class says anything: the part of Open Props'
+   normalize that reaches an element this app draws, copied here so that each line can be read,
+   tested and changed. The rules for what the app never draws (dialog, details, select, kbd,
+   tfoot) and the ones a class already overrides everywhere (a table's card, the caps on line
+   length) are left out */
+/* AIDEV-NOTE: not `open-props/normalize.min.css`. It sizes and colours the elements themselves,
+   so a size set on their box never reached them and nobody could see which lines were at work */
+
+:where(html) {
+  --link: var(--indigo-7);
+  --link-visited: var(--purple-7);
+  --text-1: var(--gray-12);
+  --surface-1: var(--gray-0);
+  --surface-2: var(--gray-2);
+  --surface-3: var(--gray-3);
+  --scrollthumb-color: var(--gray-7);
+  -webkit-text-size-adjust: none;
+  accent-color: var(--link);
+  background-color: var(--surface-1);
+  block-size: 100%;
+  color: var(--text-1);
+  font-family: var(--font-system-ui);
+  line-height: var(--font-lineheight-3);
+  scrollbar-color: var(--scrollthumb-color) transparent;
+}
+
+@media (dynamic-range: high) or (color-gamut: p3) {
+  @supports (color: color(display-p3 0 0 0)) {
+    :where(html) {
+      --link: color(display-p3 0.1 0.39 1);
+      --link-visited: color(display-p3 0.6 0.2 1);
+    }
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(html) {
+    --link: var(--indigo-3);
+    --link-visited: var(--purple-3);
+    --text-1: var(--gray-1);
+    --surface-1: var(--gray-9);
+    --surface-2: var(--gray-8);
+    --surface-3: var(--gray-7);
+    --scrollthumb-color: var(--gray-6);
+  }
+}
+
+*,
+::after,
+::before {
+  box-sizing: border-box;
+}
+
+:where(:not(dialog)) {
+  margin: 0;
+}
+
+:where(:not(fieldset, progress, meter)) {
+  background-origin: border-box;
+  background-repeat: no-repeat;
+  border-style: solid;
+  border-width: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(html) {
+    scroll-behavior: smooth;
+  }
+}
+
+:where(body) {
+  min-block-size: 100%;
+}
+
+/* ---------------- words ---------------- */
+
+:where(h1, h2, h3, h4, h5, h6) {
+  text-wrap: balance;
+  font-weight: var(--font-weight-9);
+  line-height: var(--font-lineheight-1);
+}
+
+:where(h1) {
+  font-size: var(--font-size-8);
+}
+
+:where(h2) {
+  font-size: var(--font-size-6);
+}
+
+:where(h3) {
+  font-size: var(--font-size-5);
+}
+
+:where(h4) {
+  font-size: var(--font-size-4);
+}
+
+:where(h5) {
+  font-size: var(--font-size-3);
+}
+
+:where(p, ul, ol, dl, h6) {
+  font-size: var(--font-size-2);
+}
+
+:where(p) {
+  text-wrap: pretty;
+}
+
+:where(ol, ul) {
+  padding-inline-start: var(--size-8);
+}
+
+:where(li) {
+  padding-inline-start: var(--size-2);
+}
+
+:where(blockquote) {
+  display: grid;
+  gap: var(--size-3);
+  padding-block: var(--size-3);
+  padding-inline: var(--size-4);
+  border-inline-start-width: var(--border-size-3);
+}
+
+:where(hr) {
+  height: var(--border-size-2);
+  margin-block: var(--size-fluid-5);
+  background-color: var(--surface-3);
+}
+
+:where(figure) {
+  display: grid;
+  gap: var(--size-2);
+  place-items: center;
+}
+
+:where(figure) > :where(figcaption) {
+  text-wrap: balance;
+  font-size: var(--font-size-1);
+}
+
+:where(del) {
+  background: var(--red-9);
+  color: var(--red-2);
+}
+
+:where(mark) {
+  padding-inline: var(--size-1);
+  border-radius: var(--radius-2);
+}
+
+:where(th) {
+  color: var(--text-1);
+}
+
+:where(td) {
+  text-wrap: pretty;
+}
+
+/* ---------------- code ---------------- */
+
+:where(code, pre) {
+  font-family: var(--font-monospace-code), monospace;
+}
+
+:where(:not(pre) > code) {
+  padding: var(--size-1) var(--size-2);
+  border-radius: var(--radius-2);
+  background: var(--surface-2);
+  white-space: nowrap;
+  writing-mode: lr;
+}
+
+:where(pre) {
+  min-inline-size: 0;
+  max-inline-size: max-content;
+  direction: ltr;
+  white-space: pre;
+  writing-mode: lr;
+}
+
+/* ---------------- links and what is pressed ---------------- */
+
+:where(a[href]) {
+  color: var(--link);
+}
+
+:where(a[href]):where(:visited) {
+  color: var(--link-visited);
+}
+
+:where(a, u, ins, abbr) {
+  text-underline-offset: 1px;
+}
+
+:where(a):where([href]) {
+  text-decoration-color: var(--indigo-2);
+}
+
+:where(a):where([href]):where(:visited) {
+  text-decoration-color: var(--purple-2);
+}
+
+:where(a):where(:not(:hover)) {
+  text-decoration: inherit;
+}
+
+:where(
+  a[href],
+  button,
+  input:not(
+    [type="text"],
+    [type="email"],
+    [type="number"],
+    [type="password"],
+    [type=""],
+    [type="tel"],
+    [type="url"]
+  ),
+  label[for],
+  [tabindex]:not([tabindex*="-"], pre)
+) {
+  cursor: pointer;
+}
+
+:where(a[href], button, input, label[for], textarea, [tabindex]:not([tabindex*="-"])) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* ---------------- pictures ---------------- */
+
+:where(img, svg, video, canvas, audio, iframe, embed, object) {
+  display: block;
+}
+
+:where(img, svg, video) {
+  block-size: auto;
+  max-inline-size: 100%;
+}
+
+:where(svg:not([width])) {
+  inline-size: var(--size-10);
+}
+
+/* ---------------- fields ---------------- */
+
+:where(input, button, textarea, select) {
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  letter-spacing: inherit;
+}
+
+::placeholder {
+  color: var(--gray-7);
+  opacity: 0.75;
+}
+
+:where(input:not([type="range"]), textarea) {
+  padding-block: var(--size-1);
+  padding-inline: var(--size-2);
+}
+
+:where(textarea, input:not([type="button"], [type="submit"], [type="reset"])) {
+  border-radius: var(--radius-2);
+  background-color: var(--surface-2);
+}
+
+:where(textarea) {
+  min-block-size: 2lh;
+  min-inline-size: var(--size-content-1);
+  field-sizing: content;
+  resize: vertical;
+}
+
+@media (prefers-color-scheme: dark) {
+  :where(textarea, input:not([type="button"], [type="submit"], [type="reset"])) {
+    background-color: #171a1c;
+  }
+
+  ::placeholder {
+    color: var(--gray-6);
+  }
+}

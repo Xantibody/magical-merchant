@@ -1,33 +1,21 @@
-/* The full open-props.min.css (30kB) is not used. Only the modules the app and
-   normalize reference are imported, which fits in 16kB. When a new custom
-   property is used, add its module here (a missing one makes var() empty and
-   breaks the layout silently) */
+/* The full open-props.min.css (30kB) is not used. Only the modules the app's sheets
+   reference are imported. When a new custom property is used, add its module here
+   (a missing one makes var() empty and breaks the layout silently) */
 @import "open-props/gray.min.css";
 @import "open-props/red.min.css";
 @import "open-props/green.min.css";
 @import "open-props/blue.min.css";
 @import "open-props/indigo.min.css";
 @import "open-props/purple.min.css";
-@import "open-props/easings.min.css";
 @import "open-props/sizes.min.css";
-@import "open-props/shadows.min.css";
 @import "open-props/borders.min.css";
 @import "open-props/fonts.min.css";
-@import "open-props/normalize.min.css";
-
-/* normalize caps p / li / blockquote / headings at a "readable line length" of
-   20 to 60ch. ch is the width of "0", so Japanese wraps at about half that many
-   characters and the right half of the column is left empty. The page decides how wide the
-   column is (--page-w), so the cap on the elements is removed */
-:where(h1, h2, h3, h4, h5, h6, p, li, dd, dt, blockquote, figcaption, td) {
-  max-inline-size: none;
-}
+@import "./reset.css";
 
 :root {
   /* What the browser draws itself (the date picker, a bare button) follows the app's theme.
-     normalize sets this from the OS, so an app in light on a dark OS got dark controls.
      data-theme always holds the resolved theme, so "system" still follows the OS through it.
-     The scrollbar thumb does not: normalize colours it from the OS directly */
+     The scrollbar thumb does not: reset.css colours it from the OS directly */
   color-scheme: light;
   --app-surface: var(--gray-0);
   --app-surface-2: var(--gray-1);
@@ -125,7 +113,7 @@
 }
 
 html {
-  /* A field is told by its caret alone, and normalize draws that in its indigo link colour */
+  /* A field is told by its caret alone, so it is the page's own words' colour in every field */
   caret-color: var(--app-text);
   padding-top: var(--safe-top);
   padding-bottom: var(--safe-bottom);
@@ -140,8 +128,8 @@ body {
 
 /* ---------------- Focus ---------------- */
 
-/* One ring wherever the keyboard lands. Left to normalize, the browser drew its own, tinted
-   with normalize's indigo link colour and 5px out: the one chromatic thing on a grey screen.
+/* One ring wherever the keyboard lands. Open Props' normalize had the browser draw its own,
+   tinted with an indigo link colour and 5px out: the one chromatic thing on a grey screen.
    :focus-visible, so a click draws nothing; a text field matches it on a click as well, which
    is what a field wants. A row that sits flush in a list draws it inside itself (its own sheet
    says outline-offset: -2px), where a ring 2px out would spill onto the next row */
@@ -153,11 +141,6 @@ body {
 /* A field draws it on its own edge, over the border, instead of a step outside it */
 :is(input, textarea):focus-visible {
   outline-offset: -2px;
-}
-
-/* normalize slides the ring out on a curve of its own. Late is missing for that long */
-:where(:focus-visible) {
-  transition: none;
 }
 
 /* How something floating enters. Only transform and opacity move */
