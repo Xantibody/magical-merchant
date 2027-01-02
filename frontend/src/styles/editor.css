@@ -304,9 +304,6 @@
   border-radius: 0;
   background: none;
   text-align: start;
-  /* Cells read at the same size as a paragraph (normalize applies
-     --font-size-2 to p only) */
-  font-size: var(--font-size-2);
   max-inline-size: none;
 }
 
@@ -324,7 +321,6 @@
 .milkdown-editor th > p,
 .milkdown-editor td > p {
   margin: 0;
-  font-size: inherit;
   max-inline-size: none;
 }
 

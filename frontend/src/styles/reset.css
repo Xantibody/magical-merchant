@@ -100,7 +100,7 @@
   font-size: var(--font-size-3);
 }
 
-:where(p, ul, ol, dl, h6) {
+:where(h6) {
   font-size: var(--font-size-2);
 }
 

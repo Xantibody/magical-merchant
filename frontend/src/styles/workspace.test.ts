@@ -187,6 +187,48 @@ describe("note body: preview and editor draw the same page", () => {
     expect(step - line).toBeLessThanOrEqual(line / 3);
   });
 
+  // Every word of a body reads at the size its page sets (.detail-body), and code a step smaller
+  // wherever it stands. Open Props' normalize sized p and ul themselves at 1.1rem, which the
+  // page's own size never reached: the body read 17.6px where 15px was asked, and code in a
+  // block came out smaller than code in a line
+  it.each([
+    ["preview", "mobile", 414, preview, "項目"],
+    ["preview", "desktop", 1280, preview, "項目"],
+    ["editor", "mobile", 414, editor, "<p>項目</p>"],
+    ["editor", "desktop", 1280, editor, "<p>項目</p>"],
+  ] as const)("reads every word of the body at 16px (%s, %s)", async (...row) => {
+    const [surface, , width, wrap, item] = row;
+    await page.viewport(width, 800);
+    const root = blockRoot(
+      mountDetail(
+        wrap(
+          `${bodyBlocks(surface)}<ul><li>${item}</li></ul><ol><li>${item}</li></ol>` +
+            "<p>文中の <code>code</code></p>",
+        ),
+      ),
+    );
+    const size = (selector: string): string => getComputedStyle(element(selector, root)).fontSize;
+    const words = [":scope > p", "ul > li", "ol > li", "blockquote > p", "th", "td"];
+
+    expect(Object.fromEntries(words.map((one) => [one, size(one)]))).toStrictEqual(
+      Object.fromEntries(words.map((one) => [one, "16px"])),
+    );
+    expect(size("p > code")).toBe("14.4px");
+    expect(size("pre > code")).toBe(size("p > code"));
+  });
+
+  // A linked note raised over the page is on a board, whose own words are smaller. Its body
+  // reads at the size it will have once it is opened
+  it("reads a raised note at the size of its own page", async () => {
+    await page.viewport(1280, 800);
+    document.body.innerHTML = `<div class="board"><div class="note-peek">${preview(
+      "<p>本文</p><ul><li>項目</li></ul>",
+    )}</div></div>`;
+
+    expect(getComputedStyle(element(".note-peek p")).fontSize).toBe("16px");
+    expect(getComputedStyle(element(".note-peek li")).fontSize).toBe("16px");
+  });
+
   // A URL ran past the page on a phone instead of wrapping. The editor breaks a long word
   // because the browser does so in anything contenteditable; the viewer has to ask for it. In a
   // quote, normalize's grid also kept the line as wide as its longest word

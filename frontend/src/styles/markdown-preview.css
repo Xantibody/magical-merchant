@@ -196,7 +196,6 @@
   border-radius: 0;
   background: none;
   text-align: start;
-  font-size: var(--font-size-2);
   max-inline-size: none;
 }
 
@@ -212,7 +211,6 @@
 .markdown-preview th > p,
 .markdown-preview td > p {
   margin: 0;
-  font-size: inherit;
   max-inline-size: none;
 }
 
