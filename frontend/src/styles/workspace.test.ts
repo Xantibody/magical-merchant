@@ -30,6 +30,7 @@ function bodyBlocks(surface: "preview" | "editor"): string {
   <pre class="${preClass}"><code>const a = 1;</code></pre>
   <blockquote><p>引用</p></blockquote>
   ${table}
+  <hr>
   <p>結び。</p>`;
 }
 
@@ -42,6 +43,7 @@ const BLOCK_SELECTORS = [
   ":scope > table",
   ":scope > table th:nth-of-type(2)",
   ":scope > table td:nth-of-type(1)",
+  ":scope > hr",
   ":scope > p:nth-of-type(3)",
 ];
 
@@ -255,6 +257,18 @@ describe("note body: preview and editor draw the same page", () => {
     expect(struck.textDecorationLine).toBe("line-through");
     expect(struck.color).toBe(getComputedStyle(element("p", root)).color);
     expect(struck.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  // `---` is one line, 1px of the border's colour. Every hr started out 2px high on a ground of
+  // its own, so under the 1px border a second line was drawn, in a colour the OS chose
+  it.each([
+    ["preview", preview],
+    ["editor", editor],
+  ])("rules one 1px line (%s)", (_name, wrap) => {
+    const rule = element("hr", blockRoot(mountDetail(wrap("<p>前</p><hr><p>後</p>"))));
+
+    expect(rule.getBoundingClientRect().height).toBe(1);
+    expect(getComputedStyle(rule).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
 
   // A linked note raised over the page is on a board, whose own words are smaller. Its body

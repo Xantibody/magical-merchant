@@ -279,7 +279,9 @@
   word-break: break-all;
 }
 
-.milkdown-editor hr {
+/* Named under .ProseMirror so that its margin outranks the gap every block there has above it,
+   as it does in the viewer: or the rule, and all that follows, sits 4px higher while writing */
+.milkdown-editor .ProseMirror hr {
   border: none;
   border-top: 1px solid var(--app-border);
   margin: var(--size-4) 0;
