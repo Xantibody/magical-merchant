@@ -308,6 +308,7 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
                 "mindmap-card",
                 {
                   "mindmap-card--lines": card().lines.length > 0,
+                  "mindmap-card--column": card().hasColumn,
                   "mindmap-card--from": !roots().includes(card()),
                   "mindmap-card--to": card().next.length > 0,
                 },
@@ -321,7 +322,14 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
               {/* markdown-it rendered these with raw HTML off (lib/mindmap.ts) */}
               <div class="mindmap-card-title" innerHTML={card().title} />
               <For each={card().lines} keyed={false}>
-                {(line) => <p class="mindmap-card-line" innerHTML={line()} />}
+                {(line) => (
+                  <div class="mindmap-card-line">
+                    <p class="mindmap-card-word" innerHTML={line().content} />
+                    <For each={line().under} keyed={false}>
+                      {(one) => <p class="mindmap-card-under" innerHTML={one()} />}
+                    </For>
+                  </div>
+                )}
               </For>
             </div>
           )}

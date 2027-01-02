@@ -3,8 +3,8 @@ import type { MapCard } from "./map-cards";
 import { layCards, mapCards, withHanging } from "./map-cards";
 import { outlineToTree } from "./mindmap";
 
-function cardsOf(...lines: string[]): MapCard[] {
-  return mapCards(outlineToTree(lines.join("\n")));
+function cardsOf(...written: string[]): MapCard[] {
+  return mapCards(outlineToTree(written.join("\n")));
 }
 
 function titles(cards: readonly MapCard[]): string[] {
@@ -13,6 +13,11 @@ function titles(cards: readonly MapCard[]): string[] {
 
 function all(roots: readonly MapCard[]): MapCard[] {
   return roots.flatMap((root) => withHanging(root));
+}
+
+/** The lines of a card. What is under an indent follows the word over it, in an array. */
+function lines(card: MapCard): (string | [string, ...string[]])[] {
+  return card.lines.map(({ content, under }) => (under.length > 0 ? [content, ...under] : content));
 }
 
 function keyOf(cards: readonly MapCard[], title: string): string | undefined {
@@ -42,15 +47,24 @@ describe("mapCards", () => {
   it("keeps a list with nothing nested in it as the lines of the card it is under", () => {
     const [root] = cardsOf("# 計画", "## 前日", "- 買い出し", "- 仕込み", "## 当日");
 
-    expect(root.next[0]).toMatchObject({ lines: ["買い出し", "仕込み"], next: [] });
+    expect(lines(root.next[0])).toStrictEqual(["買い出し", "仕込み"]);
+    expect(root.next[0].next).toStrictEqual([]);
   });
 
-  it("makes a card of each where one of them leads on", () => {
-    const [root] = cardsOf("# 計画", "## 前日", "- 買い出し", "  - 野菜", "- 仕込み");
+  // What a word over an indent says of a thing is read together with the thing, as a table is
+  it("keeps what is under one indent on that card too, each with the word over it", () => {
+    const [root] = cardsOf("# 計画", "## 前日", "- 買い出し", "  - 野菜", "  - 肉", "- 仕込み");
+
+    expect(lines(root.next[0])).toStrictEqual([["買い出し", "野菜", "肉"], "仕込み"]);
+    expect(root.next[0].next).toStrictEqual([]);
+  });
+
+  it("makes a card of each where one of them leads on further", () => {
+    const [root] = cardsOf("# 計画", "## 前日", "- 店", "  - 八百屋", "    - 野菜", "- 仕込み");
 
     expect(root.next[0].lines).toStrictEqual([]);
-    expect(titles(root.next[0].next)).toStrictEqual(["買い出し", "仕込み"]);
-    expect(root.next[0].next[0].lines).toStrictEqual(["野菜"]);
+    expect(titles(root.next[0].next)).toStrictEqual(["店", "仕込み"]);
+    expect(lines(root.next[0].next[0])).toStrictEqual([["八百屋", "野菜"]]);
   });
 
   it("makes a card of every heading, also of one with nothing under it", () => {
@@ -75,6 +89,33 @@ describe("mapCards", () => {
     expect(titles(root.next)).toStrictEqual(["卵", "牛乳"]);
   });
 
+  it("keeps them on it where there is an indent, which makes them one thing", () => {
+    const [root] = cardsOf("# 起きたら", "- if", "  - 目が覚めた", "- then", "  - 水を飲む");
+
+    expect(lines(root)).toStrictEqual([
+      ["if", "目が覚めた"],
+      ["then", "水を飲む"],
+    ]);
+    expect(root.next).toStrictEqual([]);
+  });
+
+  describe("a column for the words over an indent", () => {
+    it.each([
+      [["- if", "  - 目が覚めた"], true],
+      [["- condition", "  - 目が覚めた"], true],
+      [["- **きっかけ**", "  - 目が覚めた"], true],
+      [["- 一か月前までに決めること", "  - 業者"], false],
+      [["- 前日", "  - 業者", "- 一か月前までに決めること", "  - 業者"], false],
+      // A line of its own takes the width of the card, and is not in the column
+      [["- if", "  - 目が覚めた", "- 続くかどうかは一週間あとに見る"], true],
+      [["- 卵", "- 牛乳"], false],
+    ])("%j: %s", (written, hasColumn) => {
+      const [root] = cardsOf("# 計画", "## 項目", ...written);
+
+      expect(root.next[0].hasColumn).toBe(hasColumn);
+    });
+  });
+
   it("gives each of several first headings a tree of its own", () => {
     expect(titles(cardsOf("# A", "# B"))).toStrictEqual(["A", "B"]);
   });
@@ -87,8 +128,10 @@ describe("mapCards", () => {
       const [when, ...rest] = root.next[0].next;
 
       expect(rest).toStrictEqual([]);
-      expect(when).toMatchObject({ title: "if", lines: ["起きたら"], isThen: false });
-      expect(when.next).toMatchObject([{ title: "then", lines: ["水を飲む"], isThen: true }]);
+      expect(when).toMatchObject({ title: "if", isThen: false });
+      expect(lines(when)).toStrictEqual(["起きたら"]);
+      expect(when.next).toMatchObject([{ title: "then", isThen: true }]);
+      expect(lines(when.next[0])).toStrictEqual(["水を飲む"]);
     });
 
     it("takes them however they are capitalized", () => {
@@ -210,6 +253,7 @@ describe("layCards", () => {
           "## C",
           "- D",
           "  - 3",
+          "    - 5",
           "- E",
           "# F",
           "## G",

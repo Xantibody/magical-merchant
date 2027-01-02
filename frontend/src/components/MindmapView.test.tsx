@@ -52,6 +52,19 @@ function card(box: HTMLElement, title: string): HTMLElement {
   return found;
 }
 
+/** Where the letters of a line on a card stand, by what it says. */
+function lettersOf(box: HTMLElement, text: string): DOMRect {
+  const found = [...box.querySelectorAll(".mindmap-card-line *")].find(
+    (el) => el.textContent === text,
+  );
+  if (!found) {
+    throw new Error(`行がない: ${text}`);
+  }
+  const letters = document.createRange();
+  letters.selectNodeContents(found);
+  return letters.getBoundingClientRect();
+}
+
 /** Where a card is, apart from how the whole map lies. */
 function placeOf(box: HTMLElement, title: string): string {
   return card(box, title).style.transform;
@@ -97,6 +110,32 @@ describe("MindmapView", () => {
     expect(card(box, "前日").textContent).toContain("買い出し");
     // One line to each card but the first
     expect(box.querySelectorAll(".mindmap-view path")).toHaveLength(3);
+  });
+
+  describe("字下げのあるリスト", () => {
+    it("上の言葉を左の列に、その下の行を右の列に揃える", async () => {
+      const { box } = await opened(
+        "# 起きたら\n\n- if\n  - 目が覚めた\n- then\n  - 水を飲む\n  - 窓を開ける",
+      );
+
+      expect(titles(box)).toStrictEqual(["起きたら"]);
+      expect(lettersOf(box, "if").left).toBe(lettersOf(box, "then").left);
+      expect(lettersOf(box, "目が覚めた").left).toBeGreaterThan(lettersOf(box, "then").right);
+      expect(lettersOf(box, "水を飲む").left).toBe(lettersOf(box, "目が覚めた").left);
+      expect(lettersOf(box, "窓を開ける").left).toBe(lettersOf(box, "目が覚めた").left);
+      expect(lettersOf(box, "水を飲む").top).toBe(lettersOf(box, "then").top);
+    });
+
+    it("上の言葉が長ければ、その下に置く", async () => {
+      const { box } = await opened("# 引っ越し\n\n- 一か月前までに決めること\n  - 業者");
+
+      expect(lettersOf(box, "業者").top).toBeGreaterThanOrEqual(
+        lettersOf(box, "一か月前までに決めること").bottom,
+      );
+      expect(lettersOf(box, "業者").left).toBeGreaterThan(
+        lettersOf(box, "一か月前までに決めること").left,
+      );
+    });
   });
 
   it("本文が変わったら描き直す", async () => {

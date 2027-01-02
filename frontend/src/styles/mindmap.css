@@ -75,19 +75,64 @@
   font-weight: 600;
 }
 
-/* Over lines, the title only says what they are */
+/* With lines it is a table, as React Flow draws one of a database: what it is of in a band at the
+   head, and a rule between one line and the next */
+.mindmap-card--lines {
+  padding: 0;
+}
+
 .mindmap-card--lines .mindmap-card-title {
-  margin: -3px -14px 8px;
-  padding: 0 14px 4px;
+  padding: 6px 14px;
   border-bottom: 1px solid var(--app-border);
-  color: var(--app-text-muted);
-  font-size: 12px;
+  border-radius: 9px 9px 0 0;
+  background: var(--app-surface-2);
+}
+
+.mindmap-card-line {
+  padding: 6px 14px;
+}
+
+.mindmap-card-line + .mindmap-card-line {
+  border-top: 1px solid var(--app-border);
 }
 
 /* normalize gives a paragraph a size of its own */
-.mindmap-card-line {
+.mindmap-card-line > p {
   margin: 0;
   font-size: inherit;
+}
+
+/* Over an indent it says what the lines below it are of */
+.mindmap-card-word:not(:only-child) {
+  color: var(--app-text-muted);
+}
+
+.mindmap-card-under {
+  padding-left: 14px;
+}
+
+/* One column for the words of all the lines, as wide as the longest of them */
+.mindmap-card--column {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  max-width: 280px;
+}
+
+.mindmap-card--column > :is(.mindmap-card-title, .mindmap-card-line) {
+  grid-column: 1 / -1;
+}
+
+.mindmap-card--column > .mindmap-card-line {
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+.mindmap-card--column .mindmap-card-word:only-child {
+  grid-column: 1 / -1;
+}
+
+.mindmap-card--column .mindmap-card-under {
+  grid-column: 2;
 }
 
 /* Where a line comes in, and where one goes out */

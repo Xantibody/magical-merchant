@@ -5,12 +5,20 @@
 
 import type { MindmapNode } from "./mindmap";
 
+/** An item of a list, and what stands under an indent below it. */
+interface MapLine {
+  content: string;
+  under: string[];
+}
+
 export interface MapCard {
   /** The titles on the way to it, so it is the same card after an edit elsewhere in the note. */
   key: string;
   /** HTML, as `outlineToTree` rendered it, and so is every line. */
   title: string;
-  lines: string[];
+  lines: MapLine[];
+  /** The lines that have something under them are words short enough to stand in a column. */
+  hasColumn: boolean;
   /** What hangs on it. */
   next: MapCard[];
   /** It hangs on an `if`, and is what to do once that holds. */
@@ -31,11 +39,35 @@ interface Place {
 const STEP = 56;
 const GAP = 18;
 
+/** The longest word a column is made for, in letters as wide as they are high. */
+const LONGEST_WORD = 6;
+
 /** Separates the titles in a key. No title has it in it. */
 const SEPARATOR = "\u001F";
 
 function isCalled(node: { title: string }, name: string): boolean {
   return node.title.trim().toLowerCase() === name;
+}
+
+/** Whether they are a list and nothing else, of so many levels at most. */
+function isListOf(levels: number, nodes: readonly MindmapNode[]): boolean {
+  return nodes.every(
+    ({ isHeading, children }) =>
+      !isHeading && (children.length === 0 || (levels > 1 && isListOf(levels - 1, children))),
+  );
+}
+
+/** How wide a line is when it is read, by its letters: a Latin one is half of a Japanese one. */
+function widthOf(html: string): number {
+  return [...html.replaceAll(/<[^>]*>/gu, "")].reduce(
+    (sum, letter) => sum + (letter < "\u0300" ? 0.5 : 1),
+    0,
+  );
+}
+
+function hasColumn(lines: readonly MapLine[]): boolean {
+  const words = lines.filter(({ under }) => under.length > 0);
+  return words.length > 0 && words.every(({ content }) => widthOf(content) <= LONGEST_WORD);
 }
 
 function cardsUnder(nodes: readonly MindmapNode[], above: string): MapCard[] {
@@ -45,14 +77,20 @@ function cardsUnder(nodes: readonly MindmapNode[], above: string): MapCard[] {
     const nth = named.get(content) ?? 0;
     named.set(content, nth + 1);
     const key = [above, content, nth].join(SEPARATOR);
-    // A list with nothing nested in it is the lines of its card, unless a heading stands beside it
-    const isList =
-      above !== "" && children.every((child) => !child.isHeading && child.children.length === 0);
+    // On the first card a list without an indent would be the note over again, with nothing to move
+    const isOnCard = isListOf(2, children) && (above !== "" || !isListOf(1, children));
+    const lines = isOnCard
+      ? children.map((item) => ({
+          content: item.content,
+          under: item.children.map((one) => one.content),
+        }))
+      : [];
     const card: MapCard = {
       key,
       title: content,
-      lines: isList ? children.map((child) => child.content) : [],
-      next: isList ? [] : cardsUnder(children, key),
+      lines,
+      hasColumn: hasColumn(lines),
+      next: isOnCard ? [] : cardsUnder(children, key),
       isThen: false,
     };
     const before = cards.at(-1);
