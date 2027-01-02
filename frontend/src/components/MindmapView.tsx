@@ -132,29 +132,35 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
     );
   };
 
+  /** Lays the cards, once they are drawn, for the box as it is now, and shows all of them. */
+  const lay = (first: readonly MapCard[], all: readonly MapCard[]): void => {
+    // Drawn in the order of `all`. A card is as big as what is written on it
+    const drawn = layer?.querySelectorAll<HTMLElement>(".mindmap-card") ?? [];
+    const sizes = new Map(
+      all.map((card, i) => [
+        card.key,
+        { width: drawn[i]?.offsetWidth ?? 0, height: drawn[i]?.offsetHeight ?? 0 },
+      ]),
+    );
+    const sizeOf = (card: MapCard) => sizes.get(card.key) ?? NOWHERE;
+    const places = layCards(first, sizeOf, {
+      width: pane?.clientWidth ?? 0,
+      height: pane?.clientHeight ?? 0,
+    });
+    const boxes = new Map(
+      all.map((card) => [card.key, { ...NOWHERE, ...places.get(card.key), ...sizeOf(card) }]),
+    );
+    setLaid(boxes);
+    fit(boxes);
+  };
+
   createEffect(
     () => ({ first: roots(), all: cards() }),
     ({ first, all }) => {
-      // Drawn by now, in the order of `all`. A card is as big as what is written on it
-      const drawn = layer?.querySelectorAll<HTMLElement>(".mindmap-card") ?? [];
-      const sizes = new Map(
-        all.map((card, i) => [
-          card.key,
-          { width: drawn[i]?.offsetWidth ?? 0, height: drawn[i]?.offsetHeight ?? 0 },
-        ]),
-      );
-      const sizeOf = (card: MapCard) => sizes.get(card.key) ?? NOWHERE;
-      const places = layCards(first, sizeOf, {
-        width: pane?.clientWidth ?? 0,
-        height: pane?.clientHeight ?? 0,
-      });
-      const boxes = new Map(
-        all.map((card) => [card.key, { ...NOWHERE, ...places.get(card.key), ...sizeOf(card) }]),
-      );
-      setLaid(boxes);
       // Another note, or a card that is gone: nothing of it is kept
-      setMoved((kept) => new Map([...kept].filter(([key]) => boxes.has(key))));
-      fit(boxes);
+      const keys = new Set(all.map((card) => card.key));
+      setMoved((kept) => new Map([...kept].filter(([key]) => keys.has(key))));
+      lay(first, all);
     },
   );
 
@@ -200,10 +206,15 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       const room = width > 0 && height > 0;
-      // Only the box changed (a rotated phone, the note panel docking): the cards keep their
-      // size, so fitting again is enough. Gaining room at all goes through the effect above
+      // Only the box changed (a rotated phone, the note panel docking), and with it how many
+      // columns of trees show largest. What a hand has arranged stays as it is, and is only shown
+      // whole again. Gaining room at all goes through the effect above
       if (room && hasRoom()) {
-        fit(laid());
+        if (moved().size === 0) {
+          lay(roots(), cards());
+        } else {
+          fit(laid());
+        }
       }
       setHasRoom(room);
     });

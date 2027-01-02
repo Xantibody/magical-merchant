@@ -170,6 +170,40 @@ describe("MindmapView", () => {
       await expect.poll(() => zoomOf(box)).toBeLessThan(wide);
       expect(isInside(box)).toBe(true);
     });
+
+    describe("木がいくつもあるとき", () => {
+      const TREES = ["一", "二", "三", "四"].map((title) => `# ${title}`).join("\n\n");
+      const TALL = { width: "120px", height: "600px" };
+      const columnsOf = (box: HTMLElement) =>
+        new Set(titles(box).map((title) => card(box, title).getBoundingClientRect().left)).size;
+      const turnOver = (box: HTMLElement) => {
+        box.style.width = TALL.height;
+        box.style.height = TALL.width;
+      };
+
+      it("描く場所の形が変わったら、木の列を組み直す", async () => {
+        const { box } = await opened(TREES, TALL);
+        expect(columnsOf(box)).toBe(1);
+
+        turnOver(box);
+
+        await expect.poll(() => columnsOf(box)).toBe(4);
+        expect(isInside(box)).toBe(true);
+      });
+
+      it("手で動かしたあとは組み直さず、収め直すだけにする", async () => {
+        const { box } = await opened(TREES, TALL);
+        await drag(card(box, "一"), box, { x: 60, y: 500 });
+        const places = titles(box).map((title) => placeOf(box, title));
+        const lay = viewOf(box);
+
+        turnOver(box);
+
+        await expect.poll(() => viewOf(box)).not.toBe(lay);
+        expect(titles(box).map((title) => placeOf(box, title))).toStrictEqual(places);
+        expect(isInside(box)).toBe(true);
+      });
+    });
   });
 
   describe("カードをつかむ", () => {
