@@ -324,6 +324,34 @@ describe("note body: preview and editor draw the same page", () => {
     );
   });
 
+  // Code in a sentence wraps with the sentence. Every code outside a block started out unable
+  // to break at all, so a command longer than a phone is wide ran off the page
+  it.each([
+    ["preview", "a command", preview, "pnpm exec vitest run src/styles --reporter verbose"],
+    ["editor", "a command", editor, "pnpm exec vitest run src/styles --reporter verbose"],
+    ["preview", "one long word", preview, "a".repeat(80)],
+    ["editor", "one long word", editor, "a".repeat(80)],
+  ])("wraps code in a sentence (%s, %s)", async (_name, _kind, surface, code) => {
+    await page.viewport(414, 896);
+    const root = blockRoot(mountDetail(surface(`<p>実行は <code>${code}</code> で。</p>`)));
+    const text = document.createRange();
+    text.selectNodeContents(element("p", root));
+
+    expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
+      root.getBoundingClientRect().right,
+    );
+  });
+
+  // The editor keeps a typed space a space by its `white-space` (editor.css says why). Code in
+  // a sentence had one of its own, under which the browser writes every other space as U+00A0
+  it("keeps the editor's white-space in code in a sentence", () => {
+    const root = blockRoot(mountDetail(editor("<p>前 <code>a  b</code> 後</p>")));
+
+    expect(getComputedStyle(element("code", root)).whiteSpace).toBe(
+      getComputedStyle(root).whiteSpace,
+    );
+  });
+
   // A URL broke at its first hyphen and left the rest of that line empty, since a soft break
   // wins over breaking inside a word. A link runs to the end of the line instead
   it.each([
