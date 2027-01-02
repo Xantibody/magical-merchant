@@ -216,6 +216,10 @@ jobs:
       # the size without them
       CARGO_INCREMENTAL: 0
       CARGO_PROFILE_DEV_DEBUG: 0
+      # Cargo.toml names a level for the build dependencies too. Left at that
+      # level while the line above says none, a crate used at build time and
+      # at run time would compile once for each
+      CARGO_PROFILE_DEV_BUILD_OVERRIDE_DEBUG: 0
     steps:
       - uses: actions/checkout@v7
         with:
