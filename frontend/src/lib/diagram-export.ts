@@ -92,8 +92,8 @@ const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
  * A diagram that does not fit the bound gives up resolution and shrinks: a coarse
  * picture beats no export. No rounding up, so that rounding never crosses the bound
  */
-export function pngCanvasSize(size: Size): Size {
-  const scale = Math.min(PNG_SCALE, Math.sqrt(MAX_PNG_PIXELS / (size.width * size.height)));
+export function pngCanvasSize(size: Size, sharp = PNG_SCALE, most = MAX_PNG_PIXELS): Size {
+  const scale = Math.min(sharp, Math.sqrt(most / (size.width * size.height)));
   return {
     width: Math.max(1, Math.floor(size.width * scale)),
     height: Math.max(1, Math.floor(size.height * scale)),
@@ -116,25 +116,18 @@ export function pngBase64(dataUrl: string): string {
 }
 
 /**
- * Draws the SVG as a PNG and returns base64. `background` is painted because left
- * transparent the lines vanish in a viewer with a dark background. The image is read
- * from a data URL: a Blob URL draws too, but same-origin handling varies by
+ * Draws a standalone SVG over `background` as a PNG of that size and returns base64. The image
+ * is read from a data URL: a Blob URL draws too, but same-origin handling varies by
  * environment, and a tainted canvas cannot be exported
  */
-export async function rasterize(svg: string, background: string): Promise<string> {
-  const sized = sizedSvg(svg);
-  const size = naturalSize(sized);
-  if (!size) {
-    throw new Error("svg has no size");
-  }
+export async function drawPng(svg: string, size: Size, background: string): Promise<string> {
   const image = new Image();
-  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(sized)}`;
+  image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   await image.decode();
 
   const canvas = document.createElement("canvas");
-  const { width, height } = pngCanvasSize(size);
-  canvas.width = width;
-  canvas.height = height;
+  canvas.width = size.width;
+  canvas.height = size.height;
   const context = canvas.getContext("2d");
   if (!context) {
     throw new Error("canvas is unavailable");
@@ -145,6 +138,19 @@ export async function rasterize(svg: string, background: string): Promise<string
 
   // Unlike toBlob this is synchronous, and the result is base64 as is. Throws if tainted
   return pngBase64(canvas.toDataURL("image/png"));
+}
+
+/**
+ * A diagram as a PNG. `background` is painted because left transparent the lines vanish in a
+ * viewer with a dark background
+ */
+export async function rasterize(svg: string, background: string): Promise<string> {
+  const sized = sizedSvg(svg);
+  const size = naturalSize(sized);
+  if (!size) {
+    throw new Error("svg has no size");
+  }
+  return await drawPng(sized, pngCanvasSize(size), background);
 }
 
 /**
