@@ -38,6 +38,8 @@ interface Place {
 /** From a card to what hangs on it, and from a card to the one under it. */
 const STEP = 56;
 const GAP = 18;
+/** From one tree to the next. */
+const APART = 48;
 
 /** The longest word a column is made for, in letters as wide as they are high. */
 const LONGEST_WORD = 6;
@@ -113,14 +115,16 @@ export function withHanging(card: MapCard): MapCard[] {
   return [card, ...card.next.flatMap((next) => withHanging(next))];
 }
 
+/** A tree by itself: how big it is, and where its cards lie in it. */
+interface Tree extends Size {
+  places: ReadonlyMap<string, Place>;
+}
+
 /**
- * Where each card lies: a column for every step away from the first card, and each card in the
- * middle of what hangs on it.
+ * A column for every step away from the first card, and each card in the middle of what hangs on
+ * it.
  */
-export function layCards(
-  roots: readonly MapCard[],
-  sizeOf: (card: MapCard) => Size,
-): Map<string, Place> {
+function layTree(root: MapCard, sizeOf: (card: MapCard) => Size): Tree {
   const widest: number[] = [];
   /** How much height each card takes, with what hangs on it. */
   const rooms = new Map<string, number>();
@@ -128,15 +132,15 @@ export function layCards(
   const heightOf = (cards: readonly MapCard[]): number =>
     cards.reduce((sum, card) => sum + roomOf(card) + GAP, -GAP);
 
-  const measure = (cards: readonly MapCard[], step: number): void => {
-    for (const card of cards) {
-      const { width, height } = sizeOf(card);
-      widest[step] = Math.max(widest[step] ?? 0, width);
-      measure(card.next, step + 1);
-      rooms.set(card.key, Math.max(height, heightOf(card.next)));
+  const measure = (card: MapCard, step: number): void => {
+    const { width, height } = sizeOf(card);
+    widest[step] = Math.max(widest[step] ?? 0, width);
+    for (const next of card.next) {
+      measure(next, step + 1);
     }
+    rooms.set(card.key, Math.max(height, heightOf(card.next)));
   };
-  measure(roots, 0);
+  measure(root, 0);
 
   const places = new Map<string, Place>();
   const lay = (cards: readonly MapCard[], step: number, left: number, top: number): void => {
@@ -148,6 +152,57 @@ export function layCards(
       y += roomOf(card) + GAP;
     }
   };
-  lay(roots, 0, 0, 0);
-  return places;
+  lay([root], 0, 0, 0);
+  return {
+    places,
+    width: widest.reduce((sum, width) => sum + width + STEP, -STEP),
+    height: roomOf(root),
+  };
+}
+
+/** The trees in so many columns, each under the shortest one yet, and how big that comes out. */
+function inColumns(trees: readonly Tree[], count: number): Size & { corners: Place[] } {
+  const columns = Array.from({ length: count }, () => ({ width: 0, height: -APART }));
+  const stood = trees.map(({ width, height }) => {
+    const shortest = Math.min(...columns.map((column) => column.height));
+    const at = columns.findIndex((column) => column.height === shortest);
+    columns[at] = {
+      width: Math.max(columns[at].width, width),
+      height: shortest + APART + height,
+    };
+    return { at, y: shortest + APART };
+  });
+  const lefts = columns.map((_, at) =>
+    columns.slice(0, at).reduce((sum, { width }) => sum + width + APART, 0),
+  );
+  return {
+    corners: stood.map(({ at, y }) => ({ x: lefts[at], y })),
+    width: columns.reduce((sum, { width }) => sum + width + APART, -APART),
+    height: Math.max(...columns.map(({ height }) => height)),
+  };
+}
+
+/**
+ * Where each card lies. The trees stand in as many columns as show them largest in `room`: one
+ * under another, a few notes would be too small to read in a wide window.
+ */
+export function layCards(
+  roots: readonly MapCard[],
+  sizeOf: (card: MapCard) => Size,
+  room: Size,
+): Map<string, Place> {
+  const trees = roots.map((root) => layTree(root, sizeOf));
+  const zoomOf = ({ width, height }: Size): number =>
+    Math.min(room.width / width, room.height / height);
+  const { corners } = trees
+    .map((_, more) => inColumns(trees, more + 1))
+    .reduce((best, next) => (zoomOf(next) > zoomOf(best) ? next : best), inColumns(trees, 1));
+  return new Map(
+    trees.flatMap(({ places }, i) =>
+      [...places].map(([key, { x, y }]): [string, Place] => [
+        key,
+        { x: corners[i].x + x, y: corners[i].y + y },
+      ]),
+    ),
+  );
 }

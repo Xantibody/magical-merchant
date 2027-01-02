@@ -177,11 +177,17 @@ interface Box {
 type Size = Pick<Box, "width" | "height">;
 
 const SIZE: Size = { width: 100, height: 40 };
+const TALL: Size = { width: 200, height: 2000 };
+const WIDE: Size = { width: 2000, height: 200 };
 
 /** Every card where it was laid, by its title. The ones named in `odd` are of another size. */
-function laid(roots: MapCard[], odd: Record<string, Size> = {}): Map<string, Box> {
+function laid(
+  roots: MapCard[],
+  odd: Record<string, Size> = {},
+  room: Size = TALL,
+): Map<string, Box> {
   const sizeOf = (card: MapCard): Size => odd[card.title] ?? SIZE;
-  const places = layCards(roots, sizeOf);
+  const places = layCards(roots, sizeOf, room);
   const boxes = new Map<string, Box>();
   for (const card of all(roots)) {
     const place = places.get(card.key);
@@ -211,7 +217,7 @@ function touch(a: Box, b: Box): boolean {
 
 describe("layCards", () => {
   it("places nothing where there is nothing", () => {
-    expect(layCards([], () => SIZE).size).toBe(0);
+    expect(layCards([], () => SIZE, WIDE).size).toBe(0);
   });
 
   it("starts at the corner", () => {
@@ -240,7 +246,27 @@ describe("layCards", () => {
     expect(middle(at(boxes, "B"))).toBe(middle(at(boxes, "A")));
   });
 
-  it("lets no two cards touch, in one tree or in the next", () => {
+  // One under another, a few notes would be drawn too small to read in a wide window
+  it("lays the trees under one another or side by side, as the room is", () => {
+    const roots = cardsOf("# A", "# B", "# C");
+
+    expect([...laid(roots, {}, TALL).values()].map(({ x }) => x)).toStrictEqual([0, 0, 0]);
+    expect([...laid(roots, {}, WIDE).values()].map(({ y }) => y)).toStrictEqual([0, 0, 0]);
+  });
+
+  it("puts the next tree where there is most room left", () => {
+    const boxes = laid(
+      cardsOf("# A", "# B", "# C"),
+      { A: { width: 100, height: 300 } },
+      { width: 300, height: 300 },
+    );
+
+    expect(at(boxes, "B").x).toBeGreaterThan(at(boxes, "A").x + 100);
+    expect(at(boxes, "C").x).toBe(at(boxes, "B").x);
+    expect(at(boxes, "C").y).toBeGreaterThan(at(boxes, "B").y + SIZE.height);
+  });
+
+  it.each([TALL, WIDE, { width: 800, height: 600 }])("lets no two cards touch in %o", (room) => {
     const boxes = [
       ...laid(
         cardsOf(
@@ -261,6 +287,7 @@ describe("layCards", () => {
           "- 4",
         ),
         { if: { width: 240, height: 300 }, D: { width: 40, height: 90 }, F: SIZE },
+        room,
       ).values(),
     ];
 

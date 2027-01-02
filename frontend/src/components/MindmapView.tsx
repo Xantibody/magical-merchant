@@ -143,7 +143,10 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
         ]),
       );
       const sizeOf = (card: MapCard) => sizes.get(card.key) ?? NOWHERE;
-      const places = layCards(first, sizeOf);
+      const places = layCards(first, sizeOf, {
+        width: pane?.clientWidth ?? 0,
+        height: pane?.clientHeight ?? 0,
+      });
       const boxes = new Map(
         all.map((card) => [card.key, { ...NOWHERE, ...places.get(card.key), ...sizeOf(card) }]),
       );
