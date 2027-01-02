@@ -9,13 +9,13 @@ import {
   XYPanZoom as createPanZoom,
 } from "@xyflow/system";
 import type { PanZoomInstance } from "@xyflow/system";
-import { layCards, mapCards, withHanging } from "../lib/map-cards";
+import { layCards, withHanging } from "../lib/map-cards";
 import type { MapCard } from "../lib/map-cards";
-import { outlineToTree } from "../lib/mindmap";
 import "../styles/mindmap.css";
 
 interface MindmapViewProps {
-  source: string;
+  /** The first card of each tree (`mapCards`). */
+  roots: MapCard[];
 }
 
 interface Box {
@@ -95,7 +95,7 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
   const [laid, setLaid] = createSignal<ReadonlyMap<string, Box>>(new Map());
   const [moved, setMoved] = createSignal<ReadonlyMap<string, Moved>>(new Map());
 
-  const roots = createMemo(() => (hasRoom() ? mapCards(outlineToTree(props.source)) : []));
+  const roots = createMemo(() => (hasRoom() ? props.roots : []));
   const cards = createMemo(() => roots().flatMap((root) => withHanging(root)));
   const links = createMemo(() =>
     cards().flatMap((from) => from.next.map((to) => ({ key: to.key, from: from.key, to }))),

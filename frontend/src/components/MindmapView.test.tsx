@@ -3,6 +3,8 @@ import { createSignal, flush } from "solid-js";
 import { userEvent } from "vitest/browser";
 import { describe, it, expect, afterEach } from "vitest";
 import MindmapView from "./MindmapView";
+import { mapCards } from "../lib/map-cards";
+import { outlineToTree } from "../lib/mindmap";
 
 const OUTLINE = ["# 計画", "## 前日", "- 買い出し", "- 仕込み", "## 当日", "### 朝", "- 集合"].join(
   "\n",
@@ -26,7 +28,7 @@ function mount(source: string, style: Record<string, string> = {}): Mounted {
   const [text, setText] = createSignal(source);
   const { baseElement } = render(() => (
     <div class="test-box" style={{ width: "600px", height: "400px", ...style }}>
-      <MindmapView source={text()} />
+      <MindmapView roots={mapCards(outlineToTree(text()))} />
     </div>
   ));
   return {

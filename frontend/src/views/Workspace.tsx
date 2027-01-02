@@ -47,6 +47,8 @@ import type { SaveStatus } from "../lib/note-session";
 import { getDeviceSignals } from "../lib/client-context";
 import { createDebouncedAccessor } from "../lib/debounce";
 import { glyphs } from "../lib/glyphs";
+import { mapCards } from "../lib/map-cards";
+import { outlineToTree } from "../lib/mindmap";
 import { noteTitlesOf } from "../lib/note-link";
 import { sameEntries } from "../lib/same-entries";
 import { examplesShown, extractExamples, setExamplesShown } from "../lib/template-examples";
@@ -123,7 +125,7 @@ function NoteMap(props: { source: () => string }): JSX.Element {
       {/* A mindmap's root is the H1. Passing the body with the title taken off
           gives a diagram of branches with no root */}
       <Loading>
-        <MindmapView source={source()} />
+        <MindmapView roots={mapCards(outlineToTree(source()))} />
       </Loading>
     </aside>
   );
