@@ -22,8 +22,6 @@ interface FootSheetProps {
   full?: boolean;
   /** A press still held is choosing from it: the pointer belongs to the control it came from. */
   held?: boolean;
-  /** Up only for as long as a key is held: it is read, and the page under it goes on. */
-  glance?: boolean;
   /** How far an on-screen keyboard reaches into the window (`lib/keyboard-inset.ts`). */
   lift?: number;
   children?: JSX.Element;
@@ -74,21 +72,19 @@ export default function FootSheet(props: FootSheetProps): JSX.Element {
       class={[
         "foot-sheet-layer",
         {
-          "foot-sheet-layer--held": props.held === true || props.glance === true,
+          "foot-sheet-layer--held": props.held === true,
         },
       ]}
       style={{ "--keyboard-lift": `${props.lift ?? 0}px` }}
       data-no-gesture
     >
-      <Show when={props.glance !== true}>
-        {/* Its mousedown keeps the focus where it was: a field under it keeps its keyboard */}
-        <div
-          class="foot-sheet-veil"
-          aria-hidden="true"
-          onMouseDown={(e) => e.preventDefault()}
-          onClick={() => props.onClose()}
-        />
-      </Show>
+      {/* Its mousedown keeps the focus where it was: a field under it keeps its keyboard */}
+      <div
+        class="foot-sheet-veil"
+        aria-hidden="true"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => props.onClose()}
+      />
       <section
         ref={board}
         class={[

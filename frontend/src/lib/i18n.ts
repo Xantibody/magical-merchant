@@ -121,7 +121,7 @@ const ja = {
     emptyHint: "左の一覧の ＋ から作ると、ここに開きます。",
     /** The name of the line the title of an open note brings out, and of that press. */
     panel: "この Note",
-    /** The row that calls it up, while ⌘ is held. */
+    /** The row that calls it up, on the sheet of the keys. */
     about: "この Note のこと",
     map: "マップ",
     saveMap: "マップを画像で保存",

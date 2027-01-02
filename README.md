@@ -57,9 +57,9 @@
   the full text of all three surfaces and lands on the note or the day. Kind, period and tag
   narrow it, for the record whose words you cannot recall, and a date typed as
   numbers (`8/3`, `0803`) brings that day's records
-- **Keys you are shown, not told** — hold ⌘, or press `?`, and the sheet names
-  what can be done from here, each with its key: the places, and over them what
-  the open note can be asked
+- **Keys you are shown, not told** — press `?`, and a sheet names what can be
+  done from here, each with its key: the places, and over them what the open
+  note can be asked
 - **Optional sync** — through a storage bucket of your own (Cloudflare R2 or
   anything else that speaks S3), with no server to run. Edits made on two
   devices are merged, and where they cannot be, both versions are kept

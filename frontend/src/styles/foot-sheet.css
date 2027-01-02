@@ -29,8 +29,8 @@
   align-items: flex-start;
 }
 
-/* While the press that raised it is still held, or it is only being read, it takes no tap: what is
-   carried past it finds the page under it (elementFromPoint) */
+/* While the press that raised it is still held, it takes no tap: what is carried past it finds the
+   page under it (elementFromPoint) */
 .foot-sheet-layer--held {
   pointer-events: none;
 }

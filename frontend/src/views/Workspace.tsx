@@ -1036,7 +1036,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       : undefined;
   };
 
-  // Said and asked outside the page too (the rows under a held ⌘). Leaving the surface clears it,
+  // Said and asked outside the page too (the sheet of the keys). Leaving the surface clears it,
   // the way the save state is cleared
   const noteState = createMemo((): NoteState | null => {
     const item = selected();

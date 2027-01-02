@@ -387,11 +387,9 @@ foot saves it as a picture named after the tags, as it does a note's own. Esc or
 
 ## Keyboard
 
-There is no cheat sheet to look up, because the app shows you the keys when you
-reach for one. Hold ⌘ (Ctrl on anything that is not a Mac) for a moment and the
-places come up with their keys, and over them what the open page can be asked,
-each a name with its key. Let go, or move the pointer, and they are gone. `?`,
-pressed anywhere you are not typing, raises the same sheet and leaves it up.
+`?`, pressed anywhere you are not typing, raises the keys: the places, and over
+them what the open page can be asked, each a name with its key. A press on a name
+does it, and Esc puts the sheet away.
 
 ![The keys, called up over a note](images/keys.png)
 

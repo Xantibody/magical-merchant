@@ -142,11 +142,10 @@ What follows from them:
   tag gathers can be seen together as well: マップで見る, over the rows, lays the Notes and the Codexes
   found on one map as wide as the window, a tree each (`components/TagMap.tsx`); a press on the first
   card of one opens it, and マップを画像で保存 at its foot saves all of it as a picture
-- **Keys**: one table in `lib/shortcuts.ts`. ⌘ (Ctrl) held alone for 300ms (`lib/hints.ts`), or
-  `?`, raises a sheet of the surfaces with every key printed after its name, and over them what the
-  open page can be asked (`lib/key-rows.ts`). Another modifier before that is a shortcut on its way
-  (⌘⇧4), and a pointer that moves with nothing held takes the sheet down. ⌘\ is the word at the
-  foot, pressed. In the column ↑ and ↓ go through the rows, Enter opens, and a letter searches
+- **Keys**: one table in `lib/shortcuts.ts`. `?` raises a sheet of the surfaces with every key
+  printed after its name, and over them what the open page can be asked (`lib/key-rows.ts`). ⌘\ is
+  the word at the foot, pressed. In the column ↑ and ↓ go through the rows, Enter opens, and a
+  letter searches
 - **Gestures** (`lib/gesture.ts` decides, `lib/palm-gestures.ts` acts): a stroke to the right
   leaves what the screen is in the middle of, and where that is nothing it brings the column; a
   stroke to the left on a row opens it with what can be done with it, up on the foot brings that out

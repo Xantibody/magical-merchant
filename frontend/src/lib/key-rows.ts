@@ -1,7 +1,10 @@
 /**
- * What the open page can be asked, each with the key that does it: the rows that come up over the
- * places while ⌘ is held (`lib/hints.ts`), and stay up on ?. A key is learned where the thing it
- * does is named, and nothing of it stays on the page.
+ * What the open page can be asked, each with the key that does it: the rows over the places on the
+ * sheet that ? raises. A key is learned where the thing it does is named, and nothing of it stays
+ * on the page.
+ *
+ * AIDEV-NOTE: the same sheet came up by itself while ⌘ was held, and was dropped: ⌘ rests under a
+ * thumb on its way to a shortcut, and the sheet lay over what the shortcut was for.
  */
 
 import { t } from "./i18n";

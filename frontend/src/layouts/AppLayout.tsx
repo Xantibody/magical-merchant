@@ -42,7 +42,6 @@ import { watchReturn } from "../lib/return";
 import { createSyncState, syncAlertText } from "../lib/sync";
 import { applyTheme, theme } from "../lib/theme";
 import { locale, t } from "../lib/i18n";
-import { createHints } from "../lib/hints";
 import {
   isTypingTarget,
   matchesShortcut,
@@ -112,7 +111,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   let appRef: HTMLDivElement | undefined;
 
   const sync = createSyncState(() => shell.refreshData());
-  const hints = createHints();
 
   const media = globalThis.matchMedia("(prefers-color-scheme: dark)");
   media.addEventListener("change", onSchemeChange);
@@ -491,8 +489,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     }
 
     const onKeyDown = (e: KeyboardEvent): void => {
-      hints.keyDown(e);
-
       // The OS key (38, 67) belongs to the OS in the app; the harness has no OS, so the page
       // answers it itself with the stand-in: up, then the same key sends (or puts it away)
       if (isBrowserMock() && isCaptureKey(e)) {
@@ -538,23 +534,13 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     };
     globalThis.addEventListener("keydown", onKeyDown);
 
-    // Hide the moment the key is released. Leaving the window (Cmd+Tab) sends no keyup, so blur is watched too
-    const onKeyUp = (e: KeyboardEvent): void => hints.keyUp(e);
-    const onBlur = (): void => {
-      hints.hide();
-      peek.close();
-    };
-    globalThis.addEventListener("keyup", onKeyUp);
-    globalThis.addEventListener("blur", onBlur);
-    globalThis.addEventListener("pointermove", hints.pointer, { passive: true });
+    globalThis.addEventListener("blur", peek.close);
     globalThis.addEventListener("pointermove", peek.move, { passive: true });
     document.documentElement.addEventListener("pointerleave", peek.leave);
     stops.push(
       () => {
         globalThis.removeEventListener("keydown", onKeyDown);
-        globalThis.removeEventListener("keyup", onKeyUp);
-        globalThis.removeEventListener("blur", onBlur);
-        globalThis.removeEventListener("pointermove", hints.pointer);
+        globalThis.removeEventListener("blur", peek.close);
         globalThis.removeEventListener("pointermove", peek.move);
         document.documentElement.removeEventListener("pointerleave", peek.leave);
       },
@@ -586,16 +572,6 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     };
   });
 
-  /** ⌘ held is the question the keys answer. Whatever is already open has been asked for first. */
-  const keysHeld = (): boolean =>
-    hints.visible() &&
-    !shell.sheet() &&
-    !peek.shown() &&
-    !shell.quickJot() &&
-    !shell.paper() &&
-    !standIn();
-  /** The same answer, asked for with ? and left standing. */
-  const keysShown = (): boolean => keysHeld() || shell.sheet() === "keys";
   /** The surfaces, and over them what failed: in the column, and with their keys on a sheet. */
   const places = (goTo: (path: RoutePath) => void, withKeys: boolean): PickRow[] =>
     footPlaces({
@@ -762,15 +738,9 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             />
           </Loading>
         </Match>
-        {/* The places with every key on them, what the page itself can be asked first. While ⌘ is
-            held it is read, so nothing takes the keys or the pointer from the page */}
-        <Match when={keysShown()}>
-          <FootSheet
-            label={t().library.keys}
-            glance={shell.sheet() !== "keys"}
-            words={keyWords()}
-            onClose={shell.closeSheet}
-          >
+        {/* The places with every key on them, what the page itself can be asked first */}
+        <Match when={shell.sheet() === "keys"}>
+          <FootSheet label={t().library.keys} words={keyWords()} onClose={shell.closeSheet}>
             <For each={[pageKeys(), keyPlaces()].filter((rows) => rows.length > 0)} keyed={false}>
               {(rows) => (
                 <div class="sheet-part">

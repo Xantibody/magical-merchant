@@ -2341,7 +2341,7 @@ describe("Workspace › Codex の版", () => {
     expect(versionSheet()).toBeNull();
   });
 
-  // The rows a held ⌘ calls up print the key, so it must work, and put the versions away again
+  // The sheet of the keys prints this one, so it must work, and put the versions away again
   it("calls the versions up and puts them away from ⌘⇧H", async () => {
     versions.set(FILE_C, [{ id: "v1", message: null, body: BODY_C }]);
     await openCodexC();
