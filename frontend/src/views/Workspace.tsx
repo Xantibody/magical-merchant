@@ -100,6 +100,9 @@ const MAP_DEBOUNCE_MS = 300;
 /** The empty table a note with no examples passes. Recreating it redraws the plugin every time. */
 const NO_EXAMPLES: ReadonlyMap<string, string[]> = new Map();
 
+/** The ID of a note: its filename without the `.md`. */
+const stemOf = (item: NoteItem): string => item.filename.replace(/\.md$/u, "");
+
 async function loadNotes(): Promise<NoteItem[]> {
   return toNoteItems(await typedInvoke("list_notes"));
 }
@@ -307,7 +310,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const linkTargets = (): NoteLinkTarget[] =>
     allItems()
       .filter((item) => item.id !== selected()?.id)
-      .map((item) => ({ id: item.filename.replace(/\.md$/u, ""), title: item.title }));
+      .map((item) => ({ id: stemOf(item), title: item.title }));
 
   /**
    * A template's examples. Only a note born from a template looks them up.
@@ -1482,7 +1485,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                         marks={marked()?.marks ?? []}
                         noteTitles={noteTitles()}
                         glyphs={glyphs()}
-                        exportStem={item().filename.replace(/\.md$/u, "")}
+                        exportStem={stemOf(item())}
                         onError={(message) => shell.showToast(message)}
                       />
                     </Show>
@@ -1494,7 +1497,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                             source={noteBody()}
                             noteTitles={noteTitles()}
                             glyphs={glyphs()}
-                            exportStem={item().filename.replace(/\.md$/u, "")}
+                            exportStem={stemOf(item())}
                             onError={(message) => shell.showToast(message)}
                           />
                         }
