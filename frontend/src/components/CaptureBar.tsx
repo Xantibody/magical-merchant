@@ -1,7 +1,6 @@
 import { createEffect, createMemo, createSignal, Show } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import FieldRows from "./FieldRows";
-import { createSheetPress } from "./SheetPress";
 import { t } from "../lib/i18n";
 import { isImeComposing } from "../lib/ime";
 import type { PickRow } from "../lib/pick";
@@ -223,37 +222,6 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
     textareaRef?.focus();
   };
 
-  /**
-   * Send slid up (5): the ⌘Enter a phone has no key for, as one row over the thumb. Letting go
-   * on send always records, however slow the press: it is the app's most frequent act, and a
-   * firm tap must never hold a line back. A slide up, or a press held long enough to show the
-   * row, offers the Note; letting go off both keeps the line in the field.
-   */
-  const sendPress = createSheetPress({
-    holdMs: 320,
-    slideOpens: true,
-    label: () => t().capture.send,
-    tap: () => {
-      void send();
-    },
-    rows: () => [
-      {
-        id: "note",
-        label: t().reach.asNote,
-        run: () => {
-          void submit(props.onPromote);
-        },
-      },
-    ],
-    // The line it is about stays in sight under the row
-    foot: () => (
-      <>
-        <span class="foot-word foot-word--first">{t().capture.send}</span>
-        <span class="foot-said">{text()}</span>
-      </>
-    ),
-  });
-
   const trackCaret = (el: HTMLTextAreaElement): void => {
     setCaret(el.selectionStart);
     setCursor(0);
@@ -302,25 +270,23 @@ export default function CaptureBar(props: CaptureBarProps): JSX.Element {
   return (
     <div class="capture-bar">
       {/* It stands where the word at the foot does, for as long as there is a line to send
-          (foot.css): the thumb learns one place, and nothing is drawn at the right */}
+          (foot.css): the thumb learns one place, and nothing is drawn at the right.
+          AIDEV-NOTE: held or slid up it offered the line as a Note, and was dropped: a firm tap
+          brought that row over the line. The record it makes can be asked for the Note instead */}
       <Show when={text().trim() !== ""}>
         <button
           type="button"
-          class="foot-word foot-word--first capture-send sheet-trigger"
+          class="foot-word foot-word--first capture-send"
           disabled={sending()}
-          {...sendPress.handlers}
           // The press must not take the focus: on a phone that drops the keyboard, and the
           // field the next line goes into would have to be found again
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
-            if (sendPress.shouldClick()) {
-              void send();
-            }
+            void send();
           }}
         >
           {t().capture.send}
         </button>
-        {sendPress.view()}
       </Show>
 
       <div class="capture-field under-board">

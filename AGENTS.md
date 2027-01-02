@@ -111,8 +111,8 @@ What follows from them:
   記録する, and a wide window keeps the ‹ before it, which calls the column still. A screen's own bar
   takes its place (choosing records, `shell.setPlacesAway`)
 - **Nothing comes up unasked**: not for a key or a press that is held, nor for a pointer that rests.
-  A sheet of the keys under a held ⌘ and a list of what can be made under the held word were tried
-  and dropped
+  A sheet of the keys under a held ⌘, a list of what can be made under the held word and "make it a
+  Note" under the held 記録する were tried and dropped
 - **One step back** (`lib/top-layer.ts`): Esc and Android's back take the topmost thing away, one at
   a press: what is called up, the one line, the page alone, then what the screen is in the middle of
   (`shell.setLevel(back)`: the comparison, the writing, choosing records). What takes an Escape for
