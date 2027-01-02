@@ -1,7 +1,7 @@
 /* Tailwind, for the components copied from Solid UI into components/ui/ and for nothing else. The
    app's own classes are in the other files here.
 
-   Its reset stays out: normalize is the app's. And its utilities stand in no layer, or normalize,
+   Its reset stays out: reset.css is the app's. And its utilities stand in no layer, or reset.css,
    which is in none either, would win over every one of them */
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" source(none);

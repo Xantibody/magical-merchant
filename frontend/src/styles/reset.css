@@ -1,13 +1,11 @@
-/* What every element starts from, before a class says anything: the part of Open Props'
-   normalize that reaches an element this app draws, copied here so that each line can be read,
-   tested and changed. The rules for what the app never draws (dialog, details, select, kbd,
-   tfoot) and the ones a class already overrides everywhere (a table's card, the caps on line
-   length) are left out */
-/* AIDEV-NOTE: not `open-props/normalize.min.css`. It sizes and colours the elements themselves,
-   so a size set on their box never reached them and nobody could see which lines were at work */
+/* What every element starts from, before a class says anything: the box it is laid out in, and
+   how words, code, pictures and fields behave. It began as the part of Open Props' normalize
+   that reached an element this app draws. What a class said over again everywhere is gone, and
+   so is every type size and every colour of its own: a size is the page's and a colour is the
+   theme's (workspace.test.ts, tokens.test.ts) */
+/* AIDEV-NOTE: not `open-props/normalize.min.css`. It sizes the elements themselves, so a size
+   set on their box never reached them, and it colours them by the OS's scheme, not data-theme */
 
-/* No colour is set here. A colour is the theme's, and the theme is data-theme (base.css): the
-   library asked the OS for its scheme instead, and drew whatever no class had coloured in that */
 :where(html) {
   -webkit-text-size-adjust: none;
   block-size: 100%;
@@ -72,17 +70,6 @@
   border-inline-start-width: var(--border-size-3);
 }
 
-:where(figure) {
-  display: grid;
-  gap: var(--size-2);
-  place-items: center;
-}
-
-:where(figure) > :where(figcaption) {
-  text-wrap: balance;
-  font-size: var(--font-size-1);
-}
-
 :where(mark) {
   padding-inline: var(--size-1);
   border-radius: var(--radius-2);
@@ -98,36 +85,16 @@
   font-family: var(--font-monospace-code), monospace;
 }
 
-:where(:not(pre) > code) {
-  padding: var(--size-1) var(--size-2);
-  border-radius: var(--radius-2);
-  writing-mode: lr;
-}
-
+/* A block of code may be narrower than its longest line: it scrolls, where it stands in a grid
+   or a row as well */
 :where(pre) {
   min-inline-size: 0;
-  max-inline-size: max-content;
-  direction: ltr;
-  white-space: pre;
-  writing-mode: lr;
 }
 
 /* ---------------- links and what is pressed ---------------- */
 
 :where(a, u, ins, abbr) {
   text-underline-offset: 1px;
-}
-
-:where(a):where([href]) {
-  text-decoration-color: var(--indigo-2);
-}
-
-:where(a):where([href]):where(:visited) {
-  text-decoration-color: var(--purple-2);
-}
-
-:where(a):where(:not(:hover)) {
-  text-decoration: inherit;
 }
 
 :where(
@@ -177,8 +144,8 @@
   letter-spacing: inherit;
 }
 
-/* What a field asks before anything is typed, in one colour at full strength: a sheet that names
-   another is drawn in exactly that one */
+/* What a field asks before anything is typed: the one colour named here, a token at full
+   strength. A sheet that names another is drawn in exactly that one */
 ::placeholder {
   color: var(--app-text-faint);
   opacity: 1;

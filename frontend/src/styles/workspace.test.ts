@@ -307,7 +307,7 @@ describe("note body: preview and editor draw the same page", () => {
 
   // A URL ran past the page on a phone instead of wrapping. The editor breaks a long word
   // because the browser does so in anything contenteditable; the viewer has to ask for it. In a
-  // quote, normalize's grid also kept the line as wide as its longest word
+  // quote, the grid a blockquote is (reset.css) also kept the line as wide as its longest word
   it.each([
     ["preview", "paragraph", preview, (url: string) => `<p>${url}</p>`],
     ["editor", "paragraph", editor, (url: string) => `<p>${url}</p>`],
@@ -454,7 +454,7 @@ describe("note body: preview and editor draw the same page", () => {
     expect(captionedAfter).toBeGreaterThan(plainAfter);
   });
 
-  // Open Props' normalize caps p/li/blockquote/headings at a 20-60ch readability measure.
+  // Open Props' normalize capped p/li/blockquote/headings at a 20-60ch readability measure.
   // A ch is the width of "0", so Japanese wraps at about half that many characters and the
   // right half of the column goes empty. .detail-body sets the column width, so every block
   // must stretch to fill the column

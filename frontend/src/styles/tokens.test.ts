@@ -136,8 +136,8 @@ describe("the colour scheme", () => {
     ).toStrictEqual([]);
   });
 
-  // Open Props' normalize sets it from the OS. A date picker, a scrollbar or a bare button
-  // then draws in the OS's scheme over the app's colours
+  // Left unset it is the OS's. A date picker, a scrollbar or a bare button then draws in the
+  // OS's scheme over the app's colours
   it.each(["light", "dark"])("draws native controls in the %s theme the app is in", (theme) => {
     document.documentElement.dataset.theme = theme;
 

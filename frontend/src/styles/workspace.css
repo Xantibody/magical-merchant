@@ -109,7 +109,7 @@
   letter-spacing: -0.01em;
 }
 
-/* normalize balances a heading's lines, which a field does not: they would break elsewhere */
+/* reset.css balances a heading's lines, which a field does not: they would break elsewhere */
 .note-title-view {
   overflow-wrap: anywhere;
   text-wrap: wrap;
@@ -149,7 +149,6 @@
 }
 
 .note-title-input::placeholder {
-  color: var(--app-text-faint);
   font-weight: 500;
 }
 

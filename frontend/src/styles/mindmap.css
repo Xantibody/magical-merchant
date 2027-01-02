@@ -11,7 +11,7 @@
   user-select: none;
   cursor: grab;
   background-image: radial-gradient(circle, var(--app-border) 1px, transparent 1px);
-  /* normalize lays a background down once */
+  /* reset.css lays a background down once */
   background-repeat: repeat;
 }
 

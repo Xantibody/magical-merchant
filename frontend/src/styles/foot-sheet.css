@@ -331,10 +331,6 @@
   outline: none;
 }
 
-.sheet-field::placeholder {
-  color: var(--app-text-faint);
-}
-
 /* Words that stand side by side and run on to the next line: a note's tags, what a search is
    narrowed to. Each is as high as a row, and the chosen one is bold as a row is. A short one is
    narrower than a finger, so each takes half the gap on either side, and is never less than one */
