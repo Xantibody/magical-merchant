@@ -119,11 +119,6 @@
   font-size: var(--font-size-1);
 }
 
-:where(del) {
-  background: var(--red-9);
-  color: var(--red-2);
-}
-
 :where(mark) {
   padding-inline: var(--size-1);
   border-radius: var(--radius-2);

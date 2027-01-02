@@ -243,6 +243,20 @@ describe("note body: preview and editor draw the same page", () => {
     expect(Math.min(...weights)).toBeGreaterThan(body.weight);
   });
 
+  // ~~struck~~ is the body's own words with a line through them. The viewer writes it as s and
+  // the editor as del, which every del started out as a red block with pale red words on it
+  it.each([
+    ["preview", preview, "s"],
+    ["editor", editor, "del"],
+  ] as const)("strikes words through without painting them (%s)", (_name, wrap, tag) => {
+    const root = blockRoot(mountDetail(wrap(`<p>前 <${tag}>消した</${tag}> 後</p>`)));
+    const struck = getComputedStyle(element(tag, root));
+
+    expect(struck.textDecorationLine).toBe("line-through");
+    expect(struck.color).toBe(getComputedStyle(element("p", root)).color);
+    expect(struck.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
   // A linked note raised over the page is on a board, whose own words are smaller. Its body
   // reads at the size it will have once it is opened
   it("reads a raised note at the size of its own page", async () => {
