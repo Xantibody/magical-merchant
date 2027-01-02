@@ -215,10 +215,26 @@ position).
 
 A per-note **map** — its mark under the title (`⌘⇧M`), frontmatter `view: mindmap` —
 turns the heading and list structure into cards on a dotted ground. A heading
-is a card, and a list under it with nothing nested in it is the lines on that
-card. It is laid _alongside_ the body rather than in place of it, so the text
-you are reading it against stays on screen; only below 1100px, where there is
-no room for two, does it take the body's place:
+is a card, and the list under it is what is on that card, a line to each item.
+What is indented under an item stands beside it, as in a table of two columns,
+or below it where the item is more than a word or two:
+
+```markdown
+## Morning
+
+- if
+  - I wake up
+- then
+  - Drink a glass of water
+  - Open the curtains
+```
+
+A list that goes deeper than that branches into cards of its own, down to its
+last two levels.
+
+The map is laid _alongside_ the body rather than in place of it, so the text you
+are reading it against stays on screen; only below 1100px, where there is no
+room for two, does it take the body's place:
 
 ![A document with its map alongside](images/mindmap.png)
 
