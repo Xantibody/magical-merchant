@@ -6,43 +6,13 @@
 /* AIDEV-NOTE: not `open-props/normalize.min.css`. It sizes and colours the elements themselves,
    so a size set on their box never reached them and nobody could see which lines were at work */
 
+/* No colour is set here. A colour is the theme's, and the theme is data-theme (base.css): the
+   library asked the OS for its scheme instead, and drew whatever no class had coloured in that */
 :where(html) {
-  --link: var(--indigo-7);
-  --link-visited: var(--purple-7);
-  --text-1: var(--gray-12);
-  --surface-1: var(--gray-0);
-  --surface-2: var(--gray-2);
-  --surface-3: var(--gray-3);
-  --scrollthumb-color: var(--gray-7);
   -webkit-text-size-adjust: none;
-  accent-color: var(--link);
-  background-color: var(--surface-1);
   block-size: 100%;
-  color: var(--text-1);
   font-family: var(--font-system-ui);
   line-height: var(--font-lineheight-3);
-  scrollbar-color: var(--scrollthumb-color) transparent;
-}
-
-@media (dynamic-range: high) or (color-gamut: p3) {
-  @supports (color: color(display-p3 0 0 0)) {
-    :where(html) {
-      --link: color(display-p3 0.1 0.39 1);
-      --link-visited: color(display-p3 0.6 0.2 1);
-    }
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :where(html) {
-    --link: var(--indigo-3);
-    --link-visited: var(--purple-3);
-    --text-1: var(--gray-1);
-    --surface-1: var(--gray-9);
-    --surface-2: var(--gray-8);
-    --surface-3: var(--gray-7);
-    --scrollthumb-color: var(--gray-6);
-  }
 }
 
 *,
@@ -131,7 +101,6 @@
 :where(:not(pre) > code) {
   padding: var(--size-1) var(--size-2);
   border-radius: var(--radius-2);
-  background: var(--surface-2);
   writing-mode: lr;
 }
 
@@ -144,14 +113,6 @@
 }
 
 /* ---------------- links and what is pressed ---------------- */
-
-:where(a[href]) {
-  color: var(--link);
-}
-
-:where(a[href]):where(:visited) {
-  color: var(--link-visited);
-}
 
 :where(a, u, ins, abbr) {
   text-underline-offset: 1px;
@@ -230,7 +191,6 @@
 
 :where(textarea, input:not([type="button"], [type="submit"], [type="reset"])) {
   border-radius: var(--radius-2);
-  background-color: var(--surface-2);
 }
 
 :where(textarea) {
@@ -238,10 +198,4 @@
   min-inline-size: var(--size-content-1);
   field-sizing: content;
   resize: vertical;
-}
-
-@media (prefers-color-scheme: dark) {
-  :where(textarea, input:not([type="button"], [type="submit"], [type="reset"])) {
-    background-color: #171a1c;
-  }
 }

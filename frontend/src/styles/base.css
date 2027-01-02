@@ -13,10 +13,12 @@
 @import "./reset.css";
 
 :root {
-  /* What the browser draws itself (the date picker, a bare button) follows the app's theme.
-     data-theme always holds the resolved theme, so "system" still follows the OS through it.
-     The scrollbar thumb does not: reset.css colours it from the OS directly */
+  /* What the browser draws itself (the date picker, a scrollbar, a bare field) follows the
+     app's theme. data-theme always holds the resolved theme, so "system" still follows the OS
+     through it, and nothing here asks the OS itself (tokens.test.ts) */
   color-scheme: light;
+  accent-color: var(--indigo-7);
+  scrollbar-color: var(--gray-7) transparent;
   --app-surface: var(--gray-0);
   --app-surface-2: var(--gray-1);
   /* The column at the left, a step darker than the page in either theme: that step is all that
@@ -63,6 +65,8 @@
 
 :root[data-theme="dark"] {
   color-scheme: dark;
+  accent-color: var(--indigo-3);
+  scrollbar-color: var(--gray-6) transparent;
   --app-surface: var(--gray-9);
   --app-surface-2: var(--gray-8);
   --app-side: color-mix(in oklab, var(--gray-9), var(--gray-10));
@@ -113,6 +117,9 @@
 }
 
 html {
+  /* Its own ground shows where the body does not reach: under a phone's system bars, which
+     the padding below keeps clear, and past either end of a page pulled further than it goes */
+  background-color: var(--app-surface);
   /* A field is told by its caret alone, so it is the page's own words' colour in every field */
   caret-color: var(--app-text);
   padding-top: var(--safe-top);
