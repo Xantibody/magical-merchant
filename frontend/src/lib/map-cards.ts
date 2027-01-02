@@ -45,8 +45,9 @@ function cardsUnder(nodes: readonly MindmapNode[], above: string): MapCard[] {
     const nth = named.get(content) ?? 0;
     named.set(content, nth + 1);
     const key = [above, content, nth].join(SEPARATOR);
-    // What has nothing under it is a line of its card, unless one beside it leads on
-    const isList = above !== "" && children.every((child) => child.children.length === 0);
+    // A list with nothing nested in it is the lines of its card, unless a heading stands beside it
+    const isList =
+      above !== "" && children.every((child) => !child.isHeading && child.children.length === 0);
     const card: MapCard = {
       key,
       title: content,

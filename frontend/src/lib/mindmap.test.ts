@@ -7,7 +7,7 @@ function contents(nodes: { content: string }[]): string[] {
 
 describe("outlineToTree", () => {
   it("空の本文は空のルートになる", () => {
-    expect(outlineToTree("")).toStrictEqual({ content: "", children: [] });
+    expect(outlineToTree("")).toStrictEqual({ content: "", isHeading: false, children: [] });
   });
 
   it("ただ 1 つの見出しはルートに昇格する", () => {

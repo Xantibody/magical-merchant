@@ -39,7 +39,7 @@ describe("mapCards", () => {
   });
 
   // A card for every line of a list would be a map of nothing but lines
-  it("keeps what has nothing under it as the lines of the card it is under", () => {
+  it("keeps a list with nothing nested in it as the lines of the card it is under", () => {
     const [root] = cardsOf("# 計画", "## 前日", "- 買い出し", "- 仕込み", "## 当日");
 
     expect(root.next[0]).toMatchObject({ lines: ["買い出し", "仕込み"], next: [] });
@@ -51,6 +51,20 @@ describe("mapCards", () => {
     expect(root.next[0].lines).toStrictEqual([]);
     expect(titles(root.next[0].next)).toStrictEqual(["買い出し", "仕込み"]);
     expect(root.next[0].next[0].lines).toStrictEqual(["野菜"]);
+  });
+
+  it("makes a card of every heading, also of one with nothing under it", () => {
+    const [root] = cardsOf("# 計画", "## 当日", "### 朝", "### 夜");
+
+    expect(root.next[0].lines).toStrictEqual([]);
+    expect(titles(root.next[0].next)).toStrictEqual(["朝", "夜"]);
+  });
+
+  it("makes a card of each line where a heading stands beside them", () => {
+    const [root] = cardsOf("# 計画", "## 当日", "- 集合", "### 夜");
+
+    expect(root.next[0].lines).toStrictEqual([]);
+    expect(titles(root.next[0].next)).toStrictEqual(["集合", "夜"]);
   });
 
   // One card alone is the note over again, and there is nothing in it to move
