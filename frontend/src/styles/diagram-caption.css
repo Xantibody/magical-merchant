@@ -6,9 +6,9 @@
    (#168). Making it impossible to write this for one side only is why this file
    exists.
 
-   normalize lays grid and gap on :where(figure) and font-size on figure >
-   figcaption, but the editor side's parent is not a figure, so none of it applies.
-   Spacing and font size are given the same value for both sides here. */
+   The editor side's parent is not a figure, so nothing said of a figure or of
+   what it holds would reach it: spacing and font size are given here, by class,
+   the same for both sides. */
 .mermaid-caption {
   margin-top: var(--size-2);
   text-wrap: pretty;

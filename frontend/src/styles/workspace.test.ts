@@ -30,6 +30,7 @@ function bodyBlocks(surface: "preview" | "editor"): string {
   <pre class="${preClass}"><code>const a = 1;</code></pre>
   <blockquote><p>引用</p></blockquote>
   ${table}
+  <hr>
   <p>結び。</p>`;
 }
 
@@ -42,6 +43,7 @@ const BLOCK_SELECTORS = [
   ":scope > table",
   ":scope > table th:nth-of-type(2)",
   ":scope > table td:nth-of-type(1)",
+  ":scope > hr",
   ":scope > p:nth-of-type(3)",
 ];
 
@@ -69,17 +71,26 @@ function element(selector: string, root: ParentNode = document): HTMLElement {
   return found;
 }
 
+/**
+ * The body in the boxes the app nests it in (AppLayout, Workspace). Each of them is a flex item
+ * that may be narrower than what it holds: leave one out, and a long word widens the whole page
+ * here where the app would have had to wrap it.
+ */
 function mountDetail(body: string, view: "editor" | "mindmap" | "preview" = "editor"): HTMLElement {
   document.body.innerHTML = `
     <div class="app">
-      <main class="app-main">
-        <div class="workspace">
-          <div class="detail-pane">
-            <div class="detail-title-row" data-title="タイトル"><textarea rows="1" class="note-title-input">タイトル</textarea></div>
-            <div class="detail-body" data-view="${view}">${body}</div>
+      <div class="app-column">
+        <main class="app-main">
+          <div class="workspace">
+            <div class="detail-pane">
+              <div class="detail-title-row" data-title="タイトル"><textarea rows="1" class="note-title-input">タイトル</textarea></div>
+              <div class="detail-panes">
+                <div class="detail-body" data-view="${view}">${body}</div>
+              </div>
+            </div>
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
     </div>`;
   return element(".detail-body");
 }
@@ -187,9 +198,116 @@ describe("note body: preview and editor draw the same page", () => {
     expect(step - line).toBeLessThanOrEqual(line / 3);
   });
 
+  // Every word of a body reads at the size its page sets (.detail-body), and code a step smaller
+  // wherever it stands. Open Props' normalize sized p and ul themselves at 1.1rem, which the
+  // page's own size never reached: the body read 17.6px where 15px was asked, and code in a
+  // block came out smaller than code in a line
+  it.each([
+    ["preview", "mobile", 414, preview, "項目"],
+    ["preview", "desktop", 1280, preview, "項目"],
+    ["editor", "mobile", 414, editor, "<p>項目</p>"],
+    ["editor", "desktop", 1280, editor, "<p>項目</p>"],
+  ] as const)("reads every word of the body at 16px (%s, %s)", async (...row) => {
+    const [surface, , width, wrap, item] = row;
+    await page.viewport(width, 800);
+    const root = blockRoot(
+      mountDetail(
+        wrap(
+          `${bodyBlocks(surface)}<ul><li>${item}</li></ul><ol><li>${item}</li></ol>` +
+            "<p>文中の <code>code</code></p>",
+        ),
+      ),
+    );
+    const size = (selector: string): string => getComputedStyle(element(selector, root)).fontSize;
+    const words = [":scope > p", "ul > li", "ol > li", "blockquote > p", "th", "td"];
+
+    expect(Object.fromEntries(words.map((one) => [one, size(one)]))).toStrictEqual(
+      Object.fromEntries(words.map((one) => [one, "16px"])),
+    );
+    expect(size("p > code")).toBe("14.4px");
+    expect(size("pre > code")).toBe(size("p > code"));
+  });
+
+  // A heading never outranks the one above it, and never sinks into the body. `####` and below
+  // had no rule of their own, and what every heading starts from drew them at 24px and 20px in
+  // the heaviest weight: larger than `###`, and bolder than `##`
+  it.each([
+    ["preview", preview],
+    ["editor", editor],
+  ])("steps a heading down from the one above it (%s)", async (_name, wrap) => {
+    await page.viewport(1280, 800);
+    const root = blockRoot(
+      mountDetail(wrap("<h2>二</h2><h3>三</h3><h4>四</h4><h5>五</h5><h6>六</h6><p>本文</p>")),
+    );
+    const drawn = (tag: string): { size: number; weight: number } => {
+      const style = getComputedStyle(element(tag, root));
+      return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
+    };
+    const body = drawn("p");
+    const levels = ["h2", "h3", "h4", "h5", "h6"].map((tag) => drawn(tag));
+    const sizes = levels.map((level) => level.size);
+    const weights = levels.map((level) => level.weight);
+
+    expect(sizes).toStrictEqual(sizes.toSorted((a, b) => b - a));
+    expect(weights).toStrictEqual(weights.toSorted((a, b) => b - a));
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(body.size);
+    expect(Math.min(...weights)).toBeGreaterThan(body.weight);
+  });
+
+  // ~~struck~~ is the body's own words with a line through them. The viewer writes it as s and
+  // the editor as del, which every del started out as a red block with pale red words on it
+  it.each([
+    ["preview", preview, "s"],
+    ["editor", editor, "del"],
+  ] as const)("strikes words through without painting them (%s)", (_name, wrap, tag) => {
+    const root = blockRoot(mountDetail(wrap(`<p>前 <${tag}>消した</${tag}> 後</p>`)));
+    const struck = getComputedStyle(element(tag, root));
+
+    expect(struck.textDecorationLine).toBe("line-through");
+    expect(struck.color).toBe(getComputedStyle(element("p", root)).color);
+    expect(struck.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  // `---` is one line, 1px of the border's colour. Every hr started out 2px high on a ground of
+  // its own, so under the 1px border a second line was drawn, in a colour the OS chose
+  it.each([
+    ["preview", preview],
+    ["editor", editor],
+  ])("rules one 1px line (%s)", (_name, wrap) => {
+    const rule = element("hr", blockRoot(mountDetail(wrap("<p>前</p><hr><p>後</p>"))));
+
+    expect(rule.getBoundingClientRect().height).toBe(1);
+    expect(getComputedStyle(rule).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  });
+
+  // A table's heading is told by its ground and its weight. Every th started out in a colour of
+  // its own as well, which in the light theme was a step blacker than any word the app writes
+  it.each([
+    ["preview", preview],
+    ["editor", editor],
+  ] as const)("writes a table's heading in the colour of its cells (%s)", (name, wrap) => {
+    const root = blockRoot(mountDetail(wrap(bodyBlocks(name))));
+
+    expect(getComputedStyle(element("th", root)).color).toBe(
+      getComputedStyle(element("td", root)).color,
+    );
+  });
+
+  // A linked note raised over the page is on a board, whose own words are smaller. Its body
+  // reads at the size it will have once it is opened
+  it("reads a raised note at the size of its own page", async () => {
+    await page.viewport(1280, 800);
+    document.body.innerHTML = `<div class="board"><div class="note-peek">${preview(
+      "<p>本文</p><ul><li>項目</li></ul>",
+    )}</div></div>`;
+
+    expect(getComputedStyle(element(".note-peek p")).fontSize).toBe("16px");
+    expect(getComputedStyle(element(".note-peek li")).fontSize).toBe("16px");
+  });
+
   // A URL ran past the page on a phone instead of wrapping. The editor breaks a long word
   // because the browser does so in anything contenteditable; the viewer has to ask for it. In a
-  // quote, normalize's grid also kept the line as wide as its longest word
+  // quote, the grid a blockquote is (reset.css) also kept the line as wide as its longest word
   it.each([
     ["preview", "paragraph", preview, (url: string) => `<p>${url}</p>`],
     ["editor", "paragraph", editor, (url: string) => `<p>${url}</p>`],
@@ -203,6 +321,34 @@ describe("note body: preview and editor draw the same page", () => {
 
     expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
       root.getBoundingClientRect().right,
+    );
+  });
+
+  // Code in a sentence wraps with the sentence. Every code outside a block started out unable
+  // to break at all, so a command longer than a phone is wide ran off the page
+  it.each([
+    ["preview", "a command", preview, "pnpm exec vitest run src/styles --reporter verbose"],
+    ["editor", "a command", editor, "pnpm exec vitest run src/styles --reporter verbose"],
+    ["preview", "one long word", preview, "a".repeat(80)],
+    ["editor", "one long word", editor, "a".repeat(80)],
+  ])("wraps code in a sentence (%s, %s)", async (_name, _kind, surface, code) => {
+    await page.viewport(414, 896);
+    const root = blockRoot(mountDetail(surface(`<p>実行は <code>${code}</code> で。</p>`)));
+    const text = document.createRange();
+    text.selectNodeContents(element("p", root));
+
+    expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(
+      root.getBoundingClientRect().right,
+    );
+  });
+
+  // The editor keeps a typed space a space by its `white-space` (editor.css says why). Code in
+  // a sentence had one of its own, under which the browser writes every other space as U+00A0
+  it("keeps the editor's white-space in code in a sentence", () => {
+    const root = blockRoot(mountDetail(editor("<p>前 <code>a  b</code> 後</p>")));
+
+    expect(getComputedStyle(element("code", root)).whiteSpace).toBe(
+      getComputedStyle(root).whiteSpace,
     );
   });
 
@@ -308,7 +454,7 @@ describe("note body: preview and editor draw the same page", () => {
     expect(captionedAfter).toBeGreaterThan(plainAfter);
   });
 
-  // Open Props' normalize caps p/li/blockquote/headings at a 20-60ch readability measure.
+  // Open Props' normalize capped p/li/blockquote/headings at a 20-60ch readability measure.
   // A ch is the width of "0", so Japanese wraps at about half that many characters and the
   // right half of the column goes empty. .detail-body sets the column width, so every block
   // must stretch to fill the column

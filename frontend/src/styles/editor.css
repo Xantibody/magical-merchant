@@ -64,7 +64,7 @@
   margin-top: 0.4em;
 }
 
-/* ProseMirror's own stylesheet is not loaded (the editor is headless), and normalize makes every
+/* ProseMirror's own stylesheet is not loaded (the editor is headless), and reset.css makes every
    img a block. This one is ProseMirror's marker at the end of a line that finishes in a widget:
    as a block it splits the line, which on WebKit shows as an empty line under a composition */
 .milkdown-editor img.ProseMirror-separator {
@@ -73,7 +73,11 @@
   margin: 0 !important;
 }
 
-/* Heading line height stays as normalize sets it (the preview matches) */
+/* Headings: the same values as markdown-preview.css (the reasons are there) */
+.milkdown-editor :is(h1, h2, h3, h4, h5, h6) {
+  line-height: var(--font-lineheight-1);
+}
+
 .milkdown-editor h1 {
   font-size: var(--font-size-5);
   font-weight: var(--font-weight-7);
@@ -86,6 +90,11 @@
 
 .milkdown-editor h3 {
   font-size: var(--font-size-3);
+  font-weight: var(--font-weight-6);
+}
+
+.milkdown-editor :is(h4, h5, h6) {
+  font-size: 1em;
   font-weight: var(--font-weight-6);
 }
 
@@ -106,12 +115,9 @@
 }
 
 /* A code block starts at a fixed size unrelated to how much it holds (the
-   reference, Notion, uses a width: 100% box with padding 24px 22px). Open
-   Props' normalize fits pre to its content with max-inline-size: max-content,
-   so that is undone here */
+   reference, Notion, uses a width: 100% box with padding 24px 22px) */
 .milkdown-editor pre {
   position: relative;
-  max-inline-size: none;
   width: 100%;
   background: var(--app-surface-2);
   padding: var(--size-5);
@@ -204,7 +210,7 @@
   cursor: pointer;
 }
 
-/* normalize makes a blockquote a grid. Its one column may shrink below the longest word, or a
+/* reset.css makes a blockquote a grid. Its one column may shrink below the longest word, or a
    URL in a quote would run past the page instead of wrapping */
 .milkdown-editor blockquote {
   grid-template-columns: minmax(0, 1fr);
@@ -270,7 +276,9 @@
   word-break: break-all;
 }
 
-.milkdown-editor hr {
+/* Named under .ProseMirror so that its margin outranks the gap every block there has above it,
+   as it does in the viewer: or the rule, and all that follows, sits 4px higher while writing */
+.milkdown-editor .ProseMirror hr {
   border: none;
   border-top: 1px solid var(--app-border);
   margin: var(--size-4) 0;
@@ -282,17 +290,13 @@
    row in a thead and puts the text straight in the cells, while the editor
    (prosemirror-tables) has only a tbody, marks the header row with
    tr[data-is-header], and wraps cell contents in paragraphs. So the rules are
-   written against th / td / tr, not thead/tbody. normalize turns a table into a
-   fit-content rounded card; here it becomes fixed columns filling the body
-   width (column widths are not in Markdown, and column resizing is not added) */
+   written against th / td / tr, not thead/tbody. A table is fixed columns filling
+   the body width (column widths are not in Markdown, and column resizing is not
+   added) */
 .milkdown-editor table {
   border-collapse: collapse;
   table-layout: fixed;
   width: 100%;
-  max-inline-size: none;
-  border: none;
-  border-radius: 0;
-  background: none;
 }
 
 .milkdown-editor th,
@@ -301,13 +305,7 @@
   vertical-align: top;
   padding: var(--size-2);
   border: 1px solid var(--app-hairline);
-  border-radius: 0;
-  background: none;
   text-align: start;
-  /* Cells read at the same size as a paragraph (normalize applies
-     --font-size-2 to p only) */
-  font-size: var(--font-size-2);
-  max-inline-size: none;
 }
 
 .milkdown-editor th {
@@ -315,22 +313,14 @@
   font-weight: var(--font-weight-6);
 }
 
-/* normalize's row hover colour is too much for a table inside the body */
-.milkdown-editor tr:hover td {
-  background: none;
-}
-
 /* Editor cells wrap a paragraph. Inside a table it is treated as plain text */
 .milkdown-editor th > p,
 .milkdown-editor td > p {
   margin: 0;
-  font-size: inherit;
-  max-inline-size: none;
 }
 
 /* The row and the column the table's sheet would act on (TableSheet.tsx) */
-.milkdown-editor .table-target,
-.milkdown-editor tr:hover .table-target {
+.milkdown-editor .table-target {
   background: var(--app-accent-soft);
 }
 

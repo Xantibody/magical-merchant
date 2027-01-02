@@ -236,10 +236,10 @@ What follows from them:
   (solid-ui.com, MIT), its code and its classes copied into `components/ui/` and
   given the app's tokens (`styles/ui.css`). How to is in the `ui-design` skill
 - **What the app loads at startup stays small.** Measure the gzipped
-  `assets/index-*.js` and `.css` after `pnpm build` (38 KB and 12 KB on
-  2026-12-31) before adding to it. `@ui-sdk/solid`, which Solid UI's own parts
-  stand on, is 20 KB for a button and 64 KB for a drawer: copy without it, or
-  load it lazily where it does what nothing here does
+  `assets/index-*.js` and `.css` after `pnpm build` (38 KB on 2026-12-31 and
+  9 KB on 2027-01-02) before adding to it. `@ui-sdk/solid`, which Solid UI's own
+  parts stand on, is 20 KB for a button and 64 KB for a drawer: copy without it,
+  or load it lazily where it does what nothing here does
 - **The frontend is Solid 2**: a signal reads as its old value until the flush,
   and `onCleanup` must not write one. The rules that differ from Solid 1 are in
   the `ui-design` skill

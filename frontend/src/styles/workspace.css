@@ -109,7 +109,7 @@
   letter-spacing: -0.01em;
 }
 
-/* normalize balances a heading's lines, which a field does not: they would break elsewhere */
+/* reset.css balances a heading's lines, which a field does not: they would break elsewhere */
 .note-title-view {
   overflow-wrap: anywhere;
   text-wrap: wrap;
@@ -149,7 +149,6 @@
 }
 
 .note-title-input::placeholder {
-  color: var(--app-text-faint);
   font-weight: 500;
 }
 
@@ -173,7 +172,9 @@
   min-width: 0;
   overflow-y: auto;
   padding: 32px calc(var(--gutter) + var(--col-left)) 40px;
-  font-size: 15px;
+  /* The size every word of the body reads at, on a phone and on a wide window alike, and the
+     size of a record of Scrawl. Code is a step under it (workspace.test.ts) */
+  font-size: 16px;
   line-height: 1.8;
   transition: padding 220ms var(--app-ease);
 }
@@ -234,7 +235,6 @@
 
   .detail-body {
     padding: 36px 20px 0;
-    font-size: 16px;
   }
 
   /* Under a head of its own (writing, the map) the body starts below it, not below the edge */
@@ -304,6 +304,11 @@
   max-height: 60dvh;
   margin: 0 auto;
   padding: 14px 0 24px;
+}
+
+/* Its body at the size of a page's, not of the board's own words */
+.note-peek .markdown-preview {
+  font-size: 16px;
 }
 
 .note-peek-title {

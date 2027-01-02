@@ -22,6 +22,11 @@
   margin-top: 0.4em;
 }
 
+/* A heading's lines sit closer than the body's, at every level */
+.markdown-preview :is(h1, h2, h3, h4, h5, h6) {
+  line-height: var(--font-lineheight-1);
+}
+
 .markdown-preview h1 {
   font-size: var(--font-size-5);
   font-weight: var(--font-weight-7);
@@ -37,6 +42,13 @@
   font-weight: var(--font-weight-6);
 }
 
+/* Below ### a heading is the body's size in a heading's weight, so it never outranks the one
+   above it. Only ## and ### can be chosen here; the rest come in pasted */
+.markdown-preview :is(h4, h5, h6) {
+  font-size: 1em;
+  font-weight: var(--font-weight-6);
+}
+
 .markdown-preview code {
   font-family: var(--font-mono);
   background: var(--app-surface-2);
@@ -48,11 +60,9 @@
 .markdown-preview pre {
   /* Positioning origin for .code-copy (same as the pre in editor.css) */
   position: relative;
-  /* Drop normalize's max-content fit so this takes the body width (same reason as
-     editor.css). The total padding also matches the pre in editor.css: if it differs, the
-     code block changes height when editing starts and the body below it shifts. The
-     horizontal padding lives on code */
-  max-inline-size: none;
+  /* The total padding matches the pre in editor.css: if it differs, the code block changes
+     height when editing starts and the body below it shifts. The horizontal padding lives on
+     code */
   width: 100%;
   background: var(--app-surface-2);
   padding-block: var(--size-5);
@@ -181,10 +191,6 @@
   border-collapse: collapse;
   table-layout: fixed;
   width: 100%;
-  max-inline-size: none;
-  border: none;
-  border-radius: 0;
-  background: none;
 }
 
 .markdown-preview th,
@@ -193,11 +199,7 @@
   vertical-align: top;
   padding: var(--size-2);
   border: 1px solid var(--app-hairline);
-  border-radius: 0;
-  background: none;
   text-align: start;
-  font-size: var(--font-size-2);
-  max-inline-size: none;
 }
 
 .markdown-preview th {
@@ -205,15 +207,9 @@
   font-weight: var(--font-weight-6);
 }
 
-.markdown-preview tr:hover td {
-  background: none;
-}
-
 .markdown-preview th > p,
 .markdown-preview td > p {
   margin: 0;
-  font-size: inherit;
-  max-inline-size: none;
 }
 
 /* markdown-it emits ~~x~~ as s */
@@ -225,13 +221,9 @@
 /* Mermaid: a diagram cannot wrap the way body text does, so it is shrunk to fit the width.
    The max-width mermaid puts on the SVG is its natural size, so it is never scaled up.
    The vertical spacing is the same as other blocks (it matches the editor state that shows
-   the diagram alone). A figure defaults to grid, but it goes back to block so the spacing
-   comes from the same margin as the editor side (normalize's gap does not apply to the div
-   on the editor side) */
+   the diagram alone): a figure is a block, so the spacing comes from the same margin as on
+   the editor side, where the diagram stands in a div */
 .markdown-preview .mermaid-block {
-  display: block;
-  /* normalize centres what a figure holds, and a browser does that in a block as well */
-  place-items: normal;
   position: relative;
   cursor: zoom-in;
 }

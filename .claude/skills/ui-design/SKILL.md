@@ -47,6 +47,12 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
 - One CSS file per surface in `styles/` (scrawl.css, workspace.css,
   settings.css…); what every sheet is made of is foot-sheet.css, the row at the
   foot foot.css, and the column at the left side-column.css
+- Every element starts from `styles/reset.css`, the app's own and not a
+  library's: its box, no margin, no border, and how words, code, pictures and
+  fields behave. It gives no element a type size or a colour of its own, and it
+  never asks the OS for its scheme, so a size set on a page reaches every word
+  in it and a colour is the theme's. What an element looks like is said by a
+  class in the sheet of its surface, not there
 - **Take a component that is already good before drawing one.** Look in Solid UI
   first (solid-ui.com, MIT, its "nova" style): `components/ui/sidebar.tsx` is one
   of theirs. To take another:
@@ -55,8 +61,8 @@ Spacing/typography/radius use Open Props (`var(--size-*)`, `var(--radius-*)`,
      parts nothing here draws
   2. Write its classes out in `class={[…]}` instead of `cn` / `cva`. Tailwind reads
      that directory and no other; a colour it names is given one of the app's
-     tokens in `styles/ui.css`. The reset is off, so a `<button>` or a list says
-     its own `border-none`, `p-0`
+     tokens in `styles/ui.css`. Tailwind's reset is off, so a `<button>` or a
+     list says its own `border-none`, `p-0`
   3. Take out `@ui-sdk/solid` where the page can do what it did. gzip, on
      2026-12-31: a button and a field 20 KB, a command list 40 KB, a dialog 62 KB,
      a drawer 64 KB, over a startup of 38 KB. Where it is worth it, behind a `lazy`

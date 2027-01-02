@@ -270,7 +270,7 @@
 .capture-input {
   flex: 1;
   box-sizing: border-box;
-  /* normalize gives a textarea two lines of height, and field-sizing a width of its placeholder */
+  /* reset.css gives a textarea two lines of height, and field-sizing a width of its placeholder */
   min-width: 0;
   min-height: 44px;
   padding: 10px 0;
@@ -283,7 +283,7 @@
   /* A phone's browser zooms into any field smaller than this */
   font-size: 16px;
   line-height: 24px;
-  /* Grows with the text and scrolls past five lines (MAX_ROWS in CaptureBar.tsx). normalize
+  /* Grows with the text and scrolls past five lines (MAX_ROWS in CaptureBar.tsx). reset.css
      already gives every textarea field-sizing; it is spelled out here because CaptureBar
      stops measuring the field wherever the browser has it */
   field-sizing: content;
@@ -293,7 +293,6 @@
 /* The question stays one line even where the field is narrow: wrapped, it would make the resting
    field two lines tall */
 .capture-input::placeholder {
-  color: var(--app-text-faint);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;

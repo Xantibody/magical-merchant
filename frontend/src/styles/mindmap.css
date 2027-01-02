@@ -11,7 +11,7 @@
   user-select: none;
   cursor: grab;
   background-image: radial-gradient(circle, var(--app-border) 1px, transparent 1px);
-  /* normalize lays a background down once */
+  /* reset.css lays a background down once */
   background-repeat: repeat;
 }
 
@@ -105,12 +105,6 @@
   border-top: 1px solid var(--app-border);
 }
 
-/* normalize gives a paragraph a size of its own */
-.mindmap-card-line > p {
-  margin: 0;
-  font-size: inherit;
-}
-
 /* Over an indent it says what the lines below it are of */
 .mindmap-card-word:not(:only-child) {
   color: var(--app-text-muted);
@@ -147,6 +141,24 @@
 /* Over what a press on the rest of the card is for */
 .mindmap-card-line a {
   position: relative;
+}
+
+/* The Markdown in a card's words (lib/mindmap.ts) reads as it does in a note's body
+   (markdown-preview.css). A card is not under that sheet, so it says the same here
+   (mindmap.test.ts holds the two together) */
+.mindmap-card code {
+  font-family: var(--font-mono);
+  background: var(--app-surface-2);
+  padding: 0.1em 0.3em;
+  border-radius: var(--radius-1);
+  font-size: 0.9em;
+}
+
+/* A link out of the app. One to a Note is a title, drawn the same wherever it is (note-link.css) */
+.mindmap-card a:not(.note-link) {
+  color: var(--app-accent);
+  text-decoration: underline;
+  word-break: break-all;
 }
 
 /* Where a line comes in, and where one goes out */

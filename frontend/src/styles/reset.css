@@ -1,0 +1,168 @@
+/* What every element starts from, before a class says anything: the box it is laid out in, and
+   how words, code, pictures and fields behave. It began as the part of Open Props' normalize
+   that reached an element this app draws. What a class said over again everywhere is gone, and
+   so is every type size and every colour of its own: a size is the page's and a colour is the
+   theme's (workspace.test.ts, tokens.test.ts) */
+/* AIDEV-NOTE: not `open-props/normalize.min.css`. It sizes the elements themselves, so a size
+   set on their box never reached them, and it colours them by the OS's scheme, not data-theme */
+
+:where(html) {
+  -webkit-text-size-adjust: none;
+  block-size: 100%;
+  font-family: var(--font-system-ui);
+  line-height: var(--font-lineheight-3);
+}
+
+*,
+::after,
+::before {
+  box-sizing: border-box;
+}
+
+:where(:not(dialog)) {
+  margin: 0;
+}
+
+:where(:not(fieldset, progress, meter)) {
+  background-origin: border-box;
+  background-repeat: no-repeat;
+  border-style: solid;
+  border-width: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(html) {
+    scroll-behavior: smooth;
+  }
+}
+
+:where(body) {
+  min-block-size: 100%;
+}
+
+/* ---------------- words ---------------- */
+
+/* A heading is words like any others until a class says how large and how heavy: left to the
+   browser, or to a size given here, a level nobody styled outranks the ones that were */
+:where(h1, h2, h3, h4, h5, h6) {
+  font-size: inherit;
+  font-weight: inherit;
+  text-wrap: balance;
+}
+
+:where(p) {
+  text-wrap: pretty;
+}
+
+:where(ol, ul) {
+  padding-inline-start: var(--size-8);
+}
+
+:where(li) {
+  padding-inline-start: var(--size-2);
+}
+
+:where(blockquote) {
+  display: grid;
+  gap: var(--size-3);
+  padding-block: var(--size-3);
+  padding-inline: var(--size-4);
+  border-inline-start-width: var(--border-size-3);
+}
+
+:where(mark) {
+  padding-inline: var(--size-1);
+  border-radius: var(--radius-2);
+}
+
+:where(td) {
+  text-wrap: pretty;
+}
+
+/* ---------------- code ---------------- */
+
+:where(code, pre) {
+  font-family: var(--font-monospace-code), monospace;
+}
+
+/* A block of code may be narrower than its longest line: it scrolls, where it stands in a grid
+   or a row as well */
+:where(pre) {
+  min-inline-size: 0;
+}
+
+/* ---------------- links and what is pressed ---------------- */
+
+:where(a, u, ins, abbr) {
+  text-underline-offset: 1px;
+}
+
+:where(
+  a[href],
+  button,
+  input:not(
+    [type="text"],
+    [type="email"],
+    [type="number"],
+    [type="password"],
+    [type=""],
+    [type="tel"],
+    [type="url"]
+  ),
+  label[for],
+  [tabindex]:not([tabindex*="-"], pre)
+) {
+  cursor: pointer;
+}
+
+:where(a[href], button, input, label[for], textarea, [tabindex]:not([tabindex*="-"])) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* ---------------- pictures ---------------- */
+
+:where(img, svg, video, canvas, audio, iframe, embed, object) {
+  display: block;
+}
+
+:where(img, svg, video) {
+  block-size: auto;
+  max-inline-size: 100%;
+}
+
+:where(svg:not([width])) {
+  inline-size: var(--size-10);
+}
+
+/* ---------------- fields ---------------- */
+
+:where(input, button, textarea, select) {
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  letter-spacing: inherit;
+}
+
+/* What a field asks before anything is typed: the one colour named here, a token at full
+   strength. A sheet that names another is drawn in exactly that one */
+::placeholder {
+  color: var(--app-text-faint);
+  opacity: 1;
+}
+
+:where(input:not([type="range"]), textarea) {
+  padding-block: var(--size-1);
+  padding-inline: var(--size-2);
+}
+
+:where(textarea, input:not([type="button"], [type="submit"], [type="reset"])) {
+  border-radius: var(--radius-2);
+}
+
+:where(textarea) {
+  min-block-size: 2lh;
+  min-inline-size: var(--size-content-1);
+  field-sizing: content;
+  resize: vertical;
+}
