@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onSettled, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import {
   getBezierPath,
@@ -14,8 +14,10 @@ import type { MapCard } from "../lib/map-cards";
 import "../styles/mindmap.css";
 
 interface MindmapViewProps {
-  /** The first card of each tree (`mapCards`). */
+  /** The first card of each tree (`mapCards`, `mapNotes`). */
   roots: MapCard[];
+  /** A card that leads to its note was pressed (`MapCard.note`). */
+  onOpen?: (route: string) => void;
 }
 
 interface Box {
@@ -72,8 +74,7 @@ function keepFromGround(press: MouseEvent | TouchEvent): void {
  * while the map is up, and nowhere else: opened again, it is laid out afresh.
  *
  * It is drawn here, and `@xyflow/system` (the part of React Flow under React) turns the strokes
- * into where the whole map lies. Workspace imports this lazily, so only the notes that use a map
- * pay for it.
+ * into where the whole map lies. It is imported lazily, so only a map that is called up pays for it.
  *
  * AIDEV-NOTE: Solid Flow, which draws the cards too, was tried and dropped: 20 KB more gzipped, for
  * editing, handles and selecting that nothing here needs
@@ -323,7 +324,25 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
               onPointerDown={(press) => take(card(), press)}
             >
               {/* markdown-it rendered these with raw HTML off (lib/mindmap.ts) */}
-              <div class="mindmap-card-title" innerHTML={card().title} />
+              <Show
+                when={card().note}
+                fallback={<div class="mindmap-card-title" innerHTML={card().title} />}
+              >
+                {(note) => (
+                  <div class="mindmap-card-title">
+                    <a
+                      class="note-link"
+                      href={note().route}
+                      onClick={(press) => {
+                        press.preventDefault();
+                        props.onOpen?.(note().route);
+                      }}
+                    >
+                      {note().title}
+                    </a>
+                  </div>
+                )}
+              </Show>
               <For each={card().lines} keyed={false}>
                 {(line) => (
                   <div class="mindmap-card-line">

@@ -3,8 +3,8 @@ import { createSignal, flush } from "solid-js";
 import { userEvent } from "vitest/browser";
 import { describe, it, expect, afterEach } from "vitest";
 import MindmapView from "./MindmapView";
-import { mapCards } from "../lib/map-cards";
-import { outlineToTree } from "../lib/mindmap";
+import { mapCards, mapNotes } from "../lib/map-cards";
+import { noteToTree, outlineToTree } from "../lib/mindmap";
 
 const OUTLINE = ["# 計画", "## 前日", "- 買い出し", "- 仕込み", "## 当日", "### 朝", "- 集合"].join(
   "\n",
@@ -241,6 +241,59 @@ describe("MindmapView", () => {
     await userEvent.click(query(box, "a"));
 
     expect(pressed).toStrictEqual([query(box, "a")]);
+  });
+
+  describe("いくつかの Note を並べる", () => {
+    const NOTES = [
+      { route: "/notes?file=a", title: "朝", tree: noteToTree("朝", "## 前\n\n- 一\n- 二") },
+      { route: "/codex?file=b", title: "夜", tree: noteToTree("夜", "- [地図](#map)") },
+    ];
+
+    async function several(): Promise<{ box: HTMLDivElement; opened: string[] }> {
+      const went: string[] = [];
+      const { baseElement } = render(() => (
+        <div class="test-box" style={{ width: "600px", height: "400px" }}>
+          <MindmapView roots={mapNotes(NOTES)} onOpen={(route) => went.push(route)} />
+        </div>
+      ));
+      const box = query<HTMLDivElement>(baseElement, ".test-box");
+      await expect.poll(() => titles(box).length).toBe(3);
+      return { box, opened: went };
+    }
+
+    it("最初のカードを押すと、その Note を開く", async () => {
+      const { box, opened: went } = await several();
+
+      await userEvent.click(card(box, "夜"), { position: { x: 4, y: 4 } });
+      await userEvent.click(card(box, "前"));
+
+      expect(went).toStrictEqual(["/codex?file=b"]);
+    });
+
+    it("最初のカードの行にあるリンクは、そのリンクのまま押せる", async () => {
+      const { box, opened: went } = await several();
+      const pressed: EventTarget[] = [];
+      box.addEventListener("click", (e) => {
+        e.preventDefault();
+        pressed.push(e.target as EventTarget);
+      });
+      const link = query(card(box, "夜"), ".mindmap-card-line a");
+
+      await userEvent.click(link);
+
+      expect(pressed).toStrictEqual([link]);
+      expect(went).toStrictEqual([]);
+    });
+
+    it("最初のカードを動かしても、開かない", async () => {
+      const { box, opened: went } = await several();
+      const before = placeOf(box, "夜");
+
+      await drag(card(box, "夜"), box, { x: 300, y: 380 });
+
+      expect(placeOf(box, "夜")).not.toBe(before);
+      expect(went).toStrictEqual([]);
+    });
   });
 
   describe("地をつかむ", () => {

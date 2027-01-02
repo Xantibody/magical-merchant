@@ -17,10 +17,12 @@ import {
   SEARCH_KINDS,
   SEARCH_PERIODS,
   searchArgs,
+  searchTags,
   searchWord,
 } from "./search-condition";
 import type { SearchCondition, SearchKind, SearchPeriod } from "./search-condition";
-import { createSearchHits, newestFirst } from "./search-hits";
+import { createSearchHits, foundNotes, newestFirst } from "./search-hits";
+import type { FoundNote } from "./search-hits";
 import { sameTag } from "./tags";
 import { readUsedTags } from "./used-tags";
 
@@ -78,6 +80,8 @@ export interface RecordSearch {
   /** The word what was found was found by. */
   word: Accessor<string>;
   found: Accessor<SearchHit[]>;
+  /** The Notes and Codexes among it, where a tag gathers them: what a map of them is made of. */
+  gathered: Accessor<FoundNote[]>;
   failed: Accessor<string | undefined>;
   /** Whether what was found answers what is in the field. */
   settled: Accessor<boolean>;
@@ -118,6 +122,9 @@ export function createRecordSearch(deps: RecordSearchDeps): RecordSearch {
   });
   const hits = createSearchHits(() => findRecords(conditionFor(word())));
   const asked = createMemo(() => hasCondition(conditionFor(text())));
+  const gathered = createMemo(() =>
+    searchTags(conditionFor(word())).length > 0 ? foundNotes(hits.found()) : [],
+  );
 
   /** Once read they stay: the one that is on is among them when the keys have left the field. */
   const wanted = createMemo<boolean>((was) => was === true || deps.offers() || asked());
@@ -214,6 +221,7 @@ export function createRecordSearch(deps: RecordSearchDeps): RecordSearch {
     asked,
     word: () => searchWord(word()),
     found: hits.found,
+    gathered,
     failed: hits.failed,
     settled: () => word() === text() && hits.landed(),
     narrowing,

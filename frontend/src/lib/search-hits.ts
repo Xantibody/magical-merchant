@@ -1,7 +1,7 @@
 import { createDeferred, isPending } from "solid-js";
 import type { Accessor } from "solid-js";
 import { errorText } from "./commands";
-import type { SearchHit } from "./commands";
+import type { NoteKind, SearchHit } from "./commands";
 import { t } from "./i18n";
 import { plainLine } from "./plain-line";
 
@@ -79,4 +79,19 @@ export function createSearchHits(ask: () => Promise<SearchHit[]>): SearchHits {
 export function hitWords({ kind, title, snippet }: SearchHit): string {
   // Scrawl draws a record as it was typed; what Markdown a Note's title has is read
   return (kind === "scrawl" ? title : plainLine(title)) || snippet || t().notes.untitled;
+}
+
+/** A Note or a Codex that was found: a file of its own, where a line of Scrawl is one of its day's. */
+export interface FoundNote {
+  kind: NoteKind;
+  filename: string;
+  title: string;
+}
+
+export function foundNotes(hits: readonly SearchHit[]): FoundNote[] {
+  return hits.flatMap((hit) =>
+    hit.kind !== "scrawl" && hit.filename
+      ? [{ kind: hit.kind, filename: hit.filename, title: hitWords(hit) }]
+      : [],
+  );
 }

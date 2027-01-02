@@ -1,6 +1,7 @@
 /**
- * What the map of a note is made of: which of its headings and list items are cards, what hangs
- * on what, and where each card lies before a hand moves it. Nothing is drawn or measured here.
+ * What a map is made of, of one note or of several: which of the headings and list items are
+ * cards, what hangs on what, and where each card lies before a hand moves it. Nothing is drawn or
+ * measured here.
  */
 
 import type { MindmapNode } from "./mindmap";
@@ -23,6 +24,15 @@ export interface MapCard {
   next: MapCard[];
   /** It hangs on an `if`, and is what to do once that holds. */
   isThen: boolean;
+  /** The note it is the first card of, on a map of several. */
+  note?: MapNote;
+}
+
+/** A note as its first card names it, and where a press on that leads. */
+interface MapNote {
+  route: string;
+  /** As plain words. */
+  title: string;
 }
 
 interface Size {
@@ -72,15 +82,18 @@ function hasColumn(lines: readonly MapLine[]): boolean {
   return words.length > 0 && words.every(({ content }) => widthOf(content) <= LONGEST_WORD);
 }
 
-function cardsUnder(nodes: readonly MindmapNode[], above: string): MapCard[] {
+/**
+ * `spread` makes a card of every line of a list without an indent, where it would be the lines of
+ * one: a whole map of that card would be the note over again, with nothing to move.
+ */
+function cardsUnder(nodes: readonly MindmapNode[], above: string, spread: boolean): MapCard[] {
   const cards: MapCard[] = [];
   const named = new Map<string, number>();
   for (const { content, children } of nodes) {
     const nth = named.get(content) ?? 0;
     named.set(content, nth + 1);
     const key = [above, content, nth].join(SEPARATOR);
-    // On the first card a list without an indent would be the note over again, with nothing to move
-    const isOnCard = isListOf(2, children) && (above !== "" || !isListOf(1, children));
+    const isOnCard = isListOf(2, children) && (!spread || !isListOf(1, children));
     const lines = isOnCard
       ? children.map((item) => ({
           content: item.content,
@@ -92,7 +105,7 @@ function cardsUnder(nodes: readonly MindmapNode[], above: string): MapCard[] {
       title: content,
       lines,
       hasColumn: hasColumn(lines),
-      next: isOnCard ? [] : cardsUnder(children, key),
+      next: isOnCard ? [] : cardsUnder(children, key, false),
       isThen: false,
     };
     const before = cards.at(-1);
@@ -107,7 +120,15 @@ function cardsUnder(nodes: readonly MindmapNode[], above: string): MapCard[] {
 
 /** The first card of each tree. A body with several first headings is as many trees. */
 export function mapCards(root: MindmapNode): MapCard[] {
-  return cardsUnder(root.content === "" ? root.children : [root], "");
+  return cardsUnder(root.content === "" ? root.children : [root], "", true);
+}
+
+/** The first card of each of several notes. */
+export function mapNotes(notes: readonly (MapNote & { tree: MindmapNode })[]): MapCard[] {
+  return notes.map(({ route, title, tree }) => {
+    const [first] = cardsUnder([tree], route, notes.length === 1);
+    return { ...first, note: { route, title } };
+  });
 }
 
 /** The card, and everything that hangs on it. */

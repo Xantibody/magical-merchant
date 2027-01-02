@@ -4,7 +4,8 @@
 .mindmap-view {
   position: relative;
   height: 100%;
-  overflow: hidden;
+  /* Not hidden: a link that takes the keys would scroll the map away from where it is drawn */
+  overflow: clip;
   /* Every stroke on it is the map's: a finger moves a card or the ground, and nothing scrolls */
   touch-action: none;
   user-select: none;
@@ -75,6 +76,14 @@
   font-weight: 600;
 }
 
+/* The first card of a note among others is a link to it, in the look of one (note-link.css), and
+   all of the card is pressed */
+.mindmap-card-title > .note-link::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
 /* With lines it is a table, as React Flow draws one of a database: what it is of in a band at the
    head, and a rule between one line and the next */
 .mindmap-card--lines {
@@ -135,6 +144,11 @@
   grid-column: 2;
 }
 
+/* Over what a press on the rest of the card is for */
+.mindmap-card-line a {
+  position: relative;
+}
+
 /* Where a line comes in, and where one goes out */
 .mindmap-card--from::before,
 .mindmap-card--to::after {
@@ -152,4 +166,10 @@
 .mindmap-card--to::after {
   right: -5px;
   left: auto;
+}
+
+/* Of several notes it has the window to itself, but for the row at the foot (TagMap.tsx) */
+.foot-sheet > .mindmap-view {
+  flex: 1;
+  min-height: 0;
 }

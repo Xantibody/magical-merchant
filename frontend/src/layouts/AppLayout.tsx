@@ -1,8 +1,11 @@
 import {
   createEffect,
   createMemo,
+  createSignal,
   flush,
   For,
+  lazy,
+  Loading,
   Match,
   onCleanup,
   onSettled,
@@ -60,6 +63,7 @@ import { faultWords, saveLine } from "../lib/state-words";
 import { toTop } from "../lib/to-top";
 import type { RoutePath } from "../lib/routes";
 import { noteRoute, writeRoute } from "../lib/note-route";
+import type { FoundNote } from "../lib/search-hits";
 import { typedInvoke } from "../lib/commands";
 import type { NoteKind, SearchHit, Template } from "../lib/commands";
 import { createWidgetLaunch, watchWidgetLaunch } from "../lib/widget-launch";
@@ -70,6 +74,9 @@ import { createWide, hasPointer } from "../lib/media";
 import { attachGestures } from "../lib/palm-gestures";
 import { watchScrolled } from "../lib/scrolled";
 import { topLayer } from "../lib/top-layer";
+
+// It measures and draws cards, and most days nothing calls it
+const TagMap = lazy(() => import("../components/TagMap"));
 
 /** A screen set to system switches the moment the device setting changes. */
 function onSchemeChange(): void {
@@ -203,6 +210,13 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
     } else {
       navigate(`${ROUTES.SCRAWL}?day=${hit.date}`);
     }
+  };
+
+  /** What the map is of, while it is up. */
+  const [mapped, setMapped] = createSignal<FoundNote[]>([]);
+  const openMap = (notes: FoundNote[]): void => {
+    setMapped(notes);
+    shell.openSheet("map");
   };
 
   // The glyph registry is read once at startup and again on every signal that
@@ -679,6 +693,7 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
           onSettings={() => go(ROUTES.SETTINGS)}
           onNote={navigate}
           onHit={openHit}
+          onMap={openMap}
           onClose={closeList}
           lift={keyboard()}
         />
@@ -729,6 +744,18 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
             }}
             onClose={shell.closeSheet}
           />
+        </Match>
+        <Match when={shell.sheet() === "map"}>
+          <Loading>
+            <TagMap
+              notes={mapped()}
+              onOpen={(route) => {
+                shell.closeSheet();
+                navigate(route);
+              }}
+              onClose={shell.closeSheet}
+            />
+          </Loading>
         </Match>
         {/* The places with every key on them, what the page itself can be asked first. While ⌘ is
             held it is read, so nothing takes the keys or the pointer from the page */}

@@ -430,6 +430,9 @@ const ja = {
     empty: "見つかりません",
     failed: (reason: string) => `探せませんでした: ${reason}`,
     capped: (count: number) => `新しい ${count} 件まで`,
+    map: "マップで見る",
+    /** What a card of it says where its Note could not be read. */
+    unread: "読めませんでした",
   },
   editor: {
     table: "表",
@@ -927,6 +930,8 @@ const en: Messages = {
     empty: "Nothing found",
     failed: (reason: string) => `The search did not run: ${reason}`,
     capped: (count: number) => `The newest ${count}`,
+    map: "See as a map",
+    unread: "Could not be read",
   },
   editor: {
     table: "Table",

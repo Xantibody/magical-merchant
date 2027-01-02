@@ -20,6 +20,7 @@ import type { SearchHit, TagUsage } from "../lib/commands";
 import { loadGlyphs } from "../lib/glyphs";
 import type { PickRow } from "../lib/pick";
 import { SEARCH_CAP } from "../lib/search-condition";
+import type { FoundNote } from "../lib/search-hits";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { SideRow } from "../lib/side-list";
 
@@ -115,6 +116,7 @@ function renderColumn({ find = [], tags = TAGS, rows, make, tag, props }: Setup 
     onSettings: vi.fn<() => void>(),
     onNote: vi.fn<(route: string) => void>(),
     onHit: vi.fn<(hit: SearchHit) => void>(),
+    onMap: vi.fn<(notes: FoundNote[]) => void>(),
     onClose: vi.fn<() => void>(),
   };
   // Called up over a screen that has said what it has, as the app does
@@ -218,6 +220,9 @@ const narrow = async (word: string, choice: string): Promise<void> => {
 /** The row of the board the keys are on. */
 const keysOn = (): string | null | undefined =>
   screen.queryAllByRole("option").find((one) => one.ariaSelected === "true")?.textContent;
+
+/** The row that lays what a tag gathers on a map. */
+const mapRow = (): HTMLElement | null => screen.queryByRole("button", { name: "マップで見る" });
 
 describe("SideColumn", () => {
   beforeAll(async () => {
@@ -643,6 +648,50 @@ describe("SideColumn", () => {
       fireEvent.keyDown(input, { key: "Enter" });
 
       expect(onHit).toHaveBeenCalledExactlyOnceWith(first);
+    });
+  });
+
+  // What the rows say one under another, laid out to be read together
+  describe("the map of what carries a tag", () => {
+    const NOTE = hit("朝の決まり");
+    const CODEX = hit("夜の決まり", { kind: "codex" });
+    const LINE = hit("早く寝る #if-then", { kind: "scrawl", filename: null, index: 2 });
+
+    it("is made of the Notes and the Codexes found, and the column goes", async () => {
+      const { onMap, onClose } = renderColumn({ find: [NOTE, CODEX, LINE], tag: "if-then" });
+      await waitFor(() => expect(mapRow()).not.toBeNull());
+
+      press("マップで見る");
+
+      expect(onMap).toHaveBeenCalledExactlyOnceWith([
+        { kind: "note", filename: "朝の決まり.md", title: "朝の決まり" },
+        { kind: "codex", filename: "夜の決まり.md", title: "夜の決まり" },
+      ]);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("is there for a tag that was typed", async () => {
+      const { input } = renderColumn({ find: [NOTE] });
+
+      typed(input, "#if-then");
+
+      await waitFor(() => expect(mapRow()).not.toBeNull());
+    });
+
+    it("is not there for a word alone", async () => {
+      const { input } = renderColumn({ find: [NOTE] });
+
+      typed(input, "決まり");
+
+      await screen.findByRole("button", { name: /朝の決まり/u });
+      expect(mapRow()).toBeNull();
+    });
+
+    it("is not there for a tag that no Note carries", async () => {
+      renderColumn({ find: [LINE], tag: "if-then" });
+
+      await screen.findByRole("button", { name: /早く寝る/u });
+      expect(mapRow()).toBeNull();
     });
   });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MapCard } from "./map-cards";
-import { layCards, mapCards, withHanging } from "./map-cards";
-import { outlineToTree } from "./mindmap";
+import { layCards, mapCards, mapNotes, withHanging } from "./map-cards";
+import { noteToTree, outlineToTree } from "./mindmap";
 
 function cardsOf(...written: string[]): MapCard[] {
   return mapCards(outlineToTree(written.join("\n")));
@@ -164,6 +164,62 @@ describe("mapCards", () => {
       expect(keyOf(after, "B")).toBe(keyOf(before, "B"));
       expect(keyOf(after, "C")).toBe(keyOf(before, "C"));
     });
+  });
+});
+
+/** The map of several notes, each given as its title and the lines under it. */
+function notes(...bodies: string[][]): MapCard[] {
+  return mapNotes(
+    bodies.map(([title, ...body], i) => ({
+      route: `/notes?file=${i}`,
+      title,
+      tree: noteToTree(title, body.join("\n")),
+    })),
+  );
+}
+
+describe("mapNotes", () => {
+  it("makes no card of no note", () => {
+    expect(notes()).toStrictEqual([]);
+  });
+
+  it("makes each note a tree, whose first card leads to it", () => {
+    const roots = notes(["朝", "## 前", "### 一"], ["夜"]);
+
+    expect(titles(roots)).toStrictEqual(["朝", "夜"]);
+    expect(roots.map((root) => root.note)).toStrictEqual([
+      { route: "/notes?file=0", title: "朝" },
+      { route: "/notes?file=1", title: "夜" },
+    ]);
+    expect(titles(roots[0].next)).toStrictEqual(["前"]);
+    expect(roots[0].next[0].note).toBeUndefined();
+  });
+
+  it("keeps two notes of one name apart", () => {
+    const cards = all(notes(["朝", "## 前"], ["朝", "## 前"]));
+
+    expect(new Set(cards.map((card) => card.key)).size).toBe(4);
+  });
+
+  // Among others a card is something to move as it is, and every line on its own would bury them
+  it("keeps a flat list on the card of its note, unless that note is all there is", () => {
+    expect(lines(notes(["買い物", "- 卵", "- 牛乳"], ["夜"])[0])).toStrictEqual(["卵", "牛乳"]);
+    expect(titles(notes(["買い物", "- 卵", "- 牛乳"])[0].next)).toStrictEqual(["卵", "牛乳"]);
+  });
+
+  it("keeps a list with an indent on the card of its note, by itself or not", () => {
+    const rule = ["起きたら", "- if", "  - 目が覚めた", "- then", "  - 水を飲む"];
+    const table = [
+      ["if", "目が覚めた"],
+      ["then", "水を飲む"],
+    ];
+
+    expect(lines(notes(rule)[0])).toStrictEqual(table);
+    expect(lines(notes(rule, ["夜"])[0])).toStrictEqual(table);
+  });
+
+  it("hangs a note called then on no note called if", () => {
+    expect(titles(notes(["if"], ["then"]))).toStrictEqual(["if", "then"]);
   });
 });
 

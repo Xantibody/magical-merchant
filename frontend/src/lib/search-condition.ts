@@ -59,7 +59,7 @@ export function searchWord(text: string): string {
 }
 
 /** The tags pressed, then the ones typed. The spelling is kept: core folds it. */
-function searchTags(condition: SearchCondition): string[] {
+export function searchTags(condition: SearchCondition): string[] {
   const tags: string[] = [];
   for (const tag of [
     ...condition.tags.map((one) => normalizeTag(one)),
