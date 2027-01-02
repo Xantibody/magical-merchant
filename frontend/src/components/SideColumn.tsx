@@ -207,7 +207,6 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
   const make = createSheetPress({
     rows: making,
     label: () => t().make.word,
-    holdMs: 0,
     carry: () => ({ label: t().reach.carryMake, targetAt: rowAt }),
   });
 

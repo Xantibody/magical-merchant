@@ -703,7 +703,6 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const write = createSheetPress({
     rows: () => [],
     label: () => t().viewer.write,
-    holdMs: 0,
     carry: () => ({ label: t().reach.carryWrite, targetAt: pageTargetAt }),
   });
 
