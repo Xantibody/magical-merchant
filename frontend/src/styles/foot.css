@@ -19,6 +19,8 @@
 /* It stands under the page rather than over it: the page ends where the row begins */
 .foot-line {
   flex: none;
+  /* Before there is a page over it too: a toast stands over where it was measured (FootLine.tsx) */
+  margin-top: auto;
   /* Over an on-screen keyboard that leaves the page its height (lib/keyboard-inset.ts) */
   margin-bottom: var(--keyboard-lift, 0px);
   background: var(--app-surface);

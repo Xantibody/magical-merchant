@@ -56,6 +56,25 @@ function pick(name: string): void {
 describe("FootLine", () => {
   afterEach(cleanup);
 
+  // The page over it is a chunk of its own, and comes a beat after the line. A toast stands over the
+  // height the line was measured at, and one measured at the top was out of the window for good
+  it("stands at the foot before there is a page over it", async () => {
+    await import("../index.css");
+    render(() => (
+      <div class="app">
+        <main class="app-main">
+          <FootLine word="Note" called={false} make={[]} onPress={none} />
+        </main>
+      </div>
+    ));
+    const line = document.querySelector<HTMLElement>(".foot-line");
+
+    await expect
+      .poll(() => document.documentElement.style.getPropertyValue("--dock-top"))
+      .toBe(`${line?.offsetHeight}px`);
+    expect(line?.getBoundingClientRect().bottom).toBe(innerHeight);
+  });
+
   // One word where three places, a count, a search and a state used to stand
   it("says where you are in one word, and is pressed for the rest", () => {
     const { onPress } = mount();
