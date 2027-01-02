@@ -271,6 +271,19 @@ describe("note body: preview and editor draw the same page", () => {
     expect(getComputedStyle(rule).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
 
+  // A table's heading is told by its ground and its weight. Every th started out in a colour of
+  // its own as well, which in the light theme was a step blacker than any word the app writes
+  it.each([
+    ["preview", preview],
+    ["editor", editor],
+  ] as const)("writes a table's heading in the colour of its cells (%s)", (name, wrap) => {
+    const root = blockRoot(mountDetail(wrap(bodyBlocks(name))));
+
+    expect(getComputedStyle(element("th", root)).color).toBe(
+      getComputedStyle(element("td", root)).color,
+    );
+  });
+
   // A linked note raised over the page is on a board, whose own words are smaller. Its body
   // reads at the size it will have once it is opened
   it("reads a raised note at the size of its own page", async () => {

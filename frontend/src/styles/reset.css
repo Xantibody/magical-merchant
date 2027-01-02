@@ -118,10 +118,6 @@
   border-radius: var(--radius-2);
 }
 
-:where(th) {
-  color: var(--text-1);
-}
-
 :where(td) {
   text-wrap: pretty;
 }
