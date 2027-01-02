@@ -214,12 +214,20 @@ save as SVG or PNG (the file is named after the note and the diagram's
 position).
 
 A per-note **map** — its mark under the title (`⌘⇧M`), frontmatter `view: mindmap` —
-turns the heading and list structure into a markmap. It is laid _alongside_
-the body rather than in place of it, so the text you are reading it against
-stays on screen; only below 1100px, where there is no room for two, does it
-take the body's place:
+turns the heading and list structure into cards on a dotted ground. A heading
+is a card, and a list under it with nothing nested in it is the lines on that
+card. It is laid _alongside_ the body rather than in place of it, so the text
+you are reading it against stays on screen; only below 1100px, where there is
+no room for two, does it take the body's place:
 
-![A document with its markmap alongside](images/mindmap.png)
+![A document with its map alongside](images/mindmap.png)
+
+A card goes where it is dragged, with everything that hangs on it. Dragging the
+ground moves the whole map, and the wheel or a pinch zooms it. Where the cards
+were moved to lasts while the map is open and is not saved: opened again, the
+map is laid out afresh. A heading called `then` hangs on the heading called
+`if` right before it, by a dashed line, so a note of if-then rules reads from
+the one to the other.
 
 The map itself is the same on either surface, Note or Codex.
 
