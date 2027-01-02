@@ -670,6 +670,30 @@ describe("SideColumn", () => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
+    // What was found before stays drawn until the answer lands, and a map of it would be of another tag
+    it("is not made of what the search before it found", async () => {
+      const found: Record<string, SearchHit[]> = {
+        "if-then": [NOTE, CODEX],
+        "if-then sync": [CODEX],
+      };
+      const { onMap, onClose } = renderColumn({
+        find: ({ tags }) => found[tags.join(" ")],
+        tag: "if-then",
+      });
+      await screen.findByRole("button", { name: /朝の決まり/u });
+      await narrow("タグ", "#sync");
+
+      press("マップで見る");
+      expect(onMap).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByRole("button", { name: /朝の決まり/u })).toBeNull());
+      press("マップで見る");
+
+      expect(onMap).toHaveBeenCalledExactlyOnceWith([
+        { kind: "codex", filename: "夜の決まり.md", title: "夜の決まり" },
+      ]);
+    });
+
     it("is there for a tag that was typed", async () => {
       const { input } = renderColumn({ find: [NOTE] });
 

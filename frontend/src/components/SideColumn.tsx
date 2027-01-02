@@ -180,6 +180,13 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
     }
   };
 
+  const seeMap = (): void => {
+    // Before the results land, what is drawn was found by another tag
+    if (search.settled()) {
+      opening(() => props.onMap(search.gathered()))();
+    }
+  };
+
   const making = (): PickRow[] =>
     [...(shell.list()?.().make ?? []), ...props.make].map((row) => runAs(row, opening(row.run)));
   /** Where a carried "make" lands: on a row, that note opens to write on a new line at its end. */
@@ -294,9 +301,7 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
           {/* Over the rows and not one of them: Enter and the arrows are for what was found */}
           <Show when={search.gathered().length > 0}>
             <SidebarMenu>
-              <SideButton onPress={opening(() => props.onMap(search.gathered()))}>
-                {t().search.map}
-              </SideButton>
+              <SideButton onPress={seeMap}>{t().search.map}</SideButton>
             </SidebarMenu>
           </Show>
         </SidebarHeader>
