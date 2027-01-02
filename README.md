@@ -17,8 +17,7 @@
 - **What is open, and one word** — the page has the whole window, and the name
   of the place you are in stands at its foot. Pressing it brings a column at the
   left: the search, your Notes by title, the three places, what can be made and
-  the settings. Rest the pointer at the window's left edge, or stroke to the
-  right on a phone, and it comes too; leave it and it is gone
+  the settings. On a phone a stroke to the right brings it too
 - **A thing, then what can be done with it** — press a row to open what it
   names; what can be done with a record, a note, a Codex or a template is on
   that thing's own sheet and nowhere else: what it is, then the words, then the

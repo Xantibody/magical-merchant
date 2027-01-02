@@ -19,11 +19,11 @@ The page stays where it was under it.
 
 ![The column at the left, called up over a Note](images/places.png)
 
-On a wide window (768px and up) the pointer calls it too: rested at the window's
-left edge the column comes, and once the pointer has left it, it goes. On a phone
-it is a stroke to the right, and a strip of the page stays in sight beside it.
-`⌘\` is the word at the foot, wherever you are. `↑` and `↓` go through the
-column, Enter opens, and a letter typed there searches.
+On a phone a stroke to the right calls it too, and a strip of the page stays in
+sight beside it. `⌘\` is the word at the foot, wherever you are. `↑` and `↓` go
+through the column, Enter opens, and a letter typed there searches. Nothing
+comes up by itself: not for a key or a press that is held, nor for a pointer
+that rests somewhere.
 
 What can be done with a thing comes out right under it when it is pressed, and the
 page makes room for it: one line under a record or under the title of a note, or

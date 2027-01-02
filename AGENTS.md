@@ -101,9 +101,8 @@ What follows from them:
   them over, `shell.setList`, `lib/side-list.ts`; Scrawl and Settings have none, so there it is the
   Notes), then Codex · Note · Scrawl (`lib/foot-places.ts`), ＋ and the settings. It stands over the
   page, which does not move for it: 240px of a wide window, 318px of a phone, no line and no
-  shadow, a darker ground alone. The word at the foot calls it, ⌘\, a stroke to the right on a
-  phone, and a pointer that rests at the window's left edge (`lib/side-peek.ts`; that one goes when
-  the pointer does). A press on a surface that lists something else leaves it up to choose from
+  shadow, a darker ground alone. The word at the foot calls it, ⌘\, and a stroke to the right on a
+  phone. A press on a surface that lists something else leaves it up to choose from
 - **The foot** (`components/FootLine.tsx`, `styles/foot.css`): "‹ Note", the word saying where you
   are, then what this screen is for — Scrawl's field; the pencil on an open note (a template has a …
   as well), which a wide window shows only while the pointer or the keyboard is on the row
@@ -111,8 +110,8 @@ What follows from them:
   記録する, and a wide window keeps the ‹ before it, which calls the column still. A screen's own bar
   takes its place (choosing records, `shell.setPlacesAway`)
 - **Nothing comes up unasked**: not for a key or a press that is held, nor for a pointer that rests.
-  A sheet of the keys under a held ⌘, a list of what can be made under the held word and "make it a
-  Note" under the held 記録する were tried and dropped
+  A sheet of the keys under a held ⌘, a list of what can be made under the held word, "make it a
+  Note" under the held 記録する and the column for a pointer at the left edge were tried and dropped
 - **One step back** (`lib/top-layer.ts`): Esc and Android's back take the topmost thing away, one at
   a press: what is called up, the one line, the page alone, then what the screen is in the middle of
   (`shell.setLevel(back)`: the comparison, the writing, choosing records). What takes an Escape for

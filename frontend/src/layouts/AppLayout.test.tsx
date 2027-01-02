@@ -846,77 +846,22 @@ describe("AppLayout › 場所のキー", () => {
   });
 });
 
-/** The mouse at `x`, over `over`. */
-function pointAt(x: number, over: Element = document.body): void {
-  over.dispatchEvent(
-    new PointerEvent("pointermove", {
-      bubbles: true,
-      clientX: x,
-      clientY: 400,
-      pointerType: "mouse",
-    }),
-  );
-}
-
 describe("AppLayout › 左端に寄せたマウス", () => {
   beforeEach(setupApp);
   afterEach(teardownApp);
 
-  /** The mouse rested at the window's edge until the column has come. */
-  function restAtEdge(): Promise<HTMLElement> {
-    pointAt(2);
-    return screen.findByRole("navigation", { name: t().library.list });
-  }
-
-  it("brings the column, and lets it go again once the mouse has left it", async () => {
+  // A pointer is put at the edge to be out of the way, or is crossing to another window
+  it("brings nothing", async () => {
     await renderApp("/notes");
 
-    await restAtEdge();
-    pointAt(600);
-
-    await waitFor(() => expect(column()).toBeNull());
-  });
-
-  // It is only looked at: a press on the page is the page's
-  it("lays nothing over the page, and takes no keys from it", async () => {
-    await renderApp("/notes");
-    const before = document.activeElement;
-
-    await restAtEdge();
-
-    expect(document.querySelector(".side-veil")).toBeNull();
-    expect(document.activeElement).toBe(before);
-  });
-
-  it("keeps it while the mouse is on it", async () => {
-    await renderApp("/notes");
-
-    pointAt(100, await restAtEdge());
-    await sleep(400);
-
-    expect(column()).not.toBeNull();
-  });
-
-  it("puts it away on Esc, and asks for it on the word at the foot", async () => {
-    await renderApp("/notes");
-    await restAtEdge();
-
-    press("Escape", {}, globalThis);
-    await waitFor(() => expect(column()).toBeNull());
-
-    await callList();
-    pointAt(600);
-    await sleep(400);
-    expect(column()).not.toBeNull();
-  });
-
-  // Something was called up: what comes over it would hide what was asked for
-  it("brings nothing over a sheet", async () => {
-    await renderApp("/notes");
-    theShell().openSheet("sync");
-    flush();
-
-    pointAt(2);
+    document.body.dispatchEvent(
+      new PointerEvent("pointermove", {
+        bubbles: true,
+        clientX: 2,
+        clientY: 400,
+        pointerType: "mouse",
+      }),
+    );
     await sleep(350);
 
     expect(column()).toBeNull();

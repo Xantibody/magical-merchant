@@ -135,7 +135,6 @@ function renderColumn({ find = [], tags = TAGS, rows, make, tag, props }: Setup 
     return (
       <Show when={called()}>
         <SideColumn
-          asked
           searching
           places={[place("Codex"), place("Note", { here: true }), place("Scrawl")]}
           make={[place("Note を作る")]}
@@ -835,19 +834,6 @@ describe("SideColumn", () => {
       fireEvent.click(await screen.findByRole("button", { name: /一つ目/u }));
       opened.unmount();
       expect(document.activeElement).not.toBe(before);
-      before.remove();
-    });
-
-    // Looked at by a pointer at the edge, it leaves the keys to the page
-    it("stay the page's while it is only looked at", () => {
-      const before = document.createElement("textarea");
-      document.body.append(before);
-      before.focus();
-
-      renderColumn({ props: { asked: false, searching: false } });
-
-      expect(document.activeElement).toBe(before);
-      expect(document.querySelector(".side-veil")).toBeNull();
       before.remove();
     });
   });
