@@ -1,5 +1,5 @@
 import { flush, lazy } from "solid-js";
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor, within } from "@solidjs/testing-library";
 import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
 import { page } from "vitest/browser";
@@ -646,6 +646,64 @@ describe("AppLayout › 足元の 1 行", () => {
     await screen.findByRole("button", { name: "続きは 短いメモ に Scrawl" });
     HANDLERS.list_notes = () => [];
     HANDLERS.search_records = () => [];
+  });
+
+  describe("the map of what carries a tag", () => {
+    const FILE = "20260813_083000.md";
+
+    // No card is drawn where there is no room for one
+    beforeAll(async () => {
+      await import("../index.css");
+    });
+    beforeEach(() => {
+      HANDLERS.search_records = () => [
+        {
+          kind: "note",
+          title: "朝の決まり",
+          snippet: "",
+          date: "2026-08-13",
+          filename: FILE,
+          index: null,
+          tags: ["if-then"],
+        },
+      ];
+      HANDLERS.read_note = () => ({ body: "# 朝の決まり\n\n- 水を飲む", revision: "1" });
+    });
+    afterEach(() => {
+      HANDLERS.search_records = () => [];
+      delete HANDLERS.read_note;
+    });
+
+    const openMap = async (): Promise<HTMLElement> => {
+      theShell().findTag("if-then");
+      fireEvent.click(await screen.findByRole("button", { name: t().search.map }));
+      return screen.findByRole("dialog", { name: t().notes.map });
+    };
+
+    // The same screen, so nothing but the press itself puts the map away
+    it("comes in the place of the column, and goes with the note it opens", async () => {
+      await renderApp("/notes");
+      const map = await openMap();
+      expect(column()).toBeNull();
+      const visited = history.length;
+
+      fireEvent.click(await within(map).findByRole("link", { name: "朝の決まり" }));
+
+      await waitFor(() => expect(here()).toBe(`/notes?file=${FILE}`));
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(history.length - visited).toBeLessThanOrEqual(1);
+    });
+
+    it("goes by one step back, to the page it was called on", async () => {
+      await renderApp("/notes");
+      await openMap();
+
+      press("Escape");
+
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(column()).toBeNull();
+      expect(here()).toBe("/notes");
+    });
   });
 
   // The word does one thing wherever it stands. What is being written stays as it is under the

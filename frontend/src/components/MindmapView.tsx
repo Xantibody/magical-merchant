@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onSettled, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, Show, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
 import {
   getBezierPath,
@@ -9,13 +9,15 @@ import {
   XYPanZoom as createPanZoom,
 } from "@xyflow/system";
 import type { PanZoomInstance } from "@xyflow/system";
-import { layCards, mapCards, withHanging } from "../lib/map-cards";
+import { layCards, withHanging } from "../lib/map-cards";
 import type { MapCard } from "../lib/map-cards";
-import { outlineToTree } from "../lib/mindmap";
 import "../styles/mindmap.css";
 
 interface MindmapViewProps {
-  source: string;
+  /** The first card of each tree (`mapCards`, `mapNotes`). */
+  roots: MapCard[];
+  /** A card that leads to its note was pressed (`MapCard.note`). */
+  onOpen?: (route: string) => void;
 }
 
 interface Box {
@@ -72,8 +74,7 @@ function keepFromGround(press: MouseEvent | TouchEvent): void {
  * while the map is up, and nowhere else: opened again, it is laid out afresh.
  *
  * It is drawn here, and `@xyflow/system` (the part of React Flow under React) turns the strokes
- * into where the whole map lies. Workspace imports this lazily, so only the notes that use a map
- * pay for it.
+ * into where the whole map lies. It is imported lazily, so only a map that is called up pays for it.
  *
  * AIDEV-NOTE: Solid Flow, which draws the cards too, was tried and dropped: 20 KB more gzipped, for
  * editing, handles and selecting that nothing here needs
@@ -95,7 +96,7 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
   const [laid, setLaid] = createSignal<ReadonlyMap<string, Box>>(new Map());
   const [moved, setMoved] = createSignal<ReadonlyMap<string, Moved>>(new Map());
 
-  const roots = createMemo(() => (hasRoom() ? mapCards(outlineToTree(props.source)) : []));
+  const roots = createMemo(() => (hasRoom() ? props.roots : []));
   const cards = createMemo(() => roots().flatMap((root) => withHanging(root)));
   const links = createMemo(() =>
     cards().flatMap((from) => from.next.map((to) => ({ key: to.key, from: from.key, to }))),
@@ -131,26 +132,35 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
     );
   };
 
+  /** Lays the cards, once they are drawn, for the box as it is now, and shows all of them. */
+  const lay = (first: readonly MapCard[], all: readonly MapCard[]): void => {
+    // Drawn in the order of `all`. A card is as big as what is written on it
+    const drawn = layer?.querySelectorAll<HTMLElement>(".mindmap-card") ?? [];
+    const sizes = new Map(
+      all.map((card, i) => [
+        card.key,
+        { width: drawn[i]?.offsetWidth ?? 0, height: drawn[i]?.offsetHeight ?? 0 },
+      ]),
+    );
+    const sizeOf = (card: MapCard) => sizes.get(card.key) ?? NOWHERE;
+    const places = layCards(first, sizeOf, {
+      width: pane?.clientWidth ?? 0,
+      height: pane?.clientHeight ?? 0,
+    });
+    const boxes = new Map(
+      all.map((card) => [card.key, { ...NOWHERE, ...places.get(card.key), ...sizeOf(card) }]),
+    );
+    setLaid(boxes);
+    fit(boxes);
+  };
+
   createEffect(
     () => ({ first: roots(), all: cards() }),
     ({ first, all }) => {
-      // Drawn by now, in the order of `all`. A card is as big as what is written on it
-      const drawn = layer?.querySelectorAll<HTMLElement>(".mindmap-card") ?? [];
-      const sizes = new Map(
-        all.map((card, i) => [
-          card.key,
-          { width: drawn[i]?.offsetWidth ?? 0, height: drawn[i]?.offsetHeight ?? 0 },
-        ]),
-      );
-      const sizeOf = (card: MapCard) => sizes.get(card.key) ?? NOWHERE;
-      const places = layCards(first, sizeOf);
-      const boxes = new Map(
-        all.map((card) => [card.key, { ...NOWHERE, ...places.get(card.key), ...sizeOf(card) }]),
-      );
-      setLaid(boxes);
       // Another note, or a card that is gone: nothing of it is kept
-      setMoved((kept) => new Map([...kept].filter(([key]) => boxes.has(key))));
-      fit(boxes);
+      const keys = new Set(all.map((card) => card.key));
+      setMoved((kept) => new Map([...kept].filter(([key]) => keys.has(key))));
+      lay(first, all);
     },
   );
 
@@ -196,10 +206,15 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       const room = width > 0 && height > 0;
-      // Only the box changed (a rotated phone, the note panel docking): the cards keep their
-      // size, so fitting again is enough. Gaining room at all goes through the effect above
+      // Only the box changed (a rotated phone, the note panel docking), and with it how many
+      // columns of trees show largest. What a hand has arranged stays as it is, and is only shown
+      // whole again. Gaining room at all goes through the effect above
       if (room && hasRoom()) {
-        fit(laid());
+        if (moved().size === 0) {
+          lay(roots(), cards());
+        } else {
+          fit(laid());
+        }
       }
       setHasRoom(room);
     });
@@ -320,7 +335,25 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
               onPointerDown={(press) => take(card(), press)}
             >
               {/* markdown-it rendered these with raw HTML off (lib/mindmap.ts) */}
-              <div class="mindmap-card-title" innerHTML={card().title} />
+              <Show
+                when={card().note}
+                fallback={<div class="mindmap-card-title" innerHTML={card().title} />}
+              >
+                {(note) => (
+                  <div class="mindmap-card-title">
+                    <a
+                      class="note-link"
+                      href={note().route}
+                      onClick={(press) => {
+                        press.preventDefault();
+                        props.onOpen?.(note().route);
+                      }}
+                    >
+                      {note().title}
+                    </a>
+                  </div>
+                )}
+              </Show>
               <For each={card().lines} keyed={false}>
                 {(line) => (
                   <div class="mindmap-card-line">

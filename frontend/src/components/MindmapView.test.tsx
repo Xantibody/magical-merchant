@@ -3,6 +3,8 @@ import { createSignal, flush } from "solid-js";
 import { userEvent } from "vitest/browser";
 import { describe, it, expect, afterEach } from "vitest";
 import MindmapView from "./MindmapView";
+import { mapCards, mapNotes } from "../lib/map-cards";
+import { noteToTree, outlineToTree } from "../lib/mindmap";
 
 const OUTLINE = ["# 計画", "## 前日", "- 買い出し", "- 仕込み", "## 当日", "### 朝", "- 集合"].join(
   "\n",
@@ -26,7 +28,7 @@ function mount(source: string, style: Record<string, string> = {}): Mounted {
   const [text, setText] = createSignal(source);
   const { baseElement } = render(() => (
     <div class="test-box" style={{ width: "600px", height: "400px", ...style }}>
-      <MindmapView source={text()} />
+      <MindmapView roots={mapCards(outlineToTree(text()))} />
     </div>
   ));
   return {
@@ -168,6 +170,40 @@ describe("MindmapView", () => {
       await expect.poll(() => zoomOf(box)).toBeLessThan(wide);
       expect(isInside(box)).toBe(true);
     });
+
+    describe("木がいくつもあるとき", () => {
+      const TREES = ["一", "二", "三", "四"].map((title) => `# ${title}`).join("\n\n");
+      const TALL = { width: "120px", height: "600px" };
+      const columnsOf = (box: HTMLElement) =>
+        new Set(titles(box).map((title) => card(box, title).getBoundingClientRect().left)).size;
+      const turnOver = (box: HTMLElement) => {
+        box.style.width = TALL.height;
+        box.style.height = TALL.width;
+      };
+
+      it("描く場所の形が変わったら、木の列を組み直す", async () => {
+        const { box } = await opened(TREES, TALL);
+        expect(columnsOf(box)).toBe(1);
+
+        turnOver(box);
+
+        await expect.poll(() => columnsOf(box)).toBe(4);
+        expect(isInside(box)).toBe(true);
+      });
+
+      it("手で動かしたあとは組み直さず、収め直すだけにする", async () => {
+        const { box } = await opened(TREES, TALL);
+        await drag(card(box, "一"), box, { x: 60, y: 500 });
+        const places = titles(box).map((title) => placeOf(box, title));
+        const lay = viewOf(box);
+
+        turnOver(box);
+
+        await expect.poll(() => viewOf(box)).not.toBe(lay);
+        expect(titles(box).map((title) => placeOf(box, title))).toStrictEqual(places);
+        expect(isInside(box)).toBe(true);
+      });
+    });
   });
 
   describe("カードをつかむ", () => {
@@ -239,6 +275,59 @@ describe("MindmapView", () => {
     await userEvent.click(query(box, "a"));
 
     expect(pressed).toStrictEqual([query(box, "a")]);
+  });
+
+  describe("いくつかの Note を並べる", () => {
+    const NOTES = [
+      { route: "/notes?file=a", title: "朝", tree: noteToTree("朝", "## 前\n\n- 一\n- 二") },
+      { route: "/codex?file=b", title: "夜", tree: noteToTree("夜", "- [地図](#map)") },
+    ];
+
+    async function several(): Promise<{ box: HTMLDivElement; opened: string[] }> {
+      const went: string[] = [];
+      const { baseElement } = render(() => (
+        <div class="test-box" style={{ width: "600px", height: "400px" }}>
+          <MindmapView roots={mapNotes(NOTES)} onOpen={(route) => went.push(route)} />
+        </div>
+      ));
+      const box = query<HTMLDivElement>(baseElement, ".test-box");
+      await expect.poll(() => titles(box).length).toBe(3);
+      return { box, opened: went };
+    }
+
+    it("最初のカードを押すと、その Note を開く", async () => {
+      const { box, opened: went } = await several();
+
+      await userEvent.click(card(box, "夜"), { position: { x: 4, y: 4 } });
+      await userEvent.click(card(box, "前"));
+
+      expect(went).toStrictEqual(["/codex?file=b"]);
+    });
+
+    it("最初のカードの行にあるリンクは、そのリンクのまま押せる", async () => {
+      const { box, opened: went } = await several();
+      const pressed: EventTarget[] = [];
+      box.addEventListener("click", (e) => {
+        e.preventDefault();
+        pressed.push(e.target as EventTarget);
+      });
+      const link = query(card(box, "夜"), ".mindmap-card-line a");
+
+      await userEvent.click(link);
+
+      expect(pressed).toStrictEqual([link]);
+      expect(went).toStrictEqual([]);
+    });
+
+    it("最初のカードを動かしても、開かない", async () => {
+      const { box, opened: went } = await several();
+      const before = placeOf(box, "夜");
+
+      await drag(card(box, "夜"), box, { x: 300, y: 380 });
+
+      expect(placeOf(box, "夜")).not.toBe(before);
+      expect(went).toStrictEqual([]);
+    });
   });
 
   describe("地をつかむ", () => {

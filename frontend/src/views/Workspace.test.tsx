@@ -8,6 +8,8 @@ import type { JSX } from "@solidjs/web";
 import type { Editor } from "@milkdown/kit/core";
 import type { SearchHit, TagUsage } from "../lib/commands";
 import { formatDayLine } from "../lib/day-labels";
+import { withHanging } from "../lib/map-cards";
+import type { MapCard } from "../lib/map-cards";
 import { ShellProvider, useShell } from "../lib/shell";
 import type { Shell } from "../lib/shell";
 import type { SideRow } from "../lib/side-list";
@@ -81,13 +83,13 @@ vi.mock(import("../components/MarkdownToolbar"), () => ({
 // The cards are measured and laid out. All that matters here is whether the map is alongside and
 // when it redraws
 vi.mock(import("../components/MindmapView"), () => ({
-  default: (props: { source: string }): JSX.Element => {
+  default: (props: { roots: MapCard[] }): JSX.Element => {
     const el = document.createElement("div");
     el.dataset.testid = "mindmap";
     createEffect(
-      () => props.source,
-      (source) => {
-        el.textContent = source;
+      () => props.roots.flatMap((root) => withHanging(root)),
+      (cards) => {
+        el.textContent = cards.map((card) => card.title).join("\n");
       },
     );
     return el;
@@ -1031,12 +1033,12 @@ describe("Workspace › ビューアと書く画面", () => {
     await pressRow("マップ");
     await screen.findByTestId("mindmap");
 
-    typeInEditor?.("打ちかけ");
-    typeInEditor?.("打ちかけの本文");
+    typeInEditor?.("- 打ちかけ");
+    typeInEditor?.("- 打ちかけの枝");
 
     expect(screen.getByTestId("mindmap").textContent).not.toContain("打ちかけ");
     await waitFor(() =>
-      expect(screen.getByTestId("mindmap").textContent).toContain("打ちかけの本文"),
+      expect(screen.getByTestId("mindmap").textContent).toContain("打ちかけの枝"),
     );
   });
 

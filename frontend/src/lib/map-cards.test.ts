@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { MapCard } from "./map-cards";
-import { layCards, mapCards, withHanging } from "./map-cards";
-import { outlineToTree } from "./mindmap";
+import { layCards, mapCards, mapNotes, withHanging } from "./map-cards";
+import { noteToTree, outlineToTree } from "./mindmap";
 
 function cardsOf(...written: string[]): MapCard[] {
   return mapCards(outlineToTree(written.join("\n")));
@@ -167,6 +167,62 @@ describe("mapCards", () => {
   });
 });
 
+/** The map of several notes, each given as its title and the lines under it. */
+function notes(...bodies: string[][]): MapCard[] {
+  return mapNotes(
+    bodies.map(([title, ...body], i) => ({
+      route: `/notes?file=${i}`,
+      title,
+      tree: noteToTree(title, body.join("\n")),
+    })),
+  );
+}
+
+describe("mapNotes", () => {
+  it("makes no card of no note", () => {
+    expect(notes()).toStrictEqual([]);
+  });
+
+  it("makes each note a tree, whose first card leads to it", () => {
+    const roots = notes(["朝", "## 前", "### 一"], ["夜"]);
+
+    expect(titles(roots)).toStrictEqual(["朝", "夜"]);
+    expect(roots.map((root) => root.note)).toStrictEqual([
+      { route: "/notes?file=0", title: "朝" },
+      { route: "/notes?file=1", title: "夜" },
+    ]);
+    expect(titles(roots[0].next)).toStrictEqual(["前"]);
+    expect(roots[0].next[0].note).toBeUndefined();
+  });
+
+  it("keeps two notes of one name apart", () => {
+    const cards = all(notes(["朝", "## 前"], ["朝", "## 前"]));
+
+    expect(new Set(cards.map((card) => card.key)).size).toBe(4);
+  });
+
+  // Among others a card is something to move as it is, and every line on its own would bury them
+  it("keeps a flat list on the card of its note, unless that note is all there is", () => {
+    expect(lines(notes(["買い物", "- 卵", "- 牛乳"], ["夜"])[0])).toStrictEqual(["卵", "牛乳"]);
+    expect(titles(notes(["買い物", "- 卵", "- 牛乳"])[0].next)).toStrictEqual(["卵", "牛乳"]);
+  });
+
+  it("keeps a list with an indent on the card of its note, by itself or not", () => {
+    const rule = ["起きたら", "- if", "  - 目が覚めた", "- then", "  - 水を飲む"];
+    const table = [
+      ["if", "目が覚めた"],
+      ["then", "水を飲む"],
+    ];
+
+    expect(lines(notes(rule)[0])).toStrictEqual(table);
+    expect(lines(notes(rule, ["夜"])[0])).toStrictEqual(table);
+  });
+
+  it("hangs a note called then on no note called if", () => {
+    expect(titles(notes(["if"], ["then"]))).toStrictEqual(["if", "then"]);
+  });
+});
+
 interface Box {
   x: number;
   y: number;
@@ -177,11 +233,17 @@ interface Box {
 type Size = Pick<Box, "width" | "height">;
 
 const SIZE: Size = { width: 100, height: 40 };
+const TALL: Size = { width: 200, height: 2000 };
+const WIDE: Size = { width: 2000, height: 200 };
 
 /** Every card where it was laid, by its title. The ones named in `odd` are of another size. */
-function laid(roots: MapCard[], odd: Record<string, Size> = {}): Map<string, Box> {
+function laid(
+  roots: MapCard[],
+  odd: Record<string, Size> = {},
+  room: Size = TALL,
+): Map<string, Box> {
   const sizeOf = (card: MapCard): Size => odd[card.title] ?? SIZE;
-  const places = layCards(roots, sizeOf);
+  const places = layCards(roots, sizeOf, room);
   const boxes = new Map<string, Box>();
   for (const card of all(roots)) {
     const place = places.get(card.key);
@@ -211,7 +273,7 @@ function touch(a: Box, b: Box): boolean {
 
 describe("layCards", () => {
   it("places nothing where there is nothing", () => {
-    expect(layCards([], () => SIZE).size).toBe(0);
+    expect(layCards([], () => SIZE, WIDE).size).toBe(0);
   });
 
   it("starts at the corner", () => {
@@ -240,7 +302,27 @@ describe("layCards", () => {
     expect(middle(at(boxes, "B"))).toBe(middle(at(boxes, "A")));
   });
 
-  it("lets no two cards touch, in one tree or in the next", () => {
+  // One under another, a few notes would be drawn too small to read in a wide window
+  it("lays the trees under one another or side by side, as the room is", () => {
+    const roots = cardsOf("# A", "# B", "# C");
+
+    expect([...laid(roots, {}, TALL).values()].map(({ x }) => x)).toStrictEqual([0, 0, 0]);
+    expect([...laid(roots, {}, WIDE).values()].map(({ y }) => y)).toStrictEqual([0, 0, 0]);
+  });
+
+  it("puts the next tree where there is most room left", () => {
+    const boxes = laid(
+      cardsOf("# A", "# B", "# C"),
+      { A: { width: 100, height: 300 } },
+      { width: 300, height: 300 },
+    );
+
+    expect(at(boxes, "B").x).toBeGreaterThan(at(boxes, "A").x + 100);
+    expect(at(boxes, "C").x).toBe(at(boxes, "B").x);
+    expect(at(boxes, "C").y).toBeGreaterThan(at(boxes, "B").y + SIZE.height);
+  });
+
+  it.each([TALL, WIDE, { width: 800, height: 600 }])("lets no two cards touch in %o", (room) => {
     const boxes = [
       ...laid(
         cardsOf(
@@ -261,6 +343,7 @@ describe("layCards", () => {
           "- 4",
         ),
         { if: { width: 240, height: 300 }, D: { width: 40, height: 90 }, F: SIZE },
+        room,
       ).values(),
     ];
 

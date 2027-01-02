@@ -183,6 +183,19 @@ export const scenes: Scene[] = [
     ready: found,
   },
   {
+    name: "search-tag-map",
+    widths: both,
+    url: "/notes",
+    act: async (browser) => {
+      await search(browser, "#design");
+      await click(
+        browser,
+        ".side-column [data-slot='sidebar-header'] [data-slot='sidebar-menu-button']",
+      );
+    },
+    ready: ".foot-sheet .mindmap-card",
+  },
+  {
     name: "keys",
     widths: ["wide"],
     url: note,

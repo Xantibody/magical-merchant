@@ -68,7 +68,7 @@ interface Kept {
  * What is called up, one at a time: the column at the left (`components/SideColumn.tsx`), as "list"
  * or, with the keys in its field, as "search"; or a sheet, at the foot
  * (`components/FootSheet.tsx`) or right under the row that was pressed (`components/Under.tsx`).
- * The first seven are the app's (AppLayout); the rest belong to one screen, and its view draws
+ * The first eight are the app's (AppLayout); the rest belong to one screen, and its view draws
  * them.
  */
 type SheetName =
@@ -79,6 +79,7 @@ type SheetName =
   | "sync"
   | "keys"
   | "first-run"
+  | "map"
   | "note"
   | "versions"
   | "link"

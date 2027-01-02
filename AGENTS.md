@@ -138,7 +138,10 @@ What follows from them:
   choice drawn as a word of its own, four lines of them, was tried and dropped. Tags are AND
   (ADR 0015). A date typed as numbers (`8/3`, `0803`,
   `lib/typed-day.ts`) brings that day's records too, which is what a calendar would be for. The
-  only thing a result does is open, and there are no counts, no preview and no commands in it
+  only thing a result does is open, and there are no counts, no preview and no commands in it. What a
+  tag gathers can be seen together as well: マップで見る, over the rows, lays the Notes and the Codexes
+  found on one map as wide as the window, a tree each (`components/TagMap.tsx`), and a press on the
+  first card of one opens it
 - **Keys**: one table in `lib/shortcuts.ts`. ⌘ (Ctrl) held alone for 300ms (`lib/hints.ts`), or
   `?`, raises a sheet of the surfaces with every key printed after its name, and over them what the
   open page can be asked (`lib/key-rows.ts`). Another modifier before that is a shortcut on its way

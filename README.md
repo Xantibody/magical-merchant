@@ -34,7 +34,8 @@
   Mermaid diagrams, and a per-note map of movable cards laid alongside the text. The tags,
   the dates and everything that can be done to a Note are on its sheet (`⌘.`)
 - **A tag pressed looks for the rest** — wherever a `#tag` is read, pressing it
-  searches everything that carries it
+  searches everything that carries it, and the Notes among it can be laid out on
+  one map
 - **Scrawl grows into Note** — promote a Scrawl entry into a note; the two
   stay linked through the note's `origin` frontmatter
 - **Note grows into Codex** — a document you keep adding to; it has a

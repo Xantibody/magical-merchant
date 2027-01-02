@@ -13,6 +13,7 @@
 
 import MarkdownIt from "markdown-it";
 import type { Token } from "markdown-it";
+import { splitTitle } from "./note-title";
 
 export interface MindmapNode {
   content: string;
@@ -34,10 +35,10 @@ function headingLevel(tag: string): number {
 }
 
 /**
- * Pick up only the headings (H1 to H6) and list items and build the tree. Plain paragraphs
- * and code blocks are content, not structure, so they do not go on the map.
+ * Pick up only the headings (H1 to H6) and list items. Plain paragraphs and code blocks are
+ * content, not structure, so they do not go on the map.
  */
-export function outlineToTree(markdown: string): MindmapNode {
+function outline(markdown: string): MindmapNode {
   const root: MindmapNode = { content: "", isHeading: false, children: [] };
   // The heading hierarchy. The first entry is always the root (level 0), so it never empties
   const headings: { node: MindmapNode; level: number }[] = [{ node: root, level: 0 }];
@@ -99,11 +100,22 @@ export function outlineToTree(markdown: string): MindmapNode {
       }
     }
   }
+  return root;
+}
 
+/** The tree of a body. */
+export function outlineToTree(markdown: string): MindmapNode {
+  const root = outline(markdown);
   // If there is exactly one top-level node, promote it to the root. An empty root placed in
   // the middle leaves just a nameless circle floating at the centre
-  if (root.children.length === 1) {
-    return root.children[0];
-  }
-  return root;
+  return root.children.length === 1 ? root.children[0] : root;
+}
+
+/** The tree of one note among several: whatever its body begins with, its title is the root. */
+export function noteToTree(title: string, markdown: string): MindmapNode {
+  return {
+    content: md.utils.escapeHtml(title),
+    isHeading: true,
+    children: outline(splitTitle(markdown).body).children,
+  };
 }

@@ -30,6 +30,7 @@ import type { DropTarget, PickRow } from "../lib/pick";
 import { createRecordSearch } from "../lib/record-search";
 import { SEARCH_CAP } from "../lib/search-condition";
 import { hitId } from "../lib/search-hits";
+import type { FoundNote } from "../lib/search-hits";
 import { useShell } from "../lib/shell";
 import { SHORTCUT_LIST_KEY, typesCharacter } from "../lib/shortcuts";
 import type { SideRow } from "../lib/side-list";
@@ -50,6 +51,8 @@ export interface SideColumnProps {
   /** One of the Notes, while the screen on show has no files of its own. */
   onNote: (route: string) => void;
   onHit: (hit: SearchHit) => void;
+  /** The Notes and Codexes a tag gathered, to be seen on one map. */
+  onMap: (notes: FoundNote[]) => void;
   onClose: () => void;
   /** How far an on-screen keyboard reaches into the window (`lib/keyboard-inset.ts`). */
   lift?: number;
@@ -177,6 +180,13 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
     }
   };
 
+  const seeMap = (): void => {
+    // Before the results land, what is drawn was found by another tag
+    if (search.settled()) {
+      opening(() => props.onMap(search.gathered()))();
+    }
+  };
+
   const making = (): PickRow[] =>
     [...(shell.list()?.().make ?? []), ...props.make].map((row) => runAs(row, opening(row.run)));
   /** Where a carried "make" lands: on a row, that note opens to write on a new line at its end. */
@@ -287,6 +297,12 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
           </div>
           <Show when={asking() || search.asked()}>
             <SearchNarrow words={search.narrowing()} board={narrow} />
+          </Show>
+          {/* Over the rows and not one of them: Enter and the arrows are for what was found */}
+          <Show when={search.gathered().length > 0}>
+            <SidebarMenu>
+              <SideButton onPress={seeMap}>{t().search.map}</SideButton>
+            </SidebarMenu>
           </Show>
         </SidebarHeader>
 

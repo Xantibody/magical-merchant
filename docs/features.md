@@ -245,7 +245,8 @@ map is laid out afresh. A heading called `then` hangs on the heading called
 `if` right before it, by a dashed line, so a note of if-then rules reads from
 the one to the other.
 
-The map itself is the same on either surface, Note or Codex.
+The map itself is the same on either surface, Note or Codex. Several notes can be
+laid on one map by a tag they share: see [Search](#search).
 
 ## Note links and backlinks
 
@@ -356,7 +357,7 @@ takes the place of the
 titles, a line each with the place it is in at its right and the word underlined;
 where the title does not hold the word, the words around it stand under it. The
 only thing a result does is open — a note opens that note, a Scrawl line goes to
-its day; Enter takes the first.
+its day; Enter takes the first. What carries a tag can also be seen on one map (below).
 
 ![What a search found, and what it can be narrowed to](images/search.png)
 
@@ -369,6 +370,15 @@ Every `#tag` you type counts as scope rather than text: `#SF6 #ベガ #置き攻
 lists every note and entry carrying all three tags, and `#sf6 コンボ` looks for
 "コンボ" only inside `#sf6`. Case is ignored, so `#SF6` and `#sf6` are the same
 tag. A search lists the newest 100 and says so when there are more.
+
+**What a tag gathers, on one map.** While a tag is asked for, マップで見る stands over
+what was found. It lays every Note and Codex in the list on one map as wide as the
+window: each is a tree of its own under its title, in as many columns as show them
+largest. The cards are the ones of a note's own map — they go where they are dragged,
+a `then` hangs on its `if` — and pressing the title of a note opens it. Esc or the
+× puts the map away. Scrawl lines are not on it: they have no headings to lay out.
+
+![The notes that carry one tag, each a tree on one map](images/tag-map.png)
 
 ## Keyboard
 
