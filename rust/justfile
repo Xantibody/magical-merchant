@@ -13,7 +13,8 @@ check: check-rustls
 # nextest runs each test in its own process, in parallel, and does not run
 # doctests; `cargo test --doc` keeps those
 test:
-  cargo nextest run --workspace
+  # AIDEV-NOTE: not `cargo nextest`. On macOS Nix's cargo is a wrapper that exports DYLD_LIBRARY_PATH, and every test process that inherits it starts 27 ms late (15 s over the suite)
+  cargo-nextest nextest run --workspace
   cargo test --workspace --doc
 
 # rustls が 2 版に解決されると、Android の同期だけが実機で

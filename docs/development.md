@@ -156,7 +156,7 @@ jobs that a path filter can skip.
 | Command                   | Description                                             | CI  |
 | ------------------------- | ------------------------------------------------------- | --- |
 | `just rust::check`        | `check-rustls`, clippy, `cargo machete`, `cargo deny`   | ✓   |
-| `just rust::test`         | `cargo test --workspace`, and `tests/screens/app`       | ✓   |
+| `just rust::test`         | nextest over the workspace, then the doctests           | ✓   |
 | `just rust::check-rustls` | Fails unless `Cargo.lock` resolves exactly one `rustls` | ✓   |
 
 Scope a single crate with cargo directly (`cargo test -p magical-merchant-cli`).
