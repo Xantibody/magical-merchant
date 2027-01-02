@@ -31,7 +31,7 @@
   title and the text alone, and switch to a Typora-style Milkdown editor on
   Enter, `e` or a double click. A title field that is the body's own
   `# heading`, autosave with a local one-step revert, Shiki code highlighting,
-  Mermaid diagrams, and a per-note markmap laid alongside the text. The tags,
+  Mermaid diagrams, and a per-note map of movable cards laid alongside the text. The tags,
   the dates and everything that can be done to a Note are on its sheet (`⌘.`)
 - **A tag pressed looks for the rest** — wherever a `#tag` is read, pressing it
   searches everything that carries it

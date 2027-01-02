@@ -200,7 +200,7 @@ export const scenes: Scene[] = [
     name: "note-mindmap",
     widths: both,
     url: "/notes?file=20260804_170000.md",
-    ready: ".mindmap-view svg g",
+    ready: ".mindmap-view svg path",
   },
   { name: "note-writing", widths: both, url: `${note}&edit=1`, ready: ".ProseMirror" },
   {

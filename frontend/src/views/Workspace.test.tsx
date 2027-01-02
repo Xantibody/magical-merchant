@@ -78,7 +78,8 @@ vi.mock(import("../components/MarkdownToolbar"), () => ({
   },
 }));
 
-// markmap drags in d3. All that matters here is whether it is alongside and when it redraws
+// The cards are measured and laid out. All that matters here is whether the map is alongside and
+// when it redraws
 vi.mock(import("../components/MindmapView"), () => ({
   default: (props: { source: string }): JSX.Element => {
     const el = document.createElement("div");

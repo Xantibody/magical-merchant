@@ -21,7 +21,8 @@ Milkdown + ProseMirror load **lazily** (`lazy(() => import(...))` in
 Workspace), and the writing screen is what mounts it: a note opens in the
 viewer, so opening one does not pull the editor in.
 `MarkdownToolbar` waits for the editor instance, so merely listing notes does
-not pull the editor bundle in. markmap (d3) and Mermaid load on first use.
+not pull the editor bundle in. The map (`MindmapView`, d3) and Mermaid load on
+first use.
 Never import any of these at module top-level from anything on the startup
 path — `Workspace` itself is lazy, prefetched during idle time from
 `App.tsx`.

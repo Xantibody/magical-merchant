@@ -32,7 +32,8 @@ ready to record the moment it opens (widgets exist for exactly this).
 |            | Tailwind for `components/ui/` alone (`styles/ui.css`)     |
 | Icons      | Phosphor Icons (SVG files, `components/Icon.tsx`)         |
 | Editor     | Milkdown (headless) + custom plugins                      |
-| Markdown   | markdown-it + Shiki; Mermaid / markmap lazy               |
+| Markdown   | markdown-it + Shiki; Mermaid lazy                         |
+| Map        | Cards drawn here over `@xyflow/system` (lazy)             |
 | Sync       | A change log in an S3-compatible bucket (R2), no server   |
 | CLI / AI   | `cli/`: `$EDITOR` editing + MCP server (`.#cli`, `.#mcp`) |
 
@@ -188,8 +189,10 @@ What follows from them:
   words 紙だけ, Codex にする, 編集前に戻す. What takes room of its own comes out under that line, one
   at a time. Codex にする and the bin are a held press (`HoldButton.tsx`). Each is there only while
   pressing it would do something.
-  Frontmatter `view: mindmap` lays the map alongside; `preview` stays in the file and means
-  nothing more than the default
+  Frontmatter `view: mindmap` lays the map alongside (`components/MindmapView.tsx`,
+  `lib/map-cards.ts`: cards a hand can move, and where they were moved to is not kept). A heading is
+  a card and the last two levels of a list are on one, as a table: the indent is the structure,
+  never a colon. `preview` stays in the file and means nothing more than the default
 - **Codex** (the same view with `kind="codex"`, route `/codex`): its line also has 版を刻む
   (commits **at once**, no message; the toast says what changed and offers undo, which deletes the
   file just written) and 履歴 (⌘⇧H), a sheet of the versions. A version pressed there is

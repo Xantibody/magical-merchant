@@ -8,7 +8,7 @@
  * - It drags in the whole of cheerio for a conversion that goes through HTML. Built
  *   straight from the token stream, the markdown-it already here is enough
  *
- * This tree is handed to the renderer (markmap-view) as it is.
+ * Which of it becomes a card, and where each card lies, is `map-cards.ts`.
  */
 
 import MarkdownIt from "markdown-it";
@@ -16,6 +16,8 @@ import type { Token } from "markdown-it";
 
 export interface MindmapNode {
   content: string;
+  /** A heading, and not an item of a list: the two can stand side by side. */
+  isHeading: boolean;
   children: MindmapNode[];
 }
 
@@ -36,7 +38,7 @@ function headingLevel(tag: string): number {
  * and code blocks are content, not structure, so they do not go on the map.
  */
 export function outlineToTree(markdown: string): MindmapNode {
-  const root: MindmapNode = { content: "", children: [] };
+  const root: MindmapNode = { content: "", isHeading: false, children: [] };
   // The heading hierarchy. The first entry is always the root (level 0), so it never empties
   const headings: { node: MindmapNode; level: number }[] = [{ node: root, level: 0 }];
   const currentHeading = (): MindmapNode => headings.at(-1)?.node ?? root;
@@ -54,7 +56,11 @@ export function outlineToTree(markdown: string): MindmapNode {
         while ((headings.at(-1)?.level ?? 0) >= level) {
           headings.pop();
         }
-        const node: MindmapNode = { content: renderInline(tokens[i + 1]), children: [] };
+        const node: MindmapNode = {
+          content: renderInline(tokens[i + 1]),
+          isHeading: true,
+          children: [],
+        };
         currentHeading().children.push(node);
         headings.push({ node, level });
         i += 2; // skip the inline and the heading_close
@@ -71,7 +77,7 @@ export function outlineToTree(markdown: string): MindmapNode {
         break;
       }
       case "list_item_open": {
-        const node: MindmapNode = { content: "", children: [] };
+        const node: MindmapNode = { content: "", isHeading: false, children: [] };
         (listParents.at(-1) ?? currentHeading()).children.push(node);
         lastItem = node;
         itemDepth += 1;

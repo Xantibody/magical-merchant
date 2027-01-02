@@ -59,11 +59,12 @@
      all move with the same habit */
   --app-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
   /* A board: whatever is called up over the page (foot-sheet.css), and the row on it that is
-     under the pointer or the keys. It is lighter than the page in either theme */
+     under the pointer or the keys. It is lighter than the page in either theme, and so are the
+     cards of a map (mindmap.css) */
   --app-board: #fff;
   --app-board-here: color-mix(in oklab, var(--gray-1), var(--gray-2));
-  /* The one shadow, for what floats over the page: a board, and the one-line window. Its ring is
-     the edge, so nothing that wears it has a border */
+  /* The one shadow, for what floats over the page: a board, a card in the hand, and the
+     one-line window. Its ring is the edge, so nothing that wears it has a border */
   --shadow-pop:
     0 0 0 1px color-mix(in oklab, var(--gray-9) 10%, transparent), 0 4px 6px -1px rgb(0 0 0 / 10%),
     0 2px 4px -2px rgb(0 0 0 / 10%);

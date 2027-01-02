@@ -12,7 +12,7 @@ Open Props, with a dark theme via `:root[data-theme="dark"]`):
 
 - Surfaces: `--app-surface` (the page), `--app-surface-2` (code), `--app-side`
   (the column at the left) and `--app-side-here` (the row in it that you are on, or
-  that Enter opens), `--app-board` (whatever is called up over the page) and
+  that Enter opens), `--app-board` (whatever is called up over the page, and the cards of a map) and
   `--app-board-here` (the row on it under the pointer or the keys). Nothing else
   has a ground of its own
 - Text: `--app-text`, `--app-text-muted` (prose that accompanies, dates),
@@ -20,13 +20,13 @@ Open Props, with a dark theme via `:root[data-theme="dark"]`):
 - Lines, never words: `--app-rule` (between two things read apart: the parts of a
   sheet, one day and the next), `--app-hairline`
   (inside one thing: a table's cells), `--app-border` (in the prose: a quote's
-  bar, a check box)
+  bar, a check box; on a map: the edge of a card, the dots of the ground)
 - Accent: `--app-accent` (a mark: a bar, a filled check), `--app-accent-soft`
   (a highlight), `--app-focus` (the keyboard focus ring, below). No fill carries
   words: there is no filled button, and bold says which
 - Elevation: `--shadow-pop` is the only shadow, and its ring is the only edge: worn
   by the board, by what a hand moves (the page under a finger, the scrubber's
-  thumb) and by the one-line window. A toast is parted by its dark ground
+  thumb, a card of a map) and by the one-line window. A toast is parted by its dark ground
 - Status: `--app-ok`, `--app-danger` (words and marks), `--app-undo`, toast pair
 
 A token nothing reads fails `styles/tokens.test.ts`: take it out with its last use.

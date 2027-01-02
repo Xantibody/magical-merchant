@@ -264,29 +264,6 @@
   }
 }
 
-/* ---- mindmap view ---- */
-
-.mindmap-view {
-  height: 100%;
-}
-
-.mindmap-view svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-/* markmap injects a <style> into the SVG. Its colours are opened up as custom
-   properties, so the app's tokens are poured in there (the selector is given more
-   specificity than the injected `.markmap`) */
-.mindmap-view .markmap {
-  --markmap-text-color: var(--app-text);
-  --markmap-font: 400 14px/1.6 var(--font-sans);
-  --markmap-circle-open-bg: var(--app-surface);
-  --markmap-code-bg: var(--app-surface-2);
-  --markmap-code-color: var(--app-text);
-}
-
 /* ---------------- the palm's parts of a note ---------------- */
 
 @media (max-width: 767px) {

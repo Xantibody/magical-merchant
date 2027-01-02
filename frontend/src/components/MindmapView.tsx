@@ -1,100 +1,340 @@
-import { createEffect, createMemo, createSignal, onCleanup, onSettled } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onSettled, untrack } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { Markmap } from "markmap-view";
+import {
+  getBezierPath,
+  getBoundsOfRects,
+  getViewportForBounds,
+  PanOnScrollMode,
+  Position,
+  XYPanZoom as createPanZoom,
+} from "@xyflow/system";
+import type { PanZoomInstance } from "@xyflow/system";
+import { layCards, mapCards, withHanging } from "../lib/map-cards";
+import type { MapCard } from "../lib/map-cards";
 import { outlineToTree } from "../lib/mindmap";
+import "../styles/mindmap.css";
 
 interface MindmapViewProps {
   source: string;
 }
 
-/**
- * Remove only the double-click 2x zoom that d3-zoom attaches by default.
- * markmap stops dblclick on labels (foreignObject) but not on the fold circles
- * or the empty space, so a double tap there zoomed in unintentionally.
- * `zoom: false` would also remove wheel and pinch zoom, so the listener is
- * targeted by its namespace "dblclick.zoom".
- */
-function disableDoubleClickZoom(mm: Markmap): void {
-  mm.svg.on("dblclick.zoom", null);
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** How far a hand took a card from where it was laid, and which of them lies over which. */
+interface Moved {
+  x: number;
+  y: number;
+  over: number;
+}
+
+/** The card in the hand with what hangs on it, and where the pointer last was. */
+interface Held {
+  keys: string[];
+  card: HTMLElement;
+  x: number;
+  y: number;
+  /** Nothing until the press has become a stroke. */
+  over?: number;
+}
+
+const MIN_ZOOM = 0.2;
+const MAX_ZOOM = 2;
+/** Between the map and the edge of its box when all of it is shown. */
+const MARGIN = "28px";
+/** A press that moves less than this is a press, on a link for one. */
+const STROKE_PX = 3;
+/** From one dot of the ground to the next. */
+const DOTS = 20;
+
+const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 };
+
+function shifted(box: Box, by: Moved | undefined): Box {
+  return by ? { ...box, x: box.x + by.x, y: box.y + by.y } : box;
 }
 
 /**
- * A read-only view that draws the body's heading and list structure as a mindmap.
- * This component is lazy imported from Workspace. markmap-view is a heavy
- * dependency that brings d3 along, so like mermaid only the notes that use it pay for it.
+ * A card takes the press that lands on it, and the ground it lies on stays. Two fingers are a
+ * pinch wherever they land, and a phone's map is mostly cards.
+ */
+function keepFromGround(press: MouseEvent | TouchEvent): void {
+  if (!("touches" in press) || press.touches.length === 1) {
+    press.stopPropagation();
+  }
+}
+
+/**
+ * The body's headings and lists as cards that a hand can move. Where they were moved to is kept
+ * while the map is up, and nowhere else: opened again, it is laid out afresh.
+ *
+ * It is drawn here, and `@xyflow/system` (the part of React Flow under React) turns the strokes
+ * into where the whole map lies. Workspace imports this lazily, so only the notes that use a map
+ * pay for it.
+ *
+ * AIDEV-NOTE: Solid Flow, which draws the cards too, was tried and dropped: 20 KB more gzipped, for
+ * editing, handles and selecting that nothing here needs
  */
 export default function MindmapView(props: MindmapViewProps): JSX.Element {
-  let svgRef: SVGSVGElement | undefined;
-  let markmap: Markmap | undefined;
+  let pane: HTMLDivElement | undefined;
+  let layer: HTMLDivElement | undefined;
+  let panZoom: PanZoomInstance | undefined;
+  let held: Held | undefined;
+  let topmost = 0;
+
   /**
-   * Whether the svg has a box to draw in. On a phone the list picks a note while the detail
-   * pane is display: none; drawn then, fit() measures 0 × 0 and writes scale(0), and nothing
-   * fits again when the pane opens. So nothing is drawn until there is room.
-   *
-   * AIDEV-NOTE: not "draw anyway, fit once the box appears". The labels were measured at 0 as
-   * well, and markmap lays them out again on its own 100ms later without fitting, so that fit
-   * would size the map from the collapsed layout
+   * Whether there is a box to draw in. On a phone the list picks a note while the detail pane is
+   * display: none, and every card measures 0 × 0 there, so nothing is drawn until there is room.
    */
   const [hasRoom, setHasRoom] = createSignal(false);
+  /** How the whole map lies in the box. */
+  const [view, setView] = createSignal({ x: 0, y: 0, zoom: 1 });
+  const [laid, setLaid] = createSignal<ReadonlyMap<string, Box>>(new Map());
+  const [moved, setMoved] = createSignal<ReadonlyMap<string, Moved>>(new Map());
 
-  const outline = createMemo(() => outlineToTree(props.source));
+  const roots = createMemo(() => (hasRoom() ? mapCards(outlineToTree(props.source)) : []));
+  const cards = createMemo(() => roots().flatMap((root) => withHanging(root)));
+  const links = createMemo(() =>
+    cards().flatMap((from) => from.next.map((to) => ({ key: to.key, from: from.key, to }))),
+  );
+
+  const boxOf = (key: string): Box => shifted(laid().get(key) ?? NOWHERE, moved().get(key));
+
+  const path = (from: string, to: string): string => {
+    const [start, end] = [boxOf(from), boxOf(to)];
+    const [d] = getBezierPath({
+      sourceX: start.x + start.width,
+      sourceY: start.y + start.height / 2,
+      sourcePosition: Position.Right,
+      targetX: end.x,
+      targetY: end.y + end.height / 2,
+      targetPosition: Position.Left,
+    });
+    return d;
+  };
+
+  /** Shows all of the map. */
+  const fit = (boxes: ReadonlyMap<string, Box>): void => {
+    if (!pane || !panZoom || boxes.size === 0) {
+      return;
+    }
+    const byHand = untrack(moved);
+    const bounds = [...boxes]
+      .map(([key, box]) => shifted(box, byHand.get(key)))
+      .reduce((a, b) => getBoundsOfRects(a, b));
+    const { clientWidth, clientHeight } = pane;
+    void panZoom.setViewport(
+      getViewportForBounds(bounds, clientWidth, clientHeight, MIN_ZOOM, 1, MARGIN),
+    );
+  };
+
   createEffect(
-    () => (hasRoom() ? outline() : undefined),
-    (root) => {
-      if (!svgRef || !root) {
-        return;
-      }
-      // duration: 0. The whole map should be visible the moment it opens. The
-      // animation of branches growing out is decoration in a read-only view, and
-      // it also leaves d3 transitions hanging after disposal.
-      // The data is not passed to create. If it were, markmap would chain setData
-      // into fit internally, and fit would run even after disposal and try to read
-      // the size of a detached SVG
-      markmap ??= Markmap.create(svgRef, { duration: 0 });
-      const current = markmap;
-      disableDoubleClickZoom(current);
-      void (async () => {
-        // An incremental update, not clear and rebuild. Branches the user folded survive here
-        await current.setData(root);
-        // Passing options to setData makes markmap reattach zoom, so remove it
-        // again afterwards. No options are passed now, but it is a one-line safeguard, so do it every time
-        disableDoubleClickZoom(current);
-        if (markmap === current) {
-          await current.fit();
-        }
-      })();
+    () => ({ first: roots(), all: cards() }),
+    ({ first, all }) => {
+      // Drawn by now, in the order of `all`. A card is as big as what is written on it
+      const drawn = layer?.querySelectorAll<HTMLElement>(".mindmap-card") ?? [];
+      const sizes = new Map(
+        all.map((card, i) => [
+          card.key,
+          { width: drawn[i]?.offsetWidth ?? 0, height: drawn[i]?.offsetHeight ?? 0 },
+        ]),
+      );
+      const sizeOf = (card: MapCard) => sizes.get(card.key) ?? NOWHERE;
+      const places = layCards(first, sizeOf);
+      const boxes = new Map(
+        all.map((card) => [card.key, { ...NOWHERE, ...places.get(card.key), ...sizeOf(card) }]),
+      );
+      setLaid(boxes);
+      // Another note, or a card that is gone: nothing of it is kept
+      setMoved((kept) => new Map([...kept].filter(([key]) => boxes.has(key))));
+      fit(boxes);
     },
   );
 
   onSettled(() => {
-    if (!svgRef) {
+    if (!pane || !layer) {
       return;
     }
+    const made = createPanZoom({
+      domNode: pane,
+      minZoom: MIN_ZOOM,
+      maxZoom: MAX_ZOOM,
+      viewport: { x: 0, y: 0, zoom: 1 },
+      translateExtent: [
+        [-Infinity, -Infinity],
+        [Infinity, Infinity],
+      ],
+      onDraggingChange: () => {},
+    });
+    made.update({
+      noWheelClassName: "nowheel",
+      noPanClassName: "nopan",
+      preventScrolling: true,
+      panOnScroll: false,
+      panOnDrag: true,
+      panOnScrollMode: PanOnScrollMode.Free,
+      panOnScrollSpeed: 0.5,
+      userSelectionActive: false,
+      zoomOnPinch: true,
+      zoomOnScroll: true,
+      zoomOnDoubleClick: false,
+      zoomActivationKeyPressed: false,
+      lib: "mindmap",
+      onTransformChange: ([x, y, zoom]) => setView({ x, y, zoom }),
+      connectionInProgress: false,
+      paneDragThreshold: 1,
+    });
+    panZoom = made;
+
+    // Not handlers of Solid's: it hears a press at the document, after the ground has
+    layer.addEventListener("mousedown", keepFromGround);
+    layer.addEventListener("touchstart", keepFromGround, { passive: true });
+
     const observer = new ResizeObserver(([entry]) => {
       const { width, height } = entry.contentRect;
       const room = width > 0 && height > 0;
-      // Only the box changed (a rotated phone, the note panel docking): the labels keep their
+      // Only the box changed (a rotated phone, the note panel docking): the cards keep their
       // size, so fitting again is enough. Gaining room at all goes through the effect above
       if (room && hasRoom()) {
-        void markmap?.fit();
+        fit(laid());
       }
       setHasRoom(room);
     });
-    observer.observe(svgRef);
-    return () => observer.disconnect();
+    observer.observe(pane);
+    return () => {
+      observer.disconnect();
+      made.destroy();
+      panZoom = undefined;
+    };
   });
 
-  onCleanup(() => {
-    // Detaching the SVG while a fit() transition is still running makes d3 crash
-    // reading the size of a detached element. destroy does not stop the transition
-    markmap?.svg.interrupt();
-    markmap?.destroy();
-    markmap = undefined;
-  });
+  const take = (card: MapCard, press: PointerEvent & { currentTarget: HTMLElement }): void => {
+    if (press.isPrimary && press.button === 0) {
+      held = {
+        keys: withHanging(card).map((one) => one.key),
+        card: press.currentTarget,
+        x: press.clientX,
+        y: press.clientY,
+      };
+    }
+  };
+
+  const drop = (): void => {
+    held = undefined;
+  };
+
+  const carry = (move: PointerEvent): void => {
+    if (!held || !move.isPrimary) {
+      return;
+    }
+    // Let go outside the window, before the stroke had the pointer to itself
+    if (move.buttons === 0) {
+      drop();
+      return;
+    }
+    const by = { x: move.clientX - held.x, y: move.clientY - held.y };
+    if (held.over === undefined) {
+      if (Math.hypot(by.x, by.y) < STROKE_PX) {
+        return;
+      }
+      held.card.setPointerCapture(move.pointerId);
+      topmost += 1;
+      held.over = topmost;
+    }
+    const { keys, over } = held;
+    const { zoom } = view();
+    held.x = move.clientX;
+    held.y = move.clientY;
+    setMoved((before) => {
+      const after = new Map(before);
+      for (const key of keys) {
+        const { x = 0, y = 0 } = before.get(key) ?? {};
+        after.set(key, { x: x + by.x / zoom, y: y + by.y / zoom, over });
+      }
+      return after;
+    });
+  };
 
   return (
-    <div class="mindmap-view">
-      <svg ref={svgRef} />
+    <div
+      ref={(el) => {
+        pane = el;
+      }}
+      class="mindmap-view"
+      // A stroke here moves a card or the map, never the screen
+      data-no-gesture
+      style={{
+        "background-size": `${DOTS * view().zoom}px ${DOTS * view().zoom}px`,
+        "background-position": `${view().x}px ${view().y}px`,
+      }}
+      onPointerDown={(press) => {
+        // The second finger of a pinch: the first one lets its card go
+        if (!press.isPrimary) {
+          drop();
+        }
+      }}
+      onPointerMove={carry}
+      onPointerUp={drop}
+      onPointerCancel={drop}
+      // A link or a picture on a card would be dragged off as one
+      onDragStart={(drag) => drag.preventDefault()}
+    >
+      <div
+        ref={(el) => {
+          layer = el;
+        }}
+        class="mindmap-cards"
+        style={{
+          transform: `translate(${view().x}px, ${view().y}px) scale(${view().zoom})`,
+        }}
+      >
+        <svg class="mindmap-links">
+          <For each={links()} keyed={(link) => link.key}>
+            {(link) => (
+              <path
+                class={{ "mindmap-link--then": link().to.isThen }}
+                d={path(link().from, link().key)}
+              />
+            )}
+          </For>
+        </svg>
+        <For each={cards()} keyed={(card) => card.key}>
+          {(card) => (
+            <div
+              class={[
+                "mindmap-card",
+                {
+                  "mindmap-card--lines": card().lines.length > 0,
+                  "mindmap-card--column": card().hasColumn,
+                  "mindmap-card--from": !roots().includes(card()),
+                  "mindmap-card--to": card().next.length > 0,
+                },
+              ]}
+              style={{
+                transform: `translate(${boxOf(card().key).x}px, ${boxOf(card().key).y}px)`,
+                "z-index": moved().get(card().key)?.over ?? 0,
+              }}
+              onPointerDown={(press) => take(card(), press)}
+            >
+              {/* markdown-it rendered these with raw HTML off (lib/mindmap.ts) */}
+              <div class="mindmap-card-title" innerHTML={card().title} />
+              <For each={card().lines} keyed={false}>
+                {(line) => (
+                  <div class="mindmap-card-line">
+                    <p class="mindmap-card-word" innerHTML={line().content} />
+                    <For each={line().under} keyed={false}>
+                      {(one) => <p class="mindmap-card-under" innerHTML={one()} />}
+                    </For>
+                  </div>
+                )}
+              </For>
+            </div>
+          )}
+        </For>
+      </div>
     </div>
   );
 }

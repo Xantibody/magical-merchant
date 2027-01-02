@@ -123,12 +123,14 @@ describe("where words start", () => {
 
 describe("elevation", () => {
   // The page and the column beside it are flat. What lies over them is lifted: the one board
-  // everything called up stands on, a page a finger slides, the thumb it holds, and the window over
-  // someone else's
+  // everything called up stands on, a page a finger slides, the thumb and the card of a map it
+  // holds, and the window over someone else's
   it("is cast by what is called up, by what a hand moves, and by the window of its own", () => {
     expect(caught(casts)).toStrictEqual([
       "./foot-sheet.css .board",
       "./foot.css :is(html.capture-page, .capture-stand-in-window) .capture-line",
+      "./mindmap.css .mindmap-card:active",
+      "./mindmap.css .mindmap-card:hover",
       "./palm.css .palm-lifted",
       "./scrawl.css .scrubber--awake .scrubber-thumb",
     ]);

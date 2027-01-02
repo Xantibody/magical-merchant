@@ -87,7 +87,7 @@ const MilkdownEditor = lazy(() => import("../components/MilkdownEditor"));
 const MarkdownToolbar = lazy(() => import("../components/MarkdownToolbar"));
 const TableMark = lazy(() => import("../components/TableMark"));
 const TableSheet = lazy(() => import("../components/TableSheet"));
-// markmap-view drags d3 along. It is not loaded until a note turned into a mindmap is opened
+// The map drags d3 along. It is not loaded until a note with its map laid alongside is opened
 const MindmapView = lazy(() => import("../components/MindmapView"));
 
 const UNDO_MS = 5000;
