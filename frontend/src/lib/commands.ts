@@ -389,7 +389,7 @@ interface CommandMap {
   save_sync_timing: { args: { autoSync: boolean; syncOnStart: boolean }; result: void };
   is_sync_config_editable: { args: void; result: boolean };
   /**
-   * Exports a diagram. Shows the save dialog and writes where the person chose.
+   * Exports a picture: a diagram, or a map. Shows the save dialog and writes where the person chose.
    * It does not touch notes, so it is not in MUTATING. `saved: false` is a cancel.
    */
   save_export: { args: { suggestedName: string; dataBase64: string }; result: { saved: boolean } };

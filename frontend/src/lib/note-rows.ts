@@ -37,6 +37,7 @@ export function noteRows({ note, paper, promote, remove }: NoteRowDeps): PickRow
       on: note.examples,
       run: note.toggleExamples,
     },
+    note.map && { id: "save-map", label: t().notes.saveMap, run: note.saveMap },
     { id: "paper", label: t().palm.paper, run: paper },
     !codex && {
       id: "promote",

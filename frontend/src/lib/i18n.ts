@@ -124,6 +124,7 @@ const ja = {
     /** The row that calls it up, while ⌘ is held. */
     about: "この Note のこと",
     map: "マップ",
+    saveMap: "マップを画像で保存",
     examples: "記入例",
     details: "詳細",
     revert: "編集前に戻す",
@@ -670,6 +671,7 @@ const en: Messages = {
     panel: "This Note",
     about: "About this Note",
     map: "Map",
+    saveMap: "Save the map as an image",
     examples: "Examples",
     details: "Details",
     revert: "Back to before this edit",

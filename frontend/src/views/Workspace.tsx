@@ -23,6 +23,7 @@ import FootMark, { FootSplit } from "../components/FootMark";
 import FootSheet from "../components/FootSheet";
 import LinkPeek from "../components/LinkPeek";
 import MarkdownPreview from "../components/MarkdownPreview";
+import type { MindmapViewProps } from "../components/MindmapView";
 import NoteActions from "../components/NoteActions";
 import type { NotePart } from "../components/NoteActions";
 import NoteTitle from "../components/NoteTitle";
@@ -121,14 +122,21 @@ async function readExamples(name: string): Promise<ReadonlyMap<string, string[]>
  * The map laid to the right of the body. Rebuilding the diagram on every keystroke would keep the
  * branches jumping beside the writing, so it catches up once the hand stops.
  */
-function NoteMap(props: { source: () => string }): JSX.Element {
+function NoteMap(
+  props: { source: () => string } & Omit<MindmapViewProps, "roots" | "onOpen">,
+): JSX.Element {
   const source = createDebouncedAccessor(props.source, MAP_DEBOUNCE_MS);
   return (
     <aside class="detail-map" aria-label={t().notes.map}>
       {/* A mindmap's root is the H1. Passing the body with the title taken off
           gives a diagram of branches with no root */}
       <Loading>
-        <MindmapView roots={mapCards(outlineToTree(source()))} />
+        <MindmapView
+          roots={mapCards(outlineToTree(source()))}
+          exportStem={props.exportStem}
+          onReady={props.onReady}
+          onError={props.onError}
+        />
       </Loading>
     </aside>
   );
@@ -288,6 +296,8 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
   const mapOpen = createMemo<boolean>(() => noteView() === "mindmap");
   /** A version is compared without the map. */
   const mapShown = (): boolean => mapOpen() && !comparing();
+  /** Saves the map that is up as a picture. The map itself hands it out. */
+  let saveMap: (() => void) | undefined;
 
   /**
    * Whether a phone is reading: then the title and its lines are the top of the scrolling page
@@ -1053,6 +1063,7 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
       toggleMap: () => {
         void toggleMap(item);
       },
+      saveMap: () => saveMap?.(),
       toggleExamples: () => {
         setExamplesShown(!examplesShown());
       },
@@ -1552,7 +1563,14 @@ export default function Workspace(props: WorkspaceProps): JSX.Element {
                   {/* When the body was replaced whole (`bodyEpoch`), redraw without waiting.
                     Made to wait, the previous note's diagram stays for a beat */}
                   <Show when={mapShown() && bodyEpoch()} keyed>
-                    <NoteMap source={fullBody} />
+                    <NoteMap
+                      source={fullBody}
+                      exportStem={stemOf(item())}
+                      onReady={(save) => {
+                        saveMap = save;
+                      }}
+                      onError={(message) => shell.showToast(message)}
+                    />
                   </Show>
                 </div>
 

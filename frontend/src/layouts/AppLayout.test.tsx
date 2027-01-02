@@ -672,6 +672,7 @@ describe("AppLayout › 足元の 1 行", () => {
     afterEach(() => {
       HANDLERS.search_records = () => [];
       delete HANDLERS.read_note;
+      delete HANDLERS.save_export;
     });
 
     const openMap = async (): Promise<HTMLElement> => {
@@ -692,6 +693,19 @@ describe("AppLayout › 足元の 1 行", () => {
       await waitFor(() => expect(here()).toBe(`/notes?file=${FILE}`));
       expect(screen.queryByRole("dialog")).toBeNull();
       expect(history.length - visited).toBeLessThanOrEqual(1);
+    });
+
+    it("says so when its picture could not be saved", async () => {
+      HANDLERS.save_export = () => {
+        throw new Error("disk full");
+      };
+      await renderApp("/notes");
+      const map = await openMap();
+      await within(map).findByRole("link", { name: "朝の決まり" });
+
+      fireEvent.click(within(map).getByRole("button", { name: t().notes.saveMap }));
+
+      await expect(screen.findByText(t().preview.exportFailed)).resolves.toBeDefined();
     });
 
     it("goes by one step back, to the page it was called on", async () => {

@@ -12,9 +12,12 @@ import type { FoundNote } from "../lib/search-hits";
 
 interface TagMapProps {
   notes: FoundNote[];
+  /** What gathered them. Its picture is named after them. */
+  tags: string[];
   /** The first card of a note was pressed. */
   onOpen: (route: string) => void;
   onClose: () => void;
+  onError: (message: string) => void;
 }
 
 /** One that cannot be read has `unread` on its card, and the others are still on the map. */
@@ -29,7 +32,7 @@ async function readTree({ filename, title }: FoundNote, unread: string): Promise
 
 /**
  * The Notes and Codexes that a tag gathers on one map, a tree each, as high and as wide as the
- * window. It is read and arranged here; what leaves it is a press on a note.
+ * window. It is read, arranged and saved as a picture here; what leaves it is a press on a note.
  */
 export default function TagMap(props: TagMapProps): JSX.Element {
   const trees = createMemo(
@@ -45,12 +48,24 @@ export default function TagMap(props: TagMapProps): JSX.Element {
     },
     { loadingValue: [] },
   );
+  let save: (() => void) | undefined;
   return (
     <FootSheet
       full
       label={t().notes.map}
       onClose={() => props.onClose()}
-      over={<MindmapView roots={mapNotes(trees())} onOpen={(route) => props.onOpen(route)} />}
+      words={[{ id: "save-map", label: t().notes.saveMap, run: () => save?.() }]}
+      over={
+        <MindmapView
+          roots={mapNotes(trees())}
+          onOpen={(route) => props.onOpen(route)}
+          exportStem={props.tags.join("-")}
+          onReady={(saves) => {
+            save = saves;
+          }}
+          onError={(message) => props.onError(message)}
+        />
+      }
     />
   );
 }

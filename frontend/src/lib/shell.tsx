@@ -45,6 +45,8 @@ export interface NoteState {
   write: () => void;
   done: () => void;
   toggleMap: () => void;
+  /** The map that is up, as a picture. */
+  saveMap: () => void;
   toggleExamples: () => void;
   /** The line under the note's title, out or away. Nothing while it is being written. */
   toggleActions: () => void;

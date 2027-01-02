@@ -1,7 +1,8 @@
 import { render, cleanup } from "@solidjs/testing-library";
 import { createSignal, flush } from "solid-js";
 import { userEvent } from "vitest/browser";
-import { describe, it, expect, afterEach } from "vitest";
+import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import MindmapView from "./MindmapView";
 import { mapCards, mapNotes } from "../lib/map-cards";
 import { noteToTree, outlineToTree } from "../lib/mindmap";
@@ -13,6 +14,9 @@ const OUTLINE = ["# 計画", "## 前日", "- 買い出し", "- 仕込み", "## �
 interface Mounted {
   box: HTMLDivElement;
   setSource: (source: string) => void;
+  /** Saves the map as a picture, as the word beside it does. */
+  save: () => void;
+  onError: (message: string) => void;
 }
 
 function query<T extends Element>(root: ParentNode, selector: string): T {
@@ -26,12 +30,21 @@ function query<T extends Element>(root: ParentNode, selector: string): T {
 /** The map in a box of its own size, as the pane beside the body gives it. */
 function mount(source: string, style: Record<string, string> = {}): Mounted {
   const [text, setText] = createSignal(source);
+  const onReady = vi.fn<(save: () => void) => void>();
+  const onError = vi.fn<(message: string) => void>();
   const { baseElement } = render(() => (
     <div class="test-box" style={{ width: "600px", height: "400px", ...style }}>
-      <MindmapView roots={mapCards(outlineToTree(text()))} />
+      <MindmapView
+        roots={mapCards(outlineToTree(text()))}
+        exportStem="20260903_101010"
+        onReady={onReady}
+        onError={onError}
+      />
     </div>
   ));
   return {
+    save: () => onReady.mock.lastCall?.[0](),
+    onError,
     box: query(baseElement, ".test-box"),
     setSource: (next) => {
       setText(next);
@@ -94,6 +107,19 @@ async function opened(source = OUTLINE, style: Record<string, string> = {}): Pro
   const mounted = mount(source, style);
   await expect.poll(() => titles(mounted.box).length).toBeGreaterThan(0);
   return mounted;
+}
+
+interface Saved {
+  suggestedName: string;
+  dataBase64: string;
+}
+
+/** How many pixels a picture that was saved has. */
+async function sizeOf({ dataBase64 }: Saved): Promise<{ width: number; height: number }> {
+  const image = new Image();
+  image.src = `data:image/png;base64,${dataBase64}`;
+  await image.decode();
+  return { width: image.naturalWidth, height: image.naturalHeight };
 }
 
 /** By the mouse of the browser itself: from the middle of the card to a spot in the box. */
@@ -287,7 +313,11 @@ describe("MindmapView", () => {
       const went: string[] = [];
       const { baseElement } = render(() => (
         <div class="test-box" style={{ width: "600px", height: "400px" }}>
-          <MindmapView roots={mapNotes(NOTES)} onOpen={(route) => went.push(route)} />
+          <MindmapView
+            roots={mapNotes(NOTES)}
+            exportStem="if-then"
+            onOpen={(route) => went.push(route)}
+          />
         </div>
       ));
       const box = query<HTMLDivElement>(baseElement, ".test-box");
@@ -327,6 +357,55 @@ describe("MindmapView", () => {
 
       expect(placeOf(box, "夜")).not.toBe(before);
       expect(went).toStrictEqual([]);
+    });
+  });
+
+  describe("画像で保存する", () => {
+    afterEach(() => clearMocks());
+
+    /** From the first card to the last, in the map's own measure. */
+    function spread(box: HTMLElement): { width: number; height: number } {
+      const rects = [...box.querySelectorAll(".mindmap-card")].map((el) =>
+        el.getBoundingClientRect(),
+      );
+      const across = (from: "left" | "top", to: "right" | "bottom") =>
+        (Math.max(...rects.map((r) => r[to])) - Math.min(...rects.map((r) => r[from]))) /
+        zoomOf(box);
+      return { width: across("left", "right"), height: across("top", "bottom") };
+    }
+
+    it("手で動かしたまま、画面に入りきらない所まで 1 枚にする", async () => {
+      const saved: Saved[] = [];
+      mockIPC((_, args) => {
+        saved.push(args as unknown as Saved);
+        return { saved: true };
+      });
+      const { box, save, onError } = await opened();
+      await drag(card(box, "計画"), box, { x: 580, y: 390 });
+      await drag(card(box, "前日"), box, { x: 20, y: 10 });
+      const { width, height } = spread(box);
+
+      save();
+
+      await expect.poll(() => saved.length).toBe(1);
+      expect(saved[0].suggestedName).toBe("20260903_101010-map.png");
+      const size = await sizeOf(saved[0]);
+      expect(Math.abs(size.width / 4 - (width + 56))).toBeLessThan(2);
+      expect(Math.abs(size.height / 4 - (height + 56))).toBeLessThan(2);
+      expect(onError).not.toHaveBeenCalled();
+    });
+
+    it("保存できなければ、そう言う", async () => {
+      mockIPC(() => {
+        throw new Error("disk full");
+      });
+      const { save, onError } = await opened();
+
+      save();
+
+      await expect
+        .poll(() => vi.mocked(onError).mock.calls)
+        .toStrictEqual([["図を保存できませんでした"]]);
     });
   });
 

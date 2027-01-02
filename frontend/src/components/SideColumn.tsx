@@ -52,7 +52,7 @@ export interface SideColumnProps {
   onNote: (route: string) => void;
   onHit: (hit: SearchHit) => void;
   /** The Notes and Codexes a tag gathered, to be seen on one map. */
-  onMap: (notes: FoundNote[]) => void;
+  onMap: (notes: FoundNote[], tags: string[]) => void;
   onClose: () => void;
   /** How far an on-screen keyboard reaches into the window (`lib/keyboard-inset.ts`). */
   lift?: number;
@@ -183,7 +183,7 @@ export default function SideColumn(props: SideColumnProps): JSX.Element {
   const seeMap = (): void => {
     // Before the results land, what is drawn was found by another tag
     if (search.settled()) {
-      opening(() => props.onMap(search.gathered()))();
+      opening(() => props.onMap(search.gathered(), search.foundBy()))();
     }
   };
 
