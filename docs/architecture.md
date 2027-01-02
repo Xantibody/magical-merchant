@@ -193,7 +193,7 @@ backend/src/
                    run_with(), the same with plugins added first (tests/screens/app)
   commands/        what the webview calls, one file per thing in core/src/domain's words
     note.rs  codex.rs  scrawl.rs  templates.rs  glyphs.rs  search.rs  tags.rs
-    backlinks.rs  device.rs  markdown.rs (the diagram export)
+    backlinks.rs  device.rs  markdown.rs (the picture export)
     sync/          run.rs (one sync)  connection.rs (to a bucket and back)  settings.rs
                    (sync-config.json)
     error.rs       CommandError, the one shape every command refuses with

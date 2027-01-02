@@ -116,7 +116,7 @@ function renderColumn({ find = [], tags = TAGS, rows, make, tag, props }: Setup 
     onSettings: vi.fn<() => void>(),
     onNote: vi.fn<(route: string) => void>(),
     onHit: vi.fn<(hit: SearchHit) => void>(),
-    onMap: vi.fn<(notes: FoundNote[]) => void>(),
+    onMap: vi.fn<(notes: FoundNote[], tags: string[]) => void>(),
     onClose: vi.fn<() => void>(),
   };
   // Called up over a screen that has said what it has, as the app does
@@ -663,10 +663,13 @@ describe("SideColumn", () => {
 
       press("マップで見る");
 
-      expect(onMap).toHaveBeenCalledExactlyOnceWith([
-        { kind: "note", filename: "朝の決まり.md", title: "朝の決まり" },
-        { kind: "codex", filename: "夜の決まり.md", title: "夜の決まり" },
-      ]);
+      expect(onMap).toHaveBeenCalledExactlyOnceWith(
+        [
+          { kind: "note", filename: "朝の決まり.md", title: "朝の決まり" },
+          { kind: "codex", filename: "夜の決まり.md", title: "夜の決まり" },
+        ],
+        ["if-then"],
+      );
       expect(onClose).toHaveBeenCalledTimes(1);
     });
 
@@ -689,9 +692,10 @@ describe("SideColumn", () => {
       await waitFor(() => expect(screen.queryByRole("button", { name: /朝の決まり/u })).toBeNull());
       press("マップで見る");
 
-      expect(onMap).toHaveBeenCalledExactlyOnceWith([
-        { kind: "codex", filename: "夜の決まり.md", title: "夜の決まり" },
-      ]);
+      expect(onMap).toHaveBeenCalledExactlyOnceWith(
+        [{ kind: "codex", filename: "夜の決まり.md", title: "夜の決まり" }],
+        ["if-then", "sync"],
+      );
     });
 
     it("is there for a tag that was typed", async () => {

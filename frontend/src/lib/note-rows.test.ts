@@ -38,6 +38,14 @@ describe("noteRows", () => {
     ]);
   });
 
+  // The diagram alone stays where it is, and only what is up can be saved as it was arranged
+  it("saves the map as a picture while it is up", () => {
+    expect(line({ examples: undefined, map: true })).toStrictEqual([
+      ["マップ", "削除"],
+      ["マップを画像で保存", "紙だけ", "Codex にする"],
+    ]);
+  });
+
   it("gives a Codex its versions, and no way to become one", () => {
     expect(line({ kind: "codex", examples: undefined, canCommit: true })).toStrictEqual([
       ["マップ", "削除"],

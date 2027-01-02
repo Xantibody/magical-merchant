@@ -13,9 +13,16 @@ const BODIES: Record<string, string> = {
   "b.md": "# 夜\n\n- 本を開く",
 };
 
+/** The names of the pictures that were saved. */
+const saved: string[] = [];
+
 function renderMap(notes: FoundNote[]) {
-  const calls = { onOpen: vi.fn<(route: string) => void>(), onClose: vi.fn<() => void>() };
-  render(() => <TagMap notes={notes} {...calls} />);
+  const calls = {
+    onOpen: vi.fn<(route: string) => void>(),
+    onClose: vi.fn<() => void>(),
+    onError: vi.fn<(message: string) => void>(),
+  };
+  render(() => <TagMap notes={notes} tags={["if-then", "sync"]} {...calls} />);
   return calls;
 }
 
@@ -28,7 +35,12 @@ describe("TagMap", () => {
   });
   beforeEach(async () => {
     await page.viewport(1280, 800);
-    mockIPC((_, args) => {
+    saved.length = 0;
+    mockIPC((cmd, args) => {
+      if (cmd === "save_export") {
+        saved.push((args as { suggestedName: string }).suggestedName);
+        return { saved: true };
+      }
       const { filename } = args as { filename: string };
       if (!(filename in BODIES)) {
         // oxlint-disable-next-line no-throw-literal
@@ -66,6 +78,15 @@ describe("TagMap", () => {
     await userEvent.click(await screen.findByRole("link", { name: "夜" }));
 
     expect(onOpen).toHaveBeenCalledExactlyOnceWith("/codex?file=b.md");
+  });
+
+  it("is saved as one picture, named after the tags that gathered it", async () => {
+    renderMap([MORNING, NIGHT]);
+    await expect.poll(() => cards().length).toBe(3);
+
+    await userEvent.click(screen.getByRole("button", { name: "マップを画像で保存" }));
+
+    await expect.poll(() => saved).toStrictEqual(["if-then-sync-map.png"]);
   });
 
   // One broken file is no reason to show none of them, and none to pass it off as an empty note

@@ -245,6 +245,10 @@ map is laid out afresh. A heading called `then` hangs on the heading called
 `if` right before it, by a dashed line, so a note of if-then rules reads from
 the one to the other.
 
+マップを画像で保存, under the title while the map is up, saves it as a PNG: all of the map the
+way the cards lie now, also what is past the edge of the window, at four times its
+size. A map of more than about 1,450 × 1,450 gives up some of that for its size.
+
 The map itself is the same on either surface, Note or Codex. Several notes can be
 laid on one map by a tag they share: see [Search](#search).
 
@@ -375,7 +379,8 @@ tag. A search lists the newest 100 and says so when there are more.
 what was found. It lays every Note and Codex in the list on one map as wide as the
 window: each is a tree of its own under its title, in as many columns as show them
 largest. The cards are the ones of a note's own map — they go where they are dragged,
-a `then` hangs on its `if` — and pressing the title of a note opens it. Esc or the
+a `then` hangs on its `if` — and pressing the title of a note opens it. マップを画像で保存 at the
+foot saves it as a picture named after the tags, as it does a note's own. Esc or the
 × puts the map away. Scrawl lines are not on it: they have no headings to lay out.
 
 ![The notes that carry one tag, each a tree on one map](images/tag-map.png)

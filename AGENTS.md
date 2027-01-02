@@ -140,8 +140,8 @@ What follows from them:
   `lib/typed-day.ts`) brings that day's records too, which is what a calendar would be for. The
   only thing a result does is open, and there are no counts, no preview and no commands in it. What a
   tag gathers can be seen together as well: マップで見る, over the rows, lays the Notes and the Codexes
-  found on one map as wide as the window, a tree each (`components/TagMap.tsx`), and a press on the
-  first card of one opens it
+  found on one map as wide as the window, a tree each (`components/TagMap.tsx`); a press on the first
+  card of one opens it, and マップを画像で保存 at its foot saves all of it as a picture
 - **Keys**: one table in `lib/shortcuts.ts`. ⌘ (Ctrl) held alone for 300ms (`lib/hints.ts`), or
   `?`, raises a sheet of the surfaces with every key printed after its name, and over them what the
   open page can be asked (`lib/key-rows.ts`). Another modifier before that is a shortcut on its way
@@ -193,7 +193,8 @@ What follows from them:
   at a time. Codex にする and the bin are a held press (`HoldButton.tsx`). Each is there only while
   pressing it would do something.
   Frontmatter `view: mindmap` lays the map alongside (`components/MindmapView.tsx`,
-  `lib/map-cards.ts`: cards a hand can move, and where they were moved to is not kept). A heading is
+  `lib/map-cards.ts`: cards a hand can move, and where they were moved to is not kept; what keeps
+  it is マップを画像で保存, a word on the line while the map is up, `lib/map-picture.ts`). A heading is
   a card and the last two levels of a list are on one, as a table: the indent is the structure,
   never a colon. `preview` stays in the file and means nothing more than the default
 - **Codex** (the same view with `kind="codex"`, route `/codex`): its line also has 版を刻む

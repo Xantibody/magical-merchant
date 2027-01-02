@@ -9,15 +9,23 @@ import {
   XYPanZoom as createPanZoom,
 } from "@xyflow/system";
 import type { PanZoomInstance } from "@xyflow/system";
+import { typedInvoke } from "../lib/commands";
+import { t } from "../lib/i18n";
 import { layCards, withHanging } from "../lib/map-cards";
 import type { MapCard } from "../lib/map-cards";
+import { DOTS, mapPicture } from "../lib/map-picture";
 import "../styles/mindmap.css";
 
-interface MindmapViewProps {
+export interface MindmapViewProps {
   /** The first card of each tree (`mapCards`, `mapNotes`). */
   roots: MapCard[];
   /** A card that leads to its note was pressed (`MapCard.note`). */
   onOpen?: (route: string) => void;
+  /** What its picture is saved as begins with this: a note's ID, or what was looked for. */
+  exportStem: string;
+  /** Hands out what saves all of the map as a picture, the way a hand has arranged it. */
+  onReady?: (save: () => void) => void;
+  onError?: (message: string) => void;
 }
 
 interface Box {
@@ -50,8 +58,6 @@ const MAX_ZOOM = 2;
 const MARGIN = "28px";
 /** A press that moves less than this is a press, on a link for one. */
 const STROKE_PX = 3;
-/** From one dot of the ground to the next. */
-const DOTS = 20;
 
 const NOWHERE: Box = { x: 0, y: 0, width: 0, height: 0 };
 
@@ -117,19 +123,38 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
     return d;
   };
 
+  /** What the cards cover, wherever a hand has taken them. There is at least one. */
+  const areaOf = (boxes: ReadonlyMap<string, Box>): Box => {
+    const byHand = untrack(moved);
+    return [...boxes]
+      .map(([key, box]) => shifted(box, byHand.get(key)))
+      .reduce((a, b) => getBoundsOfRects(a, b));
+  };
+
   /** Shows all of the map. */
   const fit = (boxes: ReadonlyMap<string, Box>): void => {
     if (!pane || !panZoom || boxes.size === 0) {
       return;
     }
-    const byHand = untrack(moved);
-    const bounds = [...boxes]
-      .map(([key, box]) => shifted(box, byHand.get(key)))
-      .reduce((a, b) => getBoundsOfRects(a, b));
     const { clientWidth, clientHeight } = pane;
     void panZoom.setViewport(
-      getViewportForBounds(bounds, clientWidth, clientHeight, MIN_ZOOM, 1, MARGIN),
+      getViewportForBounds(areaOf(boxes), clientWidth, clientHeight, MIN_ZOOM, 1, MARGIN),
     );
+  };
+
+  /** To the native save dialog. Cancel is not a failure, so it says nothing. */
+  const save = async (): Promise<void> => {
+    if (!layer || laid().size === 0) {
+      return;
+    }
+    try {
+      await typedInvoke("save_export", {
+        suggestedName: `${props.exportStem}-map.png`,
+        dataBase64: await mapPicture(layer, areaOf(laid())),
+      });
+    } catch {
+      props.onError?.(t().preview.exportFailed);
+    }
   };
 
   /** Lays the cards, once they are drawn, for the box as it is now, and shows all of them. */
@@ -219,6 +244,9 @@ export default function MindmapView(props: MindmapViewProps): JSX.Element {
       setHasRoom(room);
     });
     observer.observe(pane);
+    props.onReady?.(() => {
+      void save();
+    });
     return () => {
       observer.disconnect();
       made.destroy();

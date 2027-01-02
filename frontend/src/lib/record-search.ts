@@ -80,6 +80,8 @@ export interface RecordSearch {
   /** The word what was found was found by. */
   word: Accessor<string>;
   found: Accessor<SearchHit[]>;
+  /** Every tag it was found by, pressed or typed. */
+  foundBy: Accessor<string[]>;
   /** The Notes and Codexes among it, where a tag gathers them: what a map of them is made of. */
   gathered: Accessor<FoundNote[]>;
   failed: Accessor<string | undefined>;
@@ -122,9 +124,8 @@ export function createRecordSearch(deps: RecordSearchDeps): RecordSearch {
   });
   const hits = createSearchHits(() => findRecords(conditionFor(word())));
   const asked = createMemo(() => hasCondition(conditionFor(text())));
-  const gathered = createMemo(() =>
-    searchTags(conditionFor(word())).length > 0 ? foundNotes(hits.found()) : [],
-  );
+  const foundBy = createMemo(() => searchTags(conditionFor(word())));
+  const gathered = createMemo(() => (foundBy().length > 0 ? foundNotes(hits.found()) : []));
 
   /** Once read they stay: the one that is on is among them when the keys have left the field. */
   const wanted = createMemo<boolean>((was) => was === true || deps.offers() || asked());
@@ -221,6 +222,7 @@ export function createRecordSearch(deps: RecordSearchDeps): RecordSearch {
     asked,
     word: () => searchWord(word()),
     found: hits.found,
+    foundBy,
     gathered,
     failed: hits.failed,
     settled: () => word() === text() && hits.landed(),

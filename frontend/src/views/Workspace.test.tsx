@@ -80,12 +80,20 @@ vi.mock(import("../components/MarkdownToolbar"), () => ({
   },
 }));
 
+/** What each map that was saved as a picture is called. */
+const savedMaps: string[] = [];
+
 // The cards are measured and laid out. All that matters here is whether the map is alongside and
 // when it redraws
 vi.mock(import("../components/MindmapView"), () => ({
-  default: (props: { roots: MapCard[] }): JSX.Element => {
+  default: (props: {
+    roots: MapCard[];
+    exportStem: string;
+    onReady?: (save: () => void) => void;
+  }): JSX.Element => {
     const el = document.createElement("div");
     el.dataset.testid = "mindmap";
+    onSettled(() => props.onReady?.(() => savedMaps.push(props.exportStem)));
     createEffect(
       () => props.roots.flatMap((root) => withHanging(root)),
       (cards) => {
@@ -1024,6 +1032,17 @@ describe("Workspace › ビューアと書く画面", () => {
 
     await waitFor(() => expect(screen.getByTestId("mindmap")).toBeDefined());
     expect(screen.getByText(TEXT_A)).toBeDefined();
+  });
+
+  it("saves the map that is up as a picture, from the line under the title", async () => {
+    savedMaps.length = 0;
+    await openNoteA();
+    await pressRow("マップ");
+    await screen.findByTestId("mindmap");
+
+    await pressRow("マップを画像で保存");
+
+    expect(savedMaps).toStrictEqual(["20260903_120000"]);
   });
 
   // Rebuilding the map alongside on every keystroke keeps the branches jumping next to the

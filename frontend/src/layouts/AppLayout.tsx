@@ -213,9 +213,12 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
   };
 
   /** What the map is of, while it is up. */
-  const [mapped, setMapped] = createSignal<FoundNote[]>([]);
-  const openMap = (notes: FoundNote[]): void => {
-    setMapped(notes);
+  const [mapped, setMapped] = createSignal<{ notes: FoundNote[]; tags: string[] }>({
+    notes: [],
+    tags: [],
+  });
+  const openMap = (notes: FoundNote[], tags: string[]): void => {
+    setMapped({ notes, tags });
     shell.openSheet("map");
   };
 
@@ -748,12 +751,14 @@ function Chrome(props: { children?: JSX.Element }): JSX.Element {
         <Match when={shell.sheet() === "map"}>
           <Loading>
             <TagMap
-              notes={mapped()}
+              notes={mapped().notes}
+              tags={mapped().tags}
               onOpen={(route) => {
                 shell.closeSheet();
                 navigate(route);
               }}
               onClose={shell.closeSheet}
+              onError={(message) => shell.showToast(message)}
             />
           </Loading>
         </Match>
