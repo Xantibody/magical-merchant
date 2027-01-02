@@ -217,6 +217,32 @@ describe("note body: preview and editor draw the same page", () => {
     expect(size("pre > code")).toBe(size("p > code"));
   });
 
+  // A heading never outranks the one above it, and never sinks into the body. `####` and below
+  // had no rule of their own, and what every heading starts from drew them at 24px and 20px in
+  // the heaviest weight: larger than `###`, and bolder than `##`
+  it.each([
+    ["preview", preview],
+    ["editor", editor],
+  ])("steps a heading down from the one above it (%s)", async (_name, wrap) => {
+    await page.viewport(1280, 800);
+    const root = blockRoot(
+      mountDetail(wrap("<h2>二</h2><h3>三</h3><h4>四</h4><h5>五</h5><h6>六</h6><p>本文</p>")),
+    );
+    const drawn = (tag: string): { size: number; weight: number } => {
+      const style = getComputedStyle(element(tag, root));
+      return { size: parseFloat(style.fontSize), weight: Number(style.fontWeight) };
+    };
+    const body = drawn("p");
+    const levels = ["h2", "h3", "h4", "h5", "h6"].map((tag) => drawn(tag));
+    const sizes = levels.map((level) => level.size);
+    const weights = levels.map((level) => level.weight);
+
+    expect(sizes).toStrictEqual(sizes.toSorted((a, b) => b - a));
+    expect(weights).toStrictEqual(weights.toSorted((a, b) => b - a));
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(body.size);
+    expect(Math.min(...weights)).toBeGreaterThan(body.weight);
+  });
+
   // A linked note raised over the page is on a board, whose own words are smaller. Its body
   // reads at the size it will have once it is opened
   it("reads a raised note at the size of its own page", async () => {

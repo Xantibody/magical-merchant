@@ -74,34 +74,12 @@
 
 /* ---------------- words ---------------- */
 
+/* A heading is words like any others until a class says how large and how heavy: left to the
+   browser, or to a size given here, a level nobody styled outranks the ones that were */
 :where(h1, h2, h3, h4, h5, h6) {
+  font-size: inherit;
+  font-weight: inherit;
   text-wrap: balance;
-  font-weight: var(--font-weight-9);
-  line-height: var(--font-lineheight-1);
-}
-
-:where(h1) {
-  font-size: var(--font-size-8);
-}
-
-:where(h2) {
-  font-size: var(--font-size-6);
-}
-
-:where(h3) {
-  font-size: var(--font-size-5);
-}
-
-:where(h4) {
-  font-size: var(--font-size-4);
-}
-
-:where(h5) {
-  font-size: var(--font-size-3);
-}
-
-:where(h6) {
-  font-size: var(--font-size-2);
 }
 
 :where(p) {

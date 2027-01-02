@@ -22,6 +22,11 @@
   margin-top: 0.4em;
 }
 
+/* A heading's lines sit closer than the body's, at every level */
+.markdown-preview :is(h1, h2, h3, h4, h5, h6) {
+  line-height: var(--font-lineheight-1);
+}
+
 .markdown-preview h1 {
   font-size: var(--font-size-5);
   font-weight: var(--font-weight-7);
@@ -34,6 +39,13 @@
 
 .markdown-preview h3 {
   font-size: var(--font-size-3);
+  font-weight: var(--font-weight-6);
+}
+
+/* Below ### a heading is the body's size in a heading's weight, so it never outranks the one
+   above it. Only ## and ### can be chosen here; the rest come in pasted */
+.markdown-preview :is(h4, h5, h6) {
+  font-size: 1em;
   font-weight: var(--font-weight-6);
 }
 

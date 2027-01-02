@@ -73,7 +73,11 @@
   margin: 0 !important;
 }
 
-/* Heading line height stays as normalize sets it (the preview matches) */
+/* Headings: the same values as markdown-preview.css (the reasons are there) */
+.milkdown-editor :is(h1, h2, h3, h4, h5, h6) {
+  line-height: var(--font-lineheight-1);
+}
+
 .milkdown-editor h1 {
   font-size: var(--font-size-5);
   font-weight: var(--font-weight-7);
@@ -86,6 +90,11 @@
 
 .milkdown-editor h3 {
   font-size: var(--font-size-3);
+  font-weight: var(--font-weight-6);
+}
+
+.milkdown-editor :is(h4, h5, h6) {
+  font-size: 1em;
   font-weight: var(--font-weight-6);
 }
 
