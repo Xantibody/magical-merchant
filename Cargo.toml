@@ -60,6 +60,16 @@ missing_panics_doc = "allow"
 # wins because it describes the crate's real API surface.
 redundant_pub_crate = "allow"
 
+# Line numbers for a backtrace and nothing a debugger would need on top of
+# them. Full debug info was a third of the wait from an edit in core to a
+# built test. `CARGO_PROFILE_DEV_DEBUG=2` brings it back for one build.
+[profile.dev]
+debug = "line-tables-only"
+
+# AIDEV-NOTE: left unset, cargo gives a build dependency debug info only when the same run also links it, so `cargo test --doc` (no binaries) built tauri and the TLS stack a second time
+[profile.dev.build-override]
+debug = "line-tables-only"
+
 # 配布物のサイズは Android で直に効く。既定のままだとシンボル付き・LTO なしで、
 # .so だけで 13MB あった。opt-level は下げない: ローカルスキャンと SHA-256 が
 # 同期処理でエディタの応答に乗るため、速度を落とす取引はしない。
