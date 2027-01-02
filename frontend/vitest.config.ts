@@ -14,6 +14,7 @@ export default defineConfig({
       "shiki",
       "mermaid",
       "@solidjs/testing-library",
+      "@xyflow/system",
       "@tauri-apps/api/mocks",
       "@tauri-apps/api/window",
       "@milkdown/kit/prose/history",

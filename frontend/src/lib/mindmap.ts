@@ -8,7 +8,7 @@
  * - It drags in the whole of cheerio for a conversion that goes through HTML. Built
  *   straight from the token stream, the markdown-it already here is enough
  *
- * This tree is handed to the renderer (markmap-view) as it is.
+ * Which of it becomes a card, and where each card lies, is `map-cards.ts`.
  */
 
 import MarkdownIt from "markdown-it";

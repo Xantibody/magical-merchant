@@ -1,0 +1,110 @@
+/* The map of a note (components/MindmapView.tsx). The look is React Flow's own: cards on a dotted
+   ground, joined by lines that bend, in this app's tokens */
+
+.mindmap-view {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  /* Every stroke on it is the map's: a finger moves a card or the ground, and nothing scrolls */
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  background-image: radial-gradient(circle, var(--app-border) 1px, transparent 1px);
+  /* normalize lays a background down once */
+  background-repeat: repeat;
+}
+
+.mindmap-view:active {
+  cursor: grabbing;
+}
+
+/* All of the map in its own measure. The component slides and zooms this one box */
+.mindmap-cards {
+  position: absolute;
+  transform-origin: 0 0;
+}
+
+/* A corner to draw from: the lines run out of it to wherever the cards are */
+.mindmap-links {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  max-width: none;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--app-text-faint);
+  stroke-width: 1.5;
+}
+
+/* From an if to its then: what follows, and not what belongs to it */
+.mindmap-link--then {
+  stroke: var(--app-text);
+  stroke-dasharray: 5;
+}
+
+.mindmap-card {
+  position: absolute;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: 240px;
+  padding: 8px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-board);
+  color: var(--app-text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Lifted for the hand that is about to take it, and while it holds it. The ring of the shadow is
+   its edge meanwhile */
+.mindmap-card:active {
+  border-color: transparent;
+  box-shadow: var(--shadow-pop);
+}
+
+@media (hover: hover) {
+  .mindmap-card:hover {
+    border-color: transparent;
+    box-shadow: var(--shadow-pop);
+  }
+}
+
+.mindmap-card-title {
+  font-weight: 600;
+}
+
+/* Over lines, the title only says what they are */
+.mindmap-card--lines .mindmap-card-title {
+  margin: -3px -14px 8px;
+  padding: 0 14px 4px;
+  border-bottom: 1px solid var(--app-border);
+  color: var(--app-text-muted);
+  font-size: 12px;
+}
+
+/* normalize gives a paragraph a size of its own */
+.mindmap-card-line {
+  margin: 0;
+  font-size: inherit;
+}
+
+/* Where a line comes in, and where one goes out */
+.mindmap-card--from::before,
+.mindmap-card--to::after {
+  content: "";
+  position: absolute;
+  top: calc(50% - 4px);
+  left: -5px;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--app-board);
+  border-radius: 50%;
+  background: var(--app-text-muted);
+}
+
+.mindmap-card--to::after {
+  right: -5px;
+  left: auto;
+}
